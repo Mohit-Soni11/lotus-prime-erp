@@ -160,6 +160,45 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
     required String ownerName,
     required String mobile,
     String? companyName,
+  }) =>
+      _createOwner(
+        username: username,
+        password: password,
+        ownerName: ownerName,
+        mobile: mobile,
+        companyName: companyName,
+      );
+
+  Future<AuthResult> registerVerifiedCompany({
+    required String email,
+    required String password,
+    required String ownerName,
+    required String mobile,
+    required String companyName,
+    required String googleSubject,
+  }) async {
+    final normalizedEmail = _normalizeEmail(email);
+    if (normalizedEmail == null || googleSubject.trim().isEmpty) {
+      return const AuthResult(AuthResultCode.failure,
+          'Verify the company email with Google before creating the account.');
+    }
+    return _createOwner(
+      username: normalizedEmail,
+      password: password,
+      ownerName: ownerName,
+      mobile: mobile,
+      companyName: companyName,
+      verifiedGoogleSubject: googleSubject.trim(),
+    );
+  }
+
+  Future<AuthResult> _createOwner({
+    required String username,
+    required String password,
+    required String ownerName,
+    required String mobile,
+    String? companyName,
+    String? verifiedGoogleSubject,
   }) async {
     if (await hasOwnerAccount()) {
       return const AuthResult(AuthResultCode.failure,
@@ -195,6 +234,10 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
         'password_hash': await _hasher.hash(password, passwordSalt),
         'recovery_salt': recoverySalt,
         'recovery_hash': await _hasher.hash(recoveryCode, recoverySalt),
+        if (verifiedGoogleSubject != null) ...{
+          'recovery_email': identifier.toLowerCase(),
+          'recovery_google_subject': verifiedGoogleSubject,
+        },
         'created_at': now,
         'updated_at': now,
       });

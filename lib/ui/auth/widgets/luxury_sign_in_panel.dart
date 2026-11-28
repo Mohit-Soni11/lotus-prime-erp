@@ -27,7 +27,7 @@ class LuxurySignInPanel extends StatelessWidget {
   final VoidCallback onTogglePassword;
   final VoidCallback onForgotPassword;
   final VoidCallback onSignIn;
-  final VoidCallback onCreateCompany;
+  final VoidCallback? onCreateCompany;
   final String? companyStatus;
   final VoidCallback? onRetryStatus;
 
@@ -162,44 +162,46 @@ class LuxurySignInPanel extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 21),
-                      Row(children: [
-                        Expanded(
-                            child: Divider(
-                                color: LuxuryAuthPalette.outline
-                                    .withValues(alpha: .7))),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 17),
-                          child: Text('or',
-                              style: TextStyle(
-                                  color: LuxuryAuthPalette.mutedInk,
-                                  fontSize: 17)),
-                        ),
-                        Expanded(
-                            child: Divider(
-                                color: LuxuryAuthPalette.outline
-                                    .withValues(alpha: .7))),
-                      ]),
-                      const SizedBox(height: 15),
-                      SizedBox(
-                        height: 56,
-                        child: OutlinedButton.icon(
-                          onPressed: isLoading ? null : onCreateCompany,
-                          icon: const Icon(Icons.apartment_rounded, size: 23),
-                          label: const Text('Create Company'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: LuxuryAuthPalette.ink,
-                            side: const BorderSide(
-                                color: LuxuryAuthPalette.ink, width: 1.5),
-                            textStyle: const TextStyle(
-                                fontFamily: 'Segoe UI',
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(17)),
+                      if (onCreateCompany != null) ...[
+                        const SizedBox(height: 21),
+                        Row(children: [
+                          Expanded(
+                              child: Divider(
+                                  color: LuxuryAuthPalette.outline
+                                      .withValues(alpha: .7))),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 17),
+                            child: Text('or',
+                                style: TextStyle(
+                                    color: LuxuryAuthPalette.mutedInk,
+                                    fontSize: 17)),
+                          ),
+                          Expanded(
+                              child: Divider(
+                                  color: LuxuryAuthPalette.outline
+                                      .withValues(alpha: .7))),
+                        ]),
+                        const SizedBox(height: 15),
+                        SizedBox(
+                          height: 56,
+                          child: OutlinedButton.icon(
+                            onPressed: isLoading ? null : onCreateCompany,
+                            icon: const Icon(Icons.apartment_rounded, size: 23),
+                            label: const Text('Create Company'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: LuxuryAuthPalette.ink,
+                              side: const BorderSide(
+                                  color: LuxuryAuthPalette.ink, width: 1.5),
+                              textStyle: const TextStyle(
+                                  fontFamily: 'Segoe UI',
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(17)),
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                       if (companyStatus != null) ...[
                         const SizedBox(height: 20),
                         Row(

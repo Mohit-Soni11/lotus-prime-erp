@@ -1,5 +1,7 @@
 import '../../../features/settings/backup_restore/application/backup_coordinator.dart';
 import '../../../features/settings/backup_restore/application/backup_runtime.dart';
+import '../../../features/settings/backup_restore/data/google_drive_auth.dart';
+import 'auth_result.dart';
 import 'auth_service.dart';
 
 class CompanyGoogleEnrollment {
@@ -11,43 +13,97 @@ class CompanyGoogleEnrollment {
 
   final AuthService _authService;
   final Future<BackupCoordinator> Function() _coordinator;
+  VerifiedGoogleIdentity? _verifiedIdentity;
+  bool _hasPendingConnection = false;
 
-  Future<void> connect({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> verifyEmail(String email) async {
+    _verifiedIdentity = null;
+    if (await _authService.hasOwnerAccount()) {
+      throw StateError('This installation already has a company account.');
+    }
     final backup = await _coordinator();
     final google = backup.drive.auth;
     if (!google.configured) {
       throw StateError(
-          'Google account connection is unavailable in this build.');
+          'Google email verification is unavailable in this build.');
     }
     if (backup.busy) {
       throw StateError('Another backup operation is in progress.');
     }
 
-    await google.signIn();
     try {
+      await google.signIn();
       final identity = await google.verifiedIdentity();
       if (identity.email.trim().toLowerCase() != email.trim().toLowerCase()) {
-        throw StateError(
-            'Choose $email in Google sign-in to link this company.');
+        throw StateError('Choose $email in Google sign-in to verify it.');
       }
       if (!google.canSendRecoveryEmail) {
         throw StateError(
             'Allow Gmail send permission to enable password recovery OTP.');
       }
-      final result = await _authService.linkNewCompanyToGoogle(
-        email: email,
-        password: password,
-        googleSubject: identity.subject,
-      );
-      if (!result.isSuccess) throw StateError(result.message);
-      backup.recoveryLinked = true;
+      _verifiedIdentity = identity;
+      _hasPendingConnection = true;
     } catch (_) {
       await google.disconnect();
-      backup.recoveryLinked = false;
+      _hasPendingConnection = false;
       rethrow;
     }
+  }
+
+  Future<AuthResult> createVerifiedCompany({
+    required String email,
+    required String password,
+    required String ownerName,
+    required String mobile,
+    required String companyName,
+  }) async {
+    final verified = _verifiedIdentity;
+    final normalizedEmail = email.trim().toLowerCase();
+    if (verified == null ||
+        verified.email.trim().toLowerCase() != normalizedEmail) {
+      return const AuthResult(AuthResultCode.failure,
+          'Verify the company email before creating the account.');
+    }
+
+    final backup = await _coordinator();
+    final google = backup.drive.auth;
+    try {
+      final current = await google.verifiedIdentity();
+      if (current.email.trim().toLowerCase() != normalizedEmail ||
+          current.subject != verified.subject ||
+          !google.canSendRecoveryEmail) {
+        throw StateError('Verify the company email with Google again.');
+      }
+    } catch (_) {
+      _verifiedIdentity = null;
+      await google.disconnect();
+      _hasPendingConnection = false;
+      rethrow;
+    }
+
+    final result = await _authService.registerVerifiedCompany(
+      email: normalizedEmail,
+      password: password,
+      ownerName: ownerName,
+      mobile: mobile,
+      companyName: companyName,
+      googleSubject: verified.subject,
+    );
+    if (result.isSuccess) {
+      backup.recoveryLinked = true;
+      _verifiedIdentity = null;
+      _hasPendingConnection = false;
+    }
+    return result;
+  }
+
+  void invalidateEmail() => _verifiedIdentity = null;
+
+  Future<void> abandonVerification() async {
+    if (!_hasPendingConnection) return;
+    _verifiedIdentity = null;
+    _hasPendingConnection = false;
+    final backup = await _coordinator();
+    await backup.drive.auth.disconnect();
   }
 }

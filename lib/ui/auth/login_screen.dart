@@ -25,6 +25,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _session = AuthSessionController.instance;
   final _authService = AuthService();
+  final _companyEnrollment = CompanyGoogleEnrollment();
   final _formKey = GlobalKey<FormState>();
   final _username = TextEditingController();
   final _password = TextEditingController();
@@ -180,7 +181,9 @@ class _LoginScreenState extends State<LoginScreen> {
       return CompanyCreationPanel(
         isLoading: _isLoading,
         onSubmit: _handleRegister,
-        onBackToSignIn: () => setState(() => _showCompanyCreation = false),
+        onVerifyEmail: _companyEnrollment.verifyEmail,
+        onEmailChanged: _companyEnrollment.invalidateEmail,
+        onBackToSignIn: _leaveCompanyCreation,
       );
     }
     return LuxurySignInPanel(
@@ -192,7 +195,9 @@ class _LoginScreenState extends State<LoginScreen> {
       onTogglePassword: _togglePassword,
       onForgotPassword: () => setState(() => _showPasswordRecovery = true),
       onSignIn: _handleLogin,
-      onCreateCompany: () => setState(() => _showCompanyCreation = true),
+      onCreateCompany: _registrationChecked && _canCreateOwner
+          ? () => setState(() => _showCompanyCreation = true)
+          : null,
       companyStatus: _companyConnectionStatus ??
           (_registrationChecked && !_canCreateOwner
               ? (_hasCompanyProfile
@@ -226,57 +231,65 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _handleRegister(CompanyRegistrationInput input) async {
     setState(() => _isLoading = true);
-    final result = await _session.registerOwner(
-      username: input.email,
-      password: input.password,
-      ownerName: input.ownerName,
-      mobile: input.mobile,
-      companyName: input.companyName,
-    );
-    if (!mounted) return;
-    if (result.accountCreated) {
+    try {
+      final result = await _companyEnrollment.createVerifiedCompany(
+        email: input.email,
+        password: input.password,
+        ownerName: input.ownerName,
+        mobile: input.mobile,
+        companyName: input.companyName,
+      );
+      if (!mounted) return;
+      if (!result.accountCreated) {
+        AppFeedback.show(
+          context,
+          type: AppFeedbackType.error,
+          message: result.message,
+        );
+        return;
+      }
       _username.text = input.email;
       _password.clear();
       setState(() {
-        _showCompanyCreation = false;
         _canCreateOwner = false;
         _hasCompanyProfile = false;
         _registrationChecked = true;
         _companyConnectionStatus =
-            'Company created. Save the recovery code to continue Google setup.';
+            'Company created and email verified. Save your recovery code.';
       });
       await _showRecoveryCode(result.recoveryCode!);
       if (!mounted) return;
-      setState(() => _companyConnectionStatus =
-          'Connecting ${input.email} for backup and password recovery...');
-      try {
-        await CompanyGoogleEnrollment().connect(
-          email: input.email,
-          password: input.password,
-        );
-        if (!mounted) return;
-        setState(() => _companyConnectionStatus =
-            'Google account linked for backup and password recovery. Sign in to continue.');
-      } catch (error) {
-        if (!mounted) return;
-        setState(() => _companyConnectionStatus =
-            'Company created. Google connection is pending; sign in to finish it in Backup & Restore.');
-        AppFeedback.show(
-          context,
-          type: AppFeedbackType.warning,
-          message: error.toString().replaceFirst('Bad state: ', ''),
-        );
-      } finally {
-        if (mounted) setState(() => _isLoading = false);
-      }
-      return;
+      setState(() {
+        _showCompanyCreation = false;
+        _companyConnectionStatus =
+            'Company email verified. Sign in to continue.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      AppFeedback.show(
+        context,
+        type: AppFeedbackType.error,
+        message: error.toString().replaceFirst('Bad state: ', ''),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
-    setState(() => _isLoading = false);
-    AppFeedback.show(
-      context,
-      type: AppFeedbackType.error,
-      message: result.message,
-    );
+  }
+
+  Future<void> _leaveCompanyCreation() async {
+    setState(() => _isLoading = true);
+    try {
+      await _companyEnrollment.abandonVerification();
+    } catch (_) {
+      // The account remains uncreated even if Google token cleanup fails.
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _showCompanyCreation = false;
+        });
+      }
+    }
   }
 
   Future<void> _showRecoveryCode(String code) => showDialog<void>(

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../services/password_policy.dart';
 import 'auth_field_validator.dart';
+import 'company_email_verification_section.dart';
 import 'company_registration_input.dart';
 import 'luxury_auth_palette.dart';
 
@@ -11,11 +12,15 @@ class CompanyCreationPanel extends StatefulWidget {
     super.key,
     required this.isLoading,
     required this.onSubmit,
+    required this.onVerifyEmail,
+    required this.onEmailChanged,
     required this.onBackToSignIn,
   });
 
   final bool isLoading;
   final Future<void> Function(CompanyRegistrationInput) onSubmit;
+  final Future<void> Function(String email) onVerifyEmail;
+  final VoidCallback onEmailChanged;
   final VoidCallback onBackToSignIn;
 
   @override
@@ -32,6 +37,13 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
   final _confirmation = TextEditingController();
   bool _showPassword = false;
   bool _showConfirmation = false;
+  bool _isVerifying = false;
+  String? _verifiedEmail;
+  String? _verificationError;
+
+  bool get _emailVerified =>
+      _verifiedEmail != null &&
+      _verifiedEmail == _email.text.trim().toLowerCase();
 
   @override
   void dispose() {
@@ -45,7 +57,14 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
   }
 
   void _submit() {
-    if (widget.isLoading || !_formKey.currentState!.validate()) return;
+    if (widget.isLoading || _isVerifying || !_formKey.currentState!.validate()) {
+      return;
+    }
+    if (!_emailVerified) {
+      setState(() => _verificationError =
+          'Verify your email before creating the company.');
+      return;
+    }
     widget.onSubmit(CompanyRegistrationInput(
       ownerName: _ownerName.text.trim(),
       mobile: _mobile.text.trim(),
@@ -53,6 +72,37 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
       email: _email.text.trim().toLowerCase(),
       password: _password.text,
     ));
+  }
+
+  Future<void> _verifyEmail() async {
+    final email = _email.text.trim().toLowerCase();
+    final validationError = AuthFieldValidator.email(email);
+    if (validationError != null) {
+      setState(() => _verificationError = validationError);
+      return;
+    }
+    setState(() {
+      _isVerifying = true;
+      _verifiedEmail = null;
+      _verificationError = null;
+    });
+    try {
+      await widget.onVerifyEmail(email);
+      if (!mounted) return;
+      setState(() {
+        if (_email.text.trim().toLowerCase() == email) {
+          _verifiedEmail = email;
+        } else {
+          _verificationError = 'Email changed. Verify the new address.';
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _verificationError =
+          error.toString().replaceFirst('Bad state: ', ''));
+    } finally {
+      if (mounted) setState(() => _isVerifying = false);
+    }
   }
 
   @override
@@ -123,6 +173,14 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
                             validator: AuthFieldValidator.email,
                             keyboardType: TextInputType.emailAddress,
                             autofillHints: const [AutofillHints.email],
+                            enabled: !_isVerifying && !widget.isLoading,
+                            onChanged: (_) {
+                              setState(() {
+                                _verifiedEmail = null;
+                                _verificationError = null;
+                              });
+                              widget.onEmailChanged();
+                            },
                           ),
                           _field(
                             label: 'Password',
@@ -145,6 +203,17 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
                             autofillHints: const [AutofillHints.newPassword],
                           ),
                         ]),
+                        if (_email.text.trim().isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          CompanyEmailVerificationSection(
+                            canVerify: !widget.isLoading &&
+                                AuthFieldValidator.email(_email.text) == null,
+                            isVerifying: _isVerifying,
+                            isVerified: _emailVerified,
+                            onVerify: _verifyEmail,
+                            error: _verificationError,
+                          ),
+                        ],
                         const SizedBox(height: 13),
                         _field(
                           label: 'Confirm Password',
@@ -175,7 +244,11 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
                             borderRadius: BorderRadius.circular(17),
                           ),
                           child: ElevatedButton.icon(
-                            onPressed: widget.isLoading ? null : _submit,
+                            onPressed: widget.isLoading ||
+                                    _isVerifying ||
+                                    !_emailVerified
+                                ? null
+                                : _submit,
                             icon: widget.isLoading
                                 ? const SizedBox.square(
                                     dimension: 20,
@@ -208,8 +281,9 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
                         SizedBox(
                           height: 52,
                           child: OutlinedButton.icon(
-                            onPressed:
-                                widget.isLoading ? null : widget.onBackToSignIn,
+                            onPressed: widget.isLoading || _isVerifying
+                                ? null
+                                : widget.onBackToSignIn,
                             icon: const Icon(Icons.login_rounded),
                             label: const Text('Back to Sign In'),
                             style: OutlinedButton.styleFrom(
@@ -293,6 +367,8 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
     required Iterable<String> autofillHints,
     TextInputType? keyboardType,
     List<TextInputFormatter>? inputFormatters,
+    ValueChanged<String>? onChanged,
+    bool enabled = true,
     bool obscureText = false,
     Widget? suffix,
   }) =>
@@ -318,9 +394,11 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
           ),
           TextFormField(
             controller: controller,
+            enabled: enabled,
             validator: validator,
             keyboardType: keyboardType,
             inputFormatters: inputFormatters,
+            onChanged: onChanged,
             autofillHints: autofillHints,
             obscureText: obscureText,
             enableSuggestions: !obscureText,
