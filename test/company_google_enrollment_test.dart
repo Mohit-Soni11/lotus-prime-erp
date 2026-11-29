@@ -37,15 +37,20 @@ class _EnrollmentGoogleAuth extends GoogleDriveAuth {
   bool disconnected = false;
   bool gmailSendAllowed = true;
   bool signInCancelled = false;
+  bool connectedState = false;
+  int disconnectCount = 0;
 
   @override
   bool get configured => true;
+  @override
+  bool get connected => connectedState;
   @override
   bool get canSendRecoveryEmail => gmailSendAllowed;
   @override
   Future<void> signIn({bool requestGmailSend = false}) async {
     if (signInCancelled) throw StateError('Google sign-in was cancelled.');
     disconnected = false;
+    connectedState = true;
   }
 
   @override
@@ -53,7 +58,12 @@ class _EnrollmentGoogleAuth extends GoogleDriveAuth {
   @override
   Future<void> disconnect() async {
     disconnected = true;
+    connectedState = false;
+    disconnectCount++;
   }
+
+  @override
+  Future<void> forgetLocalConnection() => disconnect();
 }
 
 void main() {
@@ -120,7 +130,10 @@ void main() {
     google.identity = const VerifiedGoogleIdentity(
         email: 'owner@example.com', subject: 'owner-google');
     google.gmailSendAllowed = false;
+    google.connectedState = true;
+    final previousDisconnections = google.disconnectCount;
     await enrollment.verifyEmail('owner@example.com');
+    expect(google.disconnectCount, previousDisconnections + 1);
     expect(await auth.hasOwnerAccount(), isFalse);
     await enrollment.abandonVerification();
     expect(google.disconnected, isTrue);

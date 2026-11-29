@@ -334,8 +334,7 @@ class GoogleDriveAuth {
 
   Future<void> disconnect() async {
     final refresh = _tokens?['refresh_token'] as String?;
-    await secrets.delete('google-tokens');
-    _tokens = null;
+    await forgetLocalConnection();
     if (refresh != null) {
       try {
         final bytes =
@@ -349,5 +348,10 @@ class GoogleDriveAuth {
         await result.body.drain<void>();
       } on Exception {/* Local credentials are already removed when offline. */}
     }
+  }
+
+  Future<void> forgetLocalConnection() async {
+    await secrets.delete('google-tokens');
+    _tokens = null;
   }
 }

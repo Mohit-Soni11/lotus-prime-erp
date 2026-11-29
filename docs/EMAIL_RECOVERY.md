@@ -6,15 +6,16 @@
 - The initial Google consent requests `openid`, `email`, and the non-sensitive `drive.appdata` scope. It does not request Gmail sending access. The verified Google subject and email are saved with the owner record; the Drive token is held in platform secure storage, separately for development and production.
 - On successful company creation, the Google Drive backup destination is enabled for that installation. The backup schedule is still **Manual only** until the owner selects a schedule. No backup archive exists until Back Up Now or a scheduled run succeeds.
 - Backup uploads, cloud history, downloads, and cloud destination selection check that the connected Google account matches the current company. A token left by a previous company cannot receive the new company's backup.
+- Google tokens are stored separately from the local company database. When no owner account exists at startup, a leftover Google connection is removed. After sign-in, a connection that does not match the current company is cleared before it is shown in Backup & Restore.
 - No customer email address is compiled into the backup integration. The desktop OAuth client ID identifies the Lotus ERP application; each owner authorizes their own Google account and uses their own Drive app-data folder.
 
-## Email OTP limitation
+## Email OTP behavior and limits
 
-The existing six-digit password-reset OTP implementation is a **legacy Gmail-based flow**. An owner can explicitly choose **Enable Email OTP** in Backup & Restore, which requests the sensitive `gmail.send` scope. The code sends an email from that owner's Gmail account to the same address. Codes expire after ten minutes, allow five attempts, and are stored only in application memory. The offline recovery code remains the fallback.
+Forgot Password accepts the linked company email. If Gmail sending permission is missing, it opens Google sign-in and asks for the sensitive `gmail.send` scope. It verifies that the selected Google account has the same email and subject saved for the company before sending a six-digit code from that mailbox to itself. The owner may also grant this permission in Backup & Restore before needing a reset. Codes expire after ten minutes, allow five attempts, and are stored only in application memory. The offline recovery code remains the fallback. Closing Lotus ERP before completing the reset discards the pending code.
 
-This is not yet the intended production model for a distributed application. Google OAuth verification is required for public use of `gmail.send`. If the account token is missing, expired, revoked, or held only on another device, an owner who has forgotten their Lotus ERP password cannot reconnect Gmail to receive a code. The UI must not call email OTP ready unless Gmail sending access is actually present.
+This is an owner-authorized Gmail flow. It requires no custom mail server or sending domain, but Google OAuth verification is required for public use of `gmail.send`. The Gmail API must also be enabled for the OAuth project. A new installation needs the company account data restored before its saved linked email and Google subject can be checked. The UI must not claim a code was sent until Gmail confirms the send request. An accepted Gmail request does not by itself prove inbox delivery; verify that with a live account.
 
-## Target production flow
+## Alternative centrally delivered flow
 
 1. Lotus ERP's own email service sends an enrollment code to the entered company email. Only a verified code permits the local owner account to be created.
 2. The same email is the local login ID and password-recovery destination. The service sends a new, short-lived OTP for password reset; the app verifies it with the service before changing the local password. Enforce resend limits, attempt limits, expiry, and single use on the service.

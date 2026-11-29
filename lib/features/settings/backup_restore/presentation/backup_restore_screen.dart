@@ -84,8 +84,12 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     return records;
   }
 
-  Future<BackupCoordinator> _load() async =>
-      widget.controller ?? await BackupRuntime.instance.coordinator();
+  Future<BackupCoordinator> _load() async {
+    final controller =
+        widget.controller ?? await BackupRuntime.instance.coordinator();
+    await controller.refreshCompanyConnection();
+    return controller;
+  }
 
   Future<void> _action(Future<void> Function() action,
       {String? success}) async {
@@ -120,7 +124,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
       BackupRestoreSource? restoreSource;
       if (file == null) {
         restoreSource = await selectBackupRestoreSource(context, record!,
-            googleDriveConnected: controller.drive.auth.connected);
+            googleDriveConnected: controller.companyDriveConnected);
         if (restoreSource == null || !mounted) return;
       }
       final source = file ??
@@ -403,7 +407,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                   BackupHistoryPanel(
                                       records: _recoveryRecords(controller),
                                       connected:
-                                          controller.drive.auth.connected,
+                                          controller.companyDriveConnected,
                                       enabled: enabled,
                                       onRefreshCloud: () =>
                                           _action(controller.refreshCloud),

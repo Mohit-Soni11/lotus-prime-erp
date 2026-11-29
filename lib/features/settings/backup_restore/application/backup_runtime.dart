@@ -12,6 +12,7 @@ import '../data/google_drive_auth.dart';
 import '../data/google_drive_backup_service.dart';
 import 'backup_application_lease.dart';
 import 'backup_coordinator.dart';
+import 'google_connection_lifecycle.dart';
 import 'google_recovery_linker.dart';
 
 class BackupRuntime {
@@ -70,6 +71,11 @@ class BackupRuntime {
         recoveryLinker: LocalGoogleRecoveryLinker(AuthService()));
     try {
       await coordinator.initialize();
+      if (await clearUnownedGoogleConnection(
+          auth: coordinator.drive.auth,
+          hasOwnerAccount: AuthService().hasOwnerAccount)) {
+        coordinator.recoveryLinked = false;
+      }
       return coordinator;
     } catch (_) {
       _coordinator = null;
@@ -92,7 +98,9 @@ class BackupRuntime {
     }
     _ticking = true;
     try {
-      await (await coordinator()).scheduledTick(DateTime.now());
+      final backup = await coordinator();
+      await backup.refreshCompanyConnection();
+      await backup.scheduledTick(DateTime.now());
     } catch (_) {
       /* Backup failures are reported in the backup workspace. */
     } finally {

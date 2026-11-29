@@ -311,6 +311,14 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
           _field(_email, 'Registered email address', Icons.mail_outline_rounded,
               keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.email]),
+          const SizedBox(height: 8),
+          const Text(
+            'You may be asked to confirm your linked Google account before the code is sent.',
+            style: TextStyle(
+                color: LuxuryAuthPalette.mutedInk,
+                fontSize: 12,
+                fontWeight: FontWeight.w500),
+          ),
           const SizedBox(height: 14),
           Align(
               alignment: Alignment.centerRight,

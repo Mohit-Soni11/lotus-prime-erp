@@ -34,15 +34,21 @@ class GoogleOtpEmailGateway implements OtpEmailGateway {
           'Google account connection is unavailable in this build. Use your saved recovery code or start Lotus ERP with Google integration enabled.');
     }
     if (!_auth.canSendRecoveryEmail) {
-      throw const OtpEmailException(
-        'Reconnect your Google account in Backup & Restore to allow recovery emails.',
-      );
+      try {
+        await _auth.signIn(requestGmailSend: true);
+      } on StateError catch (error) {
+        throw OtpEmailException(error.message.toString());
+      } catch (_) {
+        throw const OtpEmailException(
+            'Could not connect to Google to send the code. Check your internet connection and try again.');
+      }
     }
     final identity = await _auth.verifiedIdentity();
     if (identity.subject != googleSubject ||
         identity.email.toLowerCase() != email) {
+      await _auth.forgetLocalConnection();
       throw const OtpEmailException(
-        'The connected Google account does not match the recovery email.',
+        'Choose the company email in Google sign-in to receive its recovery code.',
       );
     }
     final message = [
@@ -100,7 +106,7 @@ class GoogleOtpEmailGateway implements OtpEmailGateway {
     }
     if (status == 401 || reason == 'insufficientPermissions') {
       return const OtpEmailException(
-          'Google permission expired. Reconnect the account in Backup & Restore.');
+          'Google email permission is unavailable. Try again or use your saved recovery code.');
     }
     if (status == 429 ||
         reason == 'rateLimitExceeded' ||

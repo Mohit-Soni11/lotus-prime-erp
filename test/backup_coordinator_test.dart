@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -119,6 +120,34 @@ void main() {
     expect(controller.recoveryLinked, isTrue);
     expect(recoveryLinker.identity?.email, 'owner@example.test');
     expect(recoveryLinker.identity?.subject, 'google-owner');
+  });
+
+  test('saved account becomes visible only after its company signs in',
+      () async {
+    expect(controller.companyDriveConnected, isFalse);
+    recoveryLinker.linked = true;
+    await controller.refreshCompanyConnection();
+    expect(controller.companyDriveConnected, isTrue);
+    recoveryLinker.linked = false;
+    await controller.refreshCompanyConnection();
+    expect(controller.companyDriveConnected, isFalse);
+    expect(controller.drive.auth.email, isNull);
+  });
+
+  test('refresh picks up email permission granted during password recovery',
+      () async {
+    recoveryLinker.linked = true;
+    final secrets = controller.drive.auth.secrets as MemoryBackupSecrets;
+    final tokens = jsonDecode(secrets.values['google-tokens']!) as Map;
+    tokens['scope'] =
+        '${GoogleDriveAuth.driveScope} ${GoogleDriveAuth.gmailSendScope} openid email';
+    secrets.values['google-tokens'] = jsonEncode(tokens);
+
+    expect(controller.drive.auth.canSendRecoveryEmail, isFalse);
+    await controller.refreshCompanyConnection();
+
+    expect(controller.companyDriveConnected, isTrue);
+    expect(controller.drive.auth.canSendRecoveryEmail, isTrue);
   });
 
   test('disconnecting Drive also clears the OTP recovery connection', () async {

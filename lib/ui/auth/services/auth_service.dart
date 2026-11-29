@@ -160,14 +160,18 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
     required String ownerName,
     required String mobile,
     String? companyName,
-  }) =>
-      _createOwner(
-        username: username,
-        password: password,
-        ownerName: ownerName,
-        mobile: mobile,
-        companyName: companyName,
-      );
+  }) {
+    if (companyName != null || username.contains('@')) {
+      return Future.value(const AuthResult(AuthResultCode.failure,
+          'Verify the company email before creating the account.'));
+    }
+    return _createOwner(
+      username: username,
+      password: password,
+      ownerName: ownerName,
+      mobile: mobile,
+    );
+  }
 
   Future<AuthResult> registerVerifiedCompany({
     required String email,
@@ -209,6 +213,10 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
         RegExp(r'^[A-Za-z0-9._-]{3,32}$').hasMatch(identifier);
     final validEmail =
         RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(identifier);
+    if (companyName != null && verifiedGoogleSubject == null) {
+      return const AuthResult(AuthResultCode.failure,
+          'Verify the company email before creating the account.');
+    }
     if ((!validUsername && !validEmail) ||
         PasswordPolicy.validate(password) != null ||
         ownerName.trim().isEmpty ||
@@ -390,34 +398,6 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
     });
     return const AuthResult(AuthResultCode.success,
         'Google account is linked for password recovery.');
-  }
-
-  Future<AuthResult> linkNewCompanyToGoogle({
-    required String email,
-    required String password,
-    required String googleSubject,
-  }) async {
-    final normalized = _normalizeEmail(email);
-    final record = await _accounts.read();
-    if (normalized == null ||
-        record == null ||
-        record['username'] != normalized ||
-        (record['registration_company_name'] as String? ?? '').isEmpty ||
-        record['recovery_google_subject'] != null ||
-        googleSubject.trim().isEmpty) {
-      return const AuthResult(AuthResultCode.failure,
-          'The verified Google account does not match this company.');
-    }
-    final passwordCheck = await _checkCurrentPassword(record, password);
-    if (passwordCheck != null) return passwordCheck;
-    await _accounts.update({
-      'recovery_email': normalized,
-      'recovery_google_subject': googleSubject,
-      'recovery_email_uid': null,
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    });
-    return const AuthResult(AuthResultCode.success,
-        'Google account linked for backup and password recovery.');
   }
 
   Future<void> unlinkGoogleRecovery() async {

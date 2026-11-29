@@ -29,6 +29,8 @@ class BackupCoordinator extends ChangeNotifier {
   final Future<void> Function() requireOwner;
   final GoogleRecoveryLinker? recoveryLinker;
   bool recoveryLinked = false;
+  bool get companyDriveConnected =>
+      drive.auth.connected && (recoveryLinker == null || recoveryLinked);
   BackupSettings? settings;
   List<BackupRecord> records = [];
   List<BackupRecord> cloudRecords = [];
@@ -63,6 +65,26 @@ class BackupCoordinator extends ChangeNotifier {
       restorePending = await restore.pending.exists();
       initialized = true;
     });
+  }
+
+  Future<void> refreshCompanyConnection() async {
+    if (busy) return;
+    // Forgot Password may have upgraded the Google permission in another
+    // auth instance. Reload the shared secure store before showing its state.
+    await drive.auth.load();
+    final linked = await recoveryLinker?.isLinked(drive.auth.subject) ?? false;
+    var disconnected = false;
+    if (recoveryLinker != null && !linked && drive.auth.connected) {
+      await drive.auth.forgetLocalConnection();
+      cloudRecords = [];
+      disconnected = true;
+    }
+    if (recoveryLinked == linked) {
+      if (disconnected) _emit();
+      return;
+    }
+    recoveryLinked = linked;
+    _emit();
   }
 
   Future<void> saveSettings(BackupSettings value) async {

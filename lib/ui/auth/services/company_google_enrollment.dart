@@ -34,6 +34,7 @@ class CompanyGoogleEnrollment {
     }
 
     try {
+      if (google.connected) await google.forgetLocalConnection();
       await google.signIn();
       final identity = await google.verifiedIdentity();
       if (identity.email.trim().toLowerCase() != email.trim().toLowerCase()) {

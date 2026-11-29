@@ -39,7 +39,8 @@ class BackupDestinationPanels extends StatelessWidget {
         (controller.busy && !savingSelection) || controller.restorePending;
     final localSelected = controller.settings!.localEnabled;
     final driveSelected = controller.settings!.googleDriveEnabled;
-    final connected = controller.drive.auth.connected;
+    final connected = controller.companyDriveConnected;
+    final orphanedConnection = controller.drive.auth.connected && !connected;
 
     final local = BackupPanel(
       title: 'Local Backup',
@@ -119,7 +120,10 @@ class BackupDestinationPanels extends StatelessWidget {
           const SizedBox(width: 9),
           Expanded(
               child: Text(
-                  controller.drive.auth.email ?? 'No Google account connected',
+                  connected
+                      ? controller.drive.auth.email ??
+                          'Company account connected'
+                      : 'No company Google account connected',
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       fontSize: 14, fontWeight: FontWeight.w700))),
@@ -134,7 +138,7 @@ class BackupDestinationPanels extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                   foregroundColor: BackupWorkspaceTheme.amber,
                   side: const BorderSide(color: BackupWorkspaceTheme.gold))),
-          if (connected)
+          if (controller.drive.auth.connected)
             OutlinedButton.icon(
                 onPressed: disabled ? null : onDisconnectGoogle,
                 icon: const Icon(Icons.power_settings_new_rounded, size: 18),
@@ -169,7 +173,16 @@ class BackupDestinationPanels extends StatelessWidget {
         if (connected && !controller.drive.auth.canSendRecoveryEmail) ...[
           const SizedBox(height: 10),
           const Text(
-              'Email OTP needs Gmail permission and Google app verification for public use. Drive backup works without it.',
+              'Email OTP will ask for Gmail permission when requested, or you can enable it here. Public use also needs Google app verification. Drive backup works without it.',
+              style: TextStyle(
+                  fontSize: 13,
+                  color: BackupWorkspaceTheme.muted,
+                  fontWeight: FontWeight.w600)),
+        ],
+        if (orphanedConnection) ...[
+          const SizedBox(height: 10),
+          const Text(
+              'A saved Google connection belongs to a different company. Disconnect it or connect this company email.',
               style: TextStyle(
                   fontSize: 13,
                   color: BackupWorkspaceTheme.muted,

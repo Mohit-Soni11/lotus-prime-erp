@@ -7,7 +7,113 @@ import 'package:lotus_erp/ui/auth/services/otp_email_gateway.dart';
 
 import 'google_drive_backup_test_support.dart';
 
+class _RecoveryAuth extends GoogleDriveAuth {
+  _RecoveryAuth(this.identity)
+      : super(
+          http: FakeBackupHttp(
+              (uri, method, headers, body) async => backupJsonResponse({})),
+          secrets: MemoryBackupSecrets(),
+        );
+
+  VerifiedGoogleIdentity identity;
+  bool gmailAllowed = false;
+  bool authorizationCancelled = false;
+  bool forgotConnection = false;
+  int authorizationRequests = 0;
+
+  @override
+  Future<void> load() async {}
+  @override
+  bool get configured => true;
+  @override
+  bool get canSendRecoveryEmail => gmailAllowed;
+  @override
+  Future<void> signIn({bool requestGmailSend = false}) async {
+    expect(requestGmailSend, isTrue);
+    authorizationRequests++;
+    if (authorizationCancelled) {
+      throw StateError('Google sign-in was cancelled.');
+    }
+    gmailAllowed = true;
+  }
+
+  @override
+  Future<VerifiedGoogleIdentity> verifiedIdentity() async => identity;
+  @override
+  Future<String> accessToken() async => 'access';
+  @override
+  Future<void> forgetLocalConnection() async {
+    forgotConnection = true;
+    gmailAllowed = false;
+  }
+}
+
 void main() {
+  test('forgot password authorizes Gmail then sends to linked company email',
+      () async {
+    final auth = _RecoveryAuth(const VerifiedGoogleIdentity(
+        email: 'owner@example.com', subject: 'google-owner'));
+    var sends = 0;
+    final http = FakeBackupHttp((uri, method, headers, body) async {
+      expect(uri.host, 'gmail.googleapis.com');
+      sends++;
+      return backupJsonResponse({'id': 'sent'});
+    });
+    final gateway = GoogleOtpEmailGateway(auth: auth, http: http);
+    await gateway.send(
+        email: 'owner@example.com',
+        googleSubject: 'google-owner',
+        code: '123456');
+    expect(auth.authorizationRequests, 1);
+    expect(sends, 1);
+
+    await gateway.send(
+        email: 'owner@example.com',
+        googleSubject: 'google-owner',
+        code: '654321');
+    expect(auth.authorizationRequests, 1);
+    expect(sends, 2);
+  });
+
+  test('wrong Google account never receives the recovery code', () async {
+    final auth = _RecoveryAuth(const VerifiedGoogleIdentity(
+        email: 'other@example.com', subject: 'other-google'));
+    var sends = 0;
+    final http = FakeBackupHttp((uri, method, headers, body) async {
+      sends++;
+      return backupJsonResponse({'id': 'sent'});
+    });
+    final gateway = GoogleOtpEmailGateway(auth: auth, http: http);
+    await expectLater(
+        gateway.send(
+            email: 'owner@example.com',
+            googleSubject: 'google-owner',
+            code: '123456'),
+        throwsA(isA<OtpEmailException>()));
+    expect(sends, 0);
+    expect(auth.forgotConnection, isTrue);
+  });
+
+  test('cancelled Google authorization does not claim an OTP was sent',
+      () async {
+    final auth = _RecoveryAuth(const VerifiedGoogleIdentity(
+        email: 'owner@example.com', subject: 'google-owner'))
+      ..authorizationCancelled = true;
+    var sends = 0;
+    final http = FakeBackupHttp((uri, method, headers, body) async {
+      sends++;
+      return backupJsonResponse({'id': 'sent'});
+    });
+    final gateway = GoogleOtpEmailGateway(auth: auth, http: http);
+    await expectLater(
+        gateway.send(
+            email: 'owner@example.com',
+            googleSubject: 'google-owner',
+            code: '123456'),
+        throwsA(isA<OtpEmailException>()));
+    expect(sends, 0);
+  });
+
   test('OTP email uses the verified connected account and Gmail send',
       () async {
     final secrets = MemoryBackupSecrets();

@@ -78,41 +78,36 @@ void main() {
     final auth =
         AuthService.forTesting(accounts, sessionStore: _MemorySessionStore());
 
-    final created = await auth.registerOwner(
+    final unverified = await auth.registerOwner(
       username: 'Owner@Example.com',
       password: 'SecurePass123',
       ownerName: 'Shop Owner',
       mobile: '9876543210',
       companyName: 'Lotus Jewellers',
     );
+    expect(unverified.isSuccess, isFalse);
+    expect(await auth.hasOwnerAccount(), isFalse);
+    expect(
+        (await auth.registerOwner(
+                username: 'owner@example.com',
+                password: 'SecurePass123',
+                ownerName: 'Shop Owner',
+                mobile: '9876543210'))
+            .isSuccess,
+        isFalse);
+    final created = await auth.registerVerifiedCompany(
+      email: 'Owner@Example.com',
+      password: 'SecurePass123',
+      ownerName: 'Shop Owner',
+      mobile: '9876543210',
+      companyName: 'Lotus Jewellers',
+      googleSubject: 'google-owner',
+    );
     expect(created.isSuccess, isTrue);
     expect((await accounts.read())?['username'], 'owner@example.com');
     expect((await accounts.read())?['registration_company_name'],
         'Lotus Jewellers');
     expect((await db.query('shop_profile')), isEmpty);
-    expect(
-        (await auth.linkNewCompanyToGoogle(
-                email: 'different@example.com',
-                password: 'SecurePass123',
-                googleSubject: 'google-owner'))
-            .isSuccess,
-        isFalse);
-    expect((await accounts.read())?['recovery_email'], isNull);
-    expect(
-        (await auth.linkNewCompanyToGoogle(
-                email: 'owner@example.com',
-                password: 'wrong',
-                googleSubject: 'google-owner'))
-            .isSuccess,
-        isFalse);
-    expect((await accounts.read())?['recovery_email'], isNull);
-    expect(
-        (await auth.linkNewCompanyToGoogle(
-                email: 'owner@example.com',
-                password: 'SecurePass123',
-                googleSubject: 'google-owner'))
-            .isSuccess,
-        isTrue);
     expect((await accounts.read())?['recovery_email'], 'owner@example.com');
     expect((await accounts.read())?['recovery_google_subject'], 'google-owner');
     expect(
