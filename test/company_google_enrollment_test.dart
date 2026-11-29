@@ -36,6 +36,7 @@ class _EnrollmentGoogleAuth extends GoogleDriveAuth {
   VerifiedGoogleIdentity identity;
   bool disconnected = false;
   bool gmailSendAllowed = true;
+  bool signInCancelled = false;
 
   @override
   bool get configured => true;
@@ -43,6 +44,7 @@ class _EnrollmentGoogleAuth extends GoogleDriveAuth {
   bool get canSendRecoveryEmail => gmailSendAllowed;
   @override
   Future<void> signIn() async {
+    if (signInCancelled) throw StateError('Google sign-in was cancelled.');
     disconnected = false;
   }
 
@@ -61,7 +63,7 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  test('registration links only the same verified Google mailbox', () async {
+  test('company is created only after its Google email is verified', () async {
     final db = await openDatabase(inMemoryDatabasePath,
         version: ShopDatabaseSchema.currentVersion,
         onCreate: ShopDatabaseSchema.create);
@@ -70,15 +72,6 @@ void main() {
         LocalAccountRepository(helper: ShopDatabaseHelper.forTesting(db));
     final auth =
         AuthService.forTesting(accounts, sessionStore: _MemorySessionStore());
-    final created = await auth.registerOwner(
-      username: 'owner@example.com',
-      password: 'SecurePass123',
-      ownerName: 'Owner',
-      mobile: '9876543210',
-      companyName: 'Lotus Jewellers',
-    );
-    expect(created.isSuccess, isTrue);
-
     final directory = await Directory.systemTemp.createTemp('lotus-enroll-');
     addTearDown(() => directory.delete(recursive: true));
     final fixture = BackupFixture(directory);
@@ -100,26 +93,71 @@ void main() {
       coordinator: () async => backup,
     );
 
+    expect(
+        (await enrollment.createVerifiedCompany(
+          email: 'owner@example.com',
+          password: 'SecurePass123',
+          ownerName: 'Owner',
+          mobile: '9876543210',
+          companyName: 'Lotus Jewellers',
+        ))
+            .isSuccess,
+        isFalse);
+    expect(await auth.hasOwnerAccount(), isFalse);
+
+    google.signInCancelled = true;
     await expectLater(
-        enrollment.connect(
-            email: 'owner@example.com', password: 'SecurePass123'),
-        throwsStateError);
+        enrollment.verifyEmail('owner@example.com'), throwsStateError);
     expect(google.disconnected, isTrue);
-    expect((await accounts.read())?['recovery_email'], isNull);
+    expect(await auth.hasOwnerAccount(), isFalse);
+    google.signInCancelled = false;
+
+    await expectLater(
+        enrollment.verifyEmail('owner@example.com'), throwsStateError);
+    expect(google.disconnected, isTrue);
+    expect(await auth.hasOwnerAccount(), isFalse);
 
     google.identity = const VerifiedGoogleIdentity(
         email: 'owner@example.com', subject: 'owner-google');
     google.gmailSendAllowed = false;
     await expectLater(
-        enrollment.connect(
-            email: 'owner@example.com', password: 'SecurePass123'),
-        throwsStateError);
+        enrollment.verifyEmail('owner@example.com'), throwsStateError);
     expect(google.disconnected, isTrue);
-    expect((await accounts.read())?['recovery_email'], isNull);
+    expect(await auth.hasOwnerAccount(), isFalse);
 
     google.gmailSendAllowed = true;
-    await enrollment.connect(
-        email: 'owner@example.com', password: 'SecurePass123');
+    await enrollment.verifyEmail('owner@example.com');
+    expect(await auth.hasOwnerAccount(), isFalse);
+    await enrollment.abandonVerification();
+    expect(google.disconnected, isTrue);
+    expect(await auth.hasOwnerAccount(), isFalse);
+
+    await enrollment.verifyEmail('owner@example.com');
+    google.identity = const VerifiedGoogleIdentity(
+        email: 'other@example.com', subject: 'other-google');
+    await expectLater(
+        enrollment.createVerifiedCompany(
+          email: 'owner@example.com',
+          password: 'SecurePass123',
+          ownerName: 'Owner',
+          mobile: '9876543210',
+          companyName: 'Lotus Jewellers',
+        ),
+        throwsStateError);
+    expect(await auth.hasOwnerAccount(), isFalse);
+
+    google.identity = const VerifiedGoogleIdentity(
+        email: 'owner@example.com', subject: 'owner-google');
+    await enrollment.verifyEmail('owner@example.com');
+    final created = await enrollment.createVerifiedCompany(
+      email: 'owner@example.com',
+      password: 'SecurePass123',
+      ownerName: 'Owner',
+      mobile: '9876543210',
+      companyName: 'Lotus Jewellers',
+    );
+    expect(created.isSuccess, isTrue);
+    expect(created.recoveryCode, isNotEmpty);
     expect(backup.recoveryLinked, isTrue);
     expect(google.disconnected, isFalse);
     expect((await accounts.read())?['recovery_email'], 'owner@example.com');

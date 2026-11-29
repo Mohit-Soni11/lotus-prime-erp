@@ -7,6 +7,9 @@ void main() {
   testWidgets('company form validates and submits the email login',
       (tester) async {
     CompanyRegistrationInput? submitted;
+    var verificationCount = 0;
+    var submissionCount = 0;
+    var nextSubmissionStatus = CompanySubmissionStatus.verificationExpired;
     await tester.binding.setSurfaceSize(const Size(1280, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(
@@ -16,7 +19,16 @@ void main() {
           height: 706,
           child: CompanyCreationPanel(
             isLoading: false,
-            onSubmit: (value) async => submitted = value,
+            onSubmit: (value) async {
+              submitted = value;
+              submissionCount++;
+              return nextSubmissionStatus;
+            },
+            onVerifyEmail: (email) async {
+              expect(email, 'owner@example.com');
+              verificationCount++;
+            },
+            onEmailChanged: () {},
             onBackToSignIn: () {},
           ),
         ),
@@ -36,14 +48,84 @@ void main() {
     await tester.enterText(fields.at(3), 'OWNER@EXAMPLE.COM');
     await tester.enterText(fields.at(4), 'SecurePass123');
     await tester.enterText(fields.at(5), 'SecurePass123');
+    expect(
+        tester
+            .widget<ElevatedButton>(
+                find.widgetWithText(ElevatedButton, 'Create Company'))
+            .onPressed,
+        isNull);
+    await tester
+        .ensureVisible(find.widgetWithText(OutlinedButton, 'Verify Email'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Verify Email'));
+    await tester.pumpAndSettle();
+    expect(verificationCount, 1);
+    expect(submitted, isNull);
+    expect(find.text('Email verified for backup and password recovery.'),
+        findsOneWidget);
+    await tester.enterText(fields.at(3), 'changed@example.com');
+    await tester.pump();
+    expect(
+        tester
+            .widget<ElevatedButton>(
+                find.widgetWithText(ElevatedButton, 'Create Company'))
+            .onPressed,
+        isNull);
+    await tester.enterText(fields.at(3), 'OWNER@EXAMPLE.COM');
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Verify Email'));
+    await tester.pumpAndSettle();
+    expect(verificationCount, 2);
     await tester
         .ensureVisible(find.widgetWithText(ElevatedButton, 'Create Company'));
     await tester.tap(find.widgetWithText(ElevatedButton, 'Create Company'));
     await tester.pump();
 
+    expect(submissionCount, 1);
+    expect(find.text('Google verification expired. Verify this email again.'),
+        findsOneWidget);
+    expect(
+        tester
+            .widget<ElevatedButton>(
+                find.widgetWithText(ElevatedButton, 'Create Company'))
+            .onPressed,
+        isNull);
+    nextSubmissionStatus = CompanySubmissionStatus.created;
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Verify Email'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Create Company'));
+    await tester.pump();
+
     expect(tester.takeException(), isNull);
+    expect(submissionCount, 2);
     expect(submitted?.email, 'owner@example.com');
     expect(submitted?.companyName, 'Lotus Jewellers');
     expect(submitted?.mobile, '9876543210');
+  });
+
+  testWidgets('email verification controls fit a compact login panel',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(700, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 500,
+          height: 650,
+          child: CompanyCreationPanel(
+            isLoading: false,
+            onSubmit: (_) async => CompanySubmissionStatus.created,
+            onVerifyEmail: (_) async {},
+            onEmailChanged: () {},
+            onBackToSignIn: () {},
+          ),
+        ),
+      ),
+    ));
+
+    final emailField = find.byType(TextFormField).at(3);
+    await tester.ensureVisible(emailField);
+    await tester.enterText(emailField, 'owner@example.com');
+    await tester.pump();
+    expect(find.widgetWithText(OutlinedButton, 'Verify Email'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

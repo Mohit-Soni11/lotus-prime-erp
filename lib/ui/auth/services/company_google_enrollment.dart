@@ -16,6 +16,8 @@ class CompanyGoogleEnrollment {
   VerifiedGoogleIdentity? _verifiedIdentity;
   bool _hasPendingConnection = false;
 
+  bool get hasVerifiedEmail => _verifiedIdentity != null;
+
   Future<void> verifyEmail(String email) async {
     _verifiedIdentity = null;
     if (await _authService.hasOwnerAccount()) {

@@ -18,7 +18,8 @@ class CompanyCreationPanel extends StatefulWidget {
   });
 
   final bool isLoading;
-  final Future<void> Function(CompanyRegistrationInput) onSubmit;
+  final Future<CompanySubmissionStatus> Function(CompanyRegistrationInput)
+      onSubmit;
   final Future<void> Function(String email) onVerifyEmail;
   final VoidCallback onEmailChanged;
   final VoidCallback onBackToSignIn;
@@ -38,6 +39,7 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
   bool _showPassword = false;
   bool _showConfirmation = false;
   bool _isVerifying = false;
+  bool _isSubmitting = false;
   String? _verifiedEmail;
   String? _verificationError;
 
@@ -56,8 +58,11 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
     super.dispose();
   }
 
-  void _submit() {
-    if (widget.isLoading || _isVerifying || !_formKey.currentState!.validate()) {
+  Future<void> _submit() async {
+    if (widget.isLoading ||
+        _isVerifying ||
+        _isSubmitting ||
+        !_formKey.currentState!.validate()) {
       return;
     }
     if (!_emailVerified) {
@@ -65,16 +70,29 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
           'Verify your email before creating the company.');
       return;
     }
-    widget.onSubmit(CompanyRegistrationInput(
-      ownerName: _ownerName.text.trim(),
-      mobile: _mobile.text.trim(),
-      companyName: _companyName.text.trim(),
-      email: _email.text.trim().toLowerCase(),
-      password: _password.text,
-    ));
+    setState(() => _isSubmitting = true);
+    try {
+      final status = await widget.onSubmit(CompanyRegistrationInput(
+        ownerName: _ownerName.text.trim(),
+        mobile: _mobile.text.trim(),
+        companyName: _companyName.text.trim(),
+        email: _email.text.trim().toLowerCase(),
+        password: _password.text,
+      ));
+      if (mounted && status == CompanySubmissionStatus.verificationExpired) {
+        setState(() {
+          _verifiedEmail = null;
+          _verificationError =
+              'Google verification expired. Verify this email again.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   Future<void> _verifyEmail() async {
+    if (_isVerifying || _isSubmitting || widget.isLoading) return;
     final email = _email.text.trim().toLowerCase();
     final validationError = AuthFieldValidator.email(email);
     if (validationError != null) {
@@ -173,7 +191,9 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
                             validator: AuthFieldValidator.email,
                             keyboardType: TextInputType.emailAddress,
                             autofillHints: const [AutofillHints.email],
-                            enabled: !_isVerifying && !widget.isLoading,
+                            enabled: !_isVerifying &&
+                                !_isSubmitting &&
+                                !widget.isLoading,
                             onChanged: (_) {
                               setState(() {
                                 _verifiedEmail = null;
@@ -207,6 +227,7 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
                           const SizedBox(height: 10),
                           CompanyEmailVerificationSection(
                             canVerify: !widget.isLoading &&
+                                !_isSubmitting &&
                                 AuthFieldValidator.email(_email.text) == null,
                             isVerifying: _isVerifying,
                             isVerified: _emailVerified,
@@ -240,16 +261,21 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
                         Container(
                           height: 58,
                           decoration: BoxDecoration(
-                            gradient: LuxuryAuthPalette.goldGradient,
+                            color:
+                                _emailVerified ? null : const Color(0xFFE7EAF0),
+                            gradient: _emailVerified
+                                ? LuxuryAuthPalette.goldGradient
+                                : null,
                             borderRadius: BorderRadius.circular(17),
                           ),
                           child: ElevatedButton.icon(
                             onPressed: widget.isLoading ||
                                     _isVerifying ||
+                                    _isSubmitting ||
                                     !_emailVerified
                                 ? null
                                 : _submit,
-                            icon: widget.isLoading
+                            icon: widget.isLoading || _isSubmitting
                                 ? const SizedBox.square(
                                     dimension: 20,
                                     child: CircularProgressIndicator(
@@ -258,6 +284,8 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
                             label: const Text('Create Company'),
                             style: ElevatedButton.styleFrom(
                               foregroundColor: LuxuryAuthPalette.ink,
+                              disabledForegroundColor:
+                                  LuxuryAuthPalette.mutedInk,
                               backgroundColor: Colors.transparent,
                               shadowColor: Colors.transparent,
                               textStyle: const TextStyle(
@@ -281,7 +309,9 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
                         SizedBox(
                           height: 52,
                           child: OutlinedButton.icon(
-                            onPressed: widget.isLoading || _isVerifying
+                            onPressed: widget.isLoading ||
+                                    _isVerifying ||
+                                    _isSubmitting
                                 ? null
                                 : widget.onBackToSignIn,
                             icon: const Icon(Icons.login_rounded),

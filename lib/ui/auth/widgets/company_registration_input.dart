@@ -13,3 +13,9 @@ class CompanyRegistrationInput {
   final String email;
   final String password;
 }
+
+enum CompanySubmissionStatus {
+  created,
+  failed,
+  verificationExpired,
+}

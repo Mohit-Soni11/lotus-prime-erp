@@ -22,9 +22,7 @@ class CompanyEmailVerificationSection extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: isVerified
-              ? const Color(0xFFE9F7EF)
-              : const Color(0xFFF3F6FB),
+          color: isVerified ? const Color(0xFFE9F7EF) : const Color(0xFFF3F6FB),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isVerified

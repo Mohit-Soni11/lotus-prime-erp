@@ -229,7 +229,8 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Future<void> _handleRegister(CompanyRegistrationInput input) async {
+  Future<CompanySubmissionStatus> _handleRegister(
+      CompanyRegistrationInput input) async {
     setState(() => _isLoading = true);
     try {
       final result = await _companyEnrollment.createVerifiedCompany(
@@ -239,14 +240,14 @@ class _LoginScreenState extends State<LoginScreen> {
         mobile: input.mobile,
         companyName: input.companyName,
       );
-      if (!mounted) return;
+      if (!mounted) return CompanySubmissionStatus.failed;
       if (!result.accountCreated) {
         AppFeedback.show(
           context,
           type: AppFeedbackType.error,
           message: result.message,
         );
-        return;
+        return CompanySubmissionStatus.failed;
       }
       _username.text = input.email;
       _password.clear();
@@ -258,19 +259,23 @@ class _LoginScreenState extends State<LoginScreen> {
             'Company created and email verified. Save your recovery code.';
       });
       await _showRecoveryCode(result.recoveryCode!);
-      if (!mounted) return;
+      if (!mounted) return CompanySubmissionStatus.created;
       setState(() {
         _showCompanyCreation = false;
         _companyConnectionStatus =
             'Company email verified. Sign in to continue.';
       });
+      return CompanySubmissionStatus.created;
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted) return CompanySubmissionStatus.failed;
       AppFeedback.show(
         context,
         type: AppFeedbackType.error,
         message: error.toString().replaceFirst('Bad state: ', ''),
       );
+      return _companyEnrollment.hasVerifiedEmail
+          ? CompanySubmissionStatus.failed
+          : CompanySubmissionStatus.verificationExpired;
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
