@@ -255,15 +255,13 @@ class _LoginScreenState extends State<LoginScreen> {
         _canCreateOwner = false;
         _hasCompanyProfile = false;
         _registrationChecked = true;
-        _companyConnectionStatus =
-            'Company created and email verified. Save your recovery code.';
+        _companyConnectionStatus = result.message;
       });
       await _showRecoveryCode(result.recoveryCode!);
       if (!mounted) return CompanySubmissionStatus.created;
       setState(() {
         _showCompanyCreation = false;
-        _companyConnectionStatus =
-            'Company email verified. Sign in to continue.';
+        _companyConnectionStatus = result.message;
       });
       return CompanySubmissionStatus.created;
     } catch (error) {

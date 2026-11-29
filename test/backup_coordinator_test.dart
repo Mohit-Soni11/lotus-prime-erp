@@ -131,6 +131,7 @@ void main() {
 
   test('Drive outage keeps a verified local backup and records a retry',
       () async {
+    recoveryLinker.linked = true;
     await controller.saveSettings(BackupSettings(
         localFolder: fixture.locations.local.path, googleDriveEnabled: true));
     await controller.backupNow();
@@ -146,6 +147,7 @@ void main() {
   test('Drive-only backup removes local staging after verified upload',
       () async {
     uploadSucceeds = true;
+    recoveryLinker.linked = true;
     await controller.saveSettings(BackupSettings(
         localFolder: fixture.locations.local.path,
         localEnabled: false,
@@ -165,6 +167,7 @@ void main() {
   });
 
   test('failed Drive-only upload keeps a copy until retry succeeds', () async {
+    recoveryLinker.linked = true;
     await controller.saveSettings(BackupSettings(
         localFolder: fixture.locations.local.path,
         localEnabled: false,
@@ -185,6 +188,7 @@ void main() {
   test('Both destinations retain local file and verified Drive record',
       () async {
     uploadSucceeds = true;
+    recoveryLinker.linked = true;
     await controller.saveSettings(BackupSettings(
         localFolder: fixture.locations.local.path, googleDriveEnabled: true));
     await controller.backupNow();
@@ -238,6 +242,7 @@ void main() {
   test('scheduled backup uses the chosen local folder and Google Drive',
       () async {
     uploadSucceeds = true;
+    recoveryLinker.linked = true;
     final now = DateTime.now();
     final chosenFolder = Directory('${fixture.directory.path}\\ChosenBackups');
     await controller.saveSettings(BackupSettings(
@@ -277,6 +282,16 @@ void main() {
     await controller.scheduledTick(now);
     expect(controller.records, hasLength(1));
     expect(controller.error, isNull);
+  });
+
+  test('another Google account cannot receive this company backup', () async {
+    await expectLater(
+        controller.saveSettings(BackupSettings(
+            localFolder: fixture.locations.local.path,
+            googleDriveEnabled: true)),
+        throwsStateError);
+    await expectLater(controller.refreshCloud(), throwsStateError);
+    expect(controller.settings!.googleDriveEnabled, isFalse);
   });
 
   test('restore staging runs off the UI and prevents further backup writes',

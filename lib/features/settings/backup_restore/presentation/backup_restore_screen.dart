@@ -31,9 +31,10 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   bool _noticeError = false;
 
   Future<void> _connectGoogleForBackupAndRecovery(BackupCoordinator controller,
-      {required bool connectDrive}) async {
+      {required bool connectDrive, bool enableEmailOtp = false}) async {
     if (controller.recoveryLinker == null) {
-      await _action(controller.connectGoogle,
+      await _action(
+          () => controller.connectGoogle(requestGmailSend: enableEmailOtp),
           success: 'Google Drive backup connected.');
       return;
     }
@@ -45,9 +46,12 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     if (password == null || !mounted) return;
     await _action(
         () => connectDrive
-            ? controller.connectGoogle(recoveryPassword: password)
+            ? controller.connectGoogle(
+                recoveryPassword: password, requestGmailSend: enableEmailOtp)
             : controller.linkConnectedGoogleForRecovery(password),
-        success: 'Google account connected for backup and password recovery.');
+        success: enableEmailOtp
+            ? 'Google account connected for backup and email OTP.'
+            : 'Google account connected for backup.');
   }
 
   void _showNotice(String? message, {bool error = false}) {
@@ -363,8 +367,14 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                       recoveryAvailable:
                                           controller.recoveryLinker != null,
                                       onConnectGoogle: () =>
-                                          _connectGoogleForBackupAndRecovery(controller,
+                                          _connectGoogleForBackupAndRecovery(
+                                              controller,
                                               connectDrive: true),
+                                      onEnableEmailOtp: () =>
+                                          _connectGoogleForBackupAndRecovery(
+                                              controller,
+                                              connectDrive: true,
+                                              enableEmailOtp: true),
                                       onLinkRecovery: () =>
                                           _connectGoogleForBackupAndRecovery(
                                               controller,
@@ -372,10 +382,8 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                       onDisconnectGoogle: () =>
                                           _action(controller.disconnectGoogle),
                                       onLocalEnabled: (value) => _action(() =>
-                                          controller.saveSettings(controller.settings!
-                                              .copyWith(localEnabled: value))),
-                                      onDriveEnabled: (value) =>
-                                          _action(() => controller.saveSettings(controller.settings!.copyWith(googleDriveEnabled: value)))),
+                                          controller.saveSettings(controller.settings!.copyWith(localEnabled: value))),
+                                      onDriveEnabled: (value) => _action(() => controller.saveSettings(controller.settings!.copyWith(googleDriveEnabled: value)))),
                                   const SizedBox(height: 20),
                                   BackupSchedulePanel(
                                       schedule: controller.settings!.schedule,

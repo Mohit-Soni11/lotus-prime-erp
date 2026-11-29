@@ -6,6 +6,55 @@ import 'package:lotus_erp/features/settings/backup_restore/domain/google_drive_c
 import 'google_drive_backup_test_support.dart';
 
 void main() {
+  test('company and backup consent excludes sensitive Gmail permission',
+      () async {
+    final http = FakeBackupHttp((uri, method, headers, body) async {
+      if (uri.path == '/token') {
+        return backupJsonResponse({
+          'access_token': 'access',
+          'refresh_token': 'refresh',
+          'expires_in': 3600,
+          'scope': '${GoogleDriveAuth.driveScope} openid email',
+        });
+      }
+      return backupJsonResponse({
+        'email': 'owner@example.test',
+        'sub': 'owner-google',
+        'email_verified': true,
+      });
+    });
+    final auth = GoogleDriveAuth(
+      http: http,
+      secrets: MemoryBackupSecrets(),
+      applicationClient:
+          const GoogleDriveClient(clientId: 'test.apps.googleusercontent.com'),
+      openBrowser: (uri) async {
+        final scopes = uri.queryParameters['scope']!.split(' ');
+        expect(scopes, contains(GoogleDriveAuth.driveScope));
+        expect(scopes, isNot(contains(GoogleDriveAuth.gmailSendScope)));
+        final redirect = Uri.parse(uri.queryParameters['redirect_uri']!);
+        final browser = HttpClient();
+        try {
+          final response =
+              await (await browser.getUrl(redirect.replace(queryParameters: {
+            'state': uri.queryParameters['state']!,
+            'code': 'test-code',
+          })))
+                  .close();
+          expect(response.statusCode, 200);
+          await response.drain<void>();
+        } finally {
+          browser.close(force: true);
+        }
+        return true;
+      },
+    );
+    await auth.load();
+    await auth.signIn();
+    expect(auth.connected, isTrue);
+    expect(auth.canSendRecoveryEmail, isFalse);
+  });
+
   test('debug run loads the local Google client without dart defines',
       () async {
     final directory = await Directory.systemTemp.createTemp('lotus-oauth-');
@@ -93,7 +142,7 @@ void main() {
           return true;
         });
     await auth.load();
-    await auth.signIn();
+    await auth.signIn(requestGmailSend: true);
     expect(auth.connected, isTrue);
     expect(auth.canSendRecoveryEmail, isTrue);
     expect(auth.email, 'owner@example.test');

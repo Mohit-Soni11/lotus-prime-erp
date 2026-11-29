@@ -73,12 +73,16 @@ class BackupCoordinator extends ChangeNotifier {
       if (value.googleDriveEnabled && !drive.auth.connected) {
         throw StateError('Connect your Google account first.');
       }
+      if (value.googleDriveEnabled) await _requireCompanyDrive();
       await store.saveSettings(value);
       settings = value;
     });
   }
 
-  Future<void> connectGoogle({String? recoveryPassword}) =>
+  Future<void> connectGoogle({
+    String? recoveryPassword,
+    bool requestGmailSend = false,
+  }) =>
       _operation('Waiting for Google sign-in', () async {
         await requireOwner();
         if (recoveryLinker != null) {
@@ -90,7 +94,7 @@ class BackupCoordinator extends ChangeNotifier {
         signingIn = true;
         _emit();
         try {
-          await drive.auth.signIn();
+          await drive.auth.signIn(requestGmailSend: requestGmailSend);
           if (recoveryLinker != null) {
             try {
               final identity = await drive.auth.verifiedIdentity();
@@ -140,6 +144,7 @@ class BackupCoordinator extends ChangeNotifier {
   Future<void> refreshCloud() =>
       _operation('Loading Google Drive backups', () async {
         await requireOwner();
+        await _requireCompanyDrive();
         cloudRecords = await drive.list();
       });
 
@@ -153,6 +158,7 @@ class BackupCoordinator extends ChangeNotifier {
         if (destination.googleDriveEnabled && !drive.auth.connected) {
           throw StateError('Connect your Google account first.');
         }
+        if (destination.googleDriveEnabled) await _requireCompanyDrive();
         final folder = destination.localFolder;
         final values = await preferences.read();
         var record = await Isolate.run(
@@ -215,6 +221,7 @@ class BackupCoordinator extends ChangeNotifier {
   Future<void> retryUpload(BackupRecord record) =>
       _operation('Uploading saved backup', () async {
         await requireOwner();
+        await _requireCompanyDrive();
         var uploaded = await _upload(record);
         await store.put(uploaded);
         uploaded = await _finalizeDriveBackup(uploaded);
@@ -231,6 +238,7 @@ class BackupCoordinator extends ChangeNotifier {
     File? downloaded;
     await _operation('Downloading Google Drive backup', () async {
       await requireOwner();
+      await _requireCompanyDrive();
       downloaded = await drive.download(
           record,
           Directory(
@@ -278,6 +286,17 @@ class BackupCoordinator extends ChangeNotifier {
           await retryUpload(pending.last);
         } catch (_) {/* Keep the local backup and retry later. */}
       }
+    }
+  }
+
+  Future<void> _requireCompanyDrive() async {
+    if (!drive.auth.connected) {
+      throw StateError('Connect your company Google account first.');
+    }
+    final linker = recoveryLinker;
+    if (linker != null && !await linker.isLinked(drive.auth.subject)) {
+      throw StateError(
+          'The connected Google account does not belong to this company. Reconnect the company email in Backup & Restore.');
     }
   }
 

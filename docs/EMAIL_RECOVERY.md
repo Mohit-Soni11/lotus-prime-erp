@@ -1,22 +1,24 @@
-# Password recovery
+# Company email, backup, and password recovery
 
-Lotus ERP keeps the owner sign-in email and password locally. Existing username accounts remain supported. The **Forgot Password** button opens a four-screen flow inside the sign-in card: registered email, six-digit OTP, new password, and success. The left branding panel and background stay in place. The offline recovery code remains available from the first screen.
+## Current application behavior
 
-## Google account setup
+- Create Company uses the entered email as the local owner login. Before the owner record is created, Google verifies that the selected account owns the same email address. Cancelling verification does not create the company.
+- The initial Google consent requests `openid`, `email`, and the non-sensitive `drive.appdata` scope. It does not request Gmail sending access. The verified Google subject and email are saved with the owner record; the Drive token is held in platform secure storage, separately for development and production.
+- On successful company creation, the Google Drive backup destination is enabled for that installation. The backup schedule is still **Manual only** until the owner selects a schedule. No backup archive exists until Back Up Now or a scheduled run succeeds.
+- Backup uploads, cloud history, downloads, and cloud destination selection check that the connected Google account matches the current company. A token left by a previous company cannot receive the new company's backup.
+- No customer email address is compiled into the backup integration. The desktop OAuth client ID identifies the Lotus ERP application; each owner authorizes their own Google account and uses their own Drive app-data folder.
 
-1. After creating a company, save the offline recovery code. Lotus ERP then opens Google sign-in for the email entered in Create Company. Select that same account and grant the requested permissions. A different Google email is rejected and its connection removed.
-2. If authorization is skipped or fails, sign in and open **Backup & Restore → Google Drive Backup → Connect Google Account**. Confirm the current Lotus ERP password and choose the company email. Its verified email and Google subject become the backup account and password recovery identity.
-3. The connection requests Drive app-data and `gmail.send` permissions together. An account connected before the OTP update must be reconnected once to grant `gmail.send`. Keep the offline recovery code until that is done.
-4. Enable the Gmail API in the Google Cloud project used by the desktop OAuth client. The OAuth consent configuration must allow the intended users and the sensitive `gmail.send` scope. Google may require OAuth verification before general distribution.
+## Email OTP limitation
 
-The OTP is sent **from the connected Google account to that same verified email**. Lotus ERP checks both the email and Google subject before sending. Codes are generated with a secure random source, expire after 10 minutes, allow five attempts, and are held only in app memory. Resending takes at least one minute and invalidates the previous code. Closing the app requires requesting a new code. A successful reset rotates the offline recovery code, which the owner must save from the success screen.
+The existing six-digit password-reset OTP implementation is a **legacy Gmail-based flow**. An owner can explicitly choose **Enable Email OTP** in Backup & Restore, which requests the sensitive `gmail.send` scope. The code sends an email from that owner's Gmail account to the same address. Codes expire after ten minutes, allow five attempts, and are stored only in application memory. The offline recovery code remains the fallback.
 
-The login UI does not ask for or accept an email link. The older Firebase email-link implementation remains for previously enrolled accounts and the Security & Access enrollment flow; it is not used by this OTP screen. A Firebase-only recovery email without a linked Google account cannot receive this OTP. Use the saved offline recovery code or link the Google account while signed in.
+This is not yet the intended production model for a distributed application. Google OAuth verification is required for public use of `gmail.send`. If the account token is missing, expired, revoked, or held only on another device, an owner who has forgotten their Lotus ERP password cannot reconnect Gmail to receive a code. The UI must not call email OTP ready unless Gmail sending access is actually present.
 
-## Build and delivery
+## Target production flow
 
-The Google OAuth desktop client configuration is in `config/google-drive.local.json` outside Git. Build with the existing Google Drive define file. There is no separate paid OTP provider or embedded mail API key. Gmail access and email delivery depend on Google account authorization, the Gmail API, account sending limits, network availability, and Google's OAuth verification requirements. Test actual delivery from a connected account before relying on email recovery.
+1. Lotus ERP's own email service sends an enrollment code to the entered company email. Only a verified code permits the local owner account to be created.
+2. The same email is the local login ID and password-recovery destination. The service sends a new, short-lived OTP for password reset; the app verifies it with the service before changing the local password. Enforce resend limits, attempt limits, expiry, and single use on the service.
+3. Google Drive connection uses the same email and only the Drive app-data scope. Keep Google tokens on the device and reject a different Google account before cloud operations.
+4. Provide a pre-login recovery path on a replacement installation so the owner can authorize the same Google account, retrieve their backup, and restore the saved local company data. The current Backup & Restore screen requires an existing owner session, so cross-device cloud recovery is not yet complete.
 
-For a VS Code terminal debug run, use `flutter run -d windows --dart-define-from-file=config/google-drive.local.json --dart-define-from-file=config/email-recovery.json`, or select the **Lotus ERP - Windows** launch configuration. In debug mode, plain `flutter run -d windows` also reads the local Google client file from the project directory when present. Release builds still require an explicitly supplied Google client configuration. Debug and release installations keep separate account databases and secure Google tokens. Test the connection in the environment being used; the app reports an unlinked recovery email instead of claiming that an OTP was sent.
-
-The local password reset never proceeds merely because a send request succeeded. The code must be verified against the active challenge, and the verified challenge is consumed on reset. Password reset is still available offline with the owner's recovery code.
+The email service needs server-side credentials and a verified sending domain. Never embed its API key or signing secret in the Windows application. A free-tier provider may cover small usage, but a provider account, domain verification, and live delivery test are prerequisites. This architecture cannot be completed by changing Flutter code alone.

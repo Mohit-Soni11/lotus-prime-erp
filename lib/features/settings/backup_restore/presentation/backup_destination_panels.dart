@@ -10,6 +10,7 @@ class BackupDestinationPanels extends StatelessWidget {
     required this.onChooseFolder,
     required this.onOpenFolder,
     required this.onConnectGoogle,
+    required this.onEnableEmailOtp,
     required this.onLinkRecovery,
     required this.recoveryLinked,
     required this.recoveryAvailable,
@@ -22,6 +23,7 @@ class BackupDestinationPanels extends StatelessWidget {
   final VoidCallback onChooseFolder;
   final VoidCallback onOpenFolder;
   final VoidCallback onConnectGoogle;
+  final VoidCallback onEnableEmailOtp;
   final VoidCallback onLinkRecovery;
   final bool recoveryLinked;
   final bool recoveryAvailable;
@@ -128,11 +130,7 @@ class BackupDestinationPanels extends StatelessWidget {
               onPressed: disabled ? null : onConnectGoogle,
               icon: const Icon(Icons.settings_outlined, size: 18),
               label:
-                  Text(connected && !controller.drive.auth.canSendRecoveryEmail
-                      ? 'Reconnect for Email OTP'
-                      : connected
-                          ? 'Change Account'
-                          : 'Connect Google Account'),
+                  Text(connected ? 'Change Account' : 'Connect Google Account'),
               style: OutlinedButton.styleFrom(
                   foregroundColor: BackupWorkspaceTheme.amber,
                   side: const BorderSide(color: BackupWorkspaceTheme.gold))),
@@ -144,7 +142,15 @@ class BackupDestinationPanels extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFFC62828),
                     side: const BorderSide(color: Color(0xFFE35555)))),
-          if (connected && recoveryAvailable && !recoveryLinked)
+          if (connected && !controller.drive.auth.canSendRecoveryEmail)
+            OutlinedButton.icon(
+                onPressed: disabled ? null : onEnableEmailOtp,
+                icon: const Icon(Icons.mark_email_read_outlined, size: 18),
+                label: const Text('Enable Email OTP')),
+          if (connected &&
+              recoveryAvailable &&
+              !recoveryLinked &&
+              controller.drive.auth.canSendRecoveryEmail)
             OutlinedButton.icon(
                 onPressed: disabled ? null : onLinkRecovery,
                 icon: const Icon(Icons.password_rounded, size: 18),
@@ -163,7 +169,7 @@ class BackupDestinationPanels extends StatelessWidget {
         if (connected && !controller.drive.auth.canSendRecoveryEmail) ...[
           const SizedBox(height: 10),
           const Text(
-              'Email OTP needs Gmail send permission. Reconnect this Google account once; Drive backups remain available.',
+              'Email OTP needs Gmail permission and Google app verification for public use. Drive backup works without it.',
               style: TextStyle(
                   fontSize: 13,
                   color: BackupWorkspaceTheme.muted,

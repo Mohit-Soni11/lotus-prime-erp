@@ -1,5 +1,13 @@
 # Google Drive release status
 
+## Update: 29 November 2026
+
+Create Company and ordinary Drive connection now request only identity plus
+`drive.appdata`. Gmail sending is a separate, explicit option. The historical
+status below describes the earlier Drive-only OAuth setup; it does not certify
+the newer Gmail OTP scope. Public Gmail OTP needs Google's sensitive-scope
+verification, or replacement with an application-owned email service.
+
 Recorded on 22 November 2026. This records the observed setup state; it is not a
 claim that Google has approved branding or that every release check is complete.
 

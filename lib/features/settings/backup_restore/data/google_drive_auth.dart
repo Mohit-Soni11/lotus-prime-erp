@@ -133,7 +133,7 @@ class GoogleDriveAuth {
       base64UrlEncode(sha256.convert(utf8.encode(verifier)).bytes)
           .replaceAll('=', '');
 
-  Future<void> signIn() async {
+  Future<void> signIn({bool requestGmailSend = false}) async {
     if (_client == null) {
       throw StateError(
           'Google account connection is not available in this build of Lotus ERP. Local backup and restore are available.');
@@ -180,7 +180,8 @@ class GoogleDriveAuth {
         'client_id': _client!.clientId,
         'redirect_uri': redirect,
         'response_type': 'code',
-        'scope': '$driveScope $gmailSendScope openid email',
+        'scope':
+            '${requestGmailSend ? '$driveScope $gmailSendScope' : driveScope} openid email',
         'state': state,
         'code_challenge': challenge(verifier),
         'code_challenge_method': 'S256',
@@ -211,10 +212,14 @@ class GoogleDriveAuth {
         'code_verifier': verifier,
         'redirect_uri': redirect
       });
+      final grantedScopes = (tokens['scope'] as String? ?? '').split(' ');
       if (tokens['refresh_token'] is! String ||
-          !(tokens['scope'] as String? ?? '').split(' ').contains(driveScope)) {
+          !grantedScopes.contains(driveScope)) {
         throw StateError(
             'Google Drive backup access was not granted. Connect again and approve the backup permission.');
+      }
+      if (requestGmailSend && !grantedScopes.contains(gmailSendScope)) {
+        throw StateError('Google did not grant email sending access.');
       }
       final identity =
           await _fetchVerifiedIdentity(tokens['access_token'] as String);

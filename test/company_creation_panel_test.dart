@@ -60,7 +60,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(verificationCount, 1);
     expect(submitted, isNull);
-    expect(find.text('Email verified for backup and password recovery.'),
+    expect(find.text('Email verified and linked to Google Drive backup.'),
         findsOneWidget);
     await tester.enterText(fields.at(3), 'changed@example.com');
     await tester.pump();

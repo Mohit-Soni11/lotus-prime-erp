@@ -39,10 +39,6 @@ class CompanyGoogleEnrollment {
       if (identity.email.trim().toLowerCase() != email.trim().toLowerCase()) {
         throw StateError('Choose $email in Google sign-in to verify it.');
       }
-      if (!google.canSendRecoveryEmail) {
-        throw StateError(
-            'Allow Gmail send permission to enable password recovery OTP.');
-      }
       _verifiedIdentity = identity;
       _hasPendingConnection = true;
     } catch (_) {
@@ -72,8 +68,7 @@ class CompanyGoogleEnrollment {
     try {
       final current = await google.verifiedIdentity();
       if (current.email.trim().toLowerCase() != normalizedEmail ||
-          current.subject != verified.subject ||
-          !google.canSendRecoveryEmail) {
+          current.subject != verified.subject) {
         throw StateError('Verify the company email with Google again.');
       }
     } catch (_) {
@@ -95,6 +90,25 @@ class CompanyGoogleEnrollment {
       backup.recoveryLinked = true;
       _verifiedIdentity = null;
       _hasPendingConnection = false;
+      try {
+        final currentSettings =
+            backup.settings ?? await backup.store.settings();
+        final linkedSettings =
+            currentSettings.copyWith(googleDriveEnabled: true);
+        await backup.store.saveSettings(linkedSettings);
+        backup.settings = linkedSettings;
+      } catch (_) {
+        return AuthResult(
+          AuthResultCode.success,
+          'Company created and email verified. Google Drive backup could not be enabled; turn it on in Backup & Restore.',
+          recoveryCode: result.recoveryCode,
+        );
+      }
+      return AuthResult(
+        AuthResultCode.success,
+        'Company created and email verified. Google Drive backup is linked to this email.',
+        recoveryCode: result.recoveryCode,
+      );
     }
     return result;
   }

@@ -43,7 +43,7 @@ class _EnrollmentGoogleAuth extends GoogleDriveAuth {
   @override
   bool get canSendRecoveryEmail => gmailSendAllowed;
   @override
-  Future<void> signIn() async {
+  Future<void> signIn({bool requestGmailSend = false}) async {
     if (signInCancelled) throw StateError('Google sign-in was cancelled.');
     disconnected = false;
   }
@@ -120,12 +120,6 @@ void main() {
     google.identity = const VerifiedGoogleIdentity(
         email: 'owner@example.com', subject: 'owner-google');
     google.gmailSendAllowed = false;
-    await expectLater(
-        enrollment.verifyEmail('owner@example.com'), throwsStateError);
-    expect(google.disconnected, isTrue);
-    expect(await auth.hasOwnerAccount(), isFalse);
-
-    google.gmailSendAllowed = true;
     await enrollment.verifyEmail('owner@example.com');
     expect(await auth.hasOwnerAccount(), isFalse);
     await enrollment.abandonVerification();
@@ -162,5 +156,8 @@ void main() {
     expect(google.disconnected, isFalse);
     expect((await accounts.read())?['recovery_email'], 'owner@example.com');
     expect((await accounts.read())?['recovery_google_subject'], 'owner-google');
+    expect(google.gmailSendAllowed, isFalse);
+    expect(backup.settings!.googleDriveEnabled, isTrue);
+    expect((await backup.store.settings()).googleDriveEnabled, isTrue);
   });
 }

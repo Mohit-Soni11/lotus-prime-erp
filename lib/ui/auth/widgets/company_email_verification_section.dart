@@ -55,7 +55,7 @@ class CompanyEmailVerificationSection extends StatelessWidget {
                     child: Text(
                       error ??
                           (isVerified
-                              ? 'Email verified for backup and password recovery.'
+                              ? 'Email verified and linked to Google Drive backup.'
                               : 'Verify this email with your Google account.'),
                       style: TextStyle(
                         color: error != null
