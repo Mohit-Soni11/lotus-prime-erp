@@ -15,9 +15,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../logic/finance/expense/expense_controller.dart';
+import '../../../features/finance/stock_funding/presentation/stock_funding_form.dart';
 import '../../../models/finance/cash_book/cash_book_enums.dart';
 import '../../../models/finance/expense/expense_draft.dart';
 import '../../../theme/finance/expense/expense_theme.dart';
+import 'dashboard/expense_dashboard_tokens.dart';
 import 'package:lotus_erp/core/feedback/app_feedback.dart';
 
 class ExpenseEntryDialog extends StatefulWidget {
@@ -115,6 +117,36 @@ class _ExpenseEntryDialogState extends State<ExpenseEntryDialog>
 
   Widget _buildContent() {
     final ctrl = widget.ctrl;
+
+    if (_categoryConfirmed &&
+        ctrl.entryCategory == ExpenseCategory.purchasePayment) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Add Stock Payment',
+                style: ExpenseStyles.labelPrimary.copyWith(fontSize: 18)),
+            const SizedBox(height: 16),
+            Theme(
+              data: ExpenseDashboardTokens.lightTheme(Theme.of(context)),
+              child: DefaultTextStyle.merge(
+                style: ExpenseDashboardTokens.body(14),
+                child: StockFundingForm(
+                  initialDate: ctrl.entryDate,
+                  initialAmount: double.tryParse(ctrl.amountCtrl.text),
+                  onCancel: () => setState(() {
+                    ctrl.setEntryCategory(ExpenseCategory.shopRent);
+                  }),
+                  onSaved: () => Navigator.of(context).pop(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),

@@ -2,9 +2,8 @@
 // FILE        : expense_repository.dart
 // MODULE      : Expense Entry
 // LAYER       : Repository / Data Access
-// DESCRIPTION : All DB read/write operations for the Expense Entry module.
-//               Reads/writes to CashTransactions table (type = 'EXPENSE').
-//               Single source of truth — data auto-reflected in Cash Book.
+// DESCRIPTION : Expense register projections and ledger writes. Purchase
+//               payouts from Bank Book are included without reposting them.
 // =============================================================================
 
 import 'package:drift/drift.dart';
@@ -37,16 +36,10 @@ class ExpenseRepository {
   Stream<List<ExpenseModel>> watchExpenses({
     required DateTime from,
     required DateTime to,
-  }) {
-    return (_db.select(_db.cashTransactions)
-          ..where((t) => t.isVoided.equals(false))
-          ..where((t) => t.type.equals(CashTransactionType.expense.dbValue))
-          ..where((t) => t.txnDate.isBiggerOrEqualValue(from))
-          ..where((t) => t.txnDate.isSmallerOrEqualValue(to))
-          ..orderBy([(t) => OrderingTerm.desc(t.txnDate)]))
-        .watch()
-        .map((rows) => rows.map(_rowToModel).toList());
-  }
+  }) =>
+      _expenseQuery(from, to)
+          .watch()
+          .map((rows) => rows.map(_rowToModel).toList(growable: false));
 
   // ==========================================================================
   // 2. FETCH EXPENSES — One-shot with optional category & search filter
@@ -59,20 +52,13 @@ class ExpenseRepository {
     String? searchQuery,
   }) async {
     try {
-      var query = _db.select(_db.cashTransactions)
-        ..where((t) => t.isVoided.equals(false))
-        ..where((t) => t.type.equals(CashTransactionType.expense.dbValue))
-        ..where((t) => t.txnDate.isBiggerOrEqualValue(from))
-        ..where((t) => t.txnDate.isSmallerOrEqualValue(to));
-
-      if (categoryDbValue != null) {
-        query = query..where((t) => t.category.equals(categoryDbValue));
-      }
-
-      final rows =
-          await (query..orderBy([(t) => OrderingTerm.desc(t.txnDate)])).get();
-
+      final rows = await _expenseQuery(from, to).get();
       var models = rows.map(_rowToModel).toList();
+      if (categoryDbValue != null) {
+        models = models
+            .where((item) => item.categoryDbValue == categoryDbValue)
+            .toList();
+      }
 
       if (searchQuery != null && searchQuery.trim().isNotEmpty) {
         final q = searchQuery.trim().toLowerCase();
@@ -101,12 +87,9 @@ class ExpenseRepository {
     required DateTime to,
   }) async {
     try {
-      final rows = await (_db.select(_db.cashTransactions)
-            ..where((t) => t.isVoided.equals(false))
-            ..where((t) => t.type.equals(CashTransactionType.expense.dbValue))
-            ..where((t) => t.txnDate.isBiggerOrEqualValue(from))
-            ..where((t) => t.txnDate.isSmallerOrEqualValue(to)))
-          .get();
+      final rows = (await _expenseQuery(from, to).get())
+          .map(_rowToModel)
+          .toList(growable: false);
 
       if (rows.isEmpty) return ExpenseSummaryModel.zero();
 
@@ -121,10 +104,12 @@ class ExpenseRepository {
         totalExpense += row.amount;
         if (row.amount > highestSingle) highestSingle = row.amount;
 
-        byCategory[row.category] = (byCategory[row.category] ?? 0) + row.amount;
-        byMode[row.paymentMode] = (byMode[row.paymentMode] ?? 0) + row.amount;
-        countCat[row.category] = (countCat[row.category] ?? 0) + 1;
-        countMode[row.paymentMode] = (countMode[row.paymentMode] ?? 0) + 1;
+        final category = row.categoryDbValue;
+        final mode = row.paymentMode.dbValue;
+        byCategory[category] = (byCategory[category] ?? 0) + row.amount;
+        byMode[mode] = (byMode[mode] ?? 0) + row.amount;
+        countCat[category] = (countCat[category] ?? 0) + 1;
+        countMode[mode] = (countMode[mode] ?? 0) + 1;
       }
 
       // Daily average (days in range)
@@ -216,8 +201,7 @@ class ExpenseRepository {
             ? null
             : await (_db.select(_db.bankAccounts)
                   ..where((row) =>
-                      row.id.equals(bankAccountId) &
-                      row.isActive.equals(true)))
+                      row.id.equals(bankAccountId) & row.isActive.equals(true)))
                 .getSingleOrNull();
         if (bankAccountId != null && account == null) {
           throw StateError('The selected bank account is no longer active.');
@@ -293,11 +277,16 @@ class ExpenseRepository {
           voidReason: Value(reason.trim()),
           updatedAt: Value(now),
         ));
-        if (expense.referenceType == 'EXPENSE' && expense.referenceId != null) {
+        if (expense.referenceType == 'EXPENSE' ||
+            expense.referenceType == 'STOCK_FUNDING') {
+          final bankReference = expense.referenceType == 'STOCK_FUNDING'
+              ? expense.txnId
+              : expense.referenceId;
+          if (bankReference == null) return true;
           await (_db.update(_db.bankTransactions)
                 ..where((row) =>
-                    row.referenceType.equals('EXPENSE') &
-                    row.referenceId.equals(expense.referenceId!)))
+                    row.referenceType.equals(expense.referenceType!) &
+                    row.referenceId.equals(bankReference)))
               .write(BankTransactionsCompanion(
             isVoided: const Value(true),
             voidReason: Value(reason.trim()),
@@ -333,6 +322,40 @@ class ExpenseRepository {
   // ==========================================================================
   // PRIVATE HELPERS
   // ==========================================================================
+
+  Selectable<QueryRow> _expenseQuery(DateTime from, DateTime to) =>
+      _db.customSelect('''
+        SELECT c.id, c.txn_id, c.txn_date, c.category, c.amount,
+               c.payment_mode, c.custom_label, c.description, c.party_name,
+               c.reference_id, c.is_auto_generated,
+               funding.metal_type AS funding_metal
+        FROM cash_transactions c
+        LEFT JOIN stock_funding_entries funding
+          ON funding.cash_transaction_id = c.id
+        WHERE c.is_voided = 0 AND c.type = 'EXPENSE'
+          AND c.txn_date >= ? AND c.txn_date <= ?
+        UNION ALL
+        SELECT -b.id AS id, b.txn_id, b.txn_date, b.category, b.amount,
+               CASE WHEN b.payment_mode IN ('BANK', 'NEFT', 'RTGS', 'IMPS')
+                    THEN 'BANK' ELSE b.payment_mode END AS payment_mode,
+               NULL AS custom_label, b.description, b.party_name,
+               b.reference_id, 1 AS is_auto_generated,
+               NULL AS funding_metal
+        FROM bank_transactions b
+        WHERE b.is_voided = 0 AND b.type = 'DEBIT'
+          AND b.category = 'PURCHASE_PAYMENT'
+          AND b.reference_type = 'PURCHASE'
+          AND b.txn_date >= ? AND b.txn_date <= ?
+        ORDER BY txn_date DESC
+      ''', variables: [
+        Variable.withDateTime(from),
+        Variable.withDateTime(to),
+        Variable.withDateTime(from),
+        Variable.withDateTime(to),
+      ], readsFrom: {
+        _db.cashTransactions,
+        _db.bankTransactions
+      });
 
   Future<String> _generateExpenseId() async {
     return FinanceTransactionNumbering(_db).nextExpenseTransactionId();
@@ -371,31 +394,34 @@ class ExpenseRepository {
           bank.BankDebitCategory.miscDebit,
       };
 
-  ExpenseModel _rowToModel(CashTransaction row) {
-    final cat = ExpenseCategory.fromDb(row.category);
-
-    // Resolve display label — for OTHER_EXPENSE uses customLabel
-    final categoryLabel = (cat == ExpenseCategory.otherExpense &&
-            row.customLabel != null &&
-            row.customLabel!.isNotEmpty)
-        ? row.customLabel!
-        : cat.displayLabel;
+  ExpenseModel _rowToModel(QueryRow row) {
+    final category = row.read<String>('category');
+    final customLabel = row.readNullable<String>('custom_label');
+    final fundingMetal = row.readNullable<String>('funding_metal');
+    final cat = ExpenseCategory.fromDb(category);
+    final categoryLabel = fundingMetal != null
+        ? '${fundingMetal[0]}${fundingMetal.substring(1).toLowerCase()} Purchase'
+        : cat == ExpenseCategory.otherExpense &&
+                customLabel != null &&
+                customLabel.isNotEmpty
+            ? customLabel
+            : cat.displayLabel;
 
     return ExpenseModel(
-      id: row.id,
-      expenseId: row.txnId,
-      expenseDate: row.txnDate,
+      id: row.read<int>('id'),
+      expenseId: row.read<String>('txn_id'),
+      expenseDate: row.read<DateTime>('txn_date'),
       category: cat,
       categoryLabel: categoryLabel,
-      amount: row.amount,
-      amountFormatted: _f(row.amount),
-      paymentMode: PaymentMode.fromDb(row.paymentMode),
-      customLabel: row.customLabel,
-      description: row.description,
-      partyName: row.partyName,
-      referenceId: row.referenceId,
-      isVoided: row.isVoided,
-      isAutoGenerated: row.isAutoGenerated,
+      amount: row.read<double>('amount'),
+      amountFormatted: _f(row.read<double>('amount')),
+      paymentMode: PaymentMode.fromDb(row.read<String>('payment_mode')),
+      customLabel: customLabel,
+      description: row.readNullable<String>('description'),
+      partyName: row.readNullable<String>('party_name'),
+      referenceId: row.readNullable<String>('reference_id'),
+      isVoided: false,
+      isAutoGenerated: row.read<int>('is_auto_generated') != 0,
     );
   }
 }

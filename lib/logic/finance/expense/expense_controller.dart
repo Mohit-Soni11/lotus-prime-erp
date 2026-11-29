@@ -62,6 +62,7 @@ class ExpenseController extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   int get totalCount => _allItems.length;
+  List<ExpenseModel> get periodItems => List.unmodifiable(_allItems);
 
   // ── Search ────────────────────────────────────────────────────────────────
   final TextEditingController searchCtrl = TextEditingController();
@@ -113,6 +114,7 @@ class ExpenseController extends ChangeNotifier {
         _repository.watchExpenses(from: range.start, to: range.end).listen(
       (expenses) async {
         if (_disposed) return;
+        _errorMessage = null;
         _allItems = expenses;
         await _refreshSummary();
         if (_disposed) return;

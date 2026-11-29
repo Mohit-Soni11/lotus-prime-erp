@@ -13,6 +13,7 @@ import 'package:lotus_erp/features/finance/ledger/data/finance_day_closure_schem
 import 'package:lotus_erp/features/finance/ledger/data/day_book_bill_issue_snapshot_schema.dart';
 import 'package:lotus_erp/features/finance/ledger/data/day_book_balance_verification_schema.dart';
 import 'package:lotus_erp/features/finance/ledger/data/day_book_metal_verification_schema.dart';
+import 'package:lotus_erp/features/finance/stock_funding/data/stock_funding_schema.dart';
 import 'package:lotus_erp/features/stock/gold/data/receipts/gold_stock_receipt_tables.dart';
 import '../tables/bill_items.dart';
 import '../tables/bill_trade_in_items.dart';
@@ -109,6 +110,12 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   int get schemaVersion => DbConfig.schemaVersion;
+
+  Future<void> _ensureStockFundingSchema() async {
+    for (final statement in stockFundingSchemaSql) {
+      await customStatement(statement);
+    }
+  }
 
   Future<void> _ensureFinanceDayClosureSchema() async {
     await customStatement(financeDayClosureSchemaSql.first);
@@ -1201,6 +1208,7 @@ class AppDatabase extends _$AppDatabase {
           await _ensureDayBookMetalVerificationSchema();
           await _ensureDayBookPuritySnapshotSchema();
           await _ensureDayBookClosedSourceGuards();
+          await _ensureStockFundingSchema();
         },
         onUpgrade: (Migrator m, int from, int to) async {
           AppLogger.info('Migrating database from v$from to v$to');
@@ -2184,6 +2192,7 @@ class AppDatabase extends _$AppDatabase {
               billItems.quantityUnitDisplayName,
             );
           }
+          if (from < 80) await _ensureStockFundingSchema();
           await _ensureReturnReversalSchemaInternal();
           if (from < 71) await _ensureDayBookClosedSourceGuards();
         },
@@ -2209,6 +2218,7 @@ class AppDatabase extends _$AppDatabase {
           await _ensurePurchaseItemHuidSchema();
           await _ensureStockInventorySchemaInternal();
           await _ensureReturnReversalSchemaInternal();
+          await _ensureStockFundingSchema();
           await ensureSalesGstPricingSchema();
           await _removeRetiredWorkshopSchema();
 
