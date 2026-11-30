@@ -53,7 +53,7 @@ class ExpenseModel {
 
   String get categoryDbValue => category.dbValue;
 
-  bool get isOtherCategory => category == ExpenseCategory.otherExpense;
+  bool get isOtherCategory => category.requiresCustomLabel;
 
   // ── Formatter ─────────────────────────────────────────────────────────────
 

@@ -108,7 +108,7 @@ class DayBookMoneyRepository {
             paymentMode: row.paymentMode,
             transactionId: row.txnId,
             accountName: row.accountId == null
-                ? 'Unassigned digital payment'
+                ? _unlinkedPaymentLabel(row.paymentMode)
                 : accountNames[row.accountId],
             partyName: row.partyName,
             referenceId: row.referenceId,
@@ -144,4 +144,13 @@ class DayBookMoneyRepository {
         return category;
     }
   }
+
+  static String _unlinkedPaymentLabel(String paymentMode) =>
+      switch (paymentMode) {
+        'UPI' => 'UPI payment',
+        'NEFT' => 'Bank transfer',
+        'CARD' => 'Card payment',
+        'CHEQUE' => 'Cheque payment',
+        _ => 'Digital payment',
+      };
 }

@@ -39,20 +39,6 @@ class ExpenseDashboardBodyState extends State<ExpenseDashboardBody> {
   ExpenseDashboardSection _section = ExpenseDashboardSection.entry;
   ExpenseBookType? _selectedType;
 
-  void focusEntry() {
-    if (_section != ExpenseDashboardSection.entry) {
-      setState(() => _section = ExpenseDashboardSection.entry);
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (_entryKey.currentState == null) {
-        widget.openCompactEntry();
-      } else {
-        _entryKey.currentState!.focusAmount();
-      }
-    });
-  }
-
   void _quickAdd(ExpenseCategory category, {String? customLabel}) {
     if (_entryKey.currentState == null) {
       widget.openCompactEntry();

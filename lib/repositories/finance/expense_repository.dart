@@ -184,7 +184,6 @@ class ExpenseRepository {
     required ExpenseCategory category,
     required double amount,
     required PaymentMode paymentMode,
-    int? bankAccountId,
     required DateTime expenseDate,
     String? customLabel,
     String? description,
@@ -197,15 +196,6 @@ class ExpenseRepository {
     }
     try {
       await _db.transaction(() async {
-        final account = bankAccountId == null
-            ? null
-            : await (_db.select(_db.bankAccounts)
-                  ..where((row) =>
-                      row.id.equals(bankAccountId) & row.isActive.equals(true)))
-                .getSingleOrNull();
-        if (bankAccountId != null && account == null) {
-          throw StateError('The selected bank account is no longer active.');
-        }
         final expenseId = await _generateExpenseId();
         await _db.into(_db.cashTransactions).insert(
               CashTransactionsCompanion.insert(
@@ -233,7 +223,7 @@ class ExpenseRepository {
           await _db.into(_db.bankTransactions).insert(
                 BankTransactionsCompanion.insert(
                   txnId: bankId,
-                  accountId: Value(account?.id),
+                  accountId: const Value(null),
                   txnDate: expenseDate,
                   type: bank.BankTransactionType.debit.dbValue,
                   category: _bankCategory(category).dbValue,
@@ -401,7 +391,7 @@ class ExpenseRepository {
     final cat = ExpenseCategory.fromDb(category);
     final categoryLabel = fundingMetal != null
         ? '${fundingMetal[0]}${fundingMetal.substring(1).toLowerCase()} Purchase'
-        : cat == ExpenseCategory.otherExpense &&
+        : cat.requiresCustomLabel &&
                 customLabel != null &&
                 customLabel.isNotEmpty
             ? customLabel

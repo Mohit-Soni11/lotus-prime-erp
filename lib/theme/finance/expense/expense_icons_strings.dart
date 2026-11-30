@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 class ExpenseIcons {
   ExpenseIcons._();
 
-  static const IconData moduleIcon = Icons.receipt_long_rounded;
+  static const IconData moduleIcon = Icons.payments_outlined;
   static const IconData addExpense = Icons.add_circle_rounded;
   static const IconData expense = Icons.arrow_upward_rounded;
   static const IconData search = Icons.search_rounded;
@@ -52,7 +52,7 @@ class ExpenseIcons {
 class ExpenseStrings {
   ExpenseStrings._();
 
-  static const String moduleTitle = 'Expense Entry';
+  static const String moduleTitle = 'Expense Book';
   static const String moduleSubtitle = 'Track & manage shop expenses';
 
   static const String addExpense = 'Add Expense';

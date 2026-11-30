@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../models/finance/cash_book/cash_book_enums.dart';
 import '../../../../models/purchase/purchase_enums/purchase_enums.dart';
+import '../../expense/presentation/expense_payment_mode_selector.dart';
 import '../data/stock_funding_repository.dart';
 import '../domain/stock_funding_models.dart';
 import 'stock_funding_balance_card.dart';
@@ -37,13 +38,11 @@ class _StockFundingFormState extends State<StockFundingForm> {
   final _amount = TextEditingController();
   final _supplier = TextEditingController();
   final _batch = TextEditingController();
-  final _cheque = TextEditingController();
   final _note = TextEditingController();
   late final StockFundingRepository _repository;
   late DateTime _date;
   PurchaseMetalType? _metal;
   PaymentMode _mode = PaymentMode.cash;
-  int? _bankAccountId;
   StockFundingBalance? _balance;
   List<StockFundingBatch> _batches = const [];
   Timer? _batchDebounce;
@@ -76,7 +75,6 @@ class _StockFundingFormState extends State<StockFundingForm> {
     _amount.dispose();
     _supplier.dispose();
     _batch.dispose();
-    _cheque.dispose();
     _note.dispose();
     super.dispose();
   }
@@ -94,10 +92,6 @@ class _StockFundingFormState extends State<StockFundingForm> {
       if (!mounted || generation != _balanceRequest) return;
       setState(() {
         _balance = balance;
-        if (!balance.accounts.any((account) => account.id == _bankAccountId)) {
-          _bankAccountId =
-              balance.accounts.isEmpty ? null : balance.accounts.first.id;
-        }
         _loading = false;
       });
     } catch (_) {
@@ -164,8 +158,9 @@ class _StockFundingFormState extends State<StockFundingForm> {
     final balance = _balance;
     if (balance == null) return;
     final amount = double.parse(_amount.text);
-    if (amount > balance.availableFor(_mode, _bankAccountId) + 0.005) {
-      setState(() => _error = 'Payment exceeds the selected source balance.');
+    if (amount > balance.total + 0.005) {
+      setState(
+          () => _error = 'Payment exceeds the available business balance.');
       return;
     }
     setState(() {
@@ -178,9 +173,7 @@ class _StockFundingFormState extends State<StockFundingForm> {
       paymentMode: _mode,
       date: _date,
       supplierName: _supplier.text,
-      bankAccountId: _mode == PaymentMode.cash ? null : _bankAccountId,
       batchCode: _batch.text,
-      chequeNumber: _mode == PaymentMode.cheque ? _cheque.text : null,
       note: _note.text,
     ));
     if (!mounted) return;
@@ -196,7 +189,6 @@ class _StockFundingFormState extends State<StockFundingForm> {
     _amount.clear();
     _supplier.clear();
     _batch.clear();
-    _cheque.clear();
     _note.clear();
     setState(() {
       _metal = null;
@@ -248,7 +240,19 @@ class _StockFundingFormState extends State<StockFundingForm> {
                     : oldValue),
           ],
           textAlign: TextAlign.center,
-          decoration: _decoration('0.00'),
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF111827),
+          ),
+          decoration: _decoration('0.00').copyWith(
+            prefixText: '₹ ',
+            prefixStyle: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF111827),
+            ),
+          ),
           validator: (value) {
             final parsed = double.tryParse(value ?? '');
             return parsed == null || parsed <= 0
@@ -259,47 +263,10 @@ class _StockFundingFormState extends State<StockFundingForm> {
         const SizedBox(height: 15),
         const _Label('Payment Mode *'),
         const SizedBox(height: 7),
-        Wrap(spacing: 5, runSpacing: 5, children: [
-          for (final mode in PaymentMode.values)
-            ChoiceChip(
-              selected: _mode == mode,
-              label: Text(mode.displayLabel,
-                  style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w700)),
-              onSelected: (_) => setState(() => _mode = mode),
-            ),
-        ]),
-        if (_mode != PaymentMode.cash) ...[
-          const SizedBox(height: 15),
-          const _Label('Pay From Bank Account *'),
-          const SizedBox(height: 7),
-          DropdownButtonFormField<int>(
-            initialValue: _bankAccountId,
-            key: ValueKey(_bankAccountId),
-            isExpanded: true,
-            decoration: _decoration('Select bank account'),
-            items: [
-              for (final account
-                  in _balance?.accounts ?? const <StockFundingAccount>[])
-                DropdownMenuItem(value: account.id, child: Text(account.name)),
-            ],
-            onChanged: (value) => setState(() => _bankAccountId = value),
-            validator: (value) =>
-                value == null ? 'Select a bank account' : null,
-          ),
-        ],
-        if (_mode == PaymentMode.cheque) ...[
-          const SizedBox(height: 15),
-          const _Label('Cheque Number *'),
-          const SizedBox(height: 7),
-          TextFormField(
-            controller: _cheque,
-            decoration: _decoration('Enter cheque number'),
-            validator: (value) => value?.trim().isEmpty == true
-                ? 'Enter the cheque number'
-                : null,
-          ),
-        ],
+        ExpensePaymentModeSelector(
+          selected: _mode,
+          onSelected: (mode) => setState(() => _mode = mode),
+        ),
         const SizedBox(height: 15),
         const _Label('Date *'),
         const SizedBox(height: 7),
@@ -310,7 +277,7 @@ class _StockFundingFormState extends State<StockFundingForm> {
           style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
         ),
         const SizedBox(height: 15),
-        const _Label('Supplier / Party Name *'),
+        const _Label('Supplier Name *'),
         const SizedBox(height: 7),
         TextFormField(
           controller: _supplier,
@@ -356,8 +323,6 @@ class _StockFundingFormState extends State<StockFundingForm> {
         else if (_balance case final balance?)
           StockFundingBalanceCard(
             balance: balance,
-            paymentMode: _mode,
-            bankAccountId: _bankAccountId,
             amount: amount,
           ),
         if (_error != null) ...[

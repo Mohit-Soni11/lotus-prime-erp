@@ -129,7 +129,7 @@ class FinanceDayCloseSnapshotBuilder {
       if ((movementByAccount[null] ?? 0).abs() >= 0.005)
         {
           'id': 0,
-          'name': 'Unassigned digital payments',
+          'name': 'Digital payments',
           'closing': movementByAccount[null],
         },
       for (final account in bankAccounts)

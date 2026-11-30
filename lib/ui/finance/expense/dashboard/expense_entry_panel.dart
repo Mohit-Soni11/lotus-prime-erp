@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:lotus_erp/features/finance/expense/presentation/expense_payment_mode_selector.dart';
+import 'package:lotus_erp/features/finance/stock_funding/data/stock_funding_repository.dart';
 import 'package:lotus_erp/features/finance/stock_funding/presentation/stock_funding_form.dart';
 
 import '../../../../logic/finance/expense/expense_controller.dart';
@@ -13,10 +15,12 @@ class ExpenseEntryPanel extends StatefulWidget {
     super.key,
     required this.controller,
     this.onSaved,
+    this.stockFundingRepository,
   });
 
   final ExpenseController controller;
   final VoidCallback? onSaved;
+  final StockFundingRepository? stockFundingRepository;
 
   @override
   State<ExpenseEntryPanel> createState() => ExpenseEntryPanelState();
@@ -113,14 +117,6 @@ class ExpenseEntryPanelState extends State<ExpenseEntryPanel> {
                           : 'Add Expense',
                       style: ExpenseDashboardTokens.title(18)),
                 ),
-                IconButton(
-                  tooltip: 'Clear form',
-                  onPressed: () {
-                    controller.resetEntryForm();
-                    setState(() => _type = ExpenseBookType.business);
-                  },
-                  icon: const Icon(Icons.close_rounded),
-                ),
               ]),
               const SizedBox(height: 18),
               const _FieldTitle('Expense Type *'),
@@ -140,6 +136,7 @@ class ExpenseEntryPanelState extends State<ExpenseEntryPanel> {
               if (_type == ExpenseBookType.stock) ...[
                 const SizedBox(height: 18),
                 StockFundingForm(
+                  repository: widget.stockFundingRepository,
                   initialDate: controller.entryDate,
                   amountFocusNode: _amountFocus,
                   onCancel: () => _selectType(ExpenseBookType.business),
@@ -173,7 +170,7 @@ class ExpenseEntryPanelState extends State<ExpenseEntryPanel> {
                     controller: controller.customLabelCtrl,
                     style: ExpenseDashboardTokens.body(14),
                     decoration: _inputDecoration(label: 'Specify category *'),
-                    validator: (value) => value?.trim().isEmpty == true
+                    validator: (value) => value == null || value.trim().isEmpty
                         ? 'Enter a category name'
                         : null,
                   ),
@@ -187,12 +184,20 @@ class ExpenseEntryPanelState extends State<ExpenseEntryPanel> {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                        RegExp(r'^\d*\.?\d{0,2}')),
+                    TextInputFormatter.withFunction(
+                      (oldValue, newValue) =>
+                          RegExp(r'^\d{0,12}(?:\.\d{0,2})?$')
+                                  .hasMatch(newValue.text)
+                              ? newValue
+                              : oldValue,
+                    ),
                   ],
                   textAlign: TextAlign.center,
-                  style: ExpenseDashboardTokens.title(20),
-                  decoration: _inputDecoration(hint: '0.00'),
+                  style: ExpenseDashboardTokens.title(22),
+                  decoration: _inputDecoration(hint: '0.00').copyWith(
+                    prefixText: '₹ ',
+                    prefixStyle: ExpenseDashboardTokens.title(20),
+                  ),
                   validator: (value) {
                     final amount = double.tryParse(value?.trim() ?? '');
                     return amount == null || !amount.isFinite || amount <= 0
@@ -203,20 +208,11 @@ class ExpenseEntryPanelState extends State<ExpenseEntryPanel> {
                 const SizedBox(height: 16),
                 const _FieldTitle('Payment Mode *'),
                 const SizedBox(height: 7),
-                Wrap(spacing: 5, runSpacing: 5, children: [
-                  for (final mode in PaymentMode.values)
-                    ChoiceChip(
-                      selected: controller.entryMode == mode,
-                      label: Text(mode.displayLabel,
-                          style: ExpenseDashboardTokens.body(12)),
-                      onSelected: (_) => setState(() {
-                        controller.setEntryMode(mode);
-                      }),
-                      selectedColor: ExpenseDashboardTokens.goldSoft,
-                      side:
-                          const BorderSide(color: ExpenseDashboardTokens.line),
-                    ),
-                ]),
+                ExpensePaymentModeSelector(
+                  selected: controller.entryMode,
+                  onSelected: (mode) =>
+                      setState(() => controller.setEntryMode(mode)),
+                ),
                 const SizedBox(height: 16),
                 const _FieldTitle('Date *'),
                 const SizedBox(height: 7),
@@ -242,15 +238,15 @@ class ExpenseEntryPanelState extends State<ExpenseEntryPanel> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const _FieldTitle('Vendor / Party Name'),
+                const _FieldTitle('Paid To'),
                 const SizedBox(height: 7),
                 TextFormField(
                   controller: controller.partyNameCtrl,
                   style: ExpenseDashboardTokens.body(14),
-                  decoration: _inputDecoration(hint: 'e.g. Landlord, supplier'),
+                  decoration: _inputDecoration(hint: 'Person or business name'),
                 ),
                 const SizedBox(height: 16),
-                const _FieldTitle('Description / Notes'),
+                const _FieldTitle('Notes'),
                 const SizedBox(height: 7),
                 TextFormField(
                   controller: controller.descriptionCtrl,

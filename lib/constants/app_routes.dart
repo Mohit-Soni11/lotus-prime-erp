@@ -102,7 +102,7 @@ class AppRoutes {
     noticeAuctionRoute: 'Contact & Recovery',
     cashBookRoute: 'Account Book',
     bankBookRoute: 'Bank Book',
-    expenseEntryRoute: 'Expense Entry',
+    expenseEntryRoute: 'Expense Book',
     dueReportRoute: 'Due Report',
     dueCollectionRoute: 'Due Collection Entry',
     dueReceiptHistoryRoute: 'Due Receipt History',

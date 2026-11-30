@@ -11,13 +11,51 @@ import 'package:lotus_erp/models/purchase/purchase_enums/purchase_enums.dart';
 import 'package:lotus_erp/repositories/finance/expense_repository.dart';
 
 void main() {
-  test('stock funding uses live source balances and posts each payment once',
+  test('stock transfer records UPI and bank modes without a bank account',
       () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     await db.customStatement(
         'INSERT INTO shop_profiles (opening_cash_balance) VALUES (1000)');
-    final accountId = await db.into(db.bankAccounts).insert(
+    final funding = StockFundingRepository(db: db);
+
+    for (final (mode, amount) in [
+      (PaymentMode.upi, 200.0),
+      (PaymentMode.bank, 100.0),
+    ]) {
+      final result = await funding.save(StockFundingRequest(
+        metal: PurchaseMetalType.gold,
+        amount: amount,
+        paymentMode: mode,
+        date: DateTime.now(),
+        supplierName: 'Test Supplier',
+      ));
+      expect(result.isSuccess, isTrue, reason: result.error);
+    }
+
+    final bankEntries = await db.select(db.bankTransactions).get();
+    expect(bankEntries.map((entry) => entry.paymentMode), ['UPI', 'NEFT']);
+    expect(bankEntries.every((entry) => entry.accountId == null), isTrue);
+    expect((await funding.loadBalance(DateTime.now())).total, 700);
+
+    final rejected = await funding.save(StockFundingRequest(
+      metal: PurchaseMetalType.silver,
+      amount: 701,
+      paymentMode: PaymentMode.upi,
+      date: DateTime.now(),
+      supplierName: 'Test Supplier',
+    ));
+    expect(rejected.isSuccess, isFalse);
+    expect((await db.select(db.bankTransactions).get()).length, 2);
+  });
+
+  test('stock funding uses business balance and posts each payment once',
+      () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    await db.customStatement(
+        'INSERT INTO shop_profiles (opening_cash_balance) VALUES (1000)');
+    await db.into(db.bankAccounts).insert(
           BankAccountsCompanion.insert(
             accountName: 'Business Bank',
             bankName: 'Test Bank',
@@ -33,7 +71,6 @@ void main() {
     final initial = await funding.loadBalance(date);
     expect(initial.total, 1500);
     expect(initial.cash, 1000);
-    expect(initial.availableFor(PaymentMode.bank, accountId), 500);
 
     final cash = await funding.save(StockFundingRequest(
       metal: PurchaseMetalType.gold,
@@ -48,7 +85,6 @@ void main() {
       metal: PurchaseMetalType.silver,
       amount: 200,
       paymentMode: PaymentMode.upi,
-      bankAccountId: accountId,
       date: date,
       supplierName: 'Silver Supplier',
     ));
@@ -57,7 +93,7 @@ void main() {
     final current = await funding.loadBalance(date);
     expect(current.total, 900);
     expect(current.cash, 600);
-    expect(current.availableFor(PaymentMode.upi, accountId), 300);
+    expect((await db.select(db.bankTransactions).get()).single.accountId, null);
     final records = await expenses.fetchExpenses(
       from: DateTime(date.year, date.month, date.day),
       to: DateTime(date.year, date.month, date.day, 23, 59, 59),
@@ -69,9 +105,8 @@ void main() {
 
     final rejected = await funding.save(StockFundingRequest(
       metal: PurchaseMetalType.silver,
-      amount: 400,
+      amount: 901,
       paymentMode: PaymentMode.upi,
-      bankAccountId: accountId,
       date: date,
       supplierName: 'Silver Supplier',
     ));
@@ -84,7 +119,6 @@ void main() {
         isTrue);
     final restored = await funding.loadBalance(date);
     expect(restored.total, 1100);
-    expect(restored.availableFor(PaymentMode.upi, accountId), 500);
   });
 
   test('Add Stock batch is suggested and a paid purchase voucher is rejected',

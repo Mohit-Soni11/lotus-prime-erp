@@ -84,8 +84,7 @@ class ExpenseController extends ChangeNotifier {
   DateTime get entryDate => _entryDate;
   bool get isSaving => _isSaving;
 
-  bool get entryNeedsCustomLabel =>
-      _entryCategory == ExpenseCategory.otherExpense;
+  bool get entryNeedsCustomLabel => _entryCategory.requiresCustomLabel;
 
   // ── Stream ────────────────────────────────────────────────────────────────
   StreamSubscription<List<ExpenseModel>>? _watchSub;
@@ -335,7 +334,7 @@ class ExpenseController extends ChangeNotifier {
 
   void setEntryCategory(ExpenseCategory cat) {
     _entryCategory = cat;
-    if (cat != ExpenseCategory.otherExpense) customLabelCtrl.clear();
+    if (!cat.requiresCustomLabel) customLabelCtrl.clear();
     notifyListeners();
   }
 

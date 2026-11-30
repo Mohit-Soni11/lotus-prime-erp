@@ -754,7 +754,7 @@ void main() {
             .where((entry) => entry.paymentMode == 'UPI')
             .single
             .accountName,
-        'Unassigned digital payment',
+        'UPI payment',
       );
 
       final accountId = await _insertPrimaryBankAccount(db);

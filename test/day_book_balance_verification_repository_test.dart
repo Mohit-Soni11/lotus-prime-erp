@@ -82,6 +82,7 @@ void main() {
           closingCash: 100,
           physicalBank: 50,
           requireVerifiedOpening: true,
+          requireVerifiedInvoiceIssues: true,
           closedBy: 'tester'),
       throwsA(isA<StateError>().having((error) => error.message, 'message',
           contains('issue values are unverified'))),

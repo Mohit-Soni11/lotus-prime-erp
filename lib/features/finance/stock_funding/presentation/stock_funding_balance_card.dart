@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../../models/finance/cash_book/cash_book_enums.dart';
 import '../../../../models/finance/expense/expense_model.dart';
 import '../domain/stock_funding_models.dart';
 
@@ -8,23 +7,15 @@ class StockFundingBalanceCard extends StatelessWidget {
   const StockFundingBalanceCard({
     super.key,
     required this.balance,
-    required this.paymentMode,
-    required this.bankAccountId,
     required this.amount,
   });
 
   final StockFundingBalance balance;
-  final PaymentMode paymentMode;
-  final int? bankAccountId;
   final double amount;
 
   @override
   Widget build(BuildContext context) {
-    final available = balance.availableFor(paymentMode, bankAccountId);
-    final afterPayment = available - amount;
-    final sourceLabel = paymentMode == PaymentMode.cash
-        ? 'Available cash'
-        : 'Available in selected bank account';
+    final afterPayment = balance.total - amount;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -33,9 +24,7 @@ class StockFundingBalanceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _line('Current business balance · cash + bank', balance.total),
-        const SizedBox(height: 6),
-        _line(sourceLabel, available),
+        _line('Available business balance', balance.total),
         const Divider(height: 17),
         _line('After this payment', afterPayment,
             color: afterPayment < 0 ? const Color(0xFFB42318) : null),

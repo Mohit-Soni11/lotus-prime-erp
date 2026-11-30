@@ -29,7 +29,6 @@ class ExpenseScreen extends StatefulWidget {
 
 class _ExpenseScreenState extends State<ExpenseScreen> {
   late final ExpenseController _controller;
-  final _dashboardKey = GlobalKey<ExpenseDashboardBodyState>();
 
   @override
   void initState() {
@@ -73,21 +72,14 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     });
   }
 
-  void _openEntry() {
-    _dashboardKey.currentState?.focusEntry();
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: ExpenseColors.bodyBg,
         appBar: ExpenseAppBar(
           onBack: widget.onBack ?? () => Navigator.pop(context),
-          ctrl: _controller,
-          onAddExpense: _openEntry,
         ),
         body: SafeArea(
           child: ExpenseDashboardBody(
-            key: _dashboardKey,
             controller: _controller,
             openCompactEntry: _showAddExpenseDialog,
           ),
