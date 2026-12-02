@@ -17,6 +17,22 @@ class PrintTemplateRepository {
         _purchaseRepo = purchaseRepo ?? PurchaseBillingRepo(),
         _girviRepo = girviRepo ?? GirviBillingRepo();
 
+  Future<String?> loadSharedDefaultTemplateId() async {
+    final selected = <String>{};
+    for (final metal in BillingMetal.all) {
+      selected.add(PrintTemplateRegistry.byId(
+        (await _salesRepo.fetchForMetal(metal)).selectedTemplate,
+      ).id);
+      selected.add(PrintTemplateRegistry.byId(
+        (await _purchaseRepo.fetchForMetal(metal)).selectedTemplate,
+      ).id);
+    }
+    selected.add(PrintTemplateRegistry.byId(
+      (await _girviRepo.fetch()).selectedTemplate,
+    ).id);
+    return selected.length == 1 ? selected.single : null;
+  }
+
   Future<void> applyDefaultTemplate({
     String templateId = PrintTemplateRegistry.defaultTemplateId,
   }) async {
@@ -26,17 +42,23 @@ class PrintTemplateRepository {
 
     for (final metal in BillingMetal.all) {
       final sales = await _salesRepo.fetchForMetal(metal);
-      await _salesRepo.saveForMetal(
+      final salesSaved = await _salesRepo.saveForMetal(
         sales.copyWith(selectedTemplate: templateId),
       );
+      if (!salesSaved) throw StateError('Sales template could not be saved.');
 
       final purchase = await _purchaseRepo.fetchForMetal(metal);
-      await _purchaseRepo.saveForMetal(
+      final purchaseSaved = await _purchaseRepo.saveForMetal(
         purchase.copyWith(selectedTemplate: templateId),
       );
+      if (!purchaseSaved) {
+        throw StateError('Purchase template could not be saved.');
+      }
     }
 
     final girvi = await _girviRepo.fetch();
-    await _girviRepo.save(girvi.copyWith(selectedTemplate: templateId));
+    final girviSaved =
+        await _girviRepo.save(girvi.copyWith(selectedTemplate: templateId));
+    if (!girviSaved) throw StateError('Girvi template could not be saved.');
   }
 }
