@@ -10,6 +10,63 @@ import 'package:lotus_erp/repositories/finance/expense_repository.dart';
 import 'package:lotus_erp/ui/finance/expense/dashboard/expense_entry_panel.dart';
 
 void main() {
+  testWidgets('category dropdown follows the current entry type',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final controller = ExpenseController(repository: ExpenseRepository(db: db));
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) => SizedBox(
+            width: 420,
+            child: ExpenseEntryPanel(
+              controller: controller,
+              stockFundingRepository: StockFundingRepository(db: db),
+            ),
+          ),
+        ),
+      ),
+    ));
+
+    controller.setEntryCategory(ExpenseCategory.purchasePayment);
+    await tester.pumpAndSettle();
+    expect(find.text('Add Stock Payment'), findsOneWidget);
+    expect(find.byType(DropdownButtonFormField<ExpenseCategory>), findsNothing);
+
+    controller.setEntryCategory(ExpenseCategory.shopRent);
+    await tester.pumpAndSettle();
+    expect(find.text('Add Expense'), findsOneWidget);
+    expect(
+      tester
+          .widget<DropdownButtonFormField<ExpenseCategory>>(
+            find.byType(DropdownButtonFormField<ExpenseCategory>),
+          )
+          .initialValue,
+      ExpenseCategory.shopRent,
+    );
+
+    controller.setEntryCategory(ExpenseCategory.girviGiven);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<DropdownButtonFormField<ExpenseCategory>>(
+            find.byType(DropdownButtonFormField<ExpenseCategory>),
+          )
+          .initialValue,
+      isNull,
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
       'personal Other and digital expense modes save without a bank account',
       (tester) async {

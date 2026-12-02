@@ -29,7 +29,8 @@ class ExpenseEntryPanel extends StatefulWidget {
 class ExpenseEntryPanelState extends State<ExpenseEntryPanel> {
   final _formKey = GlobalKey<FormState>();
   final _amountFocus = FocusNode();
-  ExpenseBookType _type = ExpenseBookType.business;
+  ExpenseBookType get _type =>
+      expenseBookTypeForCategory(widget.controller.entryCategory);
 
   @override
   void dispose() {
@@ -41,11 +42,6 @@ class ExpenseEntryPanelState extends State<ExpenseEntryPanel> {
 
   void selectCategory(ExpenseCategory category, {String? customLabel}) {
     setState(() {
-      _type = category == ExpenseCategory.purchasePayment
-          ? ExpenseBookType.stock
-          : category.isPersonal
-              ? ExpenseBookType.personal
-              : ExpenseBookType.business;
       widget.controller.setEntryCategory(category);
       widget.controller.customLabelCtrl.text = customLabel ?? '';
     });
@@ -54,7 +50,6 @@ class ExpenseEntryPanelState extends State<ExpenseEntryPanel> {
 
   void _selectType(ExpenseBookType type) {
     setState(() {
-      _type = type;
       widget.controller.setEntryCategory(switch (type) {
         ExpenseBookType.business => ExpenseCategory.shopRent,
         ExpenseBookType.personal => ExpenseCategory.personalHousehold,
@@ -86,13 +81,17 @@ class ExpenseEntryPanelState extends State<ExpenseEntryPanel> {
     ));
     if (!ok) return;
     widget.controller.resetEntryForm();
-    setState(() => _type = ExpenseBookType.business);
+    setState(() {});
     widget.onSaved?.call();
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
+    final categories = _categories;
+    final selectedCategory = categories.contains(controller.entryCategory)
+        ? controller.entryCategory
+        : null;
     return Container(
       decoration: ExpenseDashboardTokens.card(),
       child: SingleChildScrollView(
@@ -147,17 +146,18 @@ class ExpenseEntryPanelState extends State<ExpenseEntryPanel> {
                 const _FieldTitle('Category *'),
                 const SizedBox(height: 7),
                 DropdownButtonFormField<ExpenseCategory>(
-                  initialValue: controller.entryCategory,
-                  key: ValueKey(
-                      '${_type.name}-${controller.entryCategory.name}'),
+                  initialValue: selectedCategory,
+                  key: ValueKey('${_type.name}-${selectedCategory?.name}'),
                   isExpanded: true,
                   style: ExpenseDashboardTokens.body(14),
                   decoration: _inputDecoration(),
                   items: [
-                    for (final category in _categories)
+                    for (final category in categories)
                       DropdownMenuItem(
                           value: category, child: Text(category.displayLabel)),
                   ],
+                  validator: (value) =>
+                      value == null ? 'Select a category' : null,
                   onChanged: (category) {
                     if (category != null) {
                       setState(() => controller.setEntryCategory(category));
@@ -260,7 +260,7 @@ class ExpenseEntryPanelState extends State<ExpenseEntryPanel> {
                     child: OutlinedButton(
                       onPressed: () {
                         controller.resetEntryForm();
-                        setState(() => _type = ExpenseBookType.business);
+                        setState(() {});
                       },
                       child: const Text('Cancel'),
                     ),

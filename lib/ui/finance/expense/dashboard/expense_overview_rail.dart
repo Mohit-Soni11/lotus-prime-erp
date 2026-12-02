@@ -4,14 +4,25 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../logic/finance/expense/expense_controller.dart';
+import '../../../../models/finance/expense/expense_enums.dart';
 import '../../../../models/finance/expense/expense_model.dart';
 import 'expense_book_type.dart';
 import 'expense_dashboard_tokens.dart';
+import 'expense_period_picker.dart';
 
 class ExpenseOverviewRail extends StatelessWidget {
   const ExpenseOverviewRail({super.key, required this.controller});
 
   final ExpenseController controller;
+
+  Future<void> _choosePeriod(BuildContext context) async {
+    final selected = await ExpensePeriodPicker.show(
+      context,
+      mode: controller.viewMode,
+      selectedDate: controller.activeDate,
+    );
+    if (selected != null && context.mounted) controller.selectPeriod(selected);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,29 +36,54 @@ class ExpenseOverviewRail extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            height: 48,
-            decoration: ExpenseDashboardTokens.card(),
-            child: Row(children: [
-              IconButton(
-                tooltip: 'Previous period',
-                onPressed: controller.goToPrevious,
-                icon: const Icon(Icons.chevron_left_rounded),
-              ),
-              Expanded(
-                child: Text(
-                  controller.headerLabel,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: ExpenseDashboardTokens.title(14),
+          Material(
+            color: Colors.transparent,
+            child: Ink(
+              height: 48,
+              decoration: ExpenseDashboardTokens.card(),
+              child: Tooltip(
+                message: switch (controller.viewMode) {
+                  ExpenseViewMode.daily => 'Choose date',
+                  ExpenseViewMode.monthly => 'Choose month',
+                  ExpenseViewMode.yearly => 'Choose year',
+                },
+                child: InkWell(
+                  key: const ValueKey('expense-period-picker'),
+                  onTap: () => _choosePeriod(context),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Row(children: [
+                    IconButton(
+                      tooltip: 'Previous period',
+                      onPressed: controller.goToPrevious,
+                      icon: const Icon(Icons.chevron_left_rounded),
+                    ),
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              controller.periodNavigationLabel,
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
+                              style: ExpenseDashboardTokens.title(14),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.calendar_month_outlined, size: 16),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Next period',
+                      onPressed:
+                          controller.isAtToday ? null : controller.goToNext,
+                      icon: const Icon(Icons.chevron_right_rounded),
+                    ),
+                  ]),
                 ),
               ),
-              IconButton(
-                tooltip: 'Next period',
-                onPressed: controller.isAtToday ? null : controller.goToNext,
-                icon: const Icon(Icons.chevron_right_rounded),
-              ),
-            ]),
+            ),
           ),
           const SizedBox(height: 12),
           Container(

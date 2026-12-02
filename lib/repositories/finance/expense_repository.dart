@@ -21,6 +21,33 @@ class ExpenseRepository {
   final AppDatabase _db;
   ExpenseRepository({AppDatabase? db}) : _db = db ?? AppDatabase();
 
+  Stream<List<({ExpenseCategory category, String label})>>
+      watchCustomCategories() => _db
+          .customSelect('''
+        SELECT category, TRIM(custom_label) AS label
+        FROM cash_transactions
+        WHERE type = 'EXPENSE' AND is_voided = 0
+          AND category IN ('OTHER_EXPENSE', 'OWNER_DRAWING')
+          AND custom_label IS NOT NULL AND TRIM(custom_label) <> ''
+        UNION
+        SELECT 'PURCHASE_PAYMENT' AS category,
+          UPPER(SUBSTR(f.metal_type, 1, 1)) ||
+          LOWER(SUBSTR(f.metal_type, 2)) || ' Purchase' AS label
+        FROM stock_funding_entries f
+        JOIN cash_transactions c ON c.id = f.cash_transaction_id
+        WHERE c.is_voided = 0
+      ''', readsFrom: {
+            _db.cashTransactions,
+          })
+          .watch()
+          .map((rows) => rows
+              .map((row) => (
+                    category:
+                        ExpenseCategory.fromDb(row.read<String>('category')),
+                    label: row.read<String>('label'),
+                  ))
+              .toList(growable: false));
+
   // ── Currency formatter ────────────────────────────────────────────────────
   static final _fmt = NumberFormat.currency(
     locale: 'en_IN',

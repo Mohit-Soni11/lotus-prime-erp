@@ -5,15 +5,18 @@ import '../../../../models/finance/cash_book/cash_book_enums.dart';
 import '../../../../models/finance/expense/expense_enums.dart';
 import 'expense_book_type.dart';
 import 'expense_dashboard_tokens.dart';
+import 'expense_category_master_panel.dart';
 import 'expense_entry_panel.dart';
 import 'expense_overview_rail.dart';
 import 'expense_register_panel.dart';
 import 'expense_report_panels.dart';
+import 'expense_yearly_report_panel.dart';
 
 enum ExpenseDashboardSection {
   entry('Expense Entry'),
   report('Expense Report'),
   monthly('Monthly Report'),
+  yearly('Yearly Report'),
   categories('Category Master');
 
   const ExpenseDashboardSection(this.label);
@@ -38,6 +41,7 @@ class ExpenseDashboardBodyState extends State<ExpenseDashboardBody> {
   final _entryKey = GlobalKey<ExpenseEntryPanelState>();
   ExpenseDashboardSection _section = ExpenseDashboardSection.entry;
   ExpenseBookType? _selectedType;
+  ExpenseBookType? _reportScope;
 
   void _quickAdd(ExpenseCategory category, {String? customLabel}) {
     if (_entryKey.currentState == null) {
@@ -52,6 +56,10 @@ class ExpenseDashboardBodyState extends State<ExpenseDashboardBody> {
     if (section == ExpenseDashboardSection.monthly &&
         widget.controller.viewMode != ExpenseViewMode.monthly) {
       widget.controller.setViewMode(ExpenseViewMode.monthly);
+    }
+    if (section == ExpenseDashboardSection.yearly &&
+        widget.controller.viewMode != ExpenseViewMode.yearly) {
+      widget.controller.setViewMode(ExpenseViewMode.yearly);
     }
     setState(() => _section = section);
   }
@@ -81,7 +89,19 @@ class ExpenseDashboardBodyState extends State<ExpenseDashboardBody> {
                   Row(children: [
                     SizedBox(
                       width: railWidth,
-                      child: _PeriodToggle(controller: widget.controller),
+                      child: ListenableBuilder(
+                        listenable: widget.controller,
+                        builder: (context, _) => _PeriodToggle(
+                          controller: widget.controller,
+                          lockedMode: switch (_section) {
+                            ExpenseDashboardSection.monthly =>
+                              ExpenseViewMode.monthly,
+                            ExpenseDashboardSection.yearly =>
+                              ExpenseViewMode.yearly,
+                            _ => null,
+                          },
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -95,26 +115,28 @@ class ExpenseDashboardBodyState extends State<ExpenseDashboardBody> {
                   Expanded(
                     child: ListenableBuilder(
                       listenable: widget.controller,
-                      builder: (context, _) => Row(children: [
-                        SizedBox(
-                          width: railWidth,
-                          child: ExpenseOverviewRail(
-                              controller: widget.controller),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(child: _mainPanel()),
-                        if (!compact &&
-                            _section == ExpenseDashboardSection.entry) ...[
-                          const SizedBox(width: 12),
-                          SizedBox(
-                            width: formWidth,
-                            child: ExpenseEntryPanel(
-                              key: _entryKey,
-                              controller: widget.controller,
+                      builder: (context, _) => Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SizedBox(
+                              width: railWidth,
+                              child: ExpenseOverviewRail(
+                                  controller: widget.controller),
                             ),
-                          ),
-                        ],
-                      ]),
+                            const SizedBox(width: 12),
+                            Expanded(child: _mainPanel()),
+                            if (!compact &&
+                                _section == ExpenseDashboardSection.entry) ...[
+                              const SizedBox(width: 12),
+                              SizedBox(
+                                width: formWidth,
+                                child: ExpenseEntryPanel(
+                                  key: _entryKey,
+                                  controller: widget.controller,
+                                ),
+                              ),
+                            ],
+                          ]),
                     ),
                   ),
                 ]),
@@ -131,19 +153,34 @@ class ExpenseDashboardBodyState extends State<ExpenseDashboardBody> {
             selectedType: _selectedType,
             onSelectedType: _selectType,
           ),
-        ExpenseDashboardSection.report =>
-          ExpenseReportPanel(controller: widget.controller),
-        ExpenseDashboardSection.monthly =>
-          ExpenseMonthlyReportPanel(controller: widget.controller),
-        ExpenseDashboardSection.categories =>
-          ExpenseCategoryMasterPanel(controller: widget.controller),
+        ExpenseDashboardSection.report => ExpenseReportPanel(
+            controller: widget.controller,
+            scope: _reportScope,
+            onScopeChanged: (scope) => setState(() => _reportScope = scope),
+          ),
+        ExpenseDashboardSection.monthly => ExpenseMonthlyReportPanel(
+            controller: widget.controller,
+            scope: _reportScope,
+            onScopeChanged: (scope) => setState(() => _reportScope = scope),
+          ),
+        ExpenseDashboardSection.yearly => ExpenseYearlyReportPanel(
+            controller: widget.controller,
+            scope: _reportScope,
+            onScopeChanged: (scope) => setState(() => _reportScope = scope),
+          ),
+        ExpenseDashboardSection.categories => ExpenseCategoryMasterPanel(
+            controller: widget.controller,
+            scope: _reportScope,
+            onScopeChanged: (scope) => setState(() => _reportScope = scope),
+          ),
       };
 }
 
 class _PeriodToggle extends StatelessWidget {
-  const _PeriodToggle({required this.controller});
+  const _PeriodToggle({required this.controller, this.lockedMode});
 
   final ExpenseController controller;
+  final ExpenseViewMode? lockedMode;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -154,9 +191,14 @@ class _PeriodToggle extends StatelessWidget {
           for (final mode in ExpenseViewMode.values)
             Expanded(
               child: InkWell(
-                onTap: () => controller.setViewMode(mode),
+                onTap: lockedMode == null || lockedMode == mode
+                    ? () => controller.setViewMode(mode)
+                    : null,
                 borderRadius: BorderRadius.circular(12),
-                child: Container(
+                child: AnimatedContainer(
+                  key: ValueKey('expense-period-${mode.name}'),
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: controller.viewMode == mode

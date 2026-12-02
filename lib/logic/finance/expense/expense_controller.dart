@@ -63,6 +63,9 @@ class ExpenseController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   int get totalCount => _allItems.length;
   List<ExpenseModel> get periodItems => List.unmodifiable(_allItems);
+  List<({ExpenseCategory category, String label})> _customCategories = [];
+  List<({ExpenseCategory category, String label})> get customCategories =>
+      List.unmodifiable(_customCategories);
 
   // ── Search ────────────────────────────────────────────────────────────────
   final TextEditingController searchCtrl = TextEditingController();
@@ -88,6 +91,9 @@ class ExpenseController extends ChangeNotifier {
 
   // ── Stream ────────────────────────────────────────────────────────────────
   StreamSubscription<List<ExpenseModel>>? _watchSub;
+  StreamSubscription<List<({ExpenseCategory category, String label})>>?
+      _categorySub;
+  int _watchVersion = 0;
 
   // ==========================================================================
   // INIT
@@ -97,6 +103,13 @@ class ExpenseController extends ChangeNotifier {
     searchCtrl.addListener(_onSearchChanged);
     customLabelCtrl.addListener(_notify);
     _startWatch();
+    _categorySub = _repository.watchCustomCategories().listen((categories) {
+      if (_disposed) return;
+      _customCategories = categories;
+      notifyListeners();
+    }, onError: (Object error) {
+      AppLogger.debug('Expense category catalog watch error: $error');
+    });
   }
 
   void _notify() => notifyListeners();
@@ -106,21 +119,26 @@ class ExpenseController extends ChangeNotifier {
   // ==========================================================================
 
   void _startWatch() {
+    final version = ++_watchVersion;
     _watchSub?.cancel();
     final range = _dateRange;
 
     _watchSub =
         _repository.watchExpenses(from: range.start, to: range.end).listen(
       (expenses) async {
-        if (_disposed) return;
+        if (_disposed || version != _watchVersion) return;
+        final summary = await _repository.computeSummary(
+          from: range.start,
+          to: range.end,
+        );
+        if (_disposed || version != _watchVersion) return;
         _errorMessage = null;
         _allItems = expenses;
-        await _refreshSummary();
-        if (_disposed) return;
+        _summary = summary;
         _applyFiltersAndGroup();
       },
       onError: (e) {
-        if (_disposed) return;
+        if (_disposed || version != _watchVersion) return;
         AppLogger.debug('❌ ExpenseController watch error: $e');
         _errorMessage = 'Failed to load expenses.';
         _isLoading = false;
@@ -134,31 +152,50 @@ class ExpenseController extends ChangeNotifier {
   // ==========================================================================
 
   void setViewMode(ExpenseViewMode mode) {
+    if (_viewMode == mode) return;
     _viewMode = mode;
-    _activeDate = DateTime.now();
-    _isLoading = true;
-    notifyListeners();
-    _startWatch();
+    _loadPeriod();
   }
 
   void goToPrevious() {
     _activeDate = _shift(-1);
-    _isLoading = true;
-    notifyListeners();
-    _startWatch();
+    _loadPeriod();
   }
 
   void goToNext() {
     final shifted = _shift(1);
     if (shifted.isAfter(DateTime.now())) return;
     _activeDate = shifted;
-    _isLoading = true;
-    notifyListeners();
-    _startWatch();
+    _loadPeriod();
   }
 
   void goToToday() {
     _activeDate = DateTime.now();
+    _loadPeriod();
+  }
+
+  void selectPeriod(DateTime date) {
+    final selected = switch (_viewMode) {
+      ExpenseViewMode.daily => DateTime(date.year, date.month, date.day),
+      ExpenseViewMode.monthly => DateTime(date.year, date.month),
+      ExpenseViewMode.yearly => DateTime(date.year),
+    };
+    final today = DateUtils.dateOnly(DateTime.now());
+    final samePeriod = switch (_viewMode) {
+      ExpenseViewMode.daily => DateUtils.isSameDay(selected, _activeDate),
+      ExpenseViewMode.monthly => selected.year == _activeDate.year &&
+          selected.month == _activeDate.month,
+      ExpenseViewMode.yearly => selected.year == _activeDate.year,
+    };
+    if (selected.isAfter(today) || samePeriod) return;
+    _activeDate = selected;
+    _loadPeriod();
+  }
+
+  void _loadPeriod() {
+    _allItems = [];
+    _groups = [];
+    _summary = ExpenseSummaryModel.loading();
     _isLoading = true;
     notifyListeners();
     _startWatch();
@@ -214,6 +251,12 @@ class ExpenseController extends ChangeNotifier {
       ExpenseViewMode.yearly => DateFormat('yyyy').format(_activeDate),
     };
   }
+
+  String get periodNavigationLabel => switch (_viewMode) {
+        ExpenseViewMode.daily => DateFormat('d MMM yyyy').format(_activeDate),
+        ExpenseViewMode.monthly => DateFormat('MMMM yyyy').format(_activeDate),
+        ExpenseViewMode.yearly => DateFormat('yyyy').format(_activeDate),
+      };
 
   // ==========================================================================
   // FILTER & SORT
@@ -311,12 +354,6 @@ class ExpenseController extends ChangeNotifier {
   // SUMMARY REFRESH
   // ==========================================================================
 
-  Future<void> _refreshSummary() async {
-    final range = _dateRange;
-    _summary =
-        await _repository.computeSummary(from: range.start, to: range.end);
-  }
-
   // ==========================================================================
   // ENTRY FORM
   // ==========================================================================
@@ -398,6 +435,7 @@ class ExpenseController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _watchSub?.cancel();
+    _categorySub?.cancel();
     searchCtrl.removeListener(_onSearchChanged);
     customLabelCtrl.removeListener(_notify);
     searchCtrl.dispose();
