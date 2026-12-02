@@ -33,6 +33,27 @@ class PrintTemplateRepository {
     return selected.length == 1 ? selected.single : null;
   }
 
+  Future<String> loadDefaultForDocument(
+    PrintTemplateDocumentType documentType, {
+    String metal = BillingMetal.gold,
+  }) async {
+    final configured = switch (documentType) {
+      PrintTemplateDocumentType.salesInvoice ||
+      PrintTemplateDocumentType.salesReturn ||
+      PrintTemplateDocumentType.bookingAdvance =>
+        (await _salesRepo.fetchForMetal(metal)).selectedTemplate,
+      PrintTemplateDocumentType.purchaseVoucher ||
+      PrintTemplateDocumentType.purchaseReturn =>
+        (await _purchaseRepo.fetchForMetal(metal)).selectedTemplate,
+      PrintTemplateDocumentType.girviReceipt =>
+        (await _girviRepo.fetch()).selectedTemplate,
+    };
+    final resolved = PrintTemplateRegistry.byId(configured);
+    return resolved.supports(documentType)
+        ? resolved.id
+        : PrintTemplateRegistry.forDocument(documentType).first.id;
+  }
+
   Future<void> applyDefaultTemplate({
     String templateId = PrintTemplateRegistry.defaultTemplateId,
   }) async {

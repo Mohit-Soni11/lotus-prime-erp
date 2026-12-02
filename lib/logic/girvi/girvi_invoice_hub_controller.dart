@@ -489,9 +489,7 @@ class GirviInvoiceHubController extends ChangeNotifier {
 
   Future<bool> saveInvoiceDisplaySetup() async {
     try {
-      final modelToSave = invoiceSettings.copyWith(
-        selectedTemplate: selectedTemplateId,
-      );
+      final modelToSave = invoiceSettings;
       final saved = await _settingsSaver(modelToSave);
       if (!saved) {
         errorMessage = 'Girvi invoice display setup could not be saved.';
@@ -523,9 +521,6 @@ class GirviInvoiceHubController extends ChangeNotifier {
     final resolvedTemplateId = _resolveTemplateId(templateId);
     if (selectedTemplateId == resolvedTemplateId) return;
     selectedTemplateId = resolvedTemplateId;
-    invoiceSettings = invoiceSettings.copyWith(
-      selectedTemplate: resolvedTemplateId,
-    );
     await generatePreview();
   }
 

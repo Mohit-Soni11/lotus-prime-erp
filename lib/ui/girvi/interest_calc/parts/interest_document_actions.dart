@@ -258,14 +258,24 @@ extension InterestDocumentActions on _InterestCalcScreenState {
   Future<String?> _selectGirviDocumentTemplate({
     required String title,
     required String actionLabel,
-  }) {
+  }) async {
     final templates = PrintTemplateRegistry.forDocument(
       PrintTemplateDocumentType.girviReceipt,
     );
+    String initialTemplateId;
+    try {
+      initialTemplateId =
+          await PrintTemplateRepository().loadDefaultForDocument(
+        PrintTemplateDocumentType.girviReceipt,
+      );
+    } catch (_) {
+      initialTemplateId = PrintTemplateRegistry.defaultTemplateId;
+    }
+    if (!mounted) return null;
     return showDialog<String>(
       context: context,
       builder: (dialogContext) {
-        var selectedTemplateId = PrintTemplateRegistry.defaultTemplateId;
+        var selectedTemplateId = initialTemplateId;
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(

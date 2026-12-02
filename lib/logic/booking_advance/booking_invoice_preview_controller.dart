@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/logging/app_logger.dart';
 import '../../core/printing/lotus_pdf_print_dispatcher.dart';
+import '../../features/print_templates/data/print_template_repository.dart';
 import '../../features/print_templates/domain/print_template_registry.dart';
 import '../../models/sales_orders/sales_pos_models/pos_invoice_model.dart';
 import '../../models/setting/billing_setup/booking_advance_billing_model.dart';
@@ -26,15 +27,18 @@ class BookingInvoicePreviewController extends ChangeNotifier {
     this.orderIds = const [],
     this.initialBookings = const [],
     BookingAdvanceRepository? repository,
+    PrintTemplateRepository? templateRepository,
     BookingInvoicePdfService pdfService = const BookingInvoicePdfService(),
     LotusPdfPrintDispatcher printDispatcher = const LotusPdfPrintDispatcher(),
   })  : _repository = repository ?? BookingAdvanceRepository(),
+        _templateRepository = templateRepository ?? PrintTemplateRepository(),
         _pdfService = pdfService,
         _printDispatcher = printDispatcher;
 
   final List<int> orderIds;
   final List<EditableBookingAdvance> initialBookings;
   final BookingAdvanceRepository _repository;
+  final PrintTemplateRepository _templateRepository;
   final BookingInvoicePdfService _pdfService;
   final LotusPdfPrintDispatcher _printDispatcher;
 
@@ -119,6 +123,13 @@ class BookingInvoicePreviewController extends ChangeNotifier {
 
     try {
       _applyBillingSettings(await _repository.fetchBillingSettings());
+      try {
+        selectedTemplateId = await _templateRepository.loadDefaultForDocument(
+          PrintTemplateDocumentType.bookingAdvance,
+        );
+      } catch (error) {
+        AppLogger.debug('Booking print template fallback: $error');
+      }
       bookings = initialBookings.isNotEmpty
           ? List.unmodifiable(initialBookings)
           : await _repository.fetchPrintableBookings(orderIds);

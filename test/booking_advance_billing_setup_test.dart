@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
+import 'package:lotus_erp/features/print_templates/data/print_template_repository.dart';
 import 'package:lotus_erp/features/print_templates/domain/print_template_registry.dart';
 import 'package:lotus_erp/features/settings/billing_setup/shop_info/data/shop_print_information_repository.dart';
 import 'package:lotus_erp/features/settings/billing_setup/booking_advance/application/booking_advance_billing_controller.dart';
@@ -14,6 +15,9 @@ import 'package:lotus_erp/models/sales_orders/sales_pos_models/pos_invoice_model
 import 'package:lotus_erp/models/setting/billing_setup/booking_advance_billing_model.dart';
 import 'package:lotus_erp/repositories/booking_advance/booking_advance_repository.dart';
 import 'package:lotus_erp/repositories/setting/billing_setup/booking_advance_billing_repo.dart';
+import 'package:lotus_erp/repositories/setting/billing_setup/girvi_billing_repo.dart';
+import 'package:lotus_erp/repositories/setting/billing_setup/purchase_billing_repo.dart';
+import 'package:lotus_erp/repositories/setting/billing_setup/sales_billing_repo.dart';
 
 void main() {
   late AppDatabase database;
@@ -192,9 +196,19 @@ void main() {
     final saved = await entryController.saveBooking();
     expect(saved.success, isTrue);
 
+    final templateRepository = PrintTemplateRepository(
+      salesRepo: SalesBillingRepo(db: database),
+      purchaseRepo: PurchaseBillingRepo(db: database),
+      girviRepo: GirviBillingRepo(db: database),
+    );
+    await templateRepository.applyDefaultTemplate(
+      templateId: PrintTemplateRegistry.lotusSignature.id,
+    );
+
     final previewController = BookingInvoicePreviewController(
       orderIds: saved.orderIds,
       repository: bookingRepo,
+      templateRepository: templateRepository,
       pdfService: BookingInvoicePdfService(
         shopProfileRepository: ShopPrintInformationRepository(
           db: database,
@@ -209,7 +223,7 @@ void main() {
     expect(previewController.genState, BookingInvoiceGenerationState.ready);
     expect(previewController.selectedFormat, PrintFormat.thermal2inch);
     expect(previewController.selectedTemplateId,
-        PrintTemplateRegistry.defaultTemplateId);
+        PrintTemplateRegistry.lotusSignature.id);
     expect(previewController.printCopies, 4);
     expect(previewController.includeCustomerAddress, isFalse);
     expect(previewController.includeRateColumn, isFalse);

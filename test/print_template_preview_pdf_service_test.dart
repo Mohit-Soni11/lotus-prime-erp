@@ -6,21 +6,27 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('PrintTemplatePreviewPdfService', () {
-    test('builds valid preview PDFs for supported document types', () async {
+    test('renders every document with each production template', () async {
       final service = PrintTemplatePreviewPdfService();
-      const template = PrintTemplateRegistry.lotusClassic;
-
-      for (final documentType in [
-        PrintTemplateDocumentType.salesInvoice,
-        PrintTemplateDocumentType.girviReceipt,
-      ]) {
-        final bytes = await service.build(
-          template: template,
-          documentType: documentType,
+      for (final documentType in PrintTemplateDocumentType.values) {
+        final previews = <String, List<int>>{};
+        for (final template in PrintTemplateRegistry.templates) {
+          final bytes = await service.build(
+            template: template,
+            documentType: documentType,
+          );
+          expect(bytes.length, greaterThan(1000));
+          expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+          previews[template.id] = bytes;
+        }
+        expect(
+          previews[PrintTemplateRegistry.lotusClassic.id],
+          isNot(previews[PrintTemplateRegistry.lotusEconomy.id]),
         );
-
-        expect(bytes.length, greaterThan(1000));
-        expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+        expect(
+          previews[PrintTemplateRegistry.lotusEconomy.id],
+          isNot(previews[PrintTemplateRegistry.lotusSignature.id]),
+        );
       }
     });
   });

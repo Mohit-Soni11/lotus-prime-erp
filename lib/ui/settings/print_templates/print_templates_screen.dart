@@ -78,7 +78,7 @@ class _PrintTemplatesScreenState extends State<PrintTemplatesScreen> {
         _selectedDefaultId = saved;
         _noticeError = false;
         _notice =
-            '${template.shortName} is now the shared print format for Sales, Purchase and Girvi.';
+            '${template.shortName} is now the default for new billing and print documents.';
       });
     } catch (error) {
       if (!mounted) return;

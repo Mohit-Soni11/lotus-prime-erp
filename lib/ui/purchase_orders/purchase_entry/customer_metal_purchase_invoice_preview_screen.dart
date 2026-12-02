@@ -210,14 +210,6 @@ class _CustomerMetalPurchaseInvoicePreviewScreenState
     _hasWorkspaceTemplateSelection = true;
     if (_selectedTemplateId == resolvedTemplateId) return;
     setState(() => _selectedTemplateId = resolvedTemplateId);
-
-    try {
-      final current = _activePurchaseBillingSettings();
-      final updated = current.copyWith(selectedTemplate: resolvedTemplateId);
-      _purchaseBillingSettings[current.metal] = updated;
-      await _billingRepo.saveForMetal(updated);
-    } catch (_) {}
-
     await _buildPdf();
   }
 

@@ -118,7 +118,7 @@ void main() {
     );
     expect(
       controller.invoiceSettings.selectedTemplate,
-      PrintTemplateRegistry.lotusSignature.id,
+      PrintTemplateRegistry.defaultTemplateId,
     );
 
     await controller.switchFormat(GirviInvoiceFormat.compactA5);
@@ -133,8 +133,11 @@ void main() {
     expect(finalizeCalls, 1);
   });
 
-  test('Girvi invoice display setup is saved for future invoices', () async {
-    var savedSettings = GirviBillingModel.defaults;
+  test('Girvi invoice display setup saves without changing print default',
+      () async {
+    var savedSettings = GirviBillingModel.defaults.copyWith(
+      selectedTemplate: PrintTemplateRegistry.lotusSignature.id,
+    );
     final controller = GirviInvoiceHubController(
       draft: _draft,
       settingsLoader: () async => savedSettings,
@@ -154,7 +157,10 @@ void main() {
     await controller.generatePreview();
     await controller.setCombinedCustomization('photos', false);
     await controller.setDocumentCustomization('declaration', false);
-    await controller.switchTemplate(PrintTemplateRegistry.lotusSignature.id);
+    await controller.switchTemplate(PrintTemplateRegistry.lotusEconomy.id);
+
+    expect(
+        controller.selectedTemplateId, PrintTemplateRegistry.lotusEconomy.id);
 
     expect(await controller.saveInvoiceDisplaySetup(), isTrue);
     expect(

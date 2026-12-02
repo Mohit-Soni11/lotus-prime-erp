@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'package:lotus_erp/core/logging/app_logger.dart';
 import 'package:lotus_erp/core/printing/lotus_pdf_print_dispatcher.dart';
+import 'package:lotus_erp/features/print_templates/data/print_template_repository.dart';
 import 'package:lotus_erp/features/print_templates/domain/print_template_registry.dart';
 import 'package:lotus_erp/features/sales/return_reversal/application/pdf/return_reversal_sales_invoice_pdf_service.dart';
 import 'package:lotus_erp/features/sales/return_reversal/application/pdf/return_reversal_voucher_pdf_service.dart';
@@ -69,6 +70,9 @@ extension ReturnReversalOutputDocumentKindX
 class ReturnReversalVoucherPreviewController extends ChangeNotifier {
   final ReturnReversalController deskController;
   final LotusPdfPrintDispatcher _printDispatcher;
+  final PrintTemplateRepository _templateRepository;
+  Future<void>? _initialTemplateLoad;
+  bool _hasWindowTemplateSelection = false;
 
   ReturnReversalVoucherGenState genState = ReturnReversalVoucherGenState.idle;
   Uint8List? pdfBytes;
@@ -90,7 +94,9 @@ class ReturnReversalVoucherPreviewController extends ChangeNotifier {
   ReturnReversalVoucherPreviewController({
     required this.deskController,
     LotusPdfPrintDispatcher printDispatcher = const LotusPdfPrintDispatcher(),
-  }) : _printDispatcher = printDispatcher {
+    PrintTemplateRepository? templateRepository,
+  })  : _printDispatcher = printDispatcher,
+        _templateRepository = templateRepository ?? PrintTemplateRepository() {
     selectedTemplateId = supportedTemplates.first.id;
     deskController.addListener(_handleDeskStateChanged);
   }
@@ -212,6 +218,7 @@ class ReturnReversalVoucherPreviewController extends ChangeNotifier {
     notifyListeners();
 
     try {
+      await (_initialTemplateLoad ??= _loadInitialTemplate());
       _normalizeSelectedTemplate();
       _normalizeSelectedOutputDocument();
       pdfBytes = await _buildSelectedDocumentBytes();
@@ -237,9 +244,23 @@ class ReturnReversalVoucherPreviewController extends ChangeNotifier {
   }
 
   Future<void> selectPrintTemplate(String templateId) async {
+    _hasWindowTemplateSelection = true;
     if (selectedTemplateId == templateId) return;
     selectedTemplateId = templateId;
     await generateVoucher();
+  }
+
+  Future<void> _loadInitialTemplate() async {
+    try {
+      final templateId = await _templateRepository.loadDefaultForDocument(
+        documentType,
+      );
+      if (!_hasWindowTemplateSelection) {
+        selectedTemplateId = templateId;
+      }
+    } catch (error) {
+      AppLogger.debug('Return voucher print template fallback: $error');
+    }
   }
 
   Future<void> selectOutputDocument(

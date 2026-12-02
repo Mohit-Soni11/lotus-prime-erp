@@ -26,6 +26,13 @@ void main() {
       );
       expect(await repository.loadSharedDefaultTemplateId(),
           PrintTemplateRegistry.lotusSignature.id);
+      for (final type in PrintTemplateDocumentType.values) {
+        expect(
+          await repository.loadDefaultForDocument(type),
+          PrintTemplateRegistry.lotusSignature.id,
+          reason: '${type.label} should use the selected shared default',
+        );
+      }
 
       final metal = BillingMetal.all.first;
       final current = await sales.fetchForMetal(metal);
