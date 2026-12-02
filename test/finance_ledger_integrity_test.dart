@@ -255,6 +255,23 @@ void main() {
         (await db.select(db.bankTransactions).get()).single.isVoided, isTrue);
   });
 
+  test('expense void cannot void an income transaction', () async {
+    final id = await db.into(db.cashTransactions).insert(
+          CashTransactionsCompanion.insert(
+            txnId: 'INCOME-VOID-GUARD',
+            txnDate: DateTime(2026, 6, 25),
+            type: 'INCOME',
+            category: 'MISC_INCOME',
+            amount: const drift.Value(100),
+          ),
+        );
+    expect(await expenses.voidExpense(id, 'Incorrect row'), isFalse);
+    expect(
+      (await db.select(db.cashTransactions).get()).single.isVoided,
+      isFalse,
+    );
+  });
+
   test('closed day blocks ledger insert and update at database level',
       () async {
     final date = DateTime(2026, 6, 25, 12);

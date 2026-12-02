@@ -68,6 +68,19 @@ void main() {
     expect(personal.byMonth.first.total, 40);
   });
 
+  test('custom category names keep their full text in reports', () {
+    final snapshot = ExpenseReportSnapshot(
+      kind: ExpenseReportKind.monthly,
+      date: DateTime(2026, 12),
+      source: [
+        _entry(1, 12, ExpenseCategory.otherExpense, PaymentMode.cash, 75,
+            'Tools | Repair'),
+      ],
+    );
+    expect(snapshot.byCategory.single.label, 'Tools | Repair');
+    expect(snapshot.byCategory.single.total, 75);
+  });
+
   test('Excel and PDF contain the same yearly report data', () async {
     final snapshot = ExpenseReportSnapshot(
       kind: ExpenseReportKind.yearly,

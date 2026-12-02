@@ -120,6 +120,7 @@ class ExpenseController extends ChangeNotifier {
 
   void _startWatch() {
     final version = ++_watchVersion;
+    var latestEmission = 0;
     _watchSub?.cancel();
     final range = _dateRange;
 
@@ -127,14 +128,20 @@ class ExpenseController extends ChangeNotifier {
         _repository.watchExpenses(from: range.start, to: range.end).listen(
       (expenses) async {
         if (_disposed || version != _watchVersion) return;
+        final emission = ++latestEmission;
         final summary = await _repository.computeSummary(
           from: range.start,
           to: range.end,
         );
-        if (_disposed || version != _watchVersion) return;
+        if (_disposed ||
+            version != _watchVersion ||
+            emission != latestEmission) {
+          return;
+        }
         _errorMessage = null;
         _allItems = expenses;
         _summary = summary;
+        _isLoading = false;
         _applyFiltersAndGroup();
       },
       onError: (e) {
@@ -215,11 +222,11 @@ class ExpenseController extends ChangeNotifier {
 
   DateTime _shift(int delta) {
     return switch (_viewMode) {
-      ExpenseViewMode.daily => _activeDate.add(Duration(days: delta)),
+      ExpenseViewMode.daily =>
+        DateTime(_activeDate.year, _activeDate.month, _activeDate.day + delta),
       ExpenseViewMode.monthly =>
         DateTime(_activeDate.year, _activeDate.month + delta, 1),
-      ExpenseViewMode.yearly =>
-        DateTime(_activeDate.year + delta, _activeDate.month, 1),
+      ExpenseViewMode.yearly => DateTime(_activeDate.year + delta),
     };
   }
 
@@ -230,15 +237,17 @@ class ExpenseController extends ChangeNotifier {
     return switch (_viewMode) {
       ExpenseViewMode.daily => (
           start: DateTime(d.year, d.month, d.day),
-          end: DateTime(d.year, d.month, d.day, 23, 59, 59)
+          end: DateTime(d.year, d.month, d.day + 1)
+              .subtract(const Duration(microseconds: 1))
         ),
       ExpenseViewMode.monthly => (
           start: DateTime(d.year, d.month, 1),
-          end: DateTime(d.year, d.month + 1, 0, 23, 59, 59)
+          end: DateTime(d.year, d.month + 1)
+              .subtract(const Duration(microseconds: 1))
         ),
       ExpenseViewMode.yearly => (
           start: DateTime(d.year, 1, 1),
-          end: DateTime(d.year, 12, 31, 23, 59, 59)
+          end: DateTime(d.year + 1).subtract(const Duration(microseconds: 1))
         ),
     };
   }
@@ -311,7 +320,6 @@ class ExpenseController extends ChangeNotifier {
     }
 
     _groups = _buildGroups(items);
-    _isLoading = false;
     notifyListeners();
   }
 

@@ -66,7 +66,7 @@ class ExpenseReportSnapshot {
 
   List<ExpenseReportBucket> get byCategory => _group(
         (entry) => '${expenseBookTypeOf(entry).name}|${entry.categoryLabel}',
-        (key) => key.split('|').last,
+        (key) => key.substring(key.indexOf('|') + 1),
       );
   List<ExpenseReportBucket> get byPayment => _group(
         (entry) => entry.paymentMode.displayLabel,

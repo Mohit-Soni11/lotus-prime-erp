@@ -9,6 +9,35 @@ import 'package:lotus_erp/ui/finance/expense/dashboard/expense_dashboard_body.da
 import 'package:lotus_erp/ui/finance/expense/dashboard/expense_dashboard_tokens.dart';
 
 void main() {
+  test('year navigation reaches the current year from any prior month',
+      () async {
+    final now = DateTime.now();
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final controller = ExpenseController(
+      initialDate: DateTime(now.year - 1, 12, 31),
+      repository: ExpenseRepository(db: db),
+    );
+    controller.setViewMode(ExpenseViewMode.yearly);
+    controller.goToNext();
+    expect(controller.activeDate, DateTime(now.year));
+    controller.dispose();
+    await db.close();
+  });
+
+  test('changing a filter does not finish a pending period load', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final controller = ExpenseController(
+      initialDate: DateTime(2026, 11, 15),
+      repository: ExpenseRepository(db: db),
+    );
+    controller.goToPrevious();
+    expect(controller.isLoading, isTrue);
+    controller.searchCtrl.text = 'rent';
+    expect(controller.isLoading, isTrue);
+    controller.dispose();
+    await db.close();
+  });
+
   testWidgets('period card jumps directly to a selected month and year',
       (tester) async {
     tester.view.physicalSize = const Size(1920, 1080);
