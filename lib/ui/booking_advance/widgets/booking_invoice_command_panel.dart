@@ -69,8 +69,10 @@ class BookingInvoiceCommandPanel extends StatelessWidget {
                 children: [
                   _FormatSection(controller: controller),
                   const SizedBox(height: 24),
-                  _DesignSection(controller: controller),
-                  const SizedBox(height: 24),
+                  if (controller.selectedFormat == PrintFormat.a4) ...[
+                    _DesignSection(controller: controller),
+                    const SizedBox(height: 24),
+                  ],
                   _PrintControlsSection(controller: controller),
                 ],
               ),

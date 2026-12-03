@@ -289,9 +289,7 @@ List<LotusPrintablePanel> _printableSettlementPanels(
             ),
           LotusPrintableDetail(
             iconKey: 'amount',
-            label: kind == ReturnReversalVoucherDocumentKind.bookingCancellation
-                ? 'Refund Payable'
-                : 'Refund Payable',
+            label: 'Refund Payable',
             value: _formatMoney(settlement.refundPayableAmount),
             highlight: true,
           ),

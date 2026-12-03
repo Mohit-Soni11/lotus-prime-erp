@@ -64,29 +64,43 @@ class _TemplatePreviewDialogState extends State<_TemplatePreviewDialog> {
                         );
                       }
 
-                      return PdfPreview(
-                        key: ValueKey(
-                          '${widget.template.id}-${_selectedType.name}-${snapshot.data?.tenantId ?? 'fallback'}',
-                        ),
-                        build: (format) => widget.previewService.build(
-                          template: widget.template,
-                          documentType: _selectedType,
-                          pageFormat: format,
-                          shopProfile: snapshot.data,
-                        ),
-                        initialPageFormat: PdfPageFormat.a4,
-                        allowPrinting: false,
-                        allowSharing: false,
-                        canChangeOrientation: false,
-                        canChangePageFormat: false,
-                        canDebug: false,
-                        useActions: false,
-                        maxPageWidth: 760,
-                        pdfFileName:
-                            '${widget.template.id}_${_selectedType.name}_preview.pdf',
-                        scrollViewDecoration: const BoxDecoration(
-                          color: Color(0xFF111827),
-                        ),
+                      return Column(
+                        children: [
+                          if (snapshot.hasError)
+                            const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: Text(
+                                'Shop details could not be loaded. This preview uses sample branding.',
+                                style: TextStyle(color: Color(0xFFFFD67A)),
+                              ),
+                            ),
+                          Expanded(
+                            child: PdfPreview(
+                              key: ValueKey(
+                                '${widget.template.id}-${_selectedType.name}-${snapshot.data?.tenantId ?? 'fallback'}',
+                              ),
+                              build: (format) => widget.previewService.build(
+                                template: widget.template,
+                                documentType: _selectedType,
+                                pageFormat: format,
+                                shopProfile: snapshot.data,
+                              ),
+                              initialPageFormat: PdfPageFormat.a4,
+                              allowPrinting: false,
+                              allowSharing: false,
+                              canChangeOrientation: false,
+                              canChangePageFormat: false,
+                              canDebug: false,
+                              useActions: false,
+                              maxPageWidth: 760,
+                              pdfFileName:
+                                  '${widget.template.id}_${_selectedType.name}_preview.pdf',
+                              scrollViewDecoration: const BoxDecoration(
+                                color: Color(0xFF111827),
+                              ),
+                            ),
+                          ),
+                        ],
                       );
                     },
                   ),

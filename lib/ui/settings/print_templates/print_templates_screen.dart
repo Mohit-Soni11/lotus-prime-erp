@@ -73,12 +73,15 @@ class _PrintTemplatesScreenState extends State<PrintTemplatesScreen> {
     try {
       await _repository.applyDefaultTemplate(templateId: template.id);
       final saved = await _repository.loadSharedDefaultTemplateId();
+      if (saved != template.id) {
+        throw StateError('Default print template could not be verified.');
+      }
       if (!mounted) return;
       setState(() {
         _selectedDefaultId = saved;
         _noticeError = false;
         _notice =
-            '${template.shortName} is now the default for new billing and print documents.';
+            '${template.shortName} is now the default for new A4 billing and print documents.';
       });
     } catch (error) {
       if (!mounted) return;
@@ -145,7 +148,7 @@ class _PrintTemplatesScreenState extends State<PrintTemplatesScreen> {
                                   .shortName,
                     ),
                     const SizedBox(height: 22),
-                    const Text('AVAILABLE FORMATS',
+                    const Text('AVAILABLE A4 FORMATS',
                         style: _PrintTemplateTokens.sectionLabel),
                     const SizedBox(height: 12),
                     LayoutBuilder(

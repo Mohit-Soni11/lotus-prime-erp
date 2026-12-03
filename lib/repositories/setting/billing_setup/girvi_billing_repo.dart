@@ -16,9 +16,13 @@ class GirviBillingRepo {
           .getSingleOrNull();
       if (row == null) return GirviBillingModel.defaults;
       return _rowToModel(row);
-    } catch (error) {
-      AppLogger.debug('GirviBillingRepo.fetch failed: $error');
-      return GirviBillingModel.defaults;
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Failed to load girvi billing settings.',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
     }
   }
 

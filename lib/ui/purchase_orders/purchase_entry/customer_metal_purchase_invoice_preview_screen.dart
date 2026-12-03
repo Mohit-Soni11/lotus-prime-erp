@@ -148,7 +148,10 @@ class _CustomerMetalPurchaseInvoicePreviewScreenState
       entry.value.cancel();
       final latest = _purchaseBillingSettings[entry.key];
       if (latest != null) {
-        unawaited(_billingRepo.saveForMetal(latest));
+        unawaited(_billingRepo.saveForMetal(
+          latest,
+          preserveSelectedTemplate: true,
+        ));
       }
     }
     _purchaseBillingSaveDebounces.clear();
@@ -345,7 +348,10 @@ class _CustomerMetalPurchaseInvoicePreviewScreenState
       () async {
         final latest = _purchaseBillingSettings[metal];
         if (latest == null) return;
-        await _billingRepo.saveForMetal(latest);
+        await _billingRepo.saveForMetal(
+          latest,
+          preserveSelectedTemplate: true,
+        );
         _purchaseBillingSaveDebounces.remove(metal);
       },
     );
@@ -375,8 +381,18 @@ class _CustomerMetalPurchaseInvoicePreviewScreenState
     _purchaseBillingSaveDebounces.remove(metal)?.cancel();
     final latest = _purchaseBillingSettings[metal] ??
         PurchaseBillingModel.defaultFor(metal);
-    await _billingRepo.saveForMetal(latest);
+    final saved = await _billingRepo.saveForMetal(
+      latest,
+      preserveSelectedTemplate: true,
+    );
     if (!mounted) return;
+    if (!saved) {
+      AppFeedback.error(
+        context,
+        message: 'Could not save the invoice display profile.',
+      );
+      return;
+    }
     AppFeedback.success(
       context,
       message: '${_metalLabel(metal)} invoice display profile saved.',

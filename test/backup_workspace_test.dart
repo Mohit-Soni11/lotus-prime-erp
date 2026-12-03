@@ -254,7 +254,11 @@ void main() {
     });
     await _pump(tester);
     await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+      final deadline = DateTime.now().add(const Duration(seconds: 5));
+      while (data.$2.settings!.schedule.frequency != BackupFrequency.weekly &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
     });
     await tester.pump(const Duration(seconds: 3));
     await _pump(tester);

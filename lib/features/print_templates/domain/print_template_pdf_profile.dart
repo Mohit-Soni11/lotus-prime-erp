@@ -33,7 +33,6 @@ class PrintTemplatePdfProfile {
   final double bodyFontSize;
   final double tableFontSize;
   final double policyFontSize;
-  final double summaryWidth;
 
   const PrintTemplatePdfProfile({
     required this.templateId,
@@ -66,7 +65,6 @@ class PrintTemplatePdfProfile {
     required this.bodyFontSize,
     required this.tableFontSize,
     required this.policyFontSize,
-    required this.summaryWidth,
   });
 
   bool get isClassic => templateId == PrintTemplateRegistry.lotusClassic.id;
@@ -118,7 +116,6 @@ class PrintTemplatePdfProfile {
     bodyFontSize: 8.8,
     tableFontSize: 8,
     policyFontSize: 8.4,
-    summaryWidth: 240,
   );
 
   static const economy = PrintTemplatePdfProfile(
@@ -152,7 +149,6 @@ class PrintTemplatePdfProfile {
     bodyFontSize: 8.6,
     tableFontSize: 7.8,
     policyFontSize: 8.2,
-    summaryWidth: 230,
   );
 
   static const signature = PrintTemplatePdfProfile(
@@ -186,6 +182,5 @@ class PrintTemplatePdfProfile {
     bodyFontSize: 9,
     tableFontSize: 8.1,
     policyFontSize: 8.4,
-    summaryWidth: 245,
   );
 }

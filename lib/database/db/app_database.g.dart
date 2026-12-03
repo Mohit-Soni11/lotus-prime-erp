@@ -29475,14 +29475,6 @@ class $BookingAdvanceBillingSettingsTable extends BookingAdvanceBillingSettings
           type: DriftSqlType.string,
           requiredDuringInsert: false,
           defaultValue: const Constant('a4'));
-  static const VerificationMeta _selectedTemplateMeta =
-      const VerificationMeta('selectedTemplate');
-  @override
-  late final GeneratedColumn<String> selectedTemplate = GeneratedColumn<String>(
-      'selected_template', aliasedName, false,
-      type: DriftSqlType.string,
-      requiredDuringInsert: false,
-      defaultValue: const Constant('default'));
   static const VerificationMeta _printCopiesMeta =
       const VerificationMeta('printCopies');
   @override
@@ -29559,7 +29551,6 @@ class $BookingAdvanceBillingSettingsTable extends BookingAdvanceBillingSettings
         minimumAdvanceAmount,
         allowZeroAdvance,
         defaultPrintFormat,
-        selectedTemplate,
         printCopies,
         includeCustomerAddress,
         includeRateColumn,
@@ -29631,12 +29622,6 @@ class $BookingAdvanceBillingSettingsTable extends BookingAdvanceBillingSettings
           _defaultPrintFormatMeta,
           defaultPrintFormat.isAcceptableOrUnknown(
               data['default_print_format']!, _defaultPrintFormatMeta));
-    }
-    if (data.containsKey('selected_template')) {
-      context.handle(
-          _selectedTemplateMeta,
-          selectedTemplate.isAcceptableOrUnknown(
-              data['selected_template']!, _selectedTemplateMeta));
     }
     if (data.containsKey('print_copies')) {
       context.handle(
@@ -29713,8 +29698,6 @@ class $BookingAdvanceBillingSettingsTable extends BookingAdvanceBillingSettings
           DriftSqlType.bool, data['${effectivePrefix}allow_zero_advance'])!,
       defaultPrintFormat: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}default_print_format'])!,
-      selectedTemplate: attachedDatabase.typeMapping.read(
-          DriftSqlType.string, data['${effectivePrefix}selected_template'])!,
       printCopies: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}print_copies'])!,
       includeCustomerAddress: attachedDatabase.typeMapping.read(
@@ -29752,7 +29735,6 @@ class BookingAdvanceBillingSetting extends DataClass
   final double minimumAdvanceAmount;
   final bool allowZeroAdvance;
   final String defaultPrintFormat;
-  final String selectedTemplate;
   final int printCopies;
   final bool includeCustomerAddress;
   final bool includeRateColumn;
@@ -29771,7 +29753,6 @@ class BookingAdvanceBillingSetting extends DataClass
       required this.minimumAdvanceAmount,
       required this.allowZeroAdvance,
       required this.defaultPrintFormat,
-      required this.selectedTemplate,
       required this.printCopies,
       required this.includeCustomerAddress,
       required this.includeRateColumn,
@@ -29794,7 +29775,6 @@ class BookingAdvanceBillingSetting extends DataClass
     map['minimum_advance_amount'] = Variable<double>(minimumAdvanceAmount);
     map['allow_zero_advance'] = Variable<bool>(allowZeroAdvance);
     map['default_print_format'] = Variable<String>(defaultPrintFormat);
-    map['selected_template'] = Variable<String>(selectedTemplate);
     map['print_copies'] = Variable<int>(printCopies);
     map['include_customer_address'] = Variable<bool>(includeCustomerAddress);
     map['include_rate_column'] = Variable<bool>(includeRateColumn);
@@ -29819,7 +29799,6 @@ class BookingAdvanceBillingSetting extends DataClass
       minimumAdvanceAmount: Value(minimumAdvanceAmount),
       allowZeroAdvance: Value(allowZeroAdvance),
       defaultPrintFormat: Value(defaultPrintFormat),
-      selectedTemplate: Value(selectedTemplate),
       printCopies: Value(printCopies),
       includeCustomerAddress: Value(includeCustomerAddress),
       includeRateColumn: Value(includeRateColumn),
@@ -29849,7 +29828,6 @@ class BookingAdvanceBillingSetting extends DataClass
       allowZeroAdvance: serializer.fromJson<bool>(json['allowZeroAdvance']),
       defaultPrintFormat:
           serializer.fromJson<String>(json['defaultPrintFormat']),
-      selectedTemplate: serializer.fromJson<String>(json['selectedTemplate']),
       printCopies: serializer.fromJson<int>(json['printCopies']),
       includeCustomerAddress:
           serializer.fromJson<bool>(json['includeCustomerAddress']),
@@ -29876,7 +29854,6 @@ class BookingAdvanceBillingSetting extends DataClass
       'minimumAdvanceAmount': serializer.toJson<double>(minimumAdvanceAmount),
       'allowZeroAdvance': serializer.toJson<bool>(allowZeroAdvance),
       'defaultPrintFormat': serializer.toJson<String>(defaultPrintFormat),
-      'selectedTemplate': serializer.toJson<String>(selectedTemplate),
       'printCopies': serializer.toJson<int>(printCopies),
       'includeCustomerAddress': serializer.toJson<bool>(includeCustomerAddress),
       'includeRateColumn': serializer.toJson<bool>(includeRateColumn),
@@ -29899,7 +29876,6 @@ class BookingAdvanceBillingSetting extends DataClass
           double? minimumAdvanceAmount,
           bool? allowZeroAdvance,
           String? defaultPrintFormat,
-          String? selectedTemplate,
           int? printCopies,
           bool? includeCustomerAddress,
           bool? includeRateColumn,
@@ -29919,7 +29895,6 @@ class BookingAdvanceBillingSetting extends DataClass
         minimumAdvanceAmount: minimumAdvanceAmount ?? this.minimumAdvanceAmount,
         allowZeroAdvance: allowZeroAdvance ?? this.allowZeroAdvance,
         defaultPrintFormat: defaultPrintFormat ?? this.defaultPrintFormat,
-        selectedTemplate: selectedTemplate ?? this.selectedTemplate,
         printCopies: printCopies ?? this.printCopies,
         includeCustomerAddress:
             includeCustomerAddress ?? this.includeCustomerAddress,
@@ -29957,9 +29932,6 @@ class BookingAdvanceBillingSetting extends DataClass
       defaultPrintFormat: data.defaultPrintFormat.present
           ? data.defaultPrintFormat.value
           : this.defaultPrintFormat,
-      selectedTemplate: data.selectedTemplate.present
-          ? data.selectedTemplate.value
-          : this.selectedTemplate,
       printCopies:
           data.printCopies.present ? data.printCopies.value : this.printCopies,
       includeCustomerAddress: data.includeCustomerAddress.present
@@ -29996,7 +29968,6 @@ class BookingAdvanceBillingSetting extends DataClass
           ..write('minimumAdvanceAmount: $minimumAdvanceAmount, ')
           ..write('allowZeroAdvance: $allowZeroAdvance, ')
           ..write('defaultPrintFormat: $defaultPrintFormat, ')
-          ..write('selectedTemplate: $selectedTemplate, ')
           ..write('printCopies: $printCopies, ')
           ..write('includeCustomerAddress: $includeCustomerAddress, ')
           ..write('includeRateColumn: $includeRateColumn, ')
@@ -30020,7 +29991,6 @@ class BookingAdvanceBillingSetting extends DataClass
       minimumAdvanceAmount,
       allowZeroAdvance,
       defaultPrintFormat,
-      selectedTemplate,
       printCopies,
       includeCustomerAddress,
       includeRateColumn,
@@ -30042,7 +30012,6 @@ class BookingAdvanceBillingSetting extends DataClass
           other.minimumAdvanceAmount == this.minimumAdvanceAmount &&
           other.allowZeroAdvance == this.allowZeroAdvance &&
           other.defaultPrintFormat == this.defaultPrintFormat &&
-          other.selectedTemplate == this.selectedTemplate &&
           other.printCopies == this.printCopies &&
           other.includeCustomerAddress == this.includeCustomerAddress &&
           other.includeRateColumn == this.includeRateColumn &&
@@ -30064,7 +30033,6 @@ class BookingAdvanceBillingSettingsCompanion
   final Value<double> minimumAdvanceAmount;
   final Value<bool> allowZeroAdvance;
   final Value<String> defaultPrintFormat;
-  final Value<String> selectedTemplate;
   final Value<int> printCopies;
   final Value<bool> includeCustomerAddress;
   final Value<bool> includeRateColumn;
@@ -30083,7 +30051,6 @@ class BookingAdvanceBillingSettingsCompanion
     this.minimumAdvanceAmount = const Value.absent(),
     this.allowZeroAdvance = const Value.absent(),
     this.defaultPrintFormat = const Value.absent(),
-    this.selectedTemplate = const Value.absent(),
     this.printCopies = const Value.absent(),
     this.includeCustomerAddress = const Value.absent(),
     this.includeRateColumn = const Value.absent(),
@@ -30103,7 +30070,6 @@ class BookingAdvanceBillingSettingsCompanion
     this.minimumAdvanceAmount = const Value.absent(),
     this.allowZeroAdvance = const Value.absent(),
     this.defaultPrintFormat = const Value.absent(),
-    this.selectedTemplate = const Value.absent(),
     this.printCopies = const Value.absent(),
     this.includeCustomerAddress = const Value.absent(),
     this.includeRateColumn = const Value.absent(),
@@ -30123,7 +30089,6 @@ class BookingAdvanceBillingSettingsCompanion
     Expression<double>? minimumAdvanceAmount,
     Expression<bool>? allowZeroAdvance,
     Expression<String>? defaultPrintFormat,
-    Expression<String>? selectedTemplate,
     Expression<int>? printCopies,
     Expression<bool>? includeCustomerAddress,
     Expression<bool>? includeRateColumn,
@@ -30148,7 +30113,6 @@ class BookingAdvanceBillingSettingsCompanion
       if (allowZeroAdvance != null) 'allow_zero_advance': allowZeroAdvance,
       if (defaultPrintFormat != null)
         'default_print_format': defaultPrintFormat,
-      if (selectedTemplate != null) 'selected_template': selectedTemplate,
       if (printCopies != null) 'print_copies': printCopies,
       if (includeCustomerAddress != null)
         'include_customer_address': includeCustomerAddress,
@@ -30174,7 +30138,6 @@ class BookingAdvanceBillingSettingsCompanion
       Value<double>? minimumAdvanceAmount,
       Value<bool>? allowZeroAdvance,
       Value<String>? defaultPrintFormat,
-      Value<String>? selectedTemplate,
       Value<int>? printCopies,
       Value<bool>? includeCustomerAddress,
       Value<bool>? includeRateColumn,
@@ -30194,7 +30157,6 @@ class BookingAdvanceBillingSettingsCompanion
       minimumAdvanceAmount: minimumAdvanceAmount ?? this.minimumAdvanceAmount,
       allowZeroAdvance: allowZeroAdvance ?? this.allowZeroAdvance,
       defaultPrintFormat: defaultPrintFormat ?? this.defaultPrintFormat,
-      selectedTemplate: selectedTemplate ?? this.selectedTemplate,
       printCopies: printCopies ?? this.printCopies,
       includeCustomerAddress:
           includeCustomerAddress ?? this.includeCustomerAddress,
@@ -30242,9 +30204,6 @@ class BookingAdvanceBillingSettingsCompanion
     if (defaultPrintFormat.present) {
       map['default_print_format'] = Variable<String>(defaultPrintFormat.value);
     }
-    if (selectedTemplate.present) {
-      map['selected_template'] = Variable<String>(selectedTemplate.value);
-    }
     if (printCopies.present) {
       map['print_copies'] = Variable<int>(printCopies.value);
     }
@@ -30284,7 +30243,6 @@ class BookingAdvanceBillingSettingsCompanion
           ..write('minimumAdvanceAmount: $minimumAdvanceAmount, ')
           ..write('allowZeroAdvance: $allowZeroAdvance, ')
           ..write('defaultPrintFormat: $defaultPrintFormat, ')
-          ..write('selectedTemplate: $selectedTemplate, ')
           ..write('printCopies: $printCopies, ')
           ..write('includeCustomerAddress: $includeCustomerAddress, ')
           ..write('includeRateColumn: $includeRateColumn, ')
@@ -53124,7 +53082,6 @@ typedef $$BookingAdvanceBillingSettingsTableCreateCompanionBuilder
   Value<double> minimumAdvanceAmount,
   Value<bool> allowZeroAdvance,
   Value<String> defaultPrintFormat,
-  Value<String> selectedTemplate,
   Value<int> printCopies,
   Value<bool> includeCustomerAddress,
   Value<bool> includeRateColumn,
@@ -53145,7 +53102,6 @@ typedef $$BookingAdvanceBillingSettingsTableUpdateCompanionBuilder
   Value<double> minimumAdvanceAmount,
   Value<bool> allowZeroAdvance,
   Value<String> defaultPrintFormat,
-  Value<String> selectedTemplate,
   Value<int> printCopies,
   Value<bool> includeCustomerAddress,
   Value<bool> includeRateColumn,
@@ -53199,10 +53155,6 @@ class $$BookingAdvanceBillingSettingsTableFilterComposer
 
   ColumnFilters<String> get defaultPrintFormat => $composableBuilder(
       column: $table.defaultPrintFormat,
-      builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get selectedTemplate => $composableBuilder(
-      column: $table.selectedTemplate,
       builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get printCopies => $composableBuilder(
@@ -53278,10 +53230,6 @@ class $$BookingAdvanceBillingSettingsTableOrderingComposer
       column: $table.defaultPrintFormat,
       builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<String> get selectedTemplate => $composableBuilder(
-      column: $table.selectedTemplate,
-      builder: (column) => ColumnOrderings(column));
-
   ColumnOrderings<int> get printCopies => $composableBuilder(
       column: $table.printCopies, builder: (column) => ColumnOrderings(column));
 
@@ -53349,9 +53297,6 @@ class $$BookingAdvanceBillingSettingsTableAnnotationComposer
   GeneratedColumn<String> get defaultPrintFormat => $composableBuilder(
       column: $table.defaultPrintFormat, builder: (column) => column);
 
-  GeneratedColumn<String> get selectedTemplate => $composableBuilder(
-      column: $table.selectedTemplate, builder: (column) => column);
-
   GeneratedColumn<int> get printCopies => $composableBuilder(
       column: $table.printCopies, builder: (column) => column);
 
@@ -53415,7 +53360,6 @@ class $$BookingAdvanceBillingSettingsTableTableManager extends RootTableManager<
             Value<double> minimumAdvanceAmount = const Value.absent(),
             Value<bool> allowZeroAdvance = const Value.absent(),
             Value<String> defaultPrintFormat = const Value.absent(),
-            Value<String> selectedTemplate = const Value.absent(),
             Value<int> printCopies = const Value.absent(),
             Value<bool> includeCustomerAddress = const Value.absent(),
             Value<bool> includeRateColumn = const Value.absent(),
@@ -53435,7 +53379,6 @@ class $$BookingAdvanceBillingSettingsTableTableManager extends RootTableManager<
             minimumAdvanceAmount: minimumAdvanceAmount,
             allowZeroAdvance: allowZeroAdvance,
             defaultPrintFormat: defaultPrintFormat,
-            selectedTemplate: selectedTemplate,
             printCopies: printCopies,
             includeCustomerAddress: includeCustomerAddress,
             includeRateColumn: includeRateColumn,
@@ -53455,7 +53398,6 @@ class $$BookingAdvanceBillingSettingsTableTableManager extends RootTableManager<
             Value<double> minimumAdvanceAmount = const Value.absent(),
             Value<bool> allowZeroAdvance = const Value.absent(),
             Value<String> defaultPrintFormat = const Value.absent(),
-            Value<String> selectedTemplate = const Value.absent(),
             Value<int> printCopies = const Value.absent(),
             Value<bool> includeCustomerAddress = const Value.absent(),
             Value<bool> includeRateColumn = const Value.absent(),
@@ -53475,7 +53417,6 @@ class $$BookingAdvanceBillingSettingsTableTableManager extends RootTableManager<
             minimumAdvanceAmount: minimumAdvanceAmount,
             allowZeroAdvance: allowZeroAdvance,
             defaultPrintFormat: defaultPrintFormat,
-            selectedTemplate: selectedTemplate,
             printCopies: printCopies,
             includeCustomerAddress: includeCustomerAddress,
             includeRateColumn: includeRateColumn,

@@ -2193,6 +2193,7 @@ class AppDatabase extends _$AppDatabase {
             );
           }
           if (from < 80) await _ensureStockFundingSchema();
+          if (from < 81) await _dropLegacyBookingTemplateColumn();
           await _ensureReturnReversalSchemaInternal();
           if (from < 71) await _ensureDayBookClosedSourceGuards();
         },
@@ -2254,7 +2255,8 @@ class AppDatabase extends _$AppDatabase {
           ''');
           await _ensurePurchaseVoucherSchema();
           await _ensurePurchaseItemHuidSchema();
-          await ensureBillingSetupSchema();
+          await _ensureBillingSetupSchemaOnce();
+          await _migrateLegacySalesBillingPrintPreferences();
 
           if (EnvConfig.enableVerboseLogs) {
             AppLogger.debug('Database bootstrap safety net complete.');
@@ -2638,7 +2640,41 @@ class AppDatabase extends _$AppDatabase {
     ''');
   }
 
+  Future<void>? _billingSetupSchemaFuture;
+  bool _billingSetupSchemaReady = false;
+
+  Future<void> _dropLegacyBookingTemplateColumn() async {
+    final columns = await customSelect(
+      'PRAGMA table_info("booking_advance_billing_settings")',
+    ).get();
+    if (columns
+        .any((column) => column.read<String>('name') == 'selected_template')) {
+      await customStatement(
+        'ALTER TABLE "booking_advance_billing_settings" '
+        'DROP COLUMN "selected_template"',
+      );
+    }
+  }
+
   Future<void> ensureBillingSetupSchema() async {
+    await (_billingSetupSchemaFuture ??=
+        _ensureBillingSetupSchemaAfterOpen().catchError(
+      (Object error, StackTrace stackTrace) {
+        _billingSetupSchemaFuture = null;
+        Error.throwWithStackTrace(error, stackTrace);
+      },
+    ));
+    await _migrateLegacySalesBillingPrintPreferences();
+  }
+
+  Future<void> _ensureBillingSetupSchemaAfterOpen() async {
+    await customSelect('SELECT 1').getSingle();
+    if (!_billingSetupSchemaReady) {
+      await _ensureBillingSetupSchemaOnce();
+    }
+  }
+
+  Future<void> _ensureBillingSetupSchemaOnce() async {
     Future<void> runIfNeeded(String statement) async {
       try {
         await customStatement(statement);
@@ -2650,7 +2686,7 @@ class AppDatabase extends _$AppDatabase {
     for (final statement in _billingSetupSchemaSafetySql) {
       await runIfNeeded(statement);
     }
-    await _migrateLegacySalesBillingPrintPreferences();
+    _billingSetupSchemaReady = true;
   }
 
   Future<void> _migrateLegacySalesBillingPrintPreferences() async {
@@ -3090,7 +3126,6 @@ const List<String> _billingSetupSchemaSafetySql = [
     "minimum_advance_amount" REAL NOT NULL DEFAULT 0.0,
     "allow_zero_advance" INTEGER NOT NULL DEFAULT 1,
     "default_print_format" TEXT NOT NULL DEFAULT 'a4',
-    "selected_template" TEXT NOT NULL DEFAULT 'default',
     "print_copies" INTEGER NOT NULL DEFAULT 1,
     "include_customer_address" INTEGER NOT NULL DEFAULT 1,
     "include_rate_column" INTEGER NOT NULL DEFAULT 1,
@@ -3202,7 +3237,6 @@ const List<String> _billingSetupSchemaSafetySql = [
   'ALTER TABLE "booking_advance_billing_settings" ADD COLUMN "minimum_advance_amount" REAL NOT NULL DEFAULT 0.0',
   'ALTER TABLE "booking_advance_billing_settings" ADD COLUMN "allow_zero_advance" INTEGER NOT NULL DEFAULT 1',
   'ALTER TABLE "booking_advance_billing_settings" ADD COLUMN "default_print_format" TEXT NOT NULL DEFAULT "a4"',
-  'ALTER TABLE "booking_advance_billing_settings" ADD COLUMN "selected_template" TEXT NOT NULL DEFAULT "default"',
   'ALTER TABLE "booking_advance_billing_settings" ADD COLUMN "print_copies" INTEGER NOT NULL DEFAULT 1',
   'ALTER TABLE "booking_advance_billing_settings" ADD COLUMN "include_customer_address" INTEGER NOT NULL DEFAULT 1',
   'ALTER TABLE "booking_advance_billing_settings" ADD COLUMN "include_rate_column" INTEGER NOT NULL DEFAULT 1',

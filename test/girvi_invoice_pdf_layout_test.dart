@@ -554,12 +554,18 @@ void main() {
       draft: draft,
       format: GirviInvoiceFormat.a4,
     );
+    final signatureBytes = await service.build(
+      draft: draft,
+      format: GirviInvoiceFormat.a4,
+      templateId: PrintTemplateRegistry.lotusSignature.id,
+    );
     final a5Bytes = await service.build(
       draft: draft,
       format: GirviInvoiceFormat.compactA5,
     );
 
     expect(a4Bytes, isNotEmpty);
+    expect(signatureBytes, isNotEmpty);
     expect(a5Bytes, isNotEmpty);
     expect(
       GirviInvoiceFormat.compactA5.pageFormat.width,

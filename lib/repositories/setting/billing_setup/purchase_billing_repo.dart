@@ -21,10 +21,16 @@ class PurchaseBillingRepo {
     return _rowToModel(rows.first);
   }
 
-  Future<bool> saveForMetal(PurchaseBillingModel model) async {
+  Future<bool> saveForMetal(
+    PurchaseBillingModel model, {
+    bool preserveSelectedTemplate = false,
+  }) async {
     try {
       await _db.ensureBillingSetupSchema();
-      final companion = _toCompanion(model);
+      final companion = _toCompanion(
+        model,
+        preserveSelectedTemplate: preserveSelectedTemplate,
+      );
       final existingRows = await (_db.select(_db.purchaseBillingSettings)
             ..where((table) => table.metal.equals(model.metal)))
           .get();
@@ -59,7 +65,10 @@ class PurchaseBillingRepo {
     }
   }
 
-  PurchaseBillingSettingsCompanion _toCompanion(PurchaseBillingModel model) {
+  PurchaseBillingSettingsCompanion _toCompanion(
+    PurchaseBillingModel model, {
+    bool preserveSelectedTemplate = false,
+  }) {
     return PurchaseBillingSettingsCompanion(
       metal: Value(model.metal),
       updatedAt: Value(DateTime.now()),
@@ -92,7 +101,9 @@ class PurchaseBillingRepo {
       returnPolicyText: Value(model.returnPolicyText),
       buybackPolicyText: Value(model.buybackPolicyText),
       footerMessage: Value(model.footerMessage),
-      selectedTemplate: Value(model.selectedTemplate),
+      selectedTemplate: preserveSelectedTemplate
+          ? const Value.absent()
+          : Value(model.selectedTemplate),
       printTermsAndConditions: Value(model.printTermsAndConditions),
       printSellerDeclaration: Value(model.printSellerDeclaration),
       printReturnPolicy: Value(model.printReturnPolicy),

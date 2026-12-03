@@ -128,10 +128,12 @@ class _PosPrintSelectorSheetState extends State<PosPrintSelectorSheet>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildTemplateSelector(),
-                    const SizedBox(height: 20),
                     _buildFormatGrid(),
                     const SizedBox(height: 20),
+                    if (_selected == PrintFormat.a4) ...[
+                      _buildTemplateSelector(),
+                      const SizedBox(height: 20),
+                    ],
                     _buildPreviewThumbnail(),
                     const SizedBox(height: 20),
                     _buildAdvancedOptions(),

@@ -197,6 +197,7 @@ void main() {
     expect(saved.success, isTrue);
 
     final templateRepository = PrintTemplateRepository(
+      db: database,
       salesRepo: SalesBillingRepo(db: database),
       purchaseRepo: PurchaseBillingRepo(db: database),
       girviRepo: GirviBillingRepo(db: database),

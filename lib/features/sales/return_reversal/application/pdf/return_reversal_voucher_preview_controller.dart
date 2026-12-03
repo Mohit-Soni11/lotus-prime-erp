@@ -10,6 +10,7 @@ import 'package:lotus_erp/core/logging/app_logger.dart';
 import 'package:lotus_erp/core/printing/lotus_pdf_print_dispatcher.dart';
 import 'package:lotus_erp/features/print_templates/data/print_template_repository.dart';
 import 'package:lotus_erp/features/print_templates/domain/print_template_registry.dart';
+import 'package:lotus_erp/models/setting/billing_setup/sales_billing_model.dart';
 import 'package:lotus_erp/features/sales/return_reversal/application/pdf/return_reversal_sales_invoice_pdf_service.dart';
 import 'package:lotus_erp/features/sales/return_reversal/application/pdf/return_reversal_voucher_pdf_service.dart';
 import 'package:lotus_erp/features/sales/return_reversal/application/return_reversal_controller.dart';
@@ -72,6 +73,8 @@ class ReturnReversalVoucherPreviewController extends ChangeNotifier {
   final LotusPdfPrintDispatcher _printDispatcher;
   final PrintTemplateRepository _templateRepository;
   Future<void>? _initialTemplateLoad;
+  String? _loadedTemplateScope;
+  int _generationRevision = 0;
   bool _hasWindowTemplateSelection = false;
 
   ReturnReversalVoucherGenState genState = ReturnReversalVoucherGenState.idle;
@@ -213,17 +216,35 @@ class ReturnReversalVoucherPreviewController extends ChangeNotifier {
   }
 
   Future<void> generateVoucher() async {
+    final revision = ++_generationRevision;
     genState = ReturnReversalVoucherGenState.generating;
     errorMessage = null;
     notifyListeners();
 
     try {
-      await (_initialTemplateLoad ??= _loadInitialTemplate());
-      _normalizeSelectedTemplate();
       _normalizeSelectedOutputDocument();
-      pdfBytes = await _buildSelectedDocumentBytes();
+      _normalizeSelectedInvoiceMetal();
+      final templateScope = _templateScope;
+      if (_loadedTemplateScope != templateScope) {
+        _loadedTemplateScope = templateScope;
+        _initialTemplateLoad = null;
+      }
+      try {
+        await (_initialTemplateLoad ??= _loadInitialTemplate());
+      } catch (_) {
+        if (revision == _generationRevision) {
+          _initialTemplateLoad = null;
+        }
+        rethrow;
+      }
+      if (revision != _generationRevision) return;
+      _normalizeSelectedTemplate();
+      final generatedBytes = await _buildSelectedDocumentBytes();
+      if (revision != _generationRevision) return;
+      pdfBytes = generatedBytes;
       genState = ReturnReversalVoucherGenState.ready;
     } catch (error, stackTrace) {
+      if (revision != _generationRevision) return;
       pdfBytes = null;
       errorMessage = error.toString();
       genState = ReturnReversalVoucherGenState.error;
@@ -251,17 +272,25 @@ class ReturnReversalVoucherPreviewController extends ChangeNotifier {
   }
 
   Future<void> _loadInitialTemplate() async {
-    try {
-      final templateId = await _templateRepository.loadDefaultForDocument(
-        documentType,
-      );
-      if (!_hasWindowTemplateSelection) {
-        selectedTemplateId = templateId;
-      }
-    } catch (error) {
-      AppLogger.debug('Return voucher print template fallback: $error');
+    final scope = _templateScope;
+    final templateId = await _templateRepository.loadDefaultForDocument(
+      documentType,
+      metal: _defaultTemplateMetal,
+    );
+    if (!_hasWindowTemplateSelection && scope == _templateScope) {
+      selectedTemplateId = templateId;
     }
   }
+
+  String get _defaultTemplateMetal {
+    if (showsInvoiceMetalScope && selectedInvoiceMetal != null) {
+      return selectedInvoiceMetal!.name;
+    }
+    final metals = availableInvoiceMetals;
+    return metals.length == 1 ? metals.single.name : BillingMetal.gold;
+  }
+
+  String get _templateScope => '${documentType.name}:$_defaultTemplateMetal';
 
   Future<void> selectOutputDocument(
     ReturnReversalOutputDocumentKind kind,

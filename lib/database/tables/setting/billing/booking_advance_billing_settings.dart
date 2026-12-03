@@ -24,9 +24,6 @@ class BookingAdvanceBillingSettings extends Table with BaseTable {
   TextColumn get defaultPrintFormat =>
       text().withDefault(const Constant('a4'))();
 
-  TextColumn get selectedTemplate =>
-      text().withDefault(const Constant('default'))();
-
   IntColumn get printCopies => integer().withDefault(const Constant(1))();
 
   BoolColumn get includeCustomerAddress =>

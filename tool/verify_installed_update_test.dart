@@ -113,13 +113,28 @@ Map<String, _TableSnapshot> _snapshot(sqlite.Database db) => {
         row['name'] as String: _tableSnapshot(db, row['name'] as String),
     };
 
+List<String> _preservedColumns(sqlite.Database db, String table) {
+  final columns = db
+      .select('PRAGMA table_info(${_quote(table)})')
+      .map((row) => row['name'] as String)
+      .toList();
+  if (table != 'booking_advance_billing_settings' ||
+      !columns.contains('selected_template')) {
+    return columns;
+  }
+  final values = db.select(
+    'SELECT DISTINCT "selected_template" FROM ${_quote(table)}',
+  );
+  if (values.any((row) => row['selected_template'] != 'default')) {
+    throw StateError(
+        'The retired booking template column contains custom data.');
+  }
+  return columns.where((column) => column != 'selected_template').toList();
+}
+
 _TableSnapshot _tableSnapshot(sqlite.Database db, String name,
     [List<String>? columns]) {
-  final selected = columns ??
-      db
-          .select('PRAGMA table_info(${_quote(name)})')
-          .map((row) => row['name'] as String)
-          .toList();
+  final selected = columns ?? _preservedColumns(db, name);
   final rows = db
       .select('SELECT ${selected.map(_quote).join(', ')} FROM ${_quote(name)}')
       .map((row) => jsonEncode([for (final column in selected) row[column]]))
