@@ -14,8 +14,6 @@ import 'package:lotus_erp/models/sales_orders/sales_pos_models/sales_pos_models.
 import 'package:lotus_erp/features/stock/shared/domain/models/stock_item/stock_enums.dart'
     as stock;
 import 'package:lotus_erp/repositories/booking_advance/booking_advance_repository.dart';
-import 'package:lotus_erp/repositories/finance/bank_book_repository.dart';
-import 'package:lotus_erp/repositories/reports/day_book_money_repository.dart';
 import 'package:lotus_erp/repositories/sales_orders/pos/pos_checkout_repository.dart';
 
 void main() {
@@ -680,7 +678,7 @@ void main() {
   test(
     'finalizeSale posts mixed cash UPI and card payments to finance ledgers',
     () async {
-      await _insertPrimaryBankAccount(db);
+      final accountId = await _insertPrimaryBankAccount(db);
       final saleItem = _manualSaleItem(grossWeight: 6, rate: 100);
       final invoice = _invoice(
         invoiceNumber: 'INV-LJ-2026-0001',
@@ -688,6 +686,8 @@ void main() {
         cashPaid: 100,
         upiPaid: 200,
         cardPaid: 300,
+        upiBankAccountId: accountId,
+        cardBankAccountId: accountId,
       );
 
       final result = await repository.finalizeSale(
@@ -708,6 +708,7 @@ void main() {
         {'${result.invoiceNumber}#UPI', '${result.invoiceNumber}#CARD'},
       );
       expect(bankRows.map((row) => row.amount).toSet(), {200.0, 300.0});
+      expect(bankRows.every((row) => row.accountId == accountId), isTrue);
       expect(bankRows.every((row) => !row.isVoided), isTrue);
 
       _disposeItems(saleItems: [saleItem]);
@@ -715,7 +716,7 @@ void main() {
   );
 
   test(
-    'finalizeSale records cash and UPI without a configured bank account',
+    'finalizeSale rejects UPI without a selected active account',
     () async {
       final saleItem = _manualSaleItem(grossWeight: 1, rate: 9111.60);
       final invoice = _invoice(
@@ -725,49 +726,13 @@ void main() {
         upiPaid: 1111.60,
       );
 
-      final result = await repository.finalizeSale(
-        invoice: invoice,
-        customerId: null,
+      await expectLater(
+        repository.finalizeSale(invoice: invoice, customerId: null),
+        throwsStateError,
       );
-      final bill = await (db.select(db.bills)
-            ..where((row) => row.id.equals(result.billId)))
-          .getSingle();
-      final cashRows = await db.select(db.cashTransactions).get();
-      final bankRows = await db.select(db.bankTransactions).get();
-      final flow =
-          await DayBookMoneyRepository(db).fetch(invoice.invoiceDate, 0);
-
-      expect(bill.finalAmount, 9111.60);
-      expect(bill.cashPaid, 8000);
-      expect(bill.upiPaid, 1111.60);
-      expect(cashRows, hasLength(1));
-      expect(cashRows.single.amount, 8000);
-      expect(bankRows, hasLength(1));
-      expect(bankRows.single.accountId, isNull);
-      expect(bankRows.single.amount, 1111.60);
-      expect(bankRows.single.paymentMode, 'UPI');
-      expect(flow.closingCash, 8000);
-      expect(flow.closingBank, 1111.60);
-      expect(flow.entries, hasLength(2));
-      expect(
-        flow.entries
-            .where((entry) => entry.paymentMode == 'UPI')
-            .single
-            .accountName,
-        'UPI payment',
-      );
-
-      final accountId = await _insertPrimaryBankAccount(db);
-      expect(
-        await BankBookRepository(db: db).syncBillsToBank(
-          accountId: accountId,
-          date: invoice.invoiceDate,
-        ),
-        1,
-      );
-      final linkedRows = await db.select(db.bankTransactions).get();
-      expect(linkedRows, hasLength(1));
-      expect(linkedRows.single.accountId, accountId);
+      expect(await db.select(db.bills).get(), isEmpty);
+      expect(await db.select(db.cashTransactions).get(), isEmpty);
+      expect(await db.select(db.bankTransactions).get(), isEmpty);
 
       _disposeItems(saleItems: [saleItem]);
     },
@@ -875,7 +840,7 @@ void main() {
   test(
     'finalizeSale records cross-mode UPI change return against cash excess',
     () async {
-      await _insertPrimaryBankAccount(db);
+      final accountId = await _insertPrimaryBankAccount(db);
       final saleItem = _manualSaleItem(grossWeight: 10, rate: 100);
       final invoice = _invoice(
         invoiceNumber: 'INV-LJ-2026-0001',
@@ -884,6 +849,7 @@ void main() {
         changeSettlementMethod: pos.RefundMethod.upi,
         changeSettlementAmount: 30,
         changeSettlementPaymentMode: pos.PaymentMode.cash,
+        refundBankAccountId: accountId,
       );
 
       final result = await repository.finalizeSale(
@@ -929,7 +895,7 @@ void main() {
   test(
     'updateSale restores previous stock, deducts updated stock, and reposts POS ledger entries',
     () async {
-      await _insertPrimaryBankAccount(db);
+      final accountId = await _insertPrimaryBankAccount(db);
       final firstStockId = await _insertStockItem(db, sku: 'GOLD-RING-001');
       final secondStockId = await _insertStockItem(db, sku: 'GOLD-RING-002');
 
@@ -944,6 +910,7 @@ void main() {
         saleItems: [firstItem],
         cashPaid: 400,
         upiPaid: 600,
+        upiBankAccountId: accountId,
       );
 
       final result = await repository.finalizeSale(
@@ -1977,6 +1944,9 @@ PosInvoiceModel _invoice({
   double cashPaid = 0,
   double upiPaid = 0,
   double cardPaid = 0,
+  int? upiBankAccountId,
+  int? cardBankAccountId,
+  int? refundBankAccountId,
   double advancePaid = 0,
   pos.RefundMethod? changeSettlementMethod,
   double changeSettlementAmount = 0,
@@ -2017,6 +1987,9 @@ PosInvoiceModel _invoice({
     cashPaid: cashPaid,
     upiPaid: upiPaid,
     cardPaid: cardPaid,
+    upiBankAccountId: upiBankAccountId,
+    cardBankAccountId: cardBankAccountId,
+    refundBankAccountId: refundBankAccountId,
     advancePaid: advancePaid,
     balanceDue: netPayable - totalPaid,
     changeSettlementMethod: changeSettlementMethod,

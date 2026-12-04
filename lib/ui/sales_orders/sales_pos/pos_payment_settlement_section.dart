@@ -5,6 +5,7 @@ import '../../../logic/sales_orders/sales_pos/pos_billing_controller.dart';
 import '../../../models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 import '../../../theme/sales/sales_pos_theme/sales_pos_theme.dart';
 import 'payment_summary/pos_payment_summary_cards.dart';
+import '../../shared/active_bank_account_picker.dart';
 
 class PosPaymentSettlementSection extends StatelessWidget {
   const PosPaymentSettlementSection({
@@ -38,8 +39,24 @@ class PosPaymentSettlementSection extends StatelessWidget {
           const SizedBox(height: 12),
           _buildPaymentInput(
               PosPaymentLabels.upi, ctrl.upiCtrl, SalesPosIcons.bankUpi),
+          if (ctrl.upiPaidAmount > 0) ...[
+            const SizedBox(height: 8),
+            ActiveBankAccountPicker(
+              selectedId: ctrl.upiBankAccountId,
+              onSelected: ctrl.setUpiBankAccount,
+              label: 'UPI received in',
+            ),
+          ],
           const SizedBox(height: 12),
           _buildPaymentInput("Card Payment", ctrl.cardCtrl, SalesPosIcons.card),
+          if (ctrl.cardPaidAmount > 0) ...[
+            const SizedBox(height: 8),
+            ActiveBankAccountPicker(
+              selectedId: ctrl.cardBankAccountId,
+              onSelected: ctrl.setCardBankAccount,
+              label: 'Card payment received in',
+            ),
+          ],
           const SizedBox(height: 12),
           _buildPaymentInput(
               "Customer Advance", ctrl.advCtrl, SalesPosIcons.advancePayment),
@@ -177,6 +194,14 @@ class PosPaymentSettlementSection extends StatelessWidget {
                 ),
               ],
             ],
+          ],
+          if (isReturn && returnMethod == RefundMethod.upi) ...[
+            const SizedBox(height: 10),
+            ActiveBankAccountPicker(
+              selectedId: ctrl.refundBankAccountId,
+              onSelected: ctrl.setRefundBankAccount,
+              label: 'UPI change returned from',
+            ),
           ],
           if (isDue && !isEmptyCart) ...[
             const SizedBox(height: 12),

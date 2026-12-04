@@ -144,8 +144,11 @@ class PurchaseVoucherDraft {
   final double grandTotal;
   final double cashPaid;
   final double upiPaid;
+  final int? upiBankAccountId;
   final double bankPaid;
+  final int? bankAccountId;
   final double cardPaid;
+  final int? cardBankAccountId;
   final double totalPaid;
   final double balanceDue;
   final double ratePerKg;
@@ -179,8 +182,11 @@ class PurchaseVoucherDraft {
     required this.grandTotal,
     required this.cashPaid,
     this.upiPaid = 0.0,
+    this.upiBankAccountId,
     required this.bankPaid,
+    this.bankAccountId,
     required this.cardPaid,
+    this.cardBankAccountId,
     required this.totalPaid,
     required this.balanceDue,
     this.ratePerKg = 0.0,
@@ -675,16 +681,9 @@ class PurchaseEntryRepository {
           );
         }
 
-        final bankAccountId = await _findPreferredBankAccountId();
-        if ((draft.bankPaid > 0 || draft.upiPaid > 0 || draft.cardPaid > 0) &&
-            bankAccountId == null) {
-          throw StateError(
-            'Add an active bank account before recording a bank, UPI or card purchase payment.',
-          );
-        }
         if (draft.bankPaid > 0) {
           await _insertBankExpense(
-            accountId: bankAccountId!,
+            accountId: await _requireActiveBankAccount(draft.bankAccountId),
             amount: draft.bankPaid,
             paymentMode: BankPaymentMode.neft,
             voucherNo: draft.voucherNo,
@@ -695,7 +694,7 @@ class PurchaseEntryRepository {
 
         if (draft.upiPaid > 0) {
           await _insertBankExpense(
-            accountId: bankAccountId!,
+            accountId: await _requireActiveBankAccount(draft.upiBankAccountId),
             amount: draft.upiPaid,
             paymentMode: BankPaymentMode.upi,
             voucherNo: draft.voucherNo,
@@ -706,7 +705,7 @@ class PurchaseEntryRepository {
 
         if (draft.cardPaid > 0) {
           await _insertBankExpense(
-            accountId: bankAccountId!,
+            accountId: await _requireActiveBankAccount(draft.cardBankAccountId),
             amount: draft.cardPaid,
             paymentMode: BankPaymentMode.card,
             voucherNo: draft.voucherNo,
@@ -1632,16 +1631,17 @@ class PurchaseEntryRepository {
         );
   }
 
-  Future<int?> _findPreferredBankAccountId() async {
+  Future<int> _requireActiveBankAccount(int? accountId) async {
+    if (accountId == null) {
+      throw StateError(
+          'Select the bank account used for the purchase payment.');
+    }
     final account = await (_db.select(_db.bankAccounts)
-          ..where((tbl) => tbl.isActive.equals(true))
-          ..orderBy([
-            (tbl) => drift.OrderingTerm.desc(tbl.isPrimary),
-            (tbl) => drift.OrderingTerm.asc(tbl.id),
-          ])
-          ..limit(1))
+          ..where(
+              (tbl) => tbl.id.equals(accountId) & tbl.isActive.equals(true)))
         .getSingleOrNull();
-    return account?.id;
+    if (account == null) throw StateError('Selected bank account is inactive.');
+    return account.id;
   }
 
   Future<String> _generateCashTxnId() async {

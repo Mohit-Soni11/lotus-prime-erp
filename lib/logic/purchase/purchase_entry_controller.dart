@@ -43,6 +43,19 @@ class PurchaseEntryController extends ChangeNotifier {
   final TextEditingController cashCtrl = TextEditingController();
   final TextEditingController upiCtrl = TextEditingController();
   final TextEditingController cardCtrl = TextEditingController();
+  int? upiBankAccountId;
+  int? cardBankAccountId;
+
+  void setUpiBankAccount(int? accountId) {
+    upiBankAccountId = accountId;
+    notifyListeners();
+  }
+
+  void setCardBankAccount(int? accountId) {
+    cardBankAccountId = accountId;
+    notifyListeners();
+  }
+
   final TextEditingController payoutCommitmentDateCtrl =
       TextEditingController();
 
@@ -529,6 +542,16 @@ class PurchaseEntryController extends ChangeNotifier {
   }
 
   Future<bool> savePurchase() async {
+    if (upiPaid > 0 && upiBankAccountId == null) {
+      _saveErrorMessage = 'Select the account used for the UPI payout.';
+      notifyListeners();
+      return false;
+    }
+    if (cardPaid > 0 && cardBankAccountId == null) {
+      _saveErrorMessage = 'Select the account used for the card payout.';
+      notifyListeners();
+      return false;
+    }
     if (_isSaving) {
       return false;
     }
@@ -588,8 +611,10 @@ class PurchaseEntryController extends ChangeNotifier {
           grandTotal: grandTotal,
           cashPaid: cashPaid,
           upiPaid: upiPaid,
+          upiBankAccountId: upiBankAccountId,
           bankPaid: 0.0,
           cardPaid: cardPaid,
+          cardBankAccountId: cardBankAccountId,
           totalPaid: totalPaid,
           balanceDue: balanceDue,
           dueMode: pendingSellerPayout ? sellerPayoutPendingMode : null,
@@ -662,6 +687,8 @@ class PurchaseEntryController extends ChangeNotifier {
     cashCtrl.clear();
     upiCtrl.clear();
     cardCtrl.clear();
+    upiBankAccountId = null;
+    cardBankAccountId = null;
     payoutCommitmentDateCtrl.clear();
 
     payoutCommitmentDate = null;

@@ -11,12 +11,19 @@ import 'package:lotus_erp/models/purchase/purchase_enums/purchase_enums.dart';
 import 'package:lotus_erp/repositories/finance/expense_repository.dart';
 
 void main() {
-  test('stock transfer records UPI and bank modes without a bank account',
+  test('stock transfer posts UPI and bank modes to the selected account',
       () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     await db.customStatement(
         'INSERT INTO shop_profiles (opening_cash_balance) VALUES (1000)');
+    final accountId = await db.into(db.bankAccounts).insert(
+          BankAccountsCompanion.insert(
+            accountName: 'Business Bank',
+            bankName: 'Test Bank',
+            accountNumber: 'TEST-TRANSFER-001',
+          ),
+        );
     final funding = StockFundingRepository(db: db);
 
     for (final (mode, amount) in [
@@ -27,6 +34,7 @@ void main() {
         metal: PurchaseMetalType.gold,
         amount: amount,
         paymentMode: mode,
+        bankAccountId: accountId,
         date: DateTime.now(),
         supplierName: 'Test Supplier',
       ));
@@ -35,13 +43,14 @@ void main() {
 
     final bankEntries = await db.select(db.bankTransactions).get();
     expect(bankEntries.map((entry) => entry.paymentMode), ['UPI', 'NEFT']);
-    expect(bankEntries.every((entry) => entry.accountId == null), isTrue);
+    expect(bankEntries.every((entry) => entry.accountId == accountId), isTrue);
     expect((await funding.loadBalance(DateTime.now())).total, 700);
 
     final rejected = await funding.save(StockFundingRequest(
       metal: PurchaseMetalType.silver,
       amount: 701,
       paymentMode: PaymentMode.upi,
+      bankAccountId: accountId,
       date: DateTime.now(),
       supplierName: 'Test Supplier',
     ));
@@ -55,7 +64,7 @@ void main() {
     addTearDown(db.close);
     await db.customStatement(
         'INSERT INTO shop_profiles (opening_cash_balance) VALUES (1000)');
-    await db.into(db.bankAccounts).insert(
+    final accountId = await db.into(db.bankAccounts).insert(
           BankAccountsCompanion.insert(
             accountName: 'Business Bank',
             bankName: 'Test Bank',
@@ -85,6 +94,7 @@ void main() {
       metal: PurchaseMetalType.silver,
       amount: 200,
       paymentMode: PaymentMode.upi,
+      bankAccountId: accountId,
       date: date,
       supplierName: 'Silver Supplier',
     ));
@@ -93,7 +103,8 @@ void main() {
     final current = await funding.loadBalance(date);
     expect(current.total, 900);
     expect(current.cash, 600);
-    expect((await db.select(db.bankTransactions).get()).single.accountId, null);
+    expect((await db.select(db.bankTransactions).get()).single.accountId,
+        accountId);
     final records = await expenses.fetchExpenses(
       from: DateTime(date.year, date.month, date.day),
       to: DateTime(date.year, date.month, date.day, 23, 59, 59),
@@ -107,6 +118,7 @@ void main() {
       metal: PurchaseMetalType.silver,
       amount: 901,
       paymentMode: PaymentMode.upi,
+      bankAccountId: accountId,
       date: date,
       supplierName: 'Silver Supplier',
     ));

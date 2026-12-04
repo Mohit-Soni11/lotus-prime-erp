@@ -19,6 +19,7 @@ import '../../../features/finance/stock_funding/presentation/stock_funding_form.
 import '../../../models/finance/cash_book/cash_book_enums.dart';
 import '../../../models/finance/expense/expense_draft.dart';
 import '../../../theme/finance/expense/expense_theme.dart';
+import '../../shared/active_bank_account_picker.dart';
 import 'dashboard/expense_dashboard_tokens.dart';
 import 'package:lotus_erp/core/feedback/app_feedback.dart';
 
@@ -228,6 +229,13 @@ class _ExpenseEntryDialogState extends State<ExpenseEntryDialog>
               setState(() => _modeConfirmed = true);
             },
           ),
+          if (ctrl.entryMode != PaymentMode.cash) ...[
+            const SizedBox(height: 12),
+            ActiveBankAccountPicker(
+              selectedId: ctrl.entryBankAccountId,
+              onSelected: ctrl.setEntryBankAccount,
+            ),
+          ],
           const SizedBox(height: 16),
 
           // â”€â”€ Date â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -579,6 +587,8 @@ class _SaveButton extends StatelessWidget {
   @override
   Widget build(BuildContext ctx) {
     final isDisabled = !selectionsConfirmed ||
+        (ctrl.entryMode != PaymentMode.cash &&
+            ctrl.entryBankAccountId == null) ||
         (ctrl.entryNeedsCustomLabel &&
             ctrl.customLabelCtrl.text.trim().isEmpty);
 

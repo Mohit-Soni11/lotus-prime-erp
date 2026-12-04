@@ -25,7 +25,30 @@ import 'package:lotus_erp/features/finance/transactions/domain/services/finance_
 import '../../models/finance/bank_book/bank_book_enums.dart';
 import '../../models/finance/bank_book/bank_account_model.dart';
 import '../../models/finance/bank_book/bank_book_summary_model.dart';
+import '../reports/day_book_money_repository.dart';
 import 'package:lotus_erp/core/logging/app_logger.dart';
+
+class UnassignedBankMovement {
+  const UnassignedBankMovement({
+    required this.id,
+    required this.date,
+    required this.type,
+    required this.amount,
+    required this.paymentMode,
+    this.partyName,
+    this.referenceId,
+    this.referenceType,
+  });
+
+  final int id;
+  final DateTime date;
+  final String type;
+  final double amount;
+  final String paymentMode;
+  final String? partyName;
+  final String? referenceId;
+  final String? referenceType;
+}
 
 class BankBookRepository {
   final AppDatabase _db;
@@ -41,6 +64,197 @@ class BankBookRepository {
   );
 
   static String _fmt(double v) => _currencyFmt.format(v);
+
+  Stream<List<UnassignedBankMovement>> watchUnassignedMovements() => (_db
+          .select(_db.bankTransactions)
+        ..where((row) => row.accountId.isNull() & row.isVoided.equals(false))
+        ..orderBy([(row) => OrderingTerm.desc(row.txnDate)]))
+      .watch()
+      .map((rows) => rows
+          .map((row) => UnassignedBankMovement(
+                id: row.id,
+                date: row.txnDate,
+                type: row.type,
+                amount: row.amount,
+                paymentMode: row.paymentMode,
+                partyName: row.partyName,
+                referenceId: row.referenceId,
+                referenceType: row.referenceType,
+              ))
+          .toList(growable: false));
+
+  Future<void> assignUnassignedMovement({
+    required int transactionId,
+    required int accountId,
+  }) =>
+      _db.transaction(() async {
+        final account = await (_db.select(_db.bankAccounts)
+              ..where((row) =>
+                  row.id.equals(accountId) & row.isActive.equals(true)))
+            .getSingleOrNull();
+        if (account == null) throw StateError('Select an active bank account.');
+        final updated = await (_db.update(_db.bankTransactions)
+              ..where((row) =>
+                  row.id.equals(transactionId) &
+                  row.accountId.isNull() &
+                  row.isVoided.equals(false)))
+            .write(BankTransactionsCompanion(
+          accountId: Value(accountId),
+          reconciliationNote: Value(
+              'Account assigned after source review on ${DateTime.now().toIso8601String()}'),
+        ));
+        if (updated != 1) {
+          throw StateError('This movement is already assigned or unavailable.');
+        }
+      });
+
+  Future<({double credits, double debits, int unreconciled})>
+      portfolioMovement({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final row = await _db.customSelect(
+      '''SELECT
+           COALESCE(SUM(CASE WHEN t.type = 'CREDIT' THEN t.amount ELSE 0 END), 0) AS credits,
+           COALESCE(SUM(CASE WHEN t.type = 'DEBIT' THEN t.amount ELSE 0 END), 0) AS debits,
+           COUNT(CASE WHEN t.is_reconciled = 0 THEN 1 END) AS unreconciled
+         FROM bank_transactions t
+         JOIN bank_accounts a ON a.id = t.account_id
+         WHERE a.is_active = 1 AND t.is_voided = 0
+           AND t.txn_date >= ? AND t.txn_date <= ?''',
+      variables: [Variable.withDateTime(from), Variable.withDateTime(to)],
+      readsFrom: {_db.bankTransactions, _db.bankAccounts},
+    ).getSingle();
+    return (
+      credits: row.read<double>('credits'),
+      debits: row.read<double>('debits'),
+      unreconciled: row.read<int>('unreconciled'),
+    );
+  }
+
+  Future<Map<int, ({double credits, double debits})>> accountPeriodMovements({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final rows = await _db.customSelect(
+      '''SELECT t.account_id AS account_id,
+           COALESCE(SUM(CASE WHEN t.type = 'CREDIT' THEN t.amount ELSE 0 END), 0) AS credits,
+           COALESCE(SUM(CASE WHEN t.type = 'DEBIT' THEN t.amount ELSE 0 END), 0) AS debits
+         FROM bank_transactions t
+         JOIN bank_accounts a ON a.id = t.account_id
+         WHERE a.is_active = 1 AND t.is_voided = 0
+           AND t.txn_date >= ? AND t.txn_date <= ?
+         GROUP BY t.account_id''',
+      variables: [Variable.withDateTime(from), Variable.withDateTime(to)],
+      readsFrom: {_db.bankTransactions, _db.bankAccounts},
+    ).get();
+    return {
+      for (final row in rows)
+        row.read<int>('account_id'): (
+          credits: row.read<double>('credits'),
+          debits: row.read<double>('debits'),
+        ),
+    };
+  }
+
+  Future<double> cashBalanceAt(DateTime exclusiveEnd) =>
+      DayBookMoneyRepository(_db).fetchOpeningCash(exclusiveEnd);
+
+  Stream<void> watchCashBalanceChanges() => _db
+      .customSelect(
+        'SELECT 1',
+        readsFrom: {_db.cashTransactions, _db.shopProfiles},
+      )
+      .watch()
+      .map((_) {});
+
+  Future<double> unassignedBalanceAt(DateTime exclusiveEnd) async {
+    final row = await _db.customSelect(
+      '''SELECT COALESCE(SUM(CASE type WHEN 'CREDIT' THEN amount
+                 WHEN 'DEBIT' THEN -amount ELSE 0 END), 0) AS balance
+         FROM bank_transactions
+         WHERE account_id IS NULL AND is_voided = 0 AND txn_date < ?''',
+      variables: [Variable.withDateTime(exclusiveEnd)],
+      readsFrom: {_db.bankTransactions},
+    ).getSingle();
+    return row.read<double>('balance');
+  }
+
+  Future<
+          ({
+            BankBookSummaryModel summary,
+            Map<int, BankBookSummaryModel> accounts
+          })>
+      portfolioSummary({required DateTime from, required DateTime to}) async {
+    final accounts = await fetchAccounts();
+    final summaries = await Future.wait([
+      for (final account in accounts)
+        computeSummary(accountId: account.id, from: from, to: to),
+    ]);
+    final byAccount = <int, BankBookSummaryModel>{
+      for (var i = 0; i < accounts.length; i++) accounts[i].id: summaries[i],
+    };
+    double sum(double Function(BankBookSummaryModel) value) =>
+        summaries.fold(0, (total, item) => total + value(item));
+    int count(int Function(BankBookSummaryModel) value) =>
+        summaries.fold(0, (total, item) => total + value(item));
+    List<BankCategoryBreakdownItem> combine(
+        List<BankCategoryBreakdownItem> Function(BankBookSummaryModel) items,
+        BankTransactionType type,
+        double total) {
+      final values = <String, double>{};
+      final counts = <String, int>{};
+      for (final summary in summaries) {
+        for (final item in items(summary)) {
+          values.update(item.categoryDbValue, (v) => v + item.amount,
+              ifAbsent: () => item.amount);
+          counts.update(item.categoryDbValue, (v) => v + item.count,
+              ifAbsent: () => item.count);
+        }
+      }
+      return _buildBreakdown(values, counts, type, total);
+    }
+
+    final credits = sum((item) => item.totalCredit);
+    final debits = sum((item) => item.totalDebit);
+    final opening = sum((item) => item.openingBalance);
+    final adjustment = sum((item) => item.openingAdjustment);
+    final cheques = ChequeSummary(
+      totalIssued: count((item) => item.chequeSummary.totalIssued),
+      totalCleared: count((item) => item.chequeSummary.totalCleared),
+      totalBounced: count((item) => item.chequeSummary.totalBounced),
+      totalPending: count((item) => item.chequeSummary.totalPending),
+      pendingAmount: sum((item) => item.chequeSummary.pendingAmount),
+      pendingAmountFormatted:
+          _fmt(sum((item) => item.chequeSummary.pendingAmount)),
+    );
+    return (
+      summary: BankBookSummaryModel(
+        openingBalance: opening,
+        openingAdjustment: adjustment,
+        totalCredit: credits,
+        totalDebit: debits,
+        closingBalance: opening + adjustment + credits - debits,
+        netFlow: credits - debits,
+        openingBalanceStr: _fmt(opening),
+        totalCreditStr: _fmt(credits),
+        totalDebitStr: _fmt(debits),
+        closingBalanceStr: _fmt(opening + adjustment + credits - debits),
+        netFlowStr: _fmt((credits - debits).abs()),
+        creditBreakdown: combine((item) => item.creditBreakdown,
+            BankTransactionType.credit, credits),
+        debitBreakdown: combine(
+            (item) => item.debitBreakdown, BankTransactionType.debit, debits),
+        totalTransactions: count((item) => item.totalTransactions),
+        creditCount: count((item) => item.creditCount),
+        debitCount: count((item) => item.debitCount),
+        reconciledCount: count((item) => item.reconciledCount),
+        unreconciledCount: count((item) => item.unreconciledCount),
+        chequeSummary: cheques,
+      ),
+      accounts: byAccount,
+    );
+  }
 
   // ==========================================================================
   // 1. BANK ACCOUNTS — CRUD
@@ -60,15 +274,11 @@ class BankBookRepository {
         ]);
 
       final rows = await query.get();
-      final models = <BankAccountModel>[];
-
-      for (final row in rows) {
-        final balance =
-            await _computeAccountBalance(row.id, row.openingBalance);
-        models.add(_rowToAccountModel(row, balance));
-      }
-
-      return models;
+      final movements = await _accountMovements();
+      return rows.map((row) {
+        final movement = movements[row.id] ?? 0.0;
+        return _rowToAccountModel(row, row.openingBalance + movement);
+      }).toList(growable: false);
     } catch (e) {
       AppLogger.debug('❌ BankBookRepository.fetchAccounts: $e');
       rethrow;
@@ -77,22 +287,15 @@ class BankBookRepository {
 
   /// Watch all active accounts — live stream
   Stream<List<BankAccountModel>> watchAccounts() {
-    return (_db.select(_db.bankAccounts)
-          ..where((t) => t.isActive.equals(true))
-          ..orderBy([
-            (t) => OrderingTerm.desc(t.isPrimary),
-            (t) => OrderingTerm.asc(t.accountName),
-          ]))
+    return _db
+        .customSelect(
+          '''SELECT a.id FROM bank_accounts a
+         LEFT JOIN bank_transactions t ON t.account_id = a.id
+         WHERE a.is_active = 1 GROUP BY a.id''',
+          readsFrom: {_db.bankAccounts, _db.bankTransactions},
+        )
         .watch()
-        .asyncMap((rows) async {
-      final models = <BankAccountModel>[];
-      for (final row in rows) {
-        final balance =
-            await _computeAccountBalance(row.id, row.openingBalance);
-        models.add(_rowToAccountModel(row, balance));
-      }
-      return models;
-    });
+        .asyncMap((_) => fetchAccounts());
   }
 
   /// Save new bank account — returns id
@@ -232,6 +435,26 @@ class BankBookRepository {
       return rows.map((r) => _rowToTxnModel(r, accountName)).toList();
     });
   }
+
+  Stream<List<BankTransactionModel>> watchPortfolioTransactions({
+    required DateTime from,
+    required DateTime to,
+  }) =>
+      (_db.select(_db.bankTransactions).join([
+        innerJoin(_db.bankAccounts,
+            _db.bankAccounts.id.equalsExp(_db.bankTransactions.accountId)),
+      ])
+            ..where(_db.bankAccounts.isActive.equals(true) &
+                _db.bankTransactions.isVoided.equals(false) &
+                _db.bankTransactions.txnDate.isBiggerOrEqualValue(from) &
+                _db.bankTransactions.txnDate.isSmallerOrEqualValue(to))
+            ..orderBy([OrderingTerm.desc(_db.bankTransactions.txnDate)]))
+          .watch()
+          .map((rows) => [
+                for (final row in rows)
+                  _rowToTxnModel(row.readTable(_db.bankTransactions),
+                      row.readTable(_db.bankAccounts).accountName),
+              ]);
 
   // ==========================================================================
   // 3. COMPUTE SUMMARY
@@ -579,13 +802,19 @@ class BankBookRepository {
   // ==========================================================================
 
   Future<bool> markReconciled(int txnId, {String? note}) async {
+    final statementReference = note?.trim() ?? '';
+    if (statementReference.isEmpty) return false;
     try {
-      await (_db.update(_db.bankTransactions)..where((t) => t.id.equals(txnId)))
+      final updated = await (_db.update(_db.bankTransactions)
+            ..where((t) =>
+                t.id.equals(txnId) &
+                t.isVoided.equals(false) &
+                t.isReconciled.equals(false)))
           .write(BankTransactionsCompanion(
         isReconciled: const Value(true),
-        reconciliationNote: Value(note),
+        reconciliationNote: Value(statementReference),
       ));
-      return true;
+      return updated == 1;
     } catch (e) {
       AppLogger.debug('❌ BankBookRepository.markReconciled: $e');
       return false;
@@ -628,27 +857,21 @@ class BankBookRepository {
   // PRIVATE HELPERS
   // ==========================================================================
 
-  Future<double> _computeAccountBalance(int accountId, double opening) async {
-    try {
-      final rows = await (_db.select(_db.bankTransactions)
-            ..where((t) => t.accountId.equals(accountId))
-            ..where((t) => t.isVoided.equals(false)))
-          .get();
-
-      double credit = 0;
-      double debit = 0;
-      for (final r in rows) {
-        if (r.type == BankTransactionType.credit.dbValue) {
-          credit += r.amount;
-        } else {
-          debit += r.amount;
-        }
-      }
-      return opening + credit - debit;
-    } catch (error) {
-      AppLogger.debug('Bank account balance failed: $error');
-      rethrow;
-    }
+  Future<Map<int, double>> _accountMovements() async {
+    final rows = await _db.customSelect(
+      '''SELECT account_id,
+                COALESCE(SUM(CASE type WHEN 'CREDIT' THEN amount
+                                       WHEN 'DEBIT' THEN -amount ELSE 0 END), 0)
+                  AS movement
+         FROM bank_transactions
+         WHERE is_voided = 0 AND account_id IS NOT NULL
+         GROUP BY account_id''',
+      readsFrom: {_db.bankTransactions},
+    ).get();
+    return {
+      for (final row in rows)
+        row.read<int>('account_id'): row.read<double>('movement'),
+    };
   }
 
   Future<String> _getAccountName(int accountId) async {

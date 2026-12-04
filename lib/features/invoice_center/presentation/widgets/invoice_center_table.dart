@@ -14,6 +14,7 @@ class InvoiceCenterTable extends StatelessWidget {
     required this.onView,
     required this.onPrint,
     required this.onMore,
+    this.highlightNumber,
   });
 
   final List<InvoiceCenterRow> rows;
@@ -22,6 +23,7 @@ class InvoiceCenterTable extends StatelessWidget {
   final ValueChanged<InvoiceCenterRow> onView;
   final ValueChanged<InvoiceCenterRow> onPrint;
   final void Function(InvoiceCenterRow, InvoiceCenterRowAction) onMore;
+  final String? highlightNumber;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -98,7 +100,11 @@ class InvoiceCenterTable extends StatelessWidget {
 
   DataRow _buildRow(InvoiceCenterRow row, int index) => DataRow(
         color: WidgetStatePropertyAll(
-          index.isOdd ? InvoiceCenterStyle.rowAlternate : Colors.white,
+          row.number == highlightNumber
+              ? const Color(0xFFFFEDB5)
+              : index.isOdd
+                  ? InvoiceCenterStyle.rowAlternate
+                  : Colors.white,
         ),
         cells: [
           DataCell(Text('${(page - 1) * pageSize + index + 1}')),

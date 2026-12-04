@@ -138,6 +138,19 @@ class BookingAdvanceController extends ChangeNotifier {
   final TextEditingController cashCtrl = TextEditingController();
   final TextEditingController upiCtrl = TextEditingController();
   final TextEditingController cardCtrl = TextEditingController();
+  int? upiBankAccountId;
+  int? cardBankAccountId;
+
+  void setUpiBankAccount(int? accountId) {
+    upiBankAccountId = accountId;
+    _emitChanged();
+  }
+
+  void setCardBankAccount(int? accountId) {
+    cardBankAccountId = accountId;
+    _emitChanged();
+  }
+
   double _cashInput = 0.0;
   double _upiInput = 0.0;
   double _cardInput = 0.0;

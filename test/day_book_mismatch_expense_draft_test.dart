@@ -42,22 +42,31 @@ void main() {
     expect(find.textContaining('Add an active bank account'), findsNothing);
   });
 
-  test('a non-cash mismatch expense saves without a bank account', () async {
+  test('a non-cash mismatch expense posts to the chosen bank account',
+      () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     final controller = ExpenseController(repository: ExpenseRepository(db: db));
     addTearDown(controller.dispose);
+    final bankAccountId = await db.into(db.bankAccounts).insert(
+          BankAccountsCompanion.insert(
+            accountName: 'Operating',
+            bankName: 'SBI',
+            accountNumber: 'DAYBOOK-MISMATCH-ACCOUNT',
+          ),
+        );
 
     controller.amountCtrl.text = '615.94';
     controller.setEntryCategory(ExpenseCategory.purchasePayment);
     controller.setEntryMode(PaymentMode.bank);
+    controller.setEntryBankAccount(bankAccountId);
     controller.setEntryDate(DateTime(2026, 11, 25));
 
     expect(await controller.saveExpense(), isTrue);
     final expense = (await db.select(db.cashTransactions).get()).single;
     final bankEntry = (await db.select(db.bankTransactions).get()).single;
     expect(expense.paymentMode, PaymentMode.bank.dbValue);
-    expect(bankEntry.accountId, isNull);
+    expect(bankEntry.accountId, bankAccountId);
     expect(bankEntry.paymentMode, 'NEFT');
     expect(bankEntry.referenceId, expense.txnId);
   });

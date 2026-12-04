@@ -821,6 +821,13 @@ void main() {
   test('tracks partial release settlement, ready state and final delivery',
       () async {
     final loanId = await _insertLoan(db, interestRate: 20 / 3);
+    final bankAccountId = await db.into(db.bankAccounts).insert(
+          BankAccountsCompanion.insert(
+            accountName: 'Operating',
+            bankName: 'SBI',
+            accountNumber: 'GIRVI-SETTLEMENT-ACCOUNT',
+          ),
+        );
     final firstPaymentDate = DateTime(2026, 6, 19);
     final promisedPickup = DateTime(2026, 6, 21);
 
@@ -856,6 +863,7 @@ void main() {
       principalReceived: 30000,
       interestReceived: 10000,
       paymentMode: GirviPaymentMode.upi,
+      bankAccountId: bankAccountId,
       paymentDate: DateTime(2026, 6, 20),
       expectedDeliveryDate: promisedPickup,
       receiptNo: 'GIP-SET-002',

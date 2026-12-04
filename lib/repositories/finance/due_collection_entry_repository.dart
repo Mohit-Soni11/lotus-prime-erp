@@ -113,11 +113,13 @@ class DueCollectionEntryRepository {
           branchName: Value(_nullable(branchName)),
           upiId: Value(_nullable(upiId)),
           accountType: const Value('CURRENT'),
-          openingBalance: const Value(0),
+          openingBalance:
+              existing == null ? const Value(0) : const Value.absent(),
           isActive: const Value(true),
           isPrimary: Value(isPrimary || existing?.isPrimary == true),
           colorHex: const Value('#D4AF37'),
-          activeSince: Value(DateTime.now()),
+          activeSince:
+              existing == null ? Value(DateTime.now()) : const Value.absent(),
         );
 
         if (existing != null) {
@@ -239,13 +241,23 @@ class DueCollectionEntryRepository {
           );
         }
 
-        int? resolvedBankAccountId = bankAccountId;
+        final resolvedBankAccountId = bankAccountId;
         if (mode.usesBankLedger) {
-          resolvedBankAccountId ??= await _findPreferredBankAccountId();
           if (resolvedBankAccountId == null) {
             return const DueCollectionSaveResult(
               success: false,
               message: 'Please set your bank/UPI details first.',
+            );
+          }
+          final selected = await (_db.select(_db.bankAccounts)
+                ..where((row) =>
+                    row.id.equals(resolvedBankAccountId) &
+                    row.isActive.equals(true)))
+              .getSingleOrNull();
+          if (selected == null) {
+            return const DueCollectionSaveResult(
+              success: false,
+              message: 'Select an active bank account in Shop Profile.',
             );
           }
         }
@@ -461,20 +473,6 @@ class DueCollectionEntryRepository {
           );
       return txnId;
     });
-  }
-
-  Future<int?> _findPreferredBankAccountId() async {
-    final accounts = await (_db.select(_db.bankAccounts)
-          ..where((tbl) => tbl.isActive.equals(true))
-          ..orderBy([
-            (tbl) => OrderingTerm.desc(tbl.isPrimary),
-            (tbl) => OrderingTerm.asc(tbl.id),
-          ]))
-        .get();
-    for (final account in accounts) {
-      if (_isRealPaymentAccount(account)) return account.id;
-    }
-    return null;
   }
 
   Future<String> _retryTransactionInsert(

@@ -32,6 +32,9 @@ class DayBookBalanceAdjustmentPosting {
       );
     }
     if (bankAmount >= 0.01) {
+      if (bankAccountId == null) {
+        throw StateError('Select the account with the bank shortage.');
+      }
       final bankSourceId = await _postExpense(
         date: date,
         dayKey: dayKey,

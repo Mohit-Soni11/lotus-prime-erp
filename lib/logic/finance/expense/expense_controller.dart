@@ -79,11 +79,13 @@ class ExpenseController extends ChangeNotifier {
 
   ExpenseCategory _entryCategory = ExpenseCategory.shopRent;
   PaymentMode _entryMode = PaymentMode.cash;
+  int? _entryBankAccountId;
   DateTime _entryDate = DateTime.now();
   bool _isSaving = false;
 
   ExpenseCategory get entryCategory => _entryCategory;
   PaymentMode get entryMode => _entryMode;
+  int? get entryBankAccountId => _entryBankAccountId;
   DateTime get entryDate => _entryDate;
   bool get isSaving => _isSaving;
 
@@ -373,6 +375,7 @@ class ExpenseController extends ChangeNotifier {
     customLabelCtrl.clear();
     _entryCategory = ExpenseCategory.shopRent;
     _entryMode = PaymentMode.cash;
+    _entryBankAccountId = null;
     _entryDate = DateTime.now();
     _isSaving = false;
   }
@@ -384,7 +387,13 @@ class ExpenseController extends ChangeNotifier {
   }
 
   void setEntryMode(PaymentMode mode) {
+    if (_entryMode != mode) _entryBankAccountId = null;
     _entryMode = mode;
+    notifyListeners();
+  }
+
+  void setEntryBankAccount(int? accountId) {
+    _entryBankAccountId = accountId;
     notifyListeners();
   }
 
@@ -399,6 +408,9 @@ class ExpenseController extends ChangeNotifier {
     final amount = double.tryParse(amountText) ?? 0.0;
 
     if (!amount.isFinite || amount <= 0) return false;
+    if (_entryMode != PaymentMode.cash && _entryBankAccountId == null) {
+      return false;
+    }
     if (entryNeedsCustomLabel && customLabelCtrl.text.trim().isEmpty) {
       return false;
     }
@@ -410,6 +422,7 @@ class ExpenseController extends ChangeNotifier {
       category: _entryCategory,
       amount: amount,
       paymentMode: _entryMode,
+      bankAccountId: _entryBankAccountId,
       expenseDate: _entryDate,
       customLabel: customLabelCtrl.text.trim().isEmpty
           ? null

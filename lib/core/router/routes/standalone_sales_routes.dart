@@ -6,6 +6,9 @@ List<RouteBase> standaloneSalesRoutes() => [
         rootNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => InvoiceCenterScreen(
           onBack: () => _goBackOr(context, RoutePaths.dashboard),
+          initialBillNo: state.uri.queryParameters['billNo'],
+          initialMonth:
+              DateTime.tryParse(state.uri.queryParameters['month'] ?? ''),
         ),
       ),
       workspaceRoute(

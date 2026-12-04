@@ -144,7 +144,7 @@ void main() {
 
   test('loads read-only voucher detail for direct customer purchases',
       () async {
-    await database.into(database.bankAccounts).insert(
+    final bankAccountId = await database.into(database.bankAccounts).insert(
           BankAccountsCompanion.insert(
             accountName: 'Primary Current',
             bankName: 'HDFC Bank',
@@ -163,6 +163,7 @@ void main() {
         panNumber: 'ABCDE1234F',
         cashPaid: 6000,
         upiPaid: 2500,
+        upiBankAccountId: bankAccountId,
         bankPaid: 0,
         totalPaid: 8500,
         balanceDue: 1500,
@@ -338,6 +339,7 @@ PurchaseVoucherDraft _purchaseDraft({
   String? panNumber,
   double cashPaid = 10000,
   double upiPaid = 0,
+  int? upiBankAccountId,
   double bankPaid = 0,
   double cardPaid = 0,
   double totalPaid = 10000,
@@ -361,6 +363,7 @@ PurchaseVoucherDraft _purchaseDraft({
     grandTotal: 10000,
     cashPaid: cashPaid,
     upiPaid: upiPaid,
+    upiBankAccountId: upiBankAccountId,
     bankPaid: bankPaid,
     cardPaid: cardPaid,
     totalPaid: totalPaid,

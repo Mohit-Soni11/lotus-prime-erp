@@ -280,6 +280,7 @@ class _WorkflowController extends ChangeNotifier implements DayBookController {
     ExpenseCategory? cashExpenseCategory,
     String? cashReason,
     String? bankReason,
+    int? bankAccountId,
   }) async {
     _verification = DayBookBalanceVerification(
       date: selectedDate,

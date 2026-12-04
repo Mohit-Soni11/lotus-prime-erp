@@ -5,6 +5,7 @@ import '../../../logic/booking_advance/booking_advance_controller.dart';
 import '../../../theme/booking_advance/booking_advance_theme.dart';
 import 'booking_money_text.dart';
 import 'booking_section_header.dart';
+import '../../shared/active_bank_account_picker.dart';
 
 class BookingPaymentHub extends StatelessWidget {
   const BookingPaymentHub({super.key, required this.controller});
@@ -37,6 +38,14 @@ class BookingPaymentHub extends StatelessWidget {
             color: BookingAdvanceColors.upiColor,
             controller: controller.upiCtrl,
           ),
+          if (controller.upiAdvance > 0) ...[
+            const SizedBox(height: 8),
+            ActiveBankAccountPicker(
+              selectedId: controller.upiBankAccountId,
+              onSelected: controller.setUpiBankAccount,
+              label: 'UPI received in',
+            ),
+          ],
           const SizedBox(height: 10),
           _PaymentEntryRow(
             label: BookingAdvanceStrings.lblCard,
@@ -44,6 +53,14 @@ class BookingPaymentHub extends StatelessWidget {
             color: BookingAdvanceColors.cardColor,
             controller: controller.cardCtrl,
           ),
+          if (controller.cardAdvance > 0) ...[
+            const SizedBox(height: 8),
+            ActiveBankAccountPicker(
+              selectedId: controller.cardBankAccountId,
+              onSelected: controller.setCardBankAccount,
+              label: 'Card payment received in',
+            ),
+          ],
           const SizedBox(height: 16),
           _AdvanceTotalTile(totalAdvance: controller.totalAdvance),
         ],

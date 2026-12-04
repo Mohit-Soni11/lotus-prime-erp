@@ -79,6 +79,24 @@ extension BookingAdvanceControllerPersistence on BookingAdvanceController {
         String bookingNo,
         List<int> orderIds,
       })> _saveBooking() async {
+    if (editingOrderId == null && upiAdvance > 0 && upiBankAccountId == null) {
+      return (
+        success: false,
+        message: 'Select the account that received UPI.',
+        bookingNo: '',
+        orderIds: const <int>[]
+      );
+    }
+    if (editingOrderId == null &&
+        cardAdvance > 0 &&
+        cardBankAccountId == null) {
+      return (
+        success: false,
+        message: 'Select the account that received card payment.',
+        bookingNo: '',
+        orderIds: const <int>[]
+      );
+    }
     if (nameCtrl.text.trim().isEmpty) {
       return (
         success: false,
@@ -205,6 +223,8 @@ extension BookingAdvanceControllerPersistence on BookingAdvanceController {
         cashReceived: cashAdvance,
         upiReceived: upiAdvance,
         cardReceived: cardAdvance,
+        upiBankAccountId: upiBankAccountId,
+        cardBankAccountId: cardBankAccountId,
       );
 
       await _initBookingNumber();
@@ -318,6 +338,8 @@ extension BookingAdvanceControllerPersistence on BookingAdvanceController {
     cashCtrl.clear();
     upiCtrl.clear();
     cardCtrl.clear();
+    upiBankAccountId = null;
+    cardBankAccountId = null;
     _cashInput = 0;
     _upiInput = 0;
     _cardInput = 0;

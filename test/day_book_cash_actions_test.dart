@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/finance/ledger/data/finance_day_closure_schema.dart';
 import 'package:lotus_erp/models/finance/cash_book/cash_book_enums.dart';
+import 'package:lotus_erp/models/finance/bank_book/bank_account_model.dart';
+import 'package:lotus_erp/models/finance/bank_book/bank_book_enums.dart';
 import 'package:lotus_erp/models/reports/day_book/day_book_balance_verification.dart';
 import 'package:lotus_erp/models/reports/day_book/day_book_expense_record.dart';
 import 'package:lotus_erp/models/reports/day_book/day_book_models.dart';
@@ -82,6 +84,7 @@ void main() {
             cashExpenseCategory,
             cashReason,
             bankReason,
+            bankAccountId,
           }) async =>
               throw UnimplementedError(),
         ),
@@ -249,21 +252,43 @@ void main() {
     double? savedCash;
     double? savedBank;
     ExpenseCategory? savedCategory;
+    int? savedBankAccountId;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: DayBookBalanceDialog(
           date: DateTime(2026, 11, 7),
           expectedCash: 400,
           expectedBank: 200,
+          bankAccountOptions: [
+            BankAccountModel(
+              id: 1,
+              accountName: 'Operating',
+              bankName: 'Test Bank',
+              accountNumber: '1234',
+              accountNumberMasked: '1234',
+              accountType: BankAccountType.current,
+              openingBalance: 200,
+              openingBalanceFormatted: '₹ 200.00',
+              activeSince: DateTime(2026, 11, 7),
+              isActive: true,
+              isPrimary: true,
+              currentBalance: 200,
+              currentBalanceFormatted: '₹ 200.00',
+              totalCredit: 0,
+              totalDebit: 0,
+            ),
+          ],
           onSave: (
               {required actualCash,
               required actualBank,
               cashExpenseCategory,
               cashReason,
-              bankReason}) async {
+              bankReason,
+              bankAccountId}) async {
             savedCash = actualCash;
             savedBank = actualBank;
             savedCategory = cashExpenseCategory;
+            savedBankAccountId = bankAccountId;
             return DayBookBalanceVerification(
               date: DateTime(2026, 11, 7),
               verifiedAt: DateTime.now(),
@@ -331,6 +356,12 @@ void main() {
     await tester.tap(find.text('Misc. Expense').last);
     await tester.pumpAndSettle();
     tester.binding.focusManager.primaryFocus?.unfocus();
+    final bankPicker = find.byType(DropdownButtonFormField<int>);
+    await tester.ensureVisible(bankPicker);
+    await tester.tap(bankPicker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Test Bank').last);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Save & Verify'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save & Verify'));
@@ -338,6 +369,7 @@ void main() {
     expect(savedCash, 390);
     expect(savedBank, 195);
     expect(savedCategory, ExpenseCategory.miscExpense);
+    expect(savedBankAccountId, 1);
   });
 
   testWidgets('offsetting cash and bank differences remain visible',
@@ -358,6 +390,7 @@ void main() {
             cashExpenseCategory,
             cashReason,
             bankReason,
+            bankAccountId,
           }) async =>
               throw UnimplementedError(),
         ),
@@ -402,6 +435,7 @@ void main() {
                     cashExpenseCategory,
                     cashReason,
                     bankReason,
+                    bankAccountId,
                   }) async =>
                       throw UnimplementedError(),
                 ),
@@ -439,6 +473,7 @@ void main() {
             cashExpenseCategory,
             cashReason,
             bankReason,
+            bankAccountId,
           }) async =>
               throw UnimplementedError(),
         ),
@@ -470,6 +505,7 @@ void main() {
             cashExpenseCategory,
             cashReason,
             bankReason,
+            bankAccountId,
           }) async =>
               throw UnimplementedError(),
         ),

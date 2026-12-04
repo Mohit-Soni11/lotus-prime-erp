@@ -136,9 +136,11 @@ class ShopSetupRepository {
                 ..limit(1))
               .getSingleOrNull();
           if (conflictingAccount != null) {
-            warnings.add(
-              'Bank account ${_maskedAccount(accountNumber)} already belongs to Bank Book and was left unchanged.',
-            );
+            await (_driftDb.update(_driftDb.bankAccounts)
+                  ..where((table) => table.id.equals(conflictingAccount.id)))
+                .write(_financeIdentityCompanion(bank, accountNumber));
+            nextLinks[bank.id] = conflictingAccount.id;
+            activeFinanceIds.add(conflictingAccount.id);
             continue;
           }
 
@@ -159,21 +161,16 @@ class ShopSetupRepository {
           activeFinanceIds.add(createdId);
         }
 
-        final previouslyLinkedIds = persistedLinks.values.toSet();
-        final removedIds =
-            previouslyLinkedIds.difference(activeFinanceIds.toSet());
-        if (removedIds.isNotEmpty) {
-          await (_driftDb.update(_driftDb.bankAccounts)
-                ..where((table) => table.id.isIn(removedIds)))
-              .write(const BankAccountsCompanion(
-            isActive: Value(false),
-            isPrimary: Value(false),
-          ));
-        }
+        // Shop Profile is the sole active-account source. Ledger history stays linked.
+        await (_driftDb.update(_driftDb.bankAccounts))
+            .write(const BankAccountsCompanion(
+          isActive: Value(false),
+          isPrimary: Value(false),
+        ));
         if (activeFinanceIds.isNotEmpty) {
           await (_driftDb.update(_driftDb.bankAccounts)
                 ..where((table) => table.id.isIn(activeFinanceIds)))
-              .write(const BankAccountsCompanion(isPrimary: Value(false)));
+              .write(const BankAccountsCompanion(isActive: Value(true)));
           await (_driftDb.update(_driftDb.bankAccounts)
                 ..where((table) => table.id.equals(activeFinanceIds.first)))
               .write(const BankAccountsCompanion(
@@ -218,12 +215,6 @@ class ShopSetupRepository {
               ? 'Primary Operating Account'
               : 'Additional Account ${index + 1}')
           : bank.title.trim();
-
-  String _maskedAccount(String accountNumber) {
-    if (accountNumber.startsWith('UPI:')) return 'UPI account';
-    if (accountNumber.length <= 4) return '••••';
-    return '•••• ${accountNumber.substring(accountNumber.length - 4)}';
-  }
 
   String _financeAccountNumberFor(BankAccountModel bank) {
     final acc = bank.acc.trim();

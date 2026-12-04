@@ -15,9 +15,11 @@ class BookingAdvanceFinancialPosting {
     required double cash,
     required double upi,
     required double card,
+    int? upiBankAccountId,
+    int? cardBankAccountId,
   }) async {
-    final bankAccountId =
-        (upi > 0 || card > 0) ? await _preferredBankAccountId() : null;
+    if (upi > 0) await _requireActiveAccount(upiBankAccountId);
+    if (card > 0) await _requireActiveAccount(cardBankAccountId);
     final reference = '$orderNo#ADV#$receiptId';
     if (cash > 0) {
       await db.into(db.cashTransactions).insert(
@@ -36,12 +38,15 @@ class BookingAdvanceFinancialPosting {
             ),
           );
     }
-    for (final (mode, amount) in [('UPI', upi), ('CARD', card)]) {
+    for (final (mode, amount, accountId) in [
+      ('UPI', upi, upiBankAccountId),
+      ('CARD', card, cardBankAccountId),
+    ]) {
       if (amount <= 0) continue;
       await db.into(db.bankTransactions).insert(
             BankTransactionsCompanion.insert(
               txnId: 'BOOK-ADV-$receiptId-$mode',
-              accountId: Value(bankAccountId),
+              accountId: Value(accountId),
               txnDate: date,
               type: 'CREDIT',
               category: 'ADVANCE_RECEIVED',
@@ -57,15 +62,14 @@ class BookingAdvanceFinancialPosting {
     }
   }
 
-  Future<int?> _preferredBankAccountId() async {
+  Future<void> _requireActiveAccount(int? accountId) async {
+    if (accountId == null) {
+      throw StateError('Select an account for the digital advance.');
+    }
     final account = await (db.select(db.bankAccounts)
-          ..where((row) => row.isActive.equals(true))
-          ..orderBy([
-            (row) => OrderingTerm.desc(row.isPrimary),
-            (row) => OrderingTerm.asc(row.id),
-          ])
-          ..limit(1))
+          ..where(
+              (row) => row.id.equals(accountId) & row.isActive.equals(true)))
         .getSingleOrNull();
-    return account?.id;
+    if (account == null) throw StateError('Selected bank account is inactive.');
   }
 }

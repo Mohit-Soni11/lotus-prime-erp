@@ -7,7 +7,9 @@ import 'package:lotus_erp/features/finance/expense/presentation/expense_payment_
 import 'package:lotus_erp/logic/finance/expense/expense_controller.dart';
 import 'package:lotus_erp/models/finance/cash_book/cash_book_enums.dart';
 import 'package:lotus_erp/repositories/finance/expense_repository.dart';
+import 'package:lotus_erp/repositories/finance/bank_book_repository.dart';
 import 'package:lotus_erp/ui/finance/expense/dashboard/expense_entry_panel.dart';
+import 'package:lotus_erp/ui/shared/active_bank_account_picker.dart';
 
 void main() {
   testWidgets('category dropdown follows the current entry type',
@@ -68,7 +70,7 @@ void main() {
   });
 
   testWidgets(
-      'personal Other and digital expense modes save without a bank account',
+      'personal Other and digital expense modes require a selected bank account',
       (tester) async {
     tester.view.physicalSize = const Size(800, 1100);
     tester.view.devicePixelRatio = 1;
@@ -76,6 +78,14 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final bankAccountId = await db.into(db.bankAccounts).insert(
+          BankAccountsCompanion.insert(
+            accountName: 'Operating',
+            bankName: 'SBI',
+            accountNumber: 'EXPENSE-ACCOUNT-001',
+          ),
+        );
+    final bankAccounts = await BankBookRepository(db: db).fetchAccounts();
     final controller = ExpenseController(repository: ExpenseRepository(db: db));
     addTearDown(controller.dispose);
 
@@ -87,6 +97,7 @@ void main() {
             child: ExpenseEntryPanel(
               controller: controller,
               stockFundingRepository: StockFundingRepository(db: db),
+              bankAccounts: bankAccounts,
             ),
           ),
         ),
@@ -129,19 +140,25 @@ void main() {
     controller.amountCtrl.text = '240.25';
     await tester.tap(find.byKey(const ValueKey('expense-payment-upi')));
     await tester.pumpAndSettle();
-    expect(find.text('Pay From Bank Account *'), findsNothing);
+    expect(find.text('Pay From Bank Account *'), findsOneWidget);
     expect(
         tester
             .widget<ExpensePaymentModeSelector>(
                 find.byType(ExpensePaymentModeSelector))
             .selected,
         PaymentMode.upi);
+    expect(find.byType(ActiveBankAccountPicker), findsOneWidget);
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<int>));
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('SBI').last);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Save Expense'));
     await tester.tap(find.text('Save Expense'));
     await tester.pumpAndSettle();
 
     final bankEntry = (await db.select(db.bankTransactions).get()).single;
-    expect(bankEntry.accountId, isNull);
+    expect(bankEntry.accountId, bankAccountId);
     expect(bankEntry.paymentMode, 'UPI');
     expect(bankEntry.amount, 240.25);
     expect((await db.select(db.cashTransactions).get()).length, 2);
@@ -149,25 +166,30 @@ void main() {
     controller.amountCtrl.text = '100.00';
     await tester.tap(find.byKey(const ValueKey('expense-payment-bank')));
     await tester.pumpAndSettle();
-    expect(find.text('Pay From Bank Account *'), findsNothing);
+    expect(find.text('Pay From Bank Account *'), findsOneWidget);
     expect(
         tester
             .widget<ExpensePaymentModeSelector>(
                 find.byType(ExpensePaymentModeSelector))
             .selected,
         PaymentMode.bank);
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<int>));
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('SBI').last);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Save Expense'));
     await tester.tap(find.text('Save Expense'));
     await tester.pumpAndSettle();
     final bankEntries = await db.select(db.bankTransactions).get();
     expect(bankEntries.length, 2);
-    expect(bankEntries.last.accountId, isNull);
+    expect(bankEntries.last.accountId, bankAccountId);
     expect(bankEntries.last.paymentMode, 'NEFT');
     expect((await db.select(db.cashTransactions).get()).length, 3);
 
     await tester.tap(find.text('Stock Transfer'));
     await tester.pumpAndSettle();
-    expect(find.text('Pay From Bank Account *'), findsNothing);
+    expect(find.byType(ActiveBankAccountPicker), findsNothing);
     expect(find.text('Card'), findsNothing);
     expect(find.text('Cheque'), findsNothing);
     expect(find.text('Cash'), findsWidgets);
@@ -175,7 +197,7 @@ void main() {
     expect(find.text('Bank Transfer'), findsWidgets);
     await tester.tap(find.byKey(const ValueKey('expense-payment-bank')));
     await tester.pumpAndSettle();
-    expect(find.text('Pay From Bank Account *'), findsNothing);
+    expect(find.byType(ActiveBankAccountPicker), findsOneWidget);
     expect(
         tester
             .widget<ExpensePaymentModeSelector>(

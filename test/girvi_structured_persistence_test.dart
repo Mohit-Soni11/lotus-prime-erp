@@ -14,15 +14,17 @@ void main() {
   group('structured Girvi persistence', () {
     late AppDatabase db;
     late GirviDetailsRepository repository;
+    late int bankAccountId;
 
     setUp(() async {
       db = AppDatabase.forTesting(NativeDatabase.memory());
       repository = GirviDetailsRepository(db);
-      await db.into(db.bankAccounts).insert(BankAccountsCompanion.insert(
-            accountName: 'Girvi test bank',
-            bankName: 'Test Bank',
-            accountNumber: 'GIRVI-TEST-001',
-          ));
+      bankAccountId =
+          await db.into(db.bankAccounts).insert(BankAccountsCompanion.insert(
+                accountName: 'Girvi test bank',
+                bankName: 'Test Bank',
+                accountNumber: 'GIRVI-TEST-001',
+              ));
     });
 
     tearDown(() async {
@@ -56,7 +58,7 @@ void main() {
           loanAmount: 30000,
         ),
         items: _twoItems(),
-        disbursements: _mixedDisbursements(),
+        disbursements: _mixedDisbursements(bankAccountId),
         expectedLoanAmount: 30000,
       );
 
@@ -97,7 +99,7 @@ void main() {
             loanAmount: 30000,
           ),
           items: _twoItems(),
-          disbursements: _mixedDisbursements(),
+          disbursements: _mixedDisbursements(bankAccountId),
           expectedLoanAmount: 30000,
         ),
         throwsStateError,
@@ -119,7 +121,7 @@ void main() {
           loanAmount: 30000,
         ),
         items: _twoItems(),
-        disbursements: _mixedDisbursements(),
+        disbursements: _mixedDisbursements(bankAccountId),
         expectedLoanAmount: 30000,
       );
 
@@ -144,7 +146,7 @@ void main() {
           loanAmount: 30000,
         ),
         items: _twoItems(),
-        disbursements: _mixedDisbursements(),
+        disbursements: _mixedDisbursements(bankAccountId),
         expectedLoanAmount: 30000,
       );
 
@@ -209,7 +211,7 @@ void main() {
           loanAmount: 30000,
         ),
         items: _twoItems(),
-        disbursements: _mixedDisbursements(),
+        disbursements: _mixedDisbursements(bankAccountId),
         expectedLoanAmount: 30000,
       );
 
@@ -220,7 +222,7 @@ void main() {
             itemDescription: drift.Value('Should not persist'),
           ),
           items: [_twoItems().first, _twoItems().first],
-          disbursements: _mixedDisbursements(),
+          disbursements: _mixedDisbursements(bankAccountId),
           expectedLoanAmount: 30000,
         ),
         throwsArgumentError,
@@ -250,7 +252,7 @@ void main() {
 
       final saved = await controller.saveLoan(
         items: _twoItems(),
-        disbursements: _mixedDisbursements(),
+        disbursements: _mixedDisbursements(bankAccountId),
         invoiceGenerated: true,
         idProofNumber: 'KYC-123',
         idProofImagePath: '/kyc/card.jpg',
@@ -291,7 +293,7 @@ void main() {
           notes: const drift.Value('Original note'),
         ),
         items: _twoItems(),
-        disbursements: _mixedDisbursements(),
+        disbursements: _mixedDisbursements(bankAccountId),
         expectedLoanAmount: 30000,
       );
       final controller = NewGirviController(db);
@@ -452,9 +454,9 @@ List<GirviLoanItemInput> _twoItems() {
   ];
 }
 
-List<GirviDisbursementInput> _mixedDisbursements() {
-  return const [
-    GirviDisbursementInput(
+List<GirviDisbursementInput> _mixedDisbursements(int bankAccountId) {
+  return [
+    const GirviDisbursementInput(
       sequenceNo: 1,
       mode: 'Cash',
       displayLabel: 'Cash',
@@ -466,6 +468,7 @@ List<GirviDisbursementInput> _mixedDisbursements() {
       displayLabel: 'UPI',
       amount: 20000,
       referenceNo: 'UPI-REF-1',
+      bankAccountId: bankAccountId,
     ),
   ];
 }

@@ -194,10 +194,18 @@ void main() {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     final repository = ExpenseRepository(db: db);
     final year = DateTime.now().year;
+    final bankAccountId = await db.into(db.bankAccounts).insert(
+          BankAccountsCompanion.insert(
+            accountName: 'Operating',
+            bankName: 'SBI',
+            accountNumber: 'EXPENSE-REPORT-ACCOUNT',
+          ),
+        );
     await repository.saveExpense(
       category: ExpenseCategory.personalHousehold,
       amount: 85,
       paymentMode: PaymentMode.upi,
+      bankAccountId: bankAccountId,
       expenseDate: DateTime(year, 1, 12),
     );
     final controller = ExpenseController(

@@ -34,7 +34,7 @@ class BankBookExportData {
     required this.transactions,
   });
 
-  final BankAccountModel account;
+  final BankAccountModel? account;
   final DateTime periodStart;
   final DateTime periodEnd;
   final BankBookSummaryModel summary;
@@ -44,6 +44,8 @@ class BankBookExportData {
       '${DateFormat('d MMM yyyy').format(periodStart)} – ${DateFormat('d MMM yyyy').format(periodEnd)}';
 
   List<BankLedgerLine> get lines {
+    final account = this.account;
+    if (account == null) return const [];
     final ordered = [...transactions]..sort((a, b) {
         final date = a.txnDate.compareTo(b.txnDate);
         return date != 0 ? date : a.id.compareTo(b.id);
@@ -109,11 +111,13 @@ class BankBookExportService {
   }
 
   static String buildCsv(BankBookExportData data) {
+    if (data.account == null) return _buildPortfolioCsv(data);
+    final account = data.account!;
     final rows = <List<String>>[
       [
         'Lotus ERP Bank Ledger',
-        data.account.accountName,
-        data.account.accountNumberMasked,
+        account.accountName,
+        account.accountNumberMasked,
         data.periodLabel
       ],
       [
@@ -184,8 +188,10 @@ class BankBookExportService {
   }
 
   static Future<Uint8List> buildPdf(BankBookExportData data) async {
+    if (data.account == null) return _buildPortfolioPdf(data);
+    final account = data.account!;
     final document = pw.Document(
-      title: 'Bank Ledger - ${data.account.accountName} - ${data.periodLabel}',
+      title: 'Bank Ledger - ${account.accountName} - ${data.periodLabel}',
       author: 'Lotus ERP',
       theme: await LotusPdfTheme.reportTheme(),
     );
@@ -200,8 +206,7 @@ class BankBookExportService {
       build: (_) => [
         pw.Text('LOTUS ERP  |  BANK LEDGER',
             style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
-        pw.Text(
-            '${data.account.accountName}  ·  ${data.account.accountNumberMasked}'),
+        pw.Text('${account.accountName}  ·  ${account.accountNumberMasked}'),
         pw.Text(data.periodLabel),
         pw.SizedBox(height: 12),
         pw.TableHelper.fromTextArray(
@@ -269,7 +274,126 @@ class BankBookExportService {
   }
 
   static String _fileName(BankBookExportData data, String extension) =>
-      'bank-ledger-${data.account.id}-${DateFormat('yyyyMMdd').format(data.periodStart)}-${DateFormat('yyyyMMdd').format(data.periodEnd)}.$extension';
+      'bank-ledger-${data.account?.id ?? 'all'}-${DateFormat('yyyyMMdd').format(data.periodStart)}-${DateFormat('yyyyMMdd').format(data.periodEnd)}.$extension';
+
+  static String _buildPortfolioCsv(BankBookExportData data) {
+    final rows = <List<String>>[
+      ['Lotus ERP Bank Ledger', 'All active accounts', data.periodLabel],
+      [
+        'Date',
+        'Bank Account',
+        'Transaction ID',
+        'Category',
+        'Party',
+        'Payment Mode',
+        'Reference',
+        'Credit',
+        'Debit'
+      ],
+      for (final txn in data.transactions)
+        [
+          DateFormat('dd-MM-yyyy HH:mm').format(txn.txnDate),
+          txn.accountName,
+          txn.txnId,
+          txn.categoryLabel,
+          txn.partyName ?? '',
+          txn.paymentMode.displayLabel,
+          txn.referenceId ?? '',
+          txn.isCredit ? _amount(txn.amount) : '',
+          txn.isDebit ? _amount(txn.amount) : ''
+        ],
+      [
+        '',
+        '',
+        '',
+        'Period totals',
+        '',
+        '',
+        '',
+        _amount(data.summary.totalCredit),
+        _amount(data.summary.totalDebit)
+      ],
+      [
+        '',
+        '',
+        '',
+        'Closing balance',
+        '',
+        '',
+        '',
+        _amount(data.summary.closingBalance),
+        ''
+      ],
+    ];
+    return '${rows.map((row) => row.map(_csvCell).join(',')).join('\r\n')}\r\n';
+  }
+
+  static Future<Uint8List> _buildPortfolioPdf(BankBookExportData data) async {
+    final document = pw.Document(
+      title: 'Bank Ledger - All active accounts - ${data.periodLabel}',
+      author: 'Lotus ERP',
+      theme: await LotusPdfTheme.reportTheme(),
+    );
+    document.addPage(pw.MultiPage(
+      pageFormat: PdfPageFormat.a4.landscape,
+      margin: const pw.EdgeInsets.all(28),
+      build: (_) => [
+        pw.Text('LOTUS ERP  |  ALL BANK ACCOUNTS',
+            style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+        pw.Text(data.periodLabel),
+        pw.SizedBox(height: 12),
+        pw.TableHelper.fromTextArray(
+          headers: const [
+            'Date',
+            'Bank Account',
+            'Name',
+            'Source',
+            'Mode',
+            'Credit',
+            'Debit'
+          ],
+          data: [
+            for (final txn in data.transactions)
+              [
+                DateFormat('dd MMM yyyy').format(txn.txnDate),
+                txn.accountName,
+                txn.partyName ?? '',
+                txn.categoryLabel,
+                txn.paymentMode.displayLabel,
+                txn.isCredit ? _money(txn.amount) : '',
+                txn.isDebit ? _money(txn.amount) : ''
+              ],
+            [
+              '',
+              '',
+              '',
+              'Period totals',
+              '',
+              _money(data.summary.totalCredit),
+              _money(data.summary.totalDebit)
+            ],
+            [
+              '',
+              '',
+              '',
+              'Closing balance',
+              '',
+              _money(data.summary.closingBalance),
+              ''
+            ],
+          ],
+          headerStyle:
+              pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
+          cellStyle: const pw.TextStyle(fontSize: 8),
+          headerDecoration:
+              const pw.BoxDecoration(color: PdfColor.fromInt(0xFFF1EDE4)),
+          cellPadding: const pw.EdgeInsets.all(5),
+          border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+        ),
+      ],
+    ));
+    return document.save();
+  }
 
   static String _amount(double value) => value.toStringAsFixed(2);
   static String _money(double value) => 'Rs ${_amount(value)}';

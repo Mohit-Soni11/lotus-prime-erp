@@ -7,6 +7,8 @@ import 'package:lotus_erp/features/finance/stock_funding/presentation/stock_fund
 
 import '../../../../logic/finance/expense/expense_controller.dart';
 import '../../../../models/finance/cash_book/cash_book_enums.dart';
+import '../../../../models/finance/bank_book/bank_account_model.dart';
+import '../../../shared/active_bank_account_picker.dart';
 import 'expense_book_type.dart';
 import 'expense_dashboard_tokens.dart';
 
@@ -16,11 +18,13 @@ class ExpenseEntryPanel extends StatefulWidget {
     required this.controller,
     this.onSaved,
     this.stockFundingRepository,
+    this.bankAccounts,
   });
 
   final ExpenseController controller;
   final VoidCallback? onSaved;
   final StockFundingRepository? stockFundingRepository;
+  final List<BankAccountModel>? bankAccounts;
 
   @override
   State<ExpenseEntryPanel> createState() => ExpenseEntryPanelState();
@@ -136,6 +140,7 @@ class ExpenseEntryPanelState extends State<ExpenseEntryPanel> {
                 const SizedBox(height: 18),
                 StockFundingForm(
                   repository: widget.stockFundingRepository,
+                  bankAccounts: widget.bankAccounts,
                   initialDate: controller.entryDate,
                   amountFocusNode: _amountFocus,
                   onCancel: () => _selectType(ExpenseBookType.business),
@@ -213,6 +218,15 @@ class ExpenseEntryPanelState extends State<ExpenseEntryPanel> {
                   onSelected: (mode) =>
                       setState(() => controller.setEntryMode(mode)),
                 ),
+                if (controller.entryMode != PaymentMode.cash) ...[
+                  const SizedBox(height: 14),
+                  ActiveBankAccountPicker(
+                    selectedId: controller.entryBankAccountId,
+                    onSelected: controller.setEntryBankAccount,
+                    label: 'Pay From Bank Account *',
+                    accounts: widget.bankAccounts,
+                  ),
+                ],
                 const SizedBox(height: 16),
                 const _FieldTitle('Date *'),
                 const SizedBox(height: 7),

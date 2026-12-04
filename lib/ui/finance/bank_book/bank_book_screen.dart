@@ -1,43 +1,18 @@
-// =============================================================================
-// FILE        : bank_book_screen.dart
-// MODULE      : Finance & Ledgers / Bank Book
-// LAYER       : UI â€” Master Screen Assembly
-// DESCRIPTION : Top-level shell connecting all Bank Book components.
-//               Follows the exact same pattern as CashBookScreen.
-//
-//               LAYOUT:
-//               â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
-//               â”‚  DARK APP BAR (module title, sync, add entry, add acct)  â”‚
-//               â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
-//               â”‚  LEFT PANEL 330px â”‚  CENTER PANEL (flex)                 â”‚
-//               â”‚  â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ â”‚  â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€  â”‚
-//               â”‚  Account Selector â”‚  Search Bar + Filter Chips            â”‚
-//               â”‚  View Toggle      â”‚  Grouped Transaction List             â”‚
-//               â”‚  Date Navigator   â”‚  (hover for actions, void, reconcile) â”‚
-//               â”‚  Summary Cards    â”‚                                        â”‚
-//               â”‚  Reconciliation   â”‚                                        â”‚
-//               â”‚  Cheque Summary   â”‚                                        â”‚
-//               â”‚  Breakdown        â”‚                                        â”‚
-//               â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
-//
-//               âœ… Dark AppBar + Cream body (matches Cash Book / POS)
-//               âœ… Left panel fixed 330px | Right panel flex
-//               âœ… ListenableBuilder â€” zero setState in UI layer
-//               âœ… Entry dialog â€” slide-up animated
-//               âœ… Add Account dialog â€” slide-up animated
-//               âœ… Auto-sync on screen open
-// =============================================================================
-
 import 'package:flutter/material.dart';
-import '../../../theme/finance/bank_book/bank_book_theme.dart';
+
+import '../../../constants/app_routes.dart';
+import '../../../core/router/app_back_navigation.dart';
 import '../../../logic/finance/bank_book/bank_book_controller.dart';
 import '../../../logic/finance/bank_book/bank_book_export_service.dart';
-import '../../finance/bank_book/bank_book_app_bar.dart';
-import '../../finance/bank_book/bank_book_left_panel.dart';
-import '../../finance/bank_book/bank_book_transaction_list.dart';
-import '../../finance/bank_book/bank_book_entry_dialog.dart';
-import '../../finance/bank_book/bank_book_add_account_dialog.dart';
-import 'package:lotus_erp/core/feedback/app_feedback.dart';
+import '../../../theme/finance/bank_book/bank_book_theme.dart';
+import '../../shared/lotus_module_app_bar.dart';
+import 'bank_book_dashboard.dart';
+import 'bank_book_account_cards.dart';
+import 'bank_book_insights.dart';
+import 'bank_book_ledger.dart';
+import 'bank_book_unassigned_movements.dart';
+
+enum _BankBookPage { transactions, reconciliation, reports, summary }
 
 class BankBookScreen extends StatefulWidget {
   const BankBookScreen({super.key, this.onBack, this.title});
@@ -50,141 +25,244 @@ class BankBookScreen extends StatefulWidget {
 }
 
 class _BankBookScreenState extends State<BankBookScreen> {
-  late final BankBookController _ctrl;
+  late final BankBookController _controller;
+  _BankBookPage _page = _BankBookPage.transactions;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = BankBookController();
+    _controller = BankBookController();
   }
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
-  // â”€â”€ Show Add Entry Dialog â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-  void _showAddEntryDialog() {
-    if (_ctrl.selectedAccount == null) {
-      AppFeedback.show(
-        context,
-        type: AppFeedbackType.warning,
-        message: 'Please add or select a bank account first',
-      );
-      return;
-    }
-
-    showDialog(
-      context: context,
-      barrierDismissible: true,
-      barrierColor: Colors.black.withValues(alpha: 0.45),
-      builder: (_) => BankBookEntryDialog(ctrl: _ctrl),
-    );
-  }
-
-  // â”€â”€ Show Add Account Dialog â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-  void _showAddAccountDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: true,
-      barrierColor: Colors.black.withValues(alpha: 0.45),
-      builder: (_) => BankBookAddAccountDialog(ctrl: _ctrl),
-    );
-  }
-
-  // â”€â”€ Sync Bills â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-  Future<void> _onSyncBills() async {
-    try {
-      final count = await _ctrl.syncTodaysBills();
-      if (!mounted) return;
-      AppFeedback.show(
-        context,
-        type: AppFeedbackType.info,
-        message: count == 0
-            ? 'Bank receipts are already reconciled.'
-            : '$count missing bank receipt(s) restored.',
-      );
-    } catch (error) {
-      if (!mounted) return;
-      AppFeedback.show(
-        context,
-        type: AppFeedbackType.error,
-        message: error is StateError
-            ? error.message.toString()
-            : 'Bank receipt reconciliation failed. No entries were added.',
-      );
-    }
-  }
-
-  Future<void> _export({required bool pdf}) async {
-    final data = _ctrl.exportData;
+  Future<void> _export(String format) async {
+    final data = _controller.exportData;
     if (data == null) return;
     try {
-      if (pdf) {
-        await BankBookExportService.printPdf(data);
-      } else {
+      if (format == 'csv') {
         await BankBookExportService.exportCsv(data);
+      } else {
+        await BankBookExportService.printPdf(data);
       }
     } catch (error) {
       if (!mounted) return;
-      AppFeedback.show(context,
-          type: AppFeedbackType.error,
-          message: 'Bank ledger export failed: $error');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Bank ledger export failed: $error')),
+      );
     }
   }
 
-  // â”€â”€ Build â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => FocusScope.of(context).unfocus(),
-      child: Scaffold(
+  Widget build(BuildContext context) => Scaffold(
         backgroundColor: BankBookColors.bodyBg,
-
-        // â”€â”€ Dark App Bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        appBar: BankBookAppBar(
-          onBack: widget.onBack ?? () => Navigator.pop(context),
-          title: widget.title,
-          ctrl: _ctrl,
-          onAddEntry: _showAddEntryDialog,
-          onSyncBills: _onSyncBills,
-          onAddAccount: _showAddAccountDialog,
-          onExportCsv: () => _export(pdf: false),
-          onPrintPdf: () => _export(pdf: true),
+        appBar: LotusModuleAppBar(
+          onBack: widget.onBack ??
+              () => AppBackNavigation.backOr(context, RoutePaths.dashboard),
+          icon: Icons.account_balance_rounded,
+          title: (widget.title ?? 'Bank Book').toUpperCase(),
         ),
-
-        body: SafeArea(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // â”€â”€ LEFT PANEL â€” Accounts + Summary â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-              BankBookLeftPanel(
-                ctrl: _ctrl,
-                onAddAccount: _showAddAccountDialog,
-              ),
-
-              // â”€â”€ Vertical Divider â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-              Container(
-                width: 1,
-                color: BankBookColors.bodyBorder,
-              ),
-
-              // â”€â”€ CENTER PANEL â€” Transaction List â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-              Expanded(
-                child: BankBookTransactionList(
-                  ctrl: _ctrl,
-                  onAddEntry: _showAddEntryDialog,
+        body: Theme(
+          data: _bodyTheme(context),
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(color: BankBookColors.textPrimary),
+            child: ListenableBuilder(
+              listenable: _controller,
+              builder: (context, _) => LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: constraints.maxWidth < 1060
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              BankBookDashboard(controller: _controller),
+                              const SizedBox(height: 18),
+                              _workspace(),
+                            ],
+                          )
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: 284,
+                                child:
+                                    BankBookDashboard(controller: _controller),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(child: _workspace()),
+                            ],
+                          ),
+                  ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
+      );
+
+  ThemeData _bodyTheme(BuildContext context) {
+    final current = Theme.of(context);
+    return current.copyWith(
+      colorScheme: const ColorScheme.light(
+        primary: Color(0xFFB98600),
+        onPrimary: Colors.white,
+        surface: Colors.white,
+        onSurface: BankBookColors.textPrimary,
       ),
+      textTheme: current.textTheme.apply(
+        bodyColor: BankBookColors.textPrimary,
+        displayColor: BankBookColors.textPrimary,
+      ),
+      iconTheme: const IconThemeData(color: BankBookColors.textPrimary),
+      inputDecorationTheme: const InputDecorationTheme(
+        labelStyle: TextStyle(color: BankBookColors.textPrimary),
+        hintStyle: TextStyle(color: Color(0xFF64748B)),
+        prefixIconColor: BankBookColors.textPrimary,
+        border: OutlineInputBorder(),
+      ),
+    );
+  }
+
+  Widget _workspace() => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _tabs(),
+          const SizedBox(height: 16),
+          Row(children: [
+            ChoiceChip(
+              label: Text('All Accounts · ${_controller.accounts.length}'),
+              selected: _controller.selectedAccount == null,
+              selectedColor: const Color(0xFFB98600),
+              labelStyle: TextStyle(
+                color: _controller.selectedAccount == null
+                    ? Colors.white
+                    : BankBookColors.textPrimary,
+                fontWeight: FontWeight.w800,
+              ),
+              onSelected: (_) => _controller.showAllAccounts(),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          BankBookAccountCards(controller: _controller),
+          const SizedBox(height: 16),
+          _workspaceHeader(),
+          const SizedBox(height: 10),
+          if (_controller.errorMessage case final message?)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF1F1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(message,
+                  style: const TextStyle(color: BankBookColors.danger)),
+            )
+          else if (_page == _BankBookPage.transactions ||
+              _page == _BankBookPage.reconciliation) ...[
+            if (_page == _BankBookPage.reconciliation) ...[
+              BankBookUnassignedMovements(controller: _controller),
+              if (_controller.unassignedMovements.isNotEmpty)
+                const SizedBox(height: 12),
+            ],
+            BankBookLedger(
+              controller: _controller,
+              reconciliationOnly: _page == _BankBookPage.reconciliation,
+              onExport: _export,
+            ),
+          ] else
+            BankBookInsights(
+              controller: _controller,
+              isReport: _page == _BankBookPage.reports,
+              onExport: _export,
+            ),
+        ],
+      );
+
+  Widget _workspaceHeader() => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: BankBookColors.bodyBorder),
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 14,
+          runSpacing: 10,
+          children: [
+            Text(
+              switch (_page) {
+                _BankBookPage.transactions =>
+                  '${_controller.selectedAccount?.bankName ?? 'All Banks'} · Transactions',
+                _BankBookPage.reconciliation => 'Bank Reconciliation',
+                _BankBookPage.reports => 'Bank Reports',
+                _BankBookPage.summary => 'Bank Summary',
+              },
+              style: const TextStyle(
+                color: BankBookColors.textPrimary,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _tabs() {
+    const labels = {
+      _BankBookPage.transactions: ('Transactions', Icons.swap_horiz_rounded),
+      _BankBookPage.reconciliation: ('Reconciliation', Icons.task_alt_rounded),
+      _BankBookPage.reports: ('Reports', Icons.bar_chart_rounded),
+      _BankBookPage.summary: ('Bank Summary', Icons.account_balance_rounded),
+    };
+    return Wrap(
+      spacing: 9,
+      runSpacing: 9,
+      children: [
+        for (final page in _BankBookPage.values)
+          Material(
+            color: _page == page ? const Color(0xFFB98600) : Colors.white,
+            borderRadius: BorderRadius.circular(11),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(11),
+              onTap: () => setState(() => _page = page),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 17, vertical: 13),
+                decoration: BoxDecoration(
+                  border: Border.all(
+                      color: _page == page
+                          ? const Color(0xFFB98600)
+                          : BankBookColors.bodyBorder),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(labels[page]!.$2,
+                        size: 18,
+                        color: _page == page
+                            ? Colors.white
+                            : BankBookColors.textPrimary),
+                    const SizedBox(width: 8),
+                    Text(labels[page]!.$1,
+                        style: TextStyle(
+                            color: _page == page
+                                ? Colors.white
+                                : BankBookColors.textPrimary,
+                            fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

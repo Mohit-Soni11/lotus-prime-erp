@@ -4,9 +4,8 @@
 // LAYER       : Logic / Controller
 // DESCRIPTION : Master ChangeNotifier controller for the Bank Book screen.
 //               Zero-lag state management — UI uses ListenableBuilder only.
-//               Handles account selection, view-mode, date navigation,
-//               transaction filtering, entry saving, cheque management,
-//               reconciliation, and summary computation.
+//               Handles account selection, view mode, date navigation,
+//               transaction filtering, reconciliation and summaries.
 //
 // PATTERN     : ChangeNotifier (identical to CashBookController)
 // DB LAYER    : BankBookRepository (never calls DB directly)
@@ -24,12 +23,13 @@ import '../../../core/logging/app_logger.dart';
 import 'bank_book_export_service.dart';
 
 class BankBookController extends ChangeNotifier {
-  BankBookController() {
+  BankBookController({BankBookRepository? repository})
+      : _repository = repository ?? BankBookRepository() {
     _init();
   }
 
   // ── Dependencies ──────────────────────────────────────────────────────────
-  final BankBookRepository _repository = BankBookRepository();
+  final BankBookRepository _repository;
 
   // ── Account State ─────────────────────────────────────────────────────────
   List<BankAccountModel> _accounts = [];
@@ -37,36 +37,59 @@ class BankBookController extends ChangeNotifier {
   bool _accountsLoading = true;
 
   List<BankAccountModel> get accounts => _accounts;
+  double get totalAvailableBalance =>
+      _accounts.fold(0.0, (sum, account) => sum + account.currentBalance);
+  double _cashBalance = 0;
+  double _unassignedBalance = 0;
+  double get cashBalance => _cashBalance;
+  double get unassignedBalance => _unassignedBalance;
+  double get overallAvailableBalance =>
+      _cashBalance + totalAvailableBalance + _unassignedBalance;
   BankAccountModel? get selectedAccount => _selectedAccount;
   bool get accountsLoading => _accountsLoading;
 
   // ── View State ────────────────────────────────────────────────────────────
-  BankBookViewMode _viewMode = BankBookViewMode.daily;
+  BankBookViewMode _viewMode = BankBookViewMode.monthly;
   BankBookFilter _filter = BankBookFilter.all;
   DateTime _activeDate = DateTime.now();
 
   BankBookViewMode get viewMode => _viewMode;
   BankBookFilter get filter => _filter;
   DateTime get activeDate => _activeDate;
+  bool get canNavigateNext => !_shift(1).isAfter(DateTime.now());
 
   // ── Data State ────────────────────────────────────────────────────────────
   BankBookSummaryModel _summary = BankBookSummaryModel.loading();
+  double _portfolioCredits = 0;
+  double _portfolioDebits = 0;
+  int _portfolioUnreconciled = 0;
+  Map<int, ({double credits, double debits})> _accountPeriodMovements = {};
+  int _portfolioRefreshGeneration = 0;
+  int _watchGeneration = 0;
   List<BankTransactionGroup> _groups = [];
   List<BankTransactionModel> _allTxns = [];
+  List<UnassignedBankMovement> _unassignedMovements = [];
   bool _isLoading = true;
   String? _errorMessage;
 
   BankBookSummaryModel get summary => _summary;
+  double get portfolioCredits => _portfolioCredits;
+  double get portfolioDebits => _portfolioDebits;
+  int get portfolioUnreconciled => _portfolioUnreconciled;
+  ({double credits, double debits}) movementForAccount(int accountId) =>
+      _accountPeriodMovements[accountId] ?? (credits: 0, debits: 0);
   List<BankTransactionGroup> get groups => _groups;
+  List<UnassignedBankMovement> get unassignedMovements => _unassignedMovements;
+  List<BankTransactionModel> get transactions =>
+      [for (final group in _groups) ...group.transactions];
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
   BankBookExportData? get exportData {
-    final account = _selectedAccount;
-    if (account == null || _isLoading || _errorMessage != null) return null;
+    if (_isLoading || _errorMessage != null) return null;
     final range = _dateRange;
     return BankBookExportData(
-      account: account,
+      account: _selectedAccount,
       periodStart: range.start,
       periodEnd: range.end,
       summary: _summary,
@@ -78,32 +101,11 @@ class BankBookController extends ChangeNotifier {
   final TextEditingController searchCtrl = TextEditingController();
   String _searchQuery = '';
 
-  // ── Entry Form Controllers ────────────────────────────────────────────────
-  final TextEditingController amountCtrl = TextEditingController();
-  final TextEditingController descriptionCtrl = TextEditingController();
-  final TextEditingController partyNameCtrl = TextEditingController();
-  final TextEditingController chequeNumberCtrl = TextEditingController();
-
-  BankTransactionType _entryType = BankTransactionType.credit;
-  String _entryCategory = BankCreditCategory.salePayment.dbValue;
-  BankPaymentMode _entryMode = BankPaymentMode.neft;
-  DateTime _entryDate = DateTime.now();
-  DateTime? _entryValueDate;
-  ChequeStatus _entryChequeStatus = ChequeStatus.issued;
-  bool _isSaving = false;
-
-  BankTransactionType get entryType => _entryType;
-  String get entryCategory => _entryCategory;
-  BankPaymentMode get entryMode => _entryMode;
-  DateTime get entryDate => _entryDate;
-  DateTime? get entryValueDate => _entryValueDate;
-  ChequeStatus get entryChequeStatus => _entryChequeStatus;
-  bool get isSaving => _isSaving;
-  bool get isChequeMode => _entryMode == BankPaymentMode.cheque;
-
   // ── Stream ────────────────────────────────────────────────────────────────
   StreamSubscription<List<BankTransactionModel>>? _watchSub;
   StreamSubscription<List<BankAccountModel>>? _accountWatchSub;
+  StreamSubscription<void>? _cashBalanceWatchSub;
+  StreamSubscription<List<UnassignedBankMovement>>? _unassignedWatchSub;
 
   // ==========================================================================
   // INIT
@@ -112,6 +114,42 @@ class BankBookController extends ChangeNotifier {
   void _init() {
     searchCtrl.addListener(_onSearchChanged);
     _loadAccounts();
+    _cashBalanceWatchSub = _repository.watchCashBalanceChanges().skip(1).listen(
+          (_) => unawaited(_refreshPortfolio().catchError((Object error) {
+            _errorMessage = 'Available balance could not be refreshed: $error';
+            notifyListeners();
+          })),
+        );
+    _unassignedWatchSub = _repository.watchUnassignedMovements().listen(
+      (movements) {
+        _unassignedMovements = movements;
+        notifyListeners();
+      },
+      onError: (Object error) {
+        _errorMessage = 'Unassigned movements could not be loaded: $error';
+        notifyListeners();
+      },
+    );
+    _accountWatchSub = _repository.watchAccounts().listen((accounts) {
+      final selectedId = _selectedAccount?.id;
+      final previousIds = _accounts.map((account) => account.id).toSet();
+      _accounts = accounts;
+      final selected = accounts.where((account) => account.id == selectedId);
+      _selectedAccount = selected.isNotEmpty ? selected.first : null;
+      if (selectedId != _selectedAccount?.id ||
+          !previousIds.containsAll(accounts.map((account) => account.id)) ||
+          previousIds.length != accounts.length) {
+        _startWatch();
+      }
+      notifyListeners();
+      unawaited(_refreshPortfolio().catchError((Object error) {
+        _errorMessage = 'Bank portfolio could not be refreshed: $error';
+        notifyListeners();
+      }));
+    }, onError: (Object error) {
+      _errorMessage = 'Bank accounts could not be refreshed: $error';
+      notifyListeners();
+    });
   }
 
   // ==========================================================================
@@ -124,16 +162,7 @@ class BankBookController extends ChangeNotifier {
     try {
       _accounts = await _repository.fetchAccounts();
       _errorMessage = null;
-      if (_accounts.isNotEmpty) {
-        _selectedAccount = _accounts.firstWhere(
-          (account) => account.isPrimary,
-          orElse: () => _accounts.first,
-        );
-        _startWatch();
-      } else {
-        _selectedAccount = null;
-        _isLoading = false;
-      }
+      _startWatch();
     } catch (error, stackTrace) {
       AppLogger.debug('Bank account load failed: $error\n$stackTrace');
       _accounts = [];
@@ -148,56 +177,28 @@ class BankBookController extends ChangeNotifier {
   }
 
   void selectAccount(BankAccountModel account) {
-    if (_selectedAccount?.id == account.id) return;
-    _selectedAccount = account;
+    _selectedAccount = _selectedAccount?.id == account.id ? null : account;
     _isLoading = true;
     notifyListeners();
     _startWatch();
   }
 
-  Future<bool> addAccount({
-    required String accountName,
-    required String bankName,
-    required String accountNumber,
-    required BankAccountType accountType,
-    String? holderName,
-    String? ifscCode,
-    String? branchName,
-    String? upiId,
-    double openingBalance = 0.0,
-    bool isPrimary = false,
-  }) async {
-    final id = await _repository.saveAccount(
-      accountName: accountName,
-      bankName: bankName,
-      accountNumber: accountNumber,
-      accountType: accountType,
-      holderName: holderName,
-      ifscCode: ifscCode,
-      branchName: branchName,
-      upiId: upiId,
-      openingBalance: openingBalance,
-      isPrimary: isPrimary,
-    );
-
-    if (id != null) {
-      await _loadAccounts();
-      return true;
-    }
-    return false;
+  void showAllAccounts() {
+    if (_selectedAccount == null) return;
+    _selectedAccount = null;
+    _isLoading = true;
+    notifyListeners();
+    _startWatch();
   }
 
-  Future<bool> updateOpeningBalance(double amount) async {
-    final accId = _selectedAccount?.id;
-    if (accId == null) return false;
-
-    final success = await _repository.updateOpeningBalance(accId, amount);
-    if (success) {
-      await _loadAccounts();
-      await _refreshSummary();
-    }
-    return success;
-  }
+  Future<void> assignUnassignedMovement(
+    UnassignedBankMovement movement,
+    BankAccountModel account,
+  ) =>
+      _repository.assignUnassignedMovement(
+        transactionId: movement.id,
+        accountId: account.id,
+      );
 
   // ==========================================================================
   // LIVE WATCH
@@ -205,17 +206,20 @@ class BankBookController extends ChangeNotifier {
 
   void _startWatch() {
     _watchSub?.cancel();
+    final generation = ++_watchGeneration;
     final accId = _selectedAccount?.id;
-    if (accId == null) return;
-
     final range = _dateRange;
-
-    _watchSub = _repository
-        .watchTransactions(accountId: accId, from: range.start, to: range.end)
+    _watchSub = (accId == null
+            ? _repository.watchPortfolioTransactions(
+                from: range.start, to: range.end)
+            : _repository.watchTransactions(
+                accountId: accId, from: range.start, to: range.end))
         .listen(
       (txns) async {
+        if (generation != _watchGeneration) return;
         _allTxns = txns;
-        await _refreshSummary();
+        await _refreshSummary(generation);
+        if (generation != _watchGeneration) return;
         _applyFiltersAndGroup();
       },
       onError: (e) {
@@ -231,31 +235,62 @@ class BankBookController extends ChangeNotifier {
   // SUMMARY REFRESH
   // ==========================================================================
 
-  Future<void> _refreshSummary() async {
+  Future<void> _refreshSummary(int generation) async {
     final accId = _selectedAccount?.id;
-    if (accId == null) {
-      _summary = BankBookSummaryModel.zero();
-      _isLoading = false;
-      return;
-    }
-
     final range = _dateRange;
     try {
-      _summary = await _repository.computeSummary(
-        accountId: accId,
-        from: range.start,
-        to: range.end,
-      );
+      final summary = accId == null
+          ? (await _repository.portfolioSummary(
+                  from: range.start, to: range.end))
+              .summary
+          : await _repository.computeSummary(
+              accountId: accId, from: range.start, to: range.end);
+      if (generation != _watchGeneration) return;
+      _summary = summary;
+      await _refreshPortfolio();
+      if (generation != _watchGeneration) return;
       _errorMessage = null;
     } catch (error, stackTrace) {
+      if (generation != _watchGeneration) return;
       AppLogger.debug('Bank Book summary failed: $error\n$stackTrace');
       _summary = BankBookSummaryModel.loading();
       _errorMessage =
           'Bank balance could not be loaded. Retry the date or account.';
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (generation == _watchGeneration) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
+  }
+
+  Future<void> _refreshPortfolio() async {
+    final generation = ++_portfolioRefreshGeneration;
+    final range = _dateRange;
+    final movementFuture = _repository.portfolioMovement(
+      from: range.start,
+      to: range.end,
+    );
+    final perAccountFuture = _repository.accountPeriodMovements(
+      from: range.start,
+      to: range.end,
+    );
+    final today = DateTime.now();
+    final balanceDate = DateTime(today.year, today.month, today.day + 1);
+    final cashFuture = _repository.cashBalanceAt(balanceDate);
+    final unassignedFuture = _repository.unassignedBalanceAt(balanceDate);
+    final movement = await movementFuture;
+    final perAccount = await perAccountFuture;
+    final cash = await cashFuture;
+    final unassigned = await unassignedFuture;
+    if (generation != _portfolioRefreshGeneration) return;
+    _portfolioCredits = movement.credits;
+    _portfolioDebits = movement.debits;
+    _portfolioUnreconciled = movement.unreconciled;
+    _accountPeriodMovements = perAccount;
+    _cashBalance = cash;
+    _unassignedBalance = unassigned;
+    notifyListeners();
   }
 
   // ==========================================================================
@@ -375,120 +410,19 @@ class BankBookController extends ChangeNotifier {
     _startWatch();
   }
 
-  // ==========================================================================
-  // PUBLIC API — Sync Bills
-  // ==========================================================================
-
-  Future<int> syncTodaysBills() async {
-    final accId = _selectedAccount?.id;
-    if (accId == null) {
-      throw StateError('Select a bank account before reconciling bills.');
-    }
-    return _repository.syncBillsToBank(accountId: accId, date: DateTime.now());
+  void setActiveDate(DateTime date) {
+    _activeDate = date;
+    _isLoading = true;
+    notifyListeners();
+    _startWatch();
   }
 
   // ==========================================================================
-  // PUBLIC API — Entry Form
+  // RECONCILIATION
   // ==========================================================================
-
-  void setEntryType(BankTransactionType type) {
-    _entryType = type;
-    _entryCategory = type == BankTransactionType.credit
-        ? BankCreditCategory.salePayment.dbValue
-        : BankDebitCategory.supplierPayment.dbValue;
-    notifyListeners();
-  }
-
-  void setEntryCategory(String categoryDbValue) {
-    _entryCategory = categoryDbValue;
-    notifyListeners();
-  }
-
-  void setEntryMode(BankPaymentMode mode) {
-    _entryMode = mode;
-    notifyListeners();
-  }
-
-  void setEntryDate(DateTime date) {
-    _entryDate = date;
-    notifyListeners();
-  }
-
-  void setEntryValueDate(DateTime? date) {
-    _entryValueDate = date;
-    notifyListeners();
-  }
-
-  void setEntryChequeStatus(ChequeStatus status) {
-    _entryChequeStatus = status;
-    notifyListeners();
-  }
-
-  void resetEntryForm() {
-    amountCtrl.clear();
-    descriptionCtrl.clear();
-    partyNameCtrl.clear();
-    chequeNumberCtrl.clear();
-    _entryType = BankTransactionType.credit;
-    _entryCategory = BankCreditCategory.salePayment.dbValue;
-    _entryMode = BankPaymentMode.neft;
-    _entryDate = DateTime.now();
-    _entryValueDate = null;
-    _entryChequeStatus = ChequeStatus.issued;
-    notifyListeners();
-  }
-
-  Future<bool> saveEntry() async {
-    if (_isSaving) return false;
-    final amountText = amountCtrl.text.trim();
-    if (amountText.isEmpty) return false;
-
-    final amount = double.tryParse(amountText);
-    if (amount == null || !amount.isFinite || amount <= 0) return false;
-
-    final accId = _selectedAccount?.id;
-    if (accId == null) return false;
-
-    _isSaving = true;
-    notifyListeners();
-
-    final success = await _repository.saveTransaction(
-      accountId: accId,
-      type: _entryType,
-      categoryDbValue: _entryCategory,
-      amount: amount,
-      paymentMode: _entryMode,
-      txnDate: _entryDate,
-      valueDate: _entryValueDate,
-      chequeNumber: isChequeMode ? chequeNumberCtrl.text.trim() : null,
-      chequeStatus: isChequeMode ? _entryChequeStatus : null,
-      description: descriptionCtrl.text.trim().isEmpty
-          ? null
-          : descriptionCtrl.text.trim(),
-      partyName:
-          partyNameCtrl.text.trim().isEmpty ? null : partyNameCtrl.text.trim(),
-    );
-
-    _isSaving = false;
-    if (success) resetEntryForm();
-    notifyListeners();
-    return success;
-  }
-
-  // ==========================================================================
-  // PUBLIC API — Cheque & Reconciliation
-  // ==========================================================================
-
-  Future<bool> updateChequeStatus(int txnId, ChequeStatus status) async {
-    return _repository.updateChequeStatus(txnId, status);
-  }
 
   Future<bool> markReconciled(int txnId, {String? note}) async {
     return _repository.markReconciled(txnId, note: note);
-  }
-
-  Future<bool> voidTransaction(int id, String reason) async {
-    return _repository.voidTransaction(id, reason);
   }
 
   // ==========================================================================
@@ -510,27 +444,6 @@ class BankBookController extends ChangeNotifier {
       case BankBookViewMode.yearly:
         return _activeDate.year.toString();
     }
-  }
-
-  bool get isToday {
-    final now = DateTime.now();
-    return _activeDate.year == now.year &&
-        _activeDate.month == now.month &&
-        _activeDate.day == now.day;
-  }
-
-  List<String> get availableCategories {
-    if (_entryType == BankTransactionType.credit) {
-      return BankCreditCategory.values.map((e) => e.dbValue).toList();
-    }
-    return BankDebitCategory.values.map((e) => e.dbValue).toList();
-  }
-
-  String categoryLabel(String dbValue, BankTransactionType type) {
-    if (type == BankTransactionType.credit) {
-      return BankCreditCategory.fromDb(dbValue).displayLabel;
-    }
-    return BankDebitCategory.fromDb(dbValue).displayLabel;
   }
 
   // ==========================================================================
@@ -582,12 +495,10 @@ class BankBookController extends ChangeNotifier {
   void dispose() {
     _watchSub?.cancel();
     _accountWatchSub?.cancel();
+    _cashBalanceWatchSub?.cancel();
+    _unassignedWatchSub?.cancel();
     searchCtrl.removeListener(_onSearchChanged);
     searchCtrl.dispose();
-    amountCtrl.dispose();
-    descriptionCtrl.dispose();
-    partyNameCtrl.dispose();
-    chequeNumberCtrl.dispose();
     super.dispose();
   }
 }

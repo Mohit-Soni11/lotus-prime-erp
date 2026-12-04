@@ -211,6 +211,7 @@ class ExpenseRepository {
     required ExpenseCategory category,
     required double amount,
     required PaymentMode paymentMode,
+    int? bankAccountId,
     required DateTime expenseDate,
     String? customLabel,
     String? description,
@@ -221,8 +222,18 @@ class ExpenseRepository {
         (amount * 100 - (amount * 100).round()).abs() > 0.000001) {
       return false;
     }
+    if (paymentMode != PaymentMode.cash && bankAccountId == null) return false;
     try {
       await _db.transaction(() async {
+        if (bankAccountId != null) {
+          final account = await (_db.select(_db.bankAccounts)
+                ..where((row) =>
+                    row.id.equals(bankAccountId) & row.isActive.equals(true)))
+              .getSingleOrNull();
+          if (account == null) {
+            throw StateError('Select an active bank account.');
+          }
+        }
         final expenseId = await _generateExpenseId();
         await _db.into(_db.cashTransactions).insert(
               CashTransactionsCompanion.insert(
@@ -250,7 +261,7 @@ class ExpenseRepository {
           await _db.into(_db.bankTransactions).insert(
                 BankTransactionsCompanion.insert(
                   txnId: bankId,
-                  accountId: const Value(null),
+                  accountId: Value(bankAccountId),
                   txnDate: expenseDate,
                   type: bank.BankTransactionType.debit.dbValue,
                   category: _bankCategory(category).dbValue,

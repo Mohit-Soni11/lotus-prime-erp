@@ -10,6 +10,8 @@ import '../../expense/presentation/expense_payment_mode_selector.dart';
 import '../data/stock_funding_repository.dart';
 import '../domain/stock_funding_models.dart';
 import 'stock_funding_balance_card.dart';
+import '../../../../ui/shared/active_bank_account_picker.dart';
+import '../../../../models/finance/bank_book/bank_account_model.dart';
 
 class StockFundingForm extends StatefulWidget {
   const StockFundingForm({
@@ -20,6 +22,7 @@ class StockFundingForm extends StatefulWidget {
     this.repository,
     this.initialAmount,
     this.amountFocusNode,
+    this.bankAccounts,
   });
 
   final DateTime initialDate;
@@ -28,6 +31,7 @@ class StockFundingForm extends StatefulWidget {
   final StockFundingRepository? repository;
   final double? initialAmount;
   final FocusNode? amountFocusNode;
+  final List<BankAccountModel>? bankAccounts;
 
   @override
   State<StockFundingForm> createState() => _StockFundingFormState();
@@ -43,6 +47,7 @@ class _StockFundingFormState extends State<StockFundingForm> {
   late DateTime _date;
   PurchaseMetalType? _metal;
   PaymentMode _mode = PaymentMode.cash;
+  int? _bankAccountId;
   StockFundingBalance? _balance;
   List<StockFundingBatch> _batches = const [];
   Timer? _batchDebounce;
@@ -155,6 +160,10 @@ class _StockFundingFormState extends State<StockFundingForm> {
 
   Future<void> _save() async {
     if (_saving || !_formKey.currentState!.validate()) return;
+    if (_mode != PaymentMode.cash && _bankAccountId == null) {
+      setState(() => _error = 'Select the bank account used for this payment.');
+      return;
+    }
     final balance = _balance;
     if (balance == null) return;
     final amount = double.parse(_amount.text);
@@ -171,6 +180,7 @@ class _StockFundingFormState extends State<StockFundingForm> {
       metal: _metal!,
       amount: amount,
       paymentMode: _mode,
+      bankAccountId: _bankAccountId,
       date: _date,
       supplierName: _supplier.text,
       batchCode: _batch.text,
@@ -193,6 +203,7 @@ class _StockFundingFormState extends State<StockFundingForm> {
     setState(() {
       _metal = null;
       _mode = PaymentMode.cash;
+      _bankAccountId = null;
       _batches = const [];
       _autoBatchCode = null;
     });
@@ -265,8 +276,19 @@ class _StockFundingFormState extends State<StockFundingForm> {
         const SizedBox(height: 7),
         ExpensePaymentModeSelector(
           selected: _mode,
-          onSelected: (mode) => setState(() => _mode = mode),
+          onSelected: (mode) => setState(() {
+            _mode = mode;
+            _bankAccountId = null;
+          }),
         ),
+        if (_mode != PaymentMode.cash) ...[
+          const SizedBox(height: 10),
+          ActiveBankAccountPicker(
+            selectedId: _bankAccountId,
+            onSelected: (id) => setState(() => _bankAccountId = id),
+            accounts: widget.bankAccounts,
+          ),
+        ],
         const SizedBox(height: 15),
         const _Label('Date *'),
         const SizedBox(height: 7),

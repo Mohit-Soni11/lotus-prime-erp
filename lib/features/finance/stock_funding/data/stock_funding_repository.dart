@@ -81,6 +81,10 @@ class StockFundingRepository {
       return const StockFundingResult.failure(
           'Future payments are not allowed.');
     }
+    if (request.paymentMode != PaymentMode.cash &&
+        request.bankAccountId == null) {
+      return const StockFundingResult.failure('Select an active bank account.');
+    }
     if (request.paymentMode == PaymentMode.cheque &&
         (chequeNumber == null || chequeNumber.isEmpty)) {
       return const StockFundingResult.failure('Enter the cheque number.');
@@ -88,6 +92,16 @@ class StockFundingRepository {
 
     try {
       final transactionId = await _db.transaction(() async {
+        if (request.bankAccountId != null) {
+          final account = await (_db.select(_db.bankAccounts)
+                ..where((row) =>
+                    row.id.equals(request.bankAccountId!) &
+                    row.isActive.equals(true)))
+              .getSingleOrNull();
+          if (account == null) {
+            throw StateError('Selected bank account is inactive.');
+          }
+        }
         if (batchCode != null && batchCode.isNotEmpty) {
           await _validateBatch(
             code: batchCode,
@@ -138,7 +152,7 @@ class StockFundingRepository {
           bankId = await _db.into(_db.bankTransactions).insert(
                 BankTransactionsCompanion.insert(
                   txnId: await numbering.nextBankTransactionId(),
-                  accountId: const Value(null),
+                  accountId: Value(request.bankAccountId),
                   txnDate: timestamp,
                   type: bank.BankTransactionType.debit.dbValue,
                   category: bank.BankDebitCategory.purchasePayment.dbValue,

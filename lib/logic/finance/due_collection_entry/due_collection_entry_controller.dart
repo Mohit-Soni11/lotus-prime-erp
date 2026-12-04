@@ -123,11 +123,8 @@ class DueCollectionEntryController extends ChangeNotifier {
   bool get requiresBankAccount => _paymentMode.usesBankLedger;
   bool get hasBankAccount =>
       !requiresBankAccount || _selectedBankAccountId != null;
-  bool get needsUpiSetup =>
-      _paymentMode == DueCollectionPaymentMode.upi &&
-      (selectedBankAccount == null || !selectedBankAccount!.hasUpi);
-  bool get needsPaymentSetup =>
-      requiresBankAccount && (!hasBankAccount || needsUpiSetup);
+  bool get needsUpiSetup => false;
+  bool get needsPaymentSetup => requiresBankAccount && !hasBankAccount;
   bool get needsPromiseDate => _selectedBill != null && balanceAfterSave > 0.5;
   bool get canAttemptSave {
     final bill = _selectedBill;
@@ -260,11 +257,6 @@ class DueCollectionEntryController extends ChangeNotifier {
   void setPaymentMode(DueCollectionPaymentMode value) {
     if (_paymentMode == value) return;
     _paymentMode = value;
-    if (value.usesBankLedger &&
-        _selectedBankAccountId == null &&
-        _bankAccounts.isNotEmpty) {
-      _selectedBankAccountId = _bankAccounts.first.id;
-    }
     _clearReceiptState();
     _notifyListeners();
   }
@@ -282,9 +274,7 @@ class DueCollectionEntryController extends ChangeNotifier {
     final selectedStillExists = _bankAccounts.any(
       (account) => account.id == _selectedBankAccountId,
     );
-    if (!selectedStillExists) {
-      _selectedBankAccountId = _bankAccounts.first.id;
-    }
+    if (!selectedStillExists) _selectedBankAccountId = null;
   }
 
   void setFullDueAmount() {

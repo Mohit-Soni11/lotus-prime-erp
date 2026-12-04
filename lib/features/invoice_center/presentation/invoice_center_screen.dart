@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'package:lotus_erp/database/db/app_database.dart';
 
 import '../application/invoice_center_controller.dart';
@@ -18,11 +19,15 @@ class InvoiceCenterScreen extends StatefulWidget {
     required this.onBack,
     this.controller,
     this.documentService,
+    this.initialBillNo,
+    this.initialMonth,
   });
 
   final VoidCallback onBack;
   final InvoiceCenterController? controller;
   final InvoiceCenterDocumentService? documentService;
+  final String? initialBillNo;
+  final DateTime? initialMonth;
 
   @override
   State<InvoiceCenterScreen> createState() => _InvoiceCenterScreenState();
@@ -34,6 +39,8 @@ class _InvoiceCenterScreenState extends State<InvoiceCenterScreen>
   late final InvoiceCenterActions _actions;
   late final bool _ownsController;
   final TextEditingController _search = TextEditingController();
+  Timer? _highlightTimer;
+  bool _highlightPulse = true;
 
   @override
   void initState() {
@@ -44,13 +51,27 @@ class _InvoiceCenterScreenState extends State<InvoiceCenterScreen>
         InvoiceCenterController(
           repository: DriftInvoiceCenterRepository(AppDatabase()),
           pageSize: 8,
+          initialMonth: widget.initialMonth,
         );
     _actions = InvoiceCenterActions(
       controller: _controller,
       documents: widget.documentService ?? const InvoiceCenterDocumentService(),
     );
-    _search.text = _controller.search;
-    _controller.load();
+    _search.text = widget.initialBillNo ?? _controller.search;
+    if (widget.initialBillNo?.isNotEmpty == true) {
+      _controller.setSearch(widget.initialBillNo!);
+      var pulses = 0;
+      _highlightTimer =
+          Timer.periodic(const Duration(milliseconds: 550), (timer) {
+        if (!mounted || pulses++ >= 5) {
+          timer.cancel();
+          return;
+        }
+        setState(() => _highlightPulse = !_highlightPulse);
+      });
+    } else {
+      _controller.load();
+    }
   }
 
   @override
@@ -62,6 +83,7 @@ class _InvoiceCenterScreenState extends State<InvoiceCenterScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _search.dispose();
+    _highlightTimer?.cancel();
     _actions.dispose();
     if (_ownsController) _controller.dispose();
     super.dispose();
@@ -127,6 +149,8 @@ class _InvoiceCenterScreenState extends State<InvoiceCenterScreen>
                       ],
                       InvoiceCenterTable(
                         rows: snapshot?.rows ?? const [],
+                        highlightNumber:
+                            _highlightPulse ? widget.initialBillNo : null,
                         page: _controller.page,
                         pageSize: _controller.pageSize,
                         onView: (row) => _actions.viewOriginal(context, row),

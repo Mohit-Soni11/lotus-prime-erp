@@ -30,6 +30,7 @@ class StockFundingRequest {
     required this.metal,
     required this.amount,
     required this.paymentMode,
+    this.bankAccountId,
     required this.date,
     required this.supplierName,
     this.batchCode,
@@ -40,6 +41,7 @@ class StockFundingRequest {
   final PurchaseMetalType metal;
   final double amount;
   final PaymentMode paymentMode;
+  final int? bankAccountId;
   final DateTime date;
   final String supplierName;
   final String? batchCode;

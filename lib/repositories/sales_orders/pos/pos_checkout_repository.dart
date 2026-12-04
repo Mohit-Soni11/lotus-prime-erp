@@ -598,10 +598,9 @@ class PosCheckoutRepository {
       );
     }
 
-    final preferredBankAccountId = await _findPreferredBankAccountId();
     if (invoice.upiPaid > 0) {
       await _insertBankIncome(
-        accountId: preferredBankAccountId,
+        accountId: await _requireActiveBankAccount(invoice.upiBankAccountId),
         amount: invoice.upiPaid,
         paymentMode: bank_book.BankPaymentMode.upi,
         billNumber: billNumber,
@@ -612,7 +611,7 @@ class PosCheckoutRepository {
 
     if (invoice.cardPaid > 0) {
       await _insertBankIncome(
-        accountId: preferredBankAccountId,
+        accountId: await _requireActiveBankAccount(invoice.cardBankAccountId),
         amount: invoice.cardPaid,
         paymentMode: bank_book.BankPaymentMode.card,
         billNumber: billNumber,
@@ -667,6 +666,11 @@ class PosCheckoutRepository {
       sourceReference: sourceReference,
       partyName: customerName,
       txnDate: invoice.invoiceDate,
+      accountId: switch (paymentMode) {
+        PaymentMode.upi => invoice.upiBankAccountId,
+        PaymentMode.card => invoice.cardBankAccountId,
+        _ => null,
+      },
     );
   }
 
@@ -677,8 +681,8 @@ class PosCheckoutRepository {
     required String sourceReference,
     required String partyName,
     required DateTime txnDate,
+    int? accountId,
   }) async {
-    final preferredBankAccountId = await _findPreferredBankAccountId();
     switch (paymentMode) {
       case PaymentMode.cash:
         await _insertCashIncome(
@@ -695,7 +699,7 @@ class PosCheckoutRepository {
         break;
       case PaymentMode.upi:
         await _insertBankIncome(
-          accountId: preferredBankAccountId,
+          accountId: await _requireActiveBankAccount(accountId),
           amount: amount,
           paymentMode: bank_book.BankPaymentMode.upi,
           billNumber: billNumber,
@@ -709,7 +713,7 @@ class PosCheckoutRepository {
         break;
       case PaymentMode.card:
         await _insertBankIncome(
-          accountId: preferredBankAccountId,
+          accountId: await _requireActiveBankAccount(accountId),
           amount: amount,
           paymentMode: bank_book.BankPaymentMode.card,
           billNumber: billNumber,
@@ -762,6 +766,11 @@ class PosCheckoutRepository {
       sourceReference: sourceReference,
       partyName: customerName,
       txnDate: invoice.invoiceDate,
+      accountId: switch (sourcePaymentMode) {
+        PaymentMode.upi => invoice.upiBankAccountId,
+        PaymentMode.card => invoice.cardBankAccountId,
+        _ => null,
+      },
     );
     await _postChangeReturnOutflow(
       amount: amount,
@@ -770,6 +779,7 @@ class PosCheckoutRepository {
       sourceReference: sourceReference,
       partyName: customerName,
       txnDate: invoice.invoiceDate,
+      accountId: invoice.refundBankAccountId,
     );
   }
 
@@ -780,8 +790,8 @@ class PosCheckoutRepository {
     required String sourceReference,
     required String partyName,
     required DateTime txnDate,
+    int? accountId,
   }) async {
-    final preferredBankAccountId = await _findPreferredBankAccountId();
     switch (paymentMode) {
       case PaymentMode.cash:
         await _insertCashIncome(
@@ -798,7 +808,7 @@ class PosCheckoutRepository {
         break;
       case PaymentMode.upi:
         await _insertBankIncome(
-          accountId: preferredBankAccountId,
+          accountId: await _requireActiveBankAccount(accountId),
           amount: amount,
           paymentMode: bank_book.BankPaymentMode.upi,
           billNumber: billNumber,
@@ -812,7 +822,7 @@ class PosCheckoutRepository {
         break;
       case PaymentMode.card:
         await _insertBankIncome(
-          accountId: preferredBankAccountId,
+          accountId: await _requireActiveBankAccount(accountId),
           amount: amount,
           paymentMode: bank_book.BankPaymentMode.card,
           billNumber: billNumber,
@@ -836,8 +846,8 @@ class PosCheckoutRepository {
     required String sourceReference,
     required String partyName,
     required DateTime txnDate,
+    int? accountId,
   }) async {
-    final preferredBankAccountId = await _findPreferredBankAccountId();
     switch (paymentMode) {
       case PaymentMode.cash:
         await _insertCashExpense(
@@ -854,7 +864,7 @@ class PosCheckoutRepository {
         break;
       case PaymentMode.upi:
         await _insertBankDebit(
-          accountId: preferredBankAccountId,
+          accountId: await _requireActiveBankAccount(accountId),
           amount: amount,
           paymentMode: bank_book.BankPaymentMode.upi,
           billNumber: billNumber,
@@ -2895,16 +2905,18 @@ class PosCheckoutRepository {
         );
   }
 
-  Future<int?> _findPreferredBankAccountId() async {
+  Future<int> _requireActiveBankAccount(int? accountId) async {
+    if (accountId == null) {
+      throw StateError('Select the bank account used for the digital payment.');
+    }
     final account = await (_db.select(_db.bankAccounts)
-          ..where((tbl) => tbl.isActive.equals(true))
-          ..orderBy([
-            (tbl) => OrderingTerm.desc(tbl.isPrimary),
-            (tbl) => OrderingTerm.asc(tbl.id),
-          ])
-          ..limit(1))
+          ..where(
+              (row) => row.id.equals(accountId) & row.isActive.equals(true)))
         .getSingleOrNull();
-    return account?.id;
+    if (account == null) {
+      throw StateError('The selected bank account is no longer active.');
+    }
+    return account.id;
   }
 
   Future<String> _generateCashTxnId() async {

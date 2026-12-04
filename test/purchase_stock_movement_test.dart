@@ -60,14 +60,20 @@ void main() {
     expect(await repository.savePurchase(draft), isNull);
     expect(await database.select(database.stockItems).get(), isEmpty);
     expect(await database.select(database.bankTransactions).get(), isEmpty);
-    await database.into(database.bankAccounts).insert(
+    final bankAccountId = await database.into(database.bankAccounts).insert(
           BankAccountsCompanion.insert(
             accountName: 'Primary Current',
             bankName: 'HDFC Bank',
             accountNumber: '111122223333',
           ),
         );
-    expect(await repository.savePurchase(draft), isNotNull);
+    final assignedDraft = _goldDraft(
+      voucherNo: 'BANK-2026-0001',
+      cashPaid: 0,
+      upiPaid: 70000,
+      upiBankAccountId: bankAccountId,
+    );
+    expect(await repository.savePurchase(assignedDraft), isNotNull);
     final money =
         await DayBookMoneyRepository(database).fetch(DateTime.now(), 0);
     expect(money.bankOut, 70000);
@@ -442,6 +448,7 @@ PurchaseVoucherDraft _goldDraft({
   double bankPaid = 0,
   double cardPaid = 0,
   double totalPaid = 70000,
+  int? upiBankAccountId,
 }) {
   return PurchaseVoucherDraft(
     sequenceNo: 1,
@@ -460,6 +467,7 @@ PurchaseVoucherDraft _goldDraft({
     grandTotal: 70000,
     cashPaid: cashPaid,
     upiPaid: upiPaid,
+    upiBankAccountId: upiBankAccountId,
     bankPaid: bankPaid,
     cardPaid: cardPaid,
     totalPaid: totalPaid,

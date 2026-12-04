@@ -12,6 +12,8 @@ import 'day_book_balance_sections.dart';
 import 'day_book_balance_summary.dart';
 import 'day_book_form_visuals.dart';
 import 'day_book_form_frame.dart';
+import '../../shared/active_bank_account_picker.dart';
+import '../../../models/finance/bank_book/bank_account_model.dart';
 
 typedef SaveDayBookBalance = Future<DayBookBalanceVerification> Function({
   required double actualCash,
@@ -19,6 +21,7 @@ typedef SaveDayBookBalance = Future<DayBookBalanceVerification> Function({
   ExpenseCategory? cashExpenseCategory,
   String? cashReason,
   String? bankReason,
+  int? bankAccountId,
 });
 
 class DayBookBalanceDialogResult {
@@ -39,6 +42,7 @@ class DayBookBalanceDialog extends StatefulWidget {
     this.expenseRecords = const [],
     this.bankAccountConfigured = true,
     this.fullScreen = false,
+    this.bankAccountOptions,
   });
 
   final DateTime date;
@@ -49,6 +53,7 @@ class DayBookBalanceDialog extends StatefulWidget {
   final SaveDayBookBalance onSave;
   final bool bankAccountConfigured;
   final bool fullScreen;
+  final List<BankAccountModel>? bankAccountOptions;
 
   @override
   State<DayBookBalanceDialog> createState() => _DayBookBalanceDialogState();
@@ -72,6 +77,7 @@ class _DayBookBalanceDialogState extends State<DayBookBalanceDialog> {
           : DayBookExpenseScope.shop;
   bool _saving = false;
   String? _error;
+  int? _bankAccountId;
 
   double? _amount(TextEditingController controller) {
     final amount = double.tryParse(controller.text.trim().replaceAll(',', ''));
@@ -111,6 +117,11 @@ class _DayBookBalanceDialogState extends State<DayBookBalanceDialog> {
           () => _error = 'Choose Shop or Personal expense and its category.');
       return;
     }
+    if ((_amount(_bank) ?? widget.expectedBank) < widget.expectedBank - 0.005 &&
+        _bankAccountId == null) {
+      setState(() => _error = 'Select the account with the bank shortage.');
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -122,6 +133,7 @@ class _DayBookBalanceDialogState extends State<DayBookBalanceDialog> {
         cashExpenseCategory: _netShortage >= 0.01 ? _expenseCategory : null,
         cashReason: _netShortage.abs() >= 0.01 ? _note.text.trim() : null,
         bankReason: _netShortage < -0.005 ? _note.text.trim() : null,
+        bankAccountId: _bankAccountId,
       );
       if (mounted) {
         Navigator.of(context).pop(const DayBookBalanceDialogResult.verified());
@@ -194,6 +206,16 @@ class _DayBookBalanceDialogState extends State<DayBookBalanceDialog> {
                         readOnly: readOnly,
                         bankAccountConfigured: widget.bankAccountConfigured,
                       ),
+                      if (!readOnly && bankVariance < -0.005) ...[
+                        const SizedBox(height: 10),
+                        ActiveBankAccountPicker(
+                          selectedId: _bankAccountId,
+                          onSelected: (id) =>
+                              setState(() => _bankAccountId = id),
+                          label: 'Account with bank shortage',
+                          accounts: widget.bankAccountOptions,
+                        ),
+                      ],
                       const SizedBox(height: 10),
                       DayBookBalanceSummary(
                         expectedCash: expectedCash,

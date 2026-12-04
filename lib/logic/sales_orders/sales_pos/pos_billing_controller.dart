@@ -1097,6 +1097,25 @@ class PosBillingController extends ChangeNotifier {
   final TextEditingController cashCtrl = TextEditingController();
   final TextEditingController upiCtrl = TextEditingController();
   final TextEditingController cardCtrl = TextEditingController();
+  int? upiBankAccountId;
+  int? cardBankAccountId;
+  int? refundBankAccountId;
+
+  void setUpiBankAccount(int? accountId) {
+    upiBankAccountId = accountId;
+    notifyListeners();
+  }
+
+  void setCardBankAccount(int? accountId) {
+    cardBankAccountId = accountId;
+    notifyListeners();
+  }
+
+  void setRefundBankAccount(int? accountId) {
+    refundBankAccountId = accountId;
+    notifyListeners();
+  }
+
   final TextEditingController advCtrl = TextEditingController();
 
   // --- WHOLESALE BHAW (RATE) CONTROLLERS ---
@@ -1241,6 +1260,28 @@ class PosBillingController extends ChangeNotifier {
       cashCtrl.text = _formatEditNumber(bill.cashPaid);
       upiCtrl.text = _formatEditNumber(bill.upiPaid);
       cardCtrl.text = _formatEditNumber(bill.cardPaid);
+      final existingBankRows = await (_db.select(_db.bankTransactions)
+            ..where((row) => row.referenceId.isIn([
+                  '${bill.billNo}#UPI',
+                  '${bill.billNo}#CARD',
+                  '${bill.billNo}#CHANGE_RETURN#RETURN_UPI',
+                ]))
+            ..where((row) => row.isVoided.equals(false)))
+          .get();
+      for (final row in existingBankRows) {
+        if (row.paymentMode == 'UPI' &&
+            row.referenceId == '${bill.billNo}#UPI') {
+          upiBankAccountId = row.accountId;
+        }
+        if (row.paymentMode == 'CARD' &&
+            row.referenceId == '${bill.billNo}#CARD') {
+          cardBankAccountId = row.accountId;
+        }
+        if (row.referenceType == 'CUSTOMER_CHANGE' &&
+            row.referenceId?.endsWith('#RETURN_UPI') == true) {
+          refundBankAccountId = row.accountId;
+        }
+      }
       advCtrl.text = _formatEditNumber(bill.advancePaid);
 
       if (bill.customerId != null) {
@@ -2040,6 +2081,17 @@ class PosBillingController extends ChangeNotifier {
   }
 
   String? validateInvoiceReadiness() {
+    if (upiPaidAmount > 0 && upiBankAccountId == null) {
+      return 'Select the bank account that received the UPI payment.';
+    }
+    if (cardPaidAmount > 0 && cardBankAccountId == null) {
+      return 'Select the bank account that received the card payment.';
+    }
+    if (hasChangeReturn &&
+        changeReturnMethod == RefundMethod.upi &&
+        refundBankAccountId == null) {
+      return 'Select the bank account used to return UPI change.';
+    }
     final baseError = const PosInvoiceReadinessValidator().validate(
       PosInvoiceReadinessInput(
         saleItems: saleItems,
@@ -2519,6 +2571,9 @@ class PosBillingController extends ChangeNotifier {
     cashCtrl.clear();
     upiCtrl.clear();
     cardCtrl.clear();
+    upiBankAccountId = null;
+    cardBankAccountId = null;
+    refundBankAccountId = null;
     advCtrl.clear();
 
     goldBhawCtrl.clear();

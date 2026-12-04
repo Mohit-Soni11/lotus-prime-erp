@@ -5,6 +5,7 @@ import '../../../core/feedback/app_feedback.dart';
 import '../../../logic/purchase/purchase_entry_controller.dart';
 import '../../../theme/purchase/purchase_entry/purchase_entry_theme.dart';
 import 'customer_metal_purchase_invoice_preview_screen.dart';
+import '../../shared/active_bank_account_picker.dart';
 
 class PurchaseRightPanel extends StatefulWidget {
   final PurchaseEntryController ctrl;
@@ -265,9 +266,25 @@ class _PurchaseRightPanelState extends State<PurchaseRightPanel> {
           const SizedBox(height: 12),
           _paymentInput('UPI / Bank Payout', widget.ctrl.upiCtrl,
               PurchaseEntryIcons.upiPay),
+          if (widget.ctrl.upiPaid > 0) ...[
+            const SizedBox(height: 8),
+            ActiveBankAccountPicker(
+              selectedId: widget.ctrl.upiBankAccountId,
+              onSelected: widget.ctrl.setUpiBankAccount,
+              label: 'UPI payout from',
+            ),
+          ],
           const SizedBox(height: 12),
           _paymentInput(
               'Card Payout', widget.ctrl.cardCtrl, PurchaseEntryIcons.cardPay),
+          if (widget.ctrl.cardPaid > 0) ...[
+            const SizedBox(height: 8),
+            ActiveBankAccountPicker(
+              selectedId: widget.ctrl.cardBankAccountId,
+              onSelected: widget.ctrl.setCardBankAccount,
+              label: 'Card payout from',
+            ),
+          ],
           const SizedBox(height: 18),
           if (isEmpty)
             Container(

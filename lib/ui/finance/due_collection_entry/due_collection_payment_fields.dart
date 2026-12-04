@@ -10,12 +10,12 @@ class _BankAccountDropdown extends StatelessWidget {
     if (ctrl.bankAccounts.isEmpty) {
       return const _MessageBox(
           message:
-              'No active bank account found. Click Save to set bank/UPI details first.',
+              'No active bank account found. Add one in Shop Profile → Banking.',
           isError: true);
     }
     final accounts = ctrl.bankAccounts;
-    final selected = ctrl.selectedBankAccount ?? accounts.first;
-    final selectedIndex = accounts.indexWhere((a) => a.id == selected.id);
+    final selected = ctrl.selectedBankAccount;
+    final selectedIndex = accounts.indexWhere((a) => a.id == selected?.id);
     return PopupMenuButton<int>(
       tooltip: 'Select payment account',
       color: DueCollectionEntryColors.bodyPanel,
@@ -31,14 +31,22 @@ class _BankAccountDropdown extends StatelessWidget {
           child: _PaymentAccountOption(
             account: account,
             role: _accountRole(account, index),
-            selected: account.id == selected.id,
+            selected: account.id == selected?.id,
           ),
         );
       }),
-      child: _SelectedPaymentAccountCard(
-        account: selected,
-        role: _accountRole(selected, selectedIndex < 0 ? 0 : selectedIndex),
-      ),
+      child: selected == null
+          ? const ListTile(
+              leading: Icon(Icons.account_balance_rounded),
+              title: Text('Select bank account'),
+              subtitle: Text('Choose where this payment was received'),
+              trailing: Icon(Icons.keyboard_arrow_down_rounded),
+            )
+          : _SelectedPaymentAccountCard(
+              account: selected,
+              role:
+                  _accountRole(selected, selectedIndex < 0 ? 0 : selectedIndex),
+            ),
     );
   }
 

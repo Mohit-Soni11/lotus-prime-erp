@@ -230,13 +230,21 @@ void main() {
     expect(rows.where((row) => row.isVoided).single.voidReason, isNotEmpty);
   });
 
-  test('UPI expense posts and voids both unassigned ledger records', () async {
+  test('UPI expense posts and voids both selected-account ledger records', () async {
     final date = DateTime(2026, 6, 25, 12);
+    final accountId = await db.into(db.bankAccounts).insert(
+          BankAccountsCompanion.insert(
+            accountName: 'Operating',
+            bankName: 'Test Bank',
+            accountNumber: 'EXPENSE-ACCOUNT-001',
+          ),
+        );
     expect(
       await expenses.saveExpense(
         category: ExpenseCategory.shopRent,
         amount: 250,
         paymentMode: PaymentMode.upi,
+        bankAccountId: accountId,
         expenseDate: date,
       ),
       isTrue,
@@ -245,7 +253,7 @@ void main() {
     final bankRow = (await db.select(db.bankTransactions).get()).single;
     expect(source.paymentMode, 'UPI');
     expect(bankRow.referenceId, source.txnId);
-    expect(bankRow.accountId, isNull);
+    expect(bankRow.accountId, accountId);
     expect(bankRow.amount, 250);
     expect(await cash.voidTransaction(source.id, 'Wrong expense'), isFalse);
     expect(await expenses.voidExpense(source.id, 'Wrong expense'), isTrue);

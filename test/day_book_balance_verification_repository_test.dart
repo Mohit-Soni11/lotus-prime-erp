@@ -105,6 +105,7 @@ void main() {
       cashExpenseCategory: ExpenseCategory.miscExpense,
       cashReason: 'Cash used for packing supplies',
       bankReason: 'Bank charge confirmed',
+      bankAccountId: 1,
     );
 
     expect(saved.cashVariance, -10);
@@ -177,6 +178,7 @@ void main() {
       actualBank: 45,
       cashExpenseCategory: ExpenseCategory.bankCharges,
       cashReason: 'Confirmed service charge',
+      bankAccountId: 1,
     );
 
     final source = (await db.select(db.cashTransactions).get()).single;
@@ -307,7 +309,7 @@ void main() {
     expect(await repo.fetch(date), isNull);
   });
 
-  test('carried digital receipts can be verified without a bank account',
+  test('carried digital discrepancy needs an assigned account',
       () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
@@ -325,7 +327,7 @@ void main() {
           ),
         );
     final repo = DayBookBalanceVerificationRepository(db);
-    final saved = await repo.verify(
+    await expectLater(repo.verify(
       date: date,
       expectedCash: 100,
       actualCash: 100,
@@ -333,26 +335,8 @@ void main() {
       actualBank: 45,
       cashExpenseCategory: ExpenseCategory.miscExpense,
       cashReason: 'Digital receipt discrepancy',
-    );
-
-    expect(saved.bankVariance, -5);
-    final bankRows = await db.select(db.bankTransactions).get();
-    expect(bankRows, hasLength(2));
-    expect(bankRows.every((row) => row.accountId == null), isTrue);
-    expect(bankRows.where((row) => row.type == 'DEBIT').single.amount, 5);
-    final flow = await DayBookMoneyRepository(db).fetch(date, 100);
-    expect(flow.openingBank, 50);
-    expect(flow.closingBank, 45);
-    expect(
-      await FinanceDayClosureRepository(db).closeDay(
-        date,
-        closingCash: 100,
-        physicalBank: 45,
-        requireVerifiedOpening: true,
-        closedBy: 'tester',
-      ),
-      isTrue,
-    );
+    ), throwsStateError);
+    expect(await db.select(db.bankTransactions).get(), hasLength(1));
   });
 
   test(

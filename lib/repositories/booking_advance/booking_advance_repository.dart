@@ -304,6 +304,8 @@ class BookingAdvanceRepository {
     double? cashReceived,
     double upiReceived = 0,
     double cardReceived = 0,
+    int? upiBankAccountId,
+    int? cardBankAccountId,
   }) async {
     if (lines.isEmpty) {
       throw ArgumentError.value(lines, 'lines', 'No booking lines to save.');
@@ -394,6 +396,8 @@ class BookingAdvanceRepository {
             cash: cashParts[index] / 100,
             upi: upiParts[index] / 100,
             card: cardParts[index] / 100,
+            upiBankAccountId: upiBankAccountId,
+            cardBankAccountId: cardBankAccountId,
           );
         }
 

@@ -111,16 +111,13 @@ class GirviFinancialPosting {
       return;
     }
 
-    final activeAccounts = (await db.select(db.bankAccounts).get())
-        .where((account) => account.isActive)
-        .toList(growable: false);
     final selected = bankAccountId == null
-        ? activeAccounts.length == 1
-            ? activeAccounts.single
-            : null
-        : activeAccounts
-            .where((account) => account.id == bankAccountId)
-            .firstOrNull;
+        ? null
+        : await (db.select(db.bankAccounts)
+              ..where((account) =>
+                  account.id.equals(bankAccountId) &
+                  account.isActive.equals(true)))
+            .getSingleOrNull();
     if (selected == null) {
       throw StateError(
           'Select an active bank account for non-cash Girvi payment.');

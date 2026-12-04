@@ -84,13 +84,6 @@ class _DueCollectionEntryScreenState extends State<DueCollectionEntryScreen> {
     final receiptBill = _ctrl.selectedBill;
     final result = await _ctrl.saveCollection();
     if (!mounted) return;
-    if (!result.success && _ctrl.needsPaymentSetup) {
-      final configured = await _showPaymentSetupDialog();
-      if (configured && mounted) {
-        await _handleSave(printReceipt: printReceipt);
-      }
-      return;
-    }
     _showPremiumNotice(
       result.message,
       type: result.success
@@ -101,15 +94,6 @@ class _DueCollectionEntryScreenState extends State<DueCollectionEntryScreen> {
     if (result.success && printReceipt && receiptBill != null) {
       await _printDueReceipt(receiptBill);
     }
-  }
-
-  Future<bool> _showPaymentSetupDialog() async {
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _PaymentSetupDialog(ctrl: _ctrl),
-    );
-    return result == true;
   }
 
   void _showPremiumNotice(String message, {required _PremiumNoticeType type}) {

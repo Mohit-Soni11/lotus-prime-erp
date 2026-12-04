@@ -161,6 +161,9 @@ class PosInvoiceModel {
   final double cashPaid;
   final double upiPaid;
   final double cardPaid;
+  final int? upiBankAccountId;
+  final int? cardBankAccountId;
+  final int? refundBankAccountId;
   final double advancePaid;
   final double dueCollectionPaid;
   final DateTime? lastDuePaymentAt;
@@ -317,6 +320,9 @@ class PosInvoiceModel {
     required this.cashPaid,
     required this.upiPaid,
     required this.cardPaid,
+    this.upiBankAccountId,
+    this.cardBankAccountId,
+    this.refundBankAccountId,
     required this.advancePaid,
     this.dueCollectionPaid = 0,
     this.lastDuePaymentAt,
@@ -372,6 +378,9 @@ class PosInvoiceModel {
     double? cashPaid,
     double? upiPaid,
     double? cardPaid,
+    Object? upiBankAccountId = _notProvided,
+    Object? cardBankAccountId = _notProvided,
+    Object? refundBankAccountId = _notProvided,
     double? advancePaid,
     double? dueCollectionPaid,
     Object? lastDuePaymentAt = _notProvided,
@@ -430,6 +439,15 @@ class PosInvoiceModel {
       cashPaid: cashPaid ?? this.cashPaid,
       upiPaid: upiPaid ?? this.upiPaid,
       cardPaid: cardPaid ?? this.cardPaid,
+      upiBankAccountId: identical(upiBankAccountId, _notProvided)
+          ? this.upiBankAccountId
+          : upiBankAccountId as int?,
+      cardBankAccountId: identical(cardBankAccountId, _notProvided)
+          ? this.cardBankAccountId
+          : cardBankAccountId as int?,
+      refundBankAccountId: identical(refundBankAccountId, _notProvided)
+          ? this.refundBankAccountId
+          : refundBankAccountId as int?,
       advancePaid: advancePaid ?? this.advancePaid,
       dueCollectionPaid: dueCollectionPaid ?? this.dueCollectionPaid,
       lastDuePaymentAt: identical(lastDuePaymentAt, _notProvided)

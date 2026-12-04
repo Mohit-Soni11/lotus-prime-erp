@@ -279,6 +279,7 @@ class DayBookController extends ChangeNotifier {
     ExpenseCategory? cashExpenseCategory,
     String? cashReason,
     String? bankReason,
+    int? bankAccountId,
   }) async {
     final flow = _summary?.moneyFlow;
     if (flow == null) throw StateError('Recorded balance is unavailable.');
@@ -294,6 +295,7 @@ class DayBookController extends ChangeNotifier {
       cashExpenseCategory: cashExpenseCategory,
       cashReason: cashReason,
       bankReason: bankReason,
+      bankAccountId: bankAccountId,
       verifiedBy: actorId,
     );
     await loadData(silent: true);

@@ -30,6 +30,7 @@ class DayBookBalanceVerificationRepository {
     ExpenseCategory? cashExpenseCategory,
     String? cashReason,
     String? bankReason,
+    int? bankAccountId,
     String? verifiedBy,
   }) async {
     for (final amount in [expectedCash, actualCash, expectedBank, actualBank]) {
@@ -94,21 +95,22 @@ class DayBookBalanceVerificationRepository {
             'Recorded balances changed. Refresh and verify again.');
       }
 
-      int? bankAccountId;
       if (bankVariance < -0.005) {
-        final accounts = await (_db.select(_db.bankAccounts)
-              ..where((account) => account.isActive.equals(true)))
-            .get();
-        final eligible = accounts.where((account) => !DateTime(
-                account.activeSince.year,
-                account.activeSince.month,
-                account.activeSince.day)
-            .isAfter(start));
-        if (eligible.length > 1) {
-          throw StateError(
-              'Select exactly one active bank account before posting a bank balance adjustment.');
+        if (bankAccountId == null) {
+          throw StateError('Select the account with the bank shortage.');
         }
-        bankAccountId = eligible.isEmpty ? null : eligible.single.id;
+        final selected = await (_db.select(_db.bankAccounts)
+              ..where((account) =>
+                  account.id.equals(bankAccountId) &
+                  account.isActive.equals(true)))
+            .getSingleOrNull();
+        if (selected == null ||
+            DateTime(selected.activeSince.year, selected.activeSince.month,
+                    selected.activeSince.day)
+                .isAfter(start)) {
+          throw StateError(
+              'Selected bank account is unavailable for this date.');
+        }
       }
 
       String? adjustmentId;

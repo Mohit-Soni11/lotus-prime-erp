@@ -39,7 +39,8 @@ void main() {
                             required actualBank,
                             cashExpenseCategory,
                             cashReason,
-                            bankReason}) =>
+                            bankReason,
+                            bankAccountId}) =>
                         throw StateError('Not saving in this layout test'),
                   )
                 : DayBookEodDialog(ctrl: controller, fullScreen: true),
@@ -300,6 +301,7 @@ void main() {
                     cashExpenseCategory,
                     cashReason,
                     bankReason,
+                    bankAccountId,
                   }) =>
                       throw StateError('Saving is not part of this test.'),
                 ),
