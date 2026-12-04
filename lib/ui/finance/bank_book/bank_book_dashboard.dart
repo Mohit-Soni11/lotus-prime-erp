@@ -9,7 +9,7 @@ import 'bank_book_period_controls.dart';
 import 'bank_book_surface.dart';
 
 const _ink = BankBookColors.textPrimary;
-const _muted = Color(0xFF64748B);
+const _muted = BankBookColors.textPrimary;
 const _gold = Color(0xFFB98600);
 
 class BankBookDashboard extends StatelessWidget {
@@ -191,7 +191,8 @@ class _MovementChart extends StatelessWidget {
         Align(
             alignment: Alignment.centerLeft,
             child: Text(controller.activeDateLabel,
-                style: const TextStyle(color: _muted, fontSize: 11))),
+                style: const TextStyle(
+                    color: _muted, fontSize: 12, fontWeight: FontWeight.w700))),
         const SizedBox(height: 16),
         SizedBox(
             width: 164,
@@ -211,7 +212,10 @@ class _MovementChart extends StatelessWidget {
                         fontSize: 15,
                         fontWeight: FontWeight.w900)),
                 const Text('Bank balance',
-                    style: TextStyle(color: _muted, fontSize: 11)),
+                    style: TextStyle(
+                        color: _muted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700)),
               ]),
             ])),
         const SizedBox(height: 14),

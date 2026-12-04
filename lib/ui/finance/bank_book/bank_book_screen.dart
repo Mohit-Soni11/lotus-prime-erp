@@ -8,11 +8,11 @@ import '../../../theme/finance/bank_book/bank_book_theme.dart';
 import '../../shared/lotus_module_app_bar.dart';
 import 'bank_book_dashboard.dart';
 import 'bank_book_account_cards.dart';
-import 'bank_book_insights.dart';
+import 'bank_book_report.dart';
+import 'bank_book_summary.dart';
 import 'bank_book_ledger.dart';
-import 'bank_book_unassigned_movements.dart';
 
-enum _BankBookPage { transactions, reconciliation, reports, summary }
+enum _BankBookPage { transactions, reports, summary }
 
 class BankBookScreen extends StatefulWidget {
   const BankBookScreen({super.key, this.onBack, this.title});
@@ -69,7 +69,10 @@ class _BankBookScreenState extends State<BankBookScreen> {
         body: Theme(
           data: _bodyTheme(context),
           child: DefaultTextStyle.merge(
-            style: const TextStyle(color: BankBookColors.textPrimary),
+            style: const TextStyle(
+                color: BankBookColors.textPrimary,
+                fontSize: 13,
+                fontWeight: FontWeight.w700),
             child: ListenableBuilder(
               listenable: _controller,
               builder: (context, _) => LayoutBuilder(
@@ -108,6 +111,8 @@ class _BankBookScreenState extends State<BankBookScreen> {
   ThemeData _bodyTheme(BuildContext context) {
     final current = Theme.of(context);
     return current.copyWith(
+      brightness: Brightness.light,
+      canvasColor: Colors.white,
       colorScheme: const ColorScheme.light(
         primary: Color(0xFFB98600),
         onPrimary: Colors.white,
@@ -119,9 +124,52 @@ class _BankBookScreenState extends State<BankBookScreen> {
         displayColor: BankBookColors.textPrimary,
       ),
       iconTheme: const IconThemeData(color: BankBookColors.textPrimary),
+      popupMenuTheme: const PopupMenuThemeData(
+        color: Colors.white,
+        surfaceTintColor: Colors.white,
+        textStyle: TextStyle(
+            color: BankBookColors.textPrimary,
+            fontSize: 13,
+            fontWeight: FontWeight.w700),
+      ),
+      dialogTheme: const DialogThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        titleTextStyle: TextStyle(
+            color: BankBookColors.textPrimary,
+            fontSize: 18,
+            fontWeight: FontWeight.w800),
+        contentTextStyle: TextStyle(
+            color: BankBookColors.textPrimary,
+            fontSize: 13,
+            fontWeight: FontWeight.w700),
+      ),
+      textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+        foregroundColor: BankBookColors.textPrimary,
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+      )),
+      filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+        backgroundColor: const Color(0xFFB98600),
+        foregroundColor: Colors.white,
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+      )),
+      dataTableTheme: const DataTableThemeData(
+        dataTextStyle: TextStyle(
+            color: BankBookColors.textPrimary,
+            fontSize: 13,
+            fontWeight: FontWeight.w700),
+      ),
       inputDecorationTheme: const InputDecorationTheme(
-        labelStyle: TextStyle(color: BankBookColors.textPrimary),
-        hintStyle: TextStyle(color: Color(0xFF64748B)),
+        labelStyle: TextStyle(
+            color: BankBookColors.textPrimary,
+            fontSize: 13,
+            fontWeight: FontWeight.w700),
+        hintStyle: TextStyle(
+            color: BankBookColors.textPrimary,
+            fontSize: 13,
+            fontWeight: FontWeight.w600),
         prefixIconColor: BankBookColors.textPrimary,
         border: OutlineInputBorder(),
       ),
@@ -133,21 +181,6 @@ class _BankBookScreenState extends State<BankBookScreen> {
         children: [
           _tabs(),
           const SizedBox(height: 16),
-          Row(children: [
-            ChoiceChip(
-              label: Text('All Accounts · ${_controller.accounts.length}'),
-              selected: _controller.selectedAccount == null,
-              selectedColor: const Color(0xFFB98600),
-              labelStyle: TextStyle(
-                color: _controller.selectedAccount == null
-                    ? Colors.white
-                    : BankBookColors.textPrimary,
-                fontWeight: FontWeight.w800,
-              ),
-              onSelected: (_) => _controller.showAllAccounts(),
-            ),
-          ]),
-          const SizedBox(height: 10),
           BankBookAccountCards(controller: _controller),
           const SizedBox(height: 16),
           _workspaceHeader(),
@@ -162,24 +195,15 @@ class _BankBookScreenState extends State<BankBookScreen> {
               child: Text(message,
                   style: const TextStyle(color: BankBookColors.danger)),
             )
-          else if (_page == _BankBookPage.transactions ||
-              _page == _BankBookPage.reconciliation) ...[
-            if (_page == _BankBookPage.reconciliation) ...[
-              BankBookUnassignedMovements(controller: _controller),
-              if (_controller.unassignedMovements.isNotEmpty)
-                const SizedBox(height: 12),
-            ],
+          else if (_page == _BankBookPage.transactions) ...[
             BankBookLedger(
               controller: _controller,
-              reconciliationOnly: _page == _BankBookPage.reconciliation,
               onExport: _export,
             ),
-          ] else
-            BankBookInsights(
-              controller: _controller,
-              isReport: _page == _BankBookPage.reports,
-              onExport: _export,
-            ),
+          ] else if (_page == _BankBookPage.reports)
+            BankBookReport(controller: _controller, onExport: _export)
+          else
+            BankBookSummaryView(controller: _controller),
         ],
       );
 
@@ -200,7 +224,6 @@ class _BankBookScreenState extends State<BankBookScreen> {
               switch (_page) {
                 _BankBookPage.transactions =>
                   '${_controller.selectedAccount?.bankName ?? 'All Banks'} · Transactions',
-                _BankBookPage.reconciliation => 'Bank Reconciliation',
                 _BankBookPage.reports => 'Bank Reports',
                 _BankBookPage.summary => 'Bank Summary',
               },
@@ -217,7 +240,6 @@ class _BankBookScreenState extends State<BankBookScreen> {
   Widget _tabs() {
     const labels = {
       _BankBookPage.transactions: ('Transactions', Icons.swap_horiz_rounded),
-      _BankBookPage.reconciliation: ('Reconciliation', Icons.task_alt_rounded),
       _BankBookPage.reports: ('Reports', Icons.bar_chart_rounded),
       _BankBookPage.summary: ('Bank Summary', Icons.account_balance_rounded),
     };
@@ -226,43 +248,82 @@ class _BankBookScreenState extends State<BankBookScreen> {
       runSpacing: 9,
       children: [
         for (final page in _BankBookPage.values)
-          Material(
-            color: _page == page ? const Color(0xFFB98600) : Colors.white,
-            borderRadius: BorderRadius.circular(11),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(11),
-              onTap: () => setState(() => _page = page),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 17, vertical: 13),
-                decoration: BoxDecoration(
-                  border: Border.all(
-                      color: _page == page
-                          ? const Color(0xFFB98600)
-                          : BankBookColors.bodyBorder),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(labels[page]!.$2,
-                        size: 18,
-                        color: _page == page
-                            ? Colors.white
-                            : BankBookColors.textPrimary),
-                    const SizedBox(width: 8),
-                    Text(labels[page]!.$1,
-                        style: TextStyle(
-                            color: _page == page
-                                ? Colors.white
-                                : BankBookColors.textPrimary,
-                            fontWeight: FontWeight.w700)),
-                  ],
-                ),
+          _tabCard(
+            label: labels[page]!.$1,
+            icon: labels[page]!.$2,
+            active: _page == page,
+            onTap: () => setState(() => _page = page),
+          ),
+        _tabCard(
+          label: 'All Accounts · ${_controller.accounts.length}',
+          icon: Icons.account_balance_rounded,
+          active: _controller.selectedAccount == null,
+          subtleActive: true,
+          onTap: () {
+            _controller.showAllAccounts();
+            setState(() => _page = _BankBookPage.transactions);
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _tabCard({
+    required String label,
+    required IconData icon,
+    required bool active,
+    required VoidCallback onTap,
+    bool subtleActive = false,
+  }) {
+    final filled = active && !subtleActive;
+    return Semantics(
+      button: true,
+      selected: active,
+      child: Material(
+        color: filled
+            ? const Color(0xFFB98600)
+            : active
+                ? const Color(0xFFFFF4D7)
+                : Colors.white,
+        borderRadius: BorderRadius.circular(11),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(11),
+          child: Container(
+            width: 172,
+            height: 50,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: active
+                    ? const Color(0xFFB98600)
+                    : BankBookColors.bodyBorder,
               ),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon,
+                    size: 18,
+                    color: filled ? Colors.white : BankBookColors.textPrimary),
+                const SizedBox(width: 8),
+                Flexible(
+                    child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: filled ? Colors.white : BankBookColors.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                )),
+              ],
             ),
           ),
-      ],
+        ),
+      ),
     );
   }
 }

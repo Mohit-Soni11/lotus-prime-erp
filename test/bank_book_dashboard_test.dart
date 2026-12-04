@@ -10,6 +10,8 @@ import 'package:lotus_erp/theme/finance/bank_book/bank_book_theme.dart';
 import 'package:lotus_erp/ui/finance/bank_book/bank_book_dashboard.dart';
 import 'package:lotus_erp/ui/finance/bank_book/bank_book_account_cards.dart';
 import 'package:lotus_erp/ui/finance/bank_book/bank_book_ledger.dart';
+import 'package:lotus_erp/ui/finance/bank_book/bank_book_report.dart';
+import 'package:lotus_erp/ui/finance/bank_book/bank_book_summary.dart';
 
 void main() {
   testWidgets('dashboard shows active account cards and portfolio totals',
@@ -60,6 +62,9 @@ void main() {
               category: 'SALE',
               amount: Value(amount),
               paymentMode: const Value('UPI'),
+              referenceId: Value(
+                  id == 'DASH-CREDIT' ? 'INV-2026-001#UPI' : 'EXP-2026-001'),
+              referenceType: Value(id == 'DASH-CREDIT' ? 'BILL' : 'EXPENSE'),
             ),
           );
     }
@@ -96,10 +101,7 @@ void main() {
                   Expanded(
                     child: Column(children: [
                       BankBookAccountCards(controller: controller),
-                      BankBookLedger(
-                          controller: controller,
-                          reconciliationOnly: false,
-                          onExport: (_) {}),
+                      BankBookLedger(controller: controller, onExport: (_) {}),
                     ]),
                   ),
                 ],
@@ -147,6 +149,7 @@ void main() {
     expect(find.text('ICICI'), findsNothing);
     expect(find.text('All'), findsOneWidget);
     expect(find.text('No.'), findsOneWidget);
+    expect(find.text('INV-2026-001'), findsOneWidget);
     expect(find.text('Bank'), findsNWidgets(2));
     expect(find.text('Unreconciled'), findsNothing);
     final balanceLabel =
@@ -183,6 +186,37 @@ void main() {
     expect(controller.selectedAccount, isNull);
     expect(controller.transactions, hasLength(2));
     tester.view.physicalSize = const Size(1920, 1080);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    tester.view.physicalSize = const Size(760, 900);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+          body: SingleChildScrollView(
+        child: BankBookReport(controller: controller, onExport: (_) {}),
+      )),
+    ));
+    expect(find.text('Credit Sources'), findsOneWidget);
+    expect(find.text('Debit Uses'), findsOneWidget);
+    expect(find.text('Payment Channels'), findsOneWidget);
+    expect(find.text('Account Activity'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Export'));
+    await tester.pumpAndSettle();
+    expect(find.text('Download CSV'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('Download CSV')).style?.color,
+        BankBookColors.textPrimary);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+          body: SingleChildScrollView(
+        child: BankBookSummaryView(controller: controller),
+      )),
+    ));
+    expect(find.text('Account Performance'), findsOneWidget);
+    expect(find.text('Most Active Bank'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    tester.view.physicalSize = const Size(520, 900);
     await tester.pump();
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());

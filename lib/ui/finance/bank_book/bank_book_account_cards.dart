@@ -8,7 +8,7 @@ import '../../../theme/finance/bank_book/bank_book_theme.dart';
 import 'bank_book_surface.dart';
 
 const _ink = BankBookColors.textPrimary;
-const _muted = Color(0xFF64748B);
+const _muted = BankBookColors.textPrimary;
 const _gold = Color(0xFFB98600);
 const _line = BankBookColors.bodyBorder;
 
@@ -39,7 +39,10 @@ class BankBookAccountCards extends StatelessWidget {
               SizedBox(height: 5),
               Text(
                   'Add accounts in Shop Profile → Banking to start recording digital payments.',
-                  style: TextStyle(color: _muted)),
+                  style: TextStyle(
+                      color: _muted,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700)),
             ],
           ),
         ),
@@ -118,7 +121,10 @@ class _AccountCard extends StatelessWidget {
                               ? account.holderName!
                               : account.accountName,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: _muted, fontSize: 12)),
+                          style: const TextStyle(
+                              color: _muted,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700)),
                     ],
                   ),
                 ),
@@ -132,7 +138,10 @@ class _AccountCard extends StatelessWidget {
               ]),
               const SizedBox(height: 8),
               Text(account.accountNumberMasked,
-                  style: const TextStyle(color: _muted, fontSize: 12)),
+                  style: const TextStyle(
+                      color: _muted,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               FittedBox(
                 fit: BoxFit.scaleDown,
@@ -151,7 +160,7 @@ class _AccountCard extends StatelessWidget {
                     'Credits ${BankAccountModel.formatAmount(movement.credits)}',
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        color: BankBookColors.creditText, fontSize: 11),
+                        color: _ink, fontSize: 12, fontWeight: FontWeight.w800),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -161,7 +170,7 @@ class _AccountCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.end,
                     style: const TextStyle(
-                        color: BankBookColors.debitText, fontSize: 11),
+                        color: _ink, fontSize: 12, fontWeight: FontWeight.w800),
                   ),
                 ),
               ]),

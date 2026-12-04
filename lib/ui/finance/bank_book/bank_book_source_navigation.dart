@@ -9,13 +9,18 @@ import '../../../models/finance/bank_book/bank_account_model.dart';
 class BankBookSourceNavigation {
   BankBookSourceNavigation._();
 
+  static String? documentNumber(BankTransactionModel transaction) {
+    final reference = transaction.referenceId?.split('#').first.trim();
+    return reference == null || reference.isEmpty ? null : reference;
+  }
+
   static Future<void> open(
     BuildContext context,
     BankTransactionModel transaction, {
     bool profileOnly = false,
   }) async {
-    final reference = transaction.referenceId?.split('#').first;
-    if (reference == null || reference.isEmpty) return;
+    final reference = documentNumber(transaction);
+    if (reference == null) return;
     final database = AppDatabase();
     String? path;
     try {
@@ -27,12 +32,11 @@ class BankBookSourceNavigation {
           final bill = await (database.select(database.bills)
                 ..where((row) => row.billNo.equals(reference)))
               .getSingleOrNull();
-          if (bill?.customerId case final customerId?) {
-            path = Uri(
-              path: RoutePaths.customerProfileFor(customerId),
-              queryParameters: profileOnly ? null : {'billId': '${bill!.id}'},
-            ).toString();
-          } else if (!profileOnly) {
+          if (profileOnly) {
+            if (bill?.customerId case final customerId?) {
+              path = RoutePaths.customerProfileFor(customerId);
+            }
+          } else {
             path = Uri(
               path: RoutePaths.salesInvoiceCenter,
               queryParameters: {
@@ -115,7 +119,13 @@ class BankBookSourceNavigation {
       }
       return;
     }
-    if (path != null && context.mounted) context.go(path);
+    if (path != null && context.mounted) {
+      context.go(path);
+    } else if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Linked source record is unavailable.'),
+      ));
+    }
   }
 
   static bool canOpen(BankTransactionModel transaction,

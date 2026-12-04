@@ -5,7 +5,7 @@
 // DESCRIPTION : Master ChangeNotifier controller for the Bank Book screen.
 //               Zero-lag state management — UI uses ListenableBuilder only.
 //               Handles account selection, view mode, date navigation,
-//               transaction filtering, reconciliation and summaries.
+//               transaction filtering and summaries.
 //
 // PATTERN     : ChangeNotifier (identical to CashBookController)
 // DB LAYER    : BankBookRepository (never calls DB directly)
@@ -82,6 +82,8 @@ class BankBookController extends ChangeNotifier {
   List<UnassignedBankMovement> get unassignedMovements => _unassignedMovements;
   List<BankTransactionModel> get transactions =>
       [for (final group in _groups) ...group.transactions];
+  List<BankTransactionModel> get periodTransactions =>
+      List.unmodifiable(_allTxns);
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
@@ -415,14 +417,6 @@ class BankBookController extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     _startWatch();
-  }
-
-  // ==========================================================================
-  // RECONCILIATION
-  // ==========================================================================
-
-  Future<bool> markReconciled(int txnId, {String? note}) async {
-    return _repository.markReconciled(txnId, note: note);
   }
 
   // ==========================================================================

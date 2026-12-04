@@ -20,8 +20,9 @@ List<RouteBase> financeRoutes() => [
           onBack: () => _goBackOr(context, RoutePaths.financeCashBook),
         ),
       ),
-      GoRoute(
+      workspaceRoute(
         path: RoutePaths.financeBankBook,
+        rootNavigatorKey: _rootNavigatorKey,
         builder: (_, __) => const BankBookScreen(),
       ),
       workspaceRoute(

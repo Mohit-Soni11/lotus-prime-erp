@@ -102,6 +102,11 @@ class _BankBookUnassignedMovementsState
           SizedBox(
             width: 250,
             child: DropdownButtonFormField<int>(
+              dropdownColor: Colors.white,
+              style: const TextStyle(
+                  color: BankBookColors.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800),
               initialValue: accounts.any((account) => account.id == selectedId)
                   ? selectedId
                   : null,
@@ -125,7 +130,7 @@ class _BankBookUnassignedMovementsState
               }),
             ),
           ),
-          FilledButton.tonal(
+          FilledButton(
             onPressed: selectedId == null || _saving.contains(movement.id)
                 ? null
                 : () => _assign(movement, selectedId),

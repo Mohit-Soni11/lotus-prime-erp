@@ -11,6 +11,7 @@ abstract final class WorkspaceNavigation {
     RoutePaths.girviList,
     RoutePaths.girviNotice,
     RoutePaths.customerDefaulters,
+    RoutePaths.financeBankBook,
   };
 
   static void open(BuildContext context, String location) {

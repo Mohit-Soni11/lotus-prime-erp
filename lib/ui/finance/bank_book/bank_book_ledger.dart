@@ -4,18 +4,17 @@ import '../../../logic/finance/bank_book/bank_book_controller.dart';
 import '../../../models/finance/bank_book/bank_account_model.dart';
 import '../../../models/finance/bank_book/bank_book_enums.dart';
 import '../../../theme/finance/bank_book/bank_book_theme.dart';
+import 'bank_book_insight_components.dart';
 import 'bank_book_source_navigation.dart';
 
 class BankBookLedger extends StatefulWidget {
   const BankBookLedger({
     super.key,
     required this.controller,
-    required this.reconciliationOnly,
     required this.onExport,
   });
 
   final BankBookController controller;
-  final bool reconciliationOnly;
   final ValueChanged<String> onExport;
 
   @override
@@ -30,9 +29,7 @@ class _BankBookLedgerState extends State<BankBookLedger> {
   Widget build(BuildContext context) {
     final controller = widget.controller;
     final summary = controller.summary;
-    final transactions = widget.reconciliationOnly
-        ? controller.transactions.where((txn) => !txn.isReconciled).toList()
-        : controller.transactions;
+    final transactions = controller.transactions;
     final pageCount = (transactions.length / _pageSize).ceil();
     final currentPage = pageCount == 0 ? 0 : _page.clamp(0, pageCount - 1);
     final visible = transactions
@@ -40,7 +37,7 @@ class _BankBookLedgerState extends State<BankBookLedger> {
         .take(_pageSize)
         .toList(growable: false);
     final modes = <BankPaymentMode, double>{};
-    for (final transaction in controller.transactions) {
+    for (final transaction in controller.periodTransactions) {
       modes.update(
           transaction.paymentMode, (amount) => amount + transaction.amount,
           ifAbsent: () => transaction.amount);
@@ -62,80 +59,54 @@ class _BankBookLedgerState extends State<BankBookLedger> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  if (!widget.reconciliationOnly)
-                    SizedBox(
-                      width: 315,
-                      child: TextField(
-                        controller: controller.searchCtrl,
-                        style:
-                            const TextStyle(color: BankBookColors.textPrimary),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          prefixIcon: Icon(Icons.search_rounded),
-                          hintText: 'Search name, source or reference',
-                          border: OutlineInputBorder(),
-                        ),
+                  SizedBox(
+                    width: 315,
+                    child: TextField(
+                      controller: controller.searchCtrl,
+                      style: const TextStyle(color: BankBookColors.textPrimary),
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        prefixIcon: Icon(Icons.search_rounded),
+                        hintText: 'Search name, source or reference',
+                        border: OutlineInputBorder(),
                       ),
                     ),
-                  if (!widget.reconciliationOnly)
-                    for (final item in const [
-                      (BankBookFilter.all, 'All'),
-                      (BankBookFilter.creditOnly, 'Credits'),
-                      (BankBookFilter.debitOnly, 'Debits'),
-                    ])
-                      ChoiceChip(
-                        selected: controller.filter == item.$1,
-                        selectedColor: const Color(0xFFB98600),
-                        backgroundColor: Colors.white,
-                        side: BorderSide(
-                          color: controller.filter == item.$1
-                              ? const Color(0xFFB98600)
-                              : BankBookColors.bodyBorder,
-                        ),
-                        label: Text(item.$2,
-                            style: TextStyle(
-                                color: controller.filter == item.$1
-                                    ? Colors.white
-                                    : BankBookColors.textPrimary,
-                                fontWeight: FontWeight.w700)),
-                        onSelected: (_) {
-                          controller.setFilter(item.$1);
-                          setState(() => _page = 0);
-                        },
+                  ),
+                  for (final item in const [
+                    (BankBookFilter.all, 'All'),
+                    (BankBookFilter.creditOnly, 'Credits'),
+                    (BankBookFilter.debitOnly, 'Debits'),
+                  ])
+                    ChoiceChip(
+                      selected: controller.filter == item.$1,
+                      selectedColor: const Color(0xFFB98600),
+                      backgroundColor: Colors.white,
+                      side: BorderSide(
+                        color: controller.filter == item.$1
+                            ? const Color(0xFFB98600)
+                            : BankBookColors.bodyBorder,
                       ),
+                      label: Text(item.$2,
+                          style: TextStyle(
+                              color: controller.filter == item.$1
+                                  ? Colors.white
+                                  : BankBookColors.textPrimary,
+                              fontWeight: FontWeight.w700)),
+                      onSelected: (_) {
+                        controller.setFilter(item.$1);
+                        setState(() => _page = 0);
+                      },
+                    ),
                 ],
               ),
-              PopupMenuButton<String>(
+              BankBookExportButton(
                 enabled: controller.exportData != null,
-                tooltip: 'Download or print the selected period',
-                onSelected: widget.onExport,
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'csv', child: Text('Download CSV')),
-                  PopupMenuItem(value: 'pdf', child: Text('Print / Save PDF')),
-                ],
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF8E6),
-                    border: Border.all(color: const Color(0xFFB98600)),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.download_rounded,
-                        color: BankBookColors.textPrimary, size: 18),
-                    SizedBox(width: 8),
-                    Text('Export',
-                        style: TextStyle(
-                            color: BankBookColors.textPrimary,
-                            fontWeight: FontWeight.w800)),
-                  ]),
-                ),
+                onExport: widget.onExport,
               ),
             ],
           ),
         ),
-        if (modes.isNotEmpty && !widget.reconciliationOnly)
+        if (modes.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
             child: Wrap(
@@ -249,18 +220,23 @@ class _BankBookLedgerState extends State<BankBookLedger> {
               padding: const EdgeInsets.symmetric(vertical: 38),
               child: Column(children: [
                 const Icon(Icons.receipt_long_outlined,
-                    size: 30, color: Color(0xFF64748B)),
+                    size: 30, color: BankBookColors.textPrimary),
                 const SizedBox(height: 8),
                 Text(
-                    widget.reconciliationOnly
-                        ? 'No unreconciled entries in this period.'
-                        : 'No bank transactions in this period.',
+                    controller.periodTransactions.isEmpty
+                        ? 'No bank transactions in this period.'
+                        : 'No transactions match your search or filter.',
                     style: const TextStyle(
                         color: BankBookColors.textPrimary,
                         fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
-                const Text('Choose Month or Year to see a wider period.',
-                    style: TextStyle(color: Color(0xFF64748B))),
+                Text(
+                    controller.periodTransactions.isEmpty
+                        ? 'Choose Month or Year to see a wider period.'
+                        : 'Clear the search or choose All to see every entry.',
+                    style: const TextStyle(
+                        color: BankBookColors.textPrimary,
+                        fontWeight: FontWeight.w700)),
               ]),
             )
           else
@@ -316,82 +292,42 @@ class _BankBookLedgerState extends State<BankBookLedger> {
           ? transaction.referenceType!
           : transaction.categoryLabel)),
       DataCell(Text(transaction.paymentMode.displayLabel)),
-      DataCell(Text(transaction.isCredit ? 'Credit' : 'Debit',
-          style: TextStyle(
-            color: transaction.isCredit
-                ? BankBookColors.creditText
-                : BankBookColors.debitText,
-            fontWeight: FontWeight.w700,
-          ))),
+      DataCell(Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: transaction.isCredit
+              ? BankBookColors.creditBg
+              : BankBookColors.debitBg,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Text(transaction.isCredit ? 'Credit' : 'Debit',
+            style: const TextStyle(
+                color: BankBookColors.textPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w800)),
+      )),
       DataCell(Text(transaction.amountFormatted,
           style: const TextStyle(fontWeight: FontWeight.w800))),
-      DataCell(widget.reconciliationOnly
-          ? TextButton(
-              onPressed: () => _confirmReconciliation(context, transaction),
-              child: const Text('Match statement'),
-            )
-          : invoiceLink
-              ? IconButton(
-                  tooltip: 'Open source record',
-                  onPressed: () =>
-                      BankBookSourceNavigation.open(context, transaction),
-                  icon: const Icon(Icons.open_in_new_rounded),
-                )
-              : const Text('—')),
-    ]);
-  }
-
-  Future<void> _confirmReconciliation(
-      BuildContext context, BankTransactionModel transaction) async {
-    var reference = '';
-    final statementReference = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Match bank statement'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-                '${transaction.amountFormatted} · ${transaction.dateFormatted}'),
-            const SizedBox(height: 12),
-            TextField(
-              onChanged: (value) => reference = value,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Bank statement reference or note *',
-                border: OutlineInputBorder(),
+      DataCell(invoiceLink
+          ? TextButton.icon(
+              onPressed: () =>
+                  BankBookSourceNavigation.open(context, transaction),
+              style: TextButton.styleFrom(
+                backgroundColor: const Color(0xFFFFF2CB),
+                foregroundColor: BankBookColors.textPrimary,
+                side: const BorderSide(color: Color(0xFFE2B73F)),
+                textStyle: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    decoration: TextDecoration.underline),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = reference.trim();
-              if (value.isNotEmpty) Navigator.pop(dialogContext, value);
-            },
-            child: const Text('Confirm match'),
-          ),
-        ],
-      ),
-    );
-    if (statementReference == null) return;
-    final ok = await widget.controller.markReconciled(
-      transaction.id,
-      note: statementReference,
-    );
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(ok
-            ? 'Bank statement match recorded.'
-            : 'Statement match could not be recorded.'),
-      ));
-    }
+              icon: const Icon(Icons.open_in_new_rounded, size: 15),
+              label: Text(
+                  BankBookSourceNavigation.documentNumber(transaction) ??
+                      transaction.txnId),
+            )
+          : Text(BankBookSourceNavigation.documentNumber(transaction) ?? '—')),
+    ]);
   }
 
   Widget _surface(Widget child) => Container(
