@@ -14,6 +14,18 @@ class BankBookSourceNavigation {
     return reference == null || reference.isEmpty ? null : reference;
   }
 
+  static String salesInvoiceLocation(String billNo, {DateTime? month}) => Uri(
+        path: RoutePaths.salesInvoiceCenter,
+        queryParameters: {
+          'billNo': billNo,
+          if (month != null) 'month': month.toIso8601String(),
+        },
+      ).toString();
+
+  static void openLocation(BuildContext context, String location) {
+    context.push(location);
+  }
+
   static Future<void> open(
     BuildContext context,
     BankTransactionModel transaction, {
@@ -21,7 +33,7 @@ class BankBookSourceNavigation {
   }) async {
     final reference = documentNumber(transaction);
     if (reference == null) return;
-    final database = AppDatabase();
+    final db = AppDatabase();
     String? path;
     try {
       switch (transaction.referenceType?.toUpperCase()) {
@@ -29,7 +41,7 @@ class BankBookSourceNavigation {
         case 'SALE':
         case 'CUSTOMER_CHANGE':
         case 'CUSTOMER_REFUND_PAYABLE':
-          final bill = await (database.select(database.bills)
+          final bill = await (db.select(db.bills)
                 ..where((row) => row.billNo.equals(reference)))
               .getSingleOrNull();
           if (profileOnly) {
@@ -37,17 +49,11 @@ class BankBookSourceNavigation {
               path = RoutePaths.customerProfileFor(customerId);
             }
           } else {
-            path = Uri(
-              path: RoutePaths.salesInvoiceCenter,
-              queryParameters: {
-                'billNo': reference,
-                if (bill != null) 'month': bill.billDate.toIso8601String(),
-              },
-            ).toString();
+            path = salesInvoiceLocation(reference, month: bill?.billDate);
           }
         case 'ORDER':
         case 'BOOKING_ADVANCE':
-          final order = await (database.select(database.salesOrders)
+          final order = await (db.select(db.salesOrders)
                 ..where((row) => row.orderNo.equals(reference)))
               .getSingleOrNull();
           if (order != null) {
@@ -62,7 +68,7 @@ class BankBookSourceNavigation {
           final loanId = int.tryParse(match?.group(1) ?? '');
           if (loanId != null) {
             if (profileOnly) {
-              final loan = await (database.select(database.girviLoans)
+              final loan = await (db.select(db.girviLoans)
                     ..where((row) => row.id.equals(loanId)))
                   .getSingleOrNull();
               if (loan != null) {
@@ -83,7 +89,7 @@ class BankBookSourceNavigation {
             ).toString();
           }
         case 'PURCHASE':
-          final row = await database.customSelect(
+          final row = await db.customSelect(
             'SELECT id, source_type, supplier_id, customer_id FROM purchase_vouchers WHERE voucher_no = ? LIMIT 1',
             variables: [Variable.withString(reference)],
           ).getSingleOrNull();
@@ -120,7 +126,7 @@ class BankBookSourceNavigation {
       return;
     }
     if (path != null && context.mounted) {
-      context.go(path);
+      openLocation(context, path);
     } else if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('Linked source record is unavailable.'),
