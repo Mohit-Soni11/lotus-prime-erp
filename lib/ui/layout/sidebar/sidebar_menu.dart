@@ -89,6 +89,7 @@ class SidebarMenu {
       icon: Icons.account_balance_wallet_outlined,
       subItems: [
         MenuItemData(AppRoutes.cashBookRoute),
+        MenuItemData(AppRoutes.cashLedgerRoute),
         MenuItemData(AppRoutes.bankBookRoute),
         MenuItemData(AppRoutes.expenseEntryRoute),
       ],

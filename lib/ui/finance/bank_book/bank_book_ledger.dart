@@ -270,7 +270,10 @@ class _BankBookLedgerState extends State<BankBookLedger> {
 
   DataRow _row(
       BuildContext context, BankTransactionModel transaction, int number) {
-    final profileLink =
+    final name = transaction.partyName?.trim().isNotEmpty == true
+        ? transaction.partyName!.trim()
+        : transaction.categoryLabel;
+    final profileLink = transaction.partyName?.trim().isNotEmpty == true &&
         BankBookSourceNavigation.canOpen(transaction, profileOnly: true);
     final invoiceLink = BankBookSourceNavigation.canOpen(transaction);
     return DataRow(cells: [
@@ -283,14 +286,10 @@ class _BankBookLedgerState extends State<BankBookLedger> {
               onPressed: () => BankBookSourceNavigation.open(
                   context, transaction,
                   profileOnly: true),
-              child: Text(transaction.partyName ?? 'Customer'),
+              child: Text(name),
             )
-          : Text(transaction.partyName?.isNotEmpty == true
-              ? transaction.partyName!
-              : '—')),
-      DataCell(Text(transaction.referenceType?.isNotEmpty == true
-          ? transaction.referenceType!
-          : transaction.categoryLabel)),
+          : Text(name)),
+      DataCell(Text(transaction.sourceLabel)),
       DataCell(Text(transaction.paymentMode.displayLabel)),
       DataCell(Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

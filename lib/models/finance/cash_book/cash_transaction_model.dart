@@ -8,6 +8,7 @@
 
 import 'package:intl/intl.dart';
 import 'cash_book_enums.dart';
+import '../ledger_source_label.dart';
 
 class CashTransactionModel {
   final int id;
@@ -53,6 +54,13 @@ class CashTransactionModel {
 
   bool get isIncome => type == CashTransactionType.income;
   bool get isExpense => type == CashTransactionType.expense;
+
+  String get sourceLabel => LedgerSourceLabel.resolve(
+        referenceType: referenceType,
+        category: categoryDbValue,
+        categoryLabel: categoryLabel,
+        isCredit: isIncome,
+      );
 
   String get timeFormatted => DateFormat('hh:mm a').format(txnDate);
 

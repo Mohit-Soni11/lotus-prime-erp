@@ -123,7 +123,7 @@ class BankBookExportService {
       [
         'Date',
         'Transaction ID',
-        'Category',
+        'Source',
         'Party',
         'Payment Mode',
         'Reference',
@@ -149,7 +149,7 @@ class BankBookExportService {
           [
             DateFormat('dd-MM-yyyy HH:mm').format(line.date),
             txn.txnId,
-            txn.categoryLabel,
+            txn.sourceLabel,
             txn.partyName ?? '',
             txn.paymentMode.displayLabel,
             txn.referenceId ?? '',
@@ -213,7 +213,7 @@ class BankBookExportService {
           headers: const [
             'Date',
             'Transaction ID',
-            'Category / Party',
+            'Source / Party',
             'Mode / Reference',
             'Credit',
             'Debit',
@@ -234,7 +234,7 @@ class BankBookExportService {
                 [
                   DateFormat('dd MMM yyyy HH:mm').format(line.date),
                   txn.txnId,
-                  '${txn.categoryLabel}${txn.partyName == null ? '' : ' / ${txn.partyName}'}',
+                  '${txn.sourceLabel}${txn.partyName == null ? '' : ' / ${txn.partyName}'}',
                   '${txn.paymentMode.displayLabel}${txn.referenceId == null ? '' : ' / ${txn.referenceId}'}',
                   txn.isCredit ? _money(txn.amount) : '',
                   txn.isDebit ? _money(txn.amount) : '',
@@ -283,7 +283,7 @@ class BankBookExportService {
         'Date',
         'Bank Account',
         'Transaction ID',
-        'Category',
+        'Source',
         'Party',
         'Payment Mode',
         'Reference',
@@ -295,7 +295,7 @@ class BankBookExportService {
           DateFormat('dd-MM-yyyy HH:mm').format(txn.txnDate),
           txn.accountName,
           txn.txnId,
-          txn.categoryLabel,
+          txn.sourceLabel,
           txn.partyName ?? '',
           txn.paymentMode.displayLabel,
           txn.referenceId ?? '',
@@ -358,7 +358,7 @@ class BankBookExportService {
                 DateFormat('dd MMM yyyy').format(txn.txnDate),
                 txn.accountName,
                 txn.partyName ?? '',
-                txn.categoryLabel,
+                txn.sourceLabel,
                 txn.paymentMode.displayLabel,
                 txn.isCredit ? _money(txn.amount) : '',
                 txn.isDebit ? _money(txn.amount) : ''

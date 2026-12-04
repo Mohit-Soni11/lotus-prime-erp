@@ -7,11 +7,10 @@ List<RouteBase> financeRoutes() => [
           onBack: () => _goBackOr(context, RoutePaths.dashboard),
         ),
       ),
-      GoRoute(
+      workspaceRoute(
         path: RoutePaths.financeCashLedger,
-        builder: (context, state) => CashBookScreen(
-          onBack: () => _goBackOr(context, RoutePaths.financeCashBook),
-        ),
+        rootNavigatorKey: _rootNavigatorKey,
+        builder: (_, __) => const CashBookScreen(),
       ),
       GoRoute(
         path: RoutePaths.financeBankLedger,

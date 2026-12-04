@@ -30,13 +30,26 @@ class BankBookSourceNavigation {
     BuildContext context,
     BankTransactionModel transaction, {
     bool profileOnly = false,
+  }) =>
+      openReference(context,
+          referenceType: transaction.referenceType,
+          referenceId: transaction.referenceId,
+          transactionDate: transaction.txnDate,
+          profileOnly: profileOnly);
+
+  static Future<void> openReference(
+    BuildContext context, {
+    required String? referenceType,
+    required String? referenceId,
+    DateTime? transactionDate,
+    bool profileOnly = false,
   }) async {
-    final reference = documentNumber(transaction);
+    final reference = referenceId?.split('#').first.trim();
     if (reference == null) return;
     final db = AppDatabase();
     String? path;
     try {
-      switch (transaction.referenceType?.toUpperCase()) {
+      switch (referenceType?.toUpperCase()) {
         case 'BILL':
         case 'SALE':
         case 'CUSTOMER_CHANGE':
@@ -81,11 +94,26 @@ class BankBookSourceNavigation {
               path = RoutePaths.girviAccountFor(loanId);
             }
           }
+        case 'GIRVI_RECOVERY':
+          final ticket = reference.replaceFirst('GIRVI-RECOVERY-', '');
+          final loan = await (db.select(db.girviLoans)
+                ..where((row) => row.ticketNo.equals(ticket)))
+              .getSingleOrNull();
+          if (loan != null) {
+            path = profileOnly
+                ? RoutePaths.customerProfileFor(loan.customerId)
+                : RoutePaths.girviAccountFor(loan.id);
+          }
         case 'EXPENSE':
+        case 'STOCK_FUNDING':
           if (!profileOnly) {
             path = Uri(
               path: RoutePaths.financeExpense,
-              queryParameters: {'reference': reference},
+              queryParameters: {
+                'reference': reference,
+                if (transactionDate != null)
+                  'date': transactionDate.toIso8601String(),
+              },
             ).toString();
           }
         case 'PURCHASE':
@@ -135,8 +163,19 @@ class BankBookSourceNavigation {
   }
 
   static bool canOpen(BankTransactionModel transaction,
-      {bool profileOnly = false}) {
-    if (transaction.referenceId?.isNotEmpty != true) return false;
+          {bool profileOnly = false}) =>
+      canOpenReference(
+        referenceType: transaction.referenceType,
+        referenceId: transaction.referenceId,
+        profileOnly: profileOnly,
+      );
+
+  static bool canOpenReference({
+    required String? referenceType,
+    required String? referenceId,
+    bool profileOnly = false,
+  }) {
+    if (referenceId?.isNotEmpty != true) return false;
     return profileOnly
         ? const {
             'BILL',
@@ -144,8 +183,9 @@ class BankBookSourceNavigation {
             'ORDER',
             'BOOKING_ADVANCE',
             'GIRVI',
+            'GIRVI_RECOVERY',
             'PURCHASE'
-          }.contains(transaction.referenceType?.toUpperCase())
+          }.contains(referenceType?.toUpperCase())
         : const {
             'BILL',
             'SALE',
@@ -154,8 +194,10 @@ class BankBookSourceNavigation {
             'EXPENSE',
             'PURCHASE',
             'GIRVI',
+            'GIRVI_RECOVERY',
+            'STOCK_FUNDING',
             'CUSTOMER_CHANGE',
             'CUSTOMER_REFUND_PAYABLE'
-          }.contains(transaction.referenceType?.toUpperCase());
+          }.contains(referenceType?.toUpperCase());
   }
 }

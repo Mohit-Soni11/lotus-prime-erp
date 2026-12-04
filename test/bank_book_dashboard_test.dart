@@ -134,6 +134,8 @@ void main() {
     expect(portfolioCsv, contains('"All active accounts"'));
     expect(portfolioCsv, contains('"Operating"'));
     expect(portfolioCsv, contains('"Reserve"'));
+    expect(portfolioCsv, contains('"Source"'));
+    expect(portfolioCsv, contains('"Sales Bill"'));
     expect(controller.totalAvailableBalance, 630);
     expect(controller.errorMessage, isNull);
     expect(controller.cashBalance, 40);

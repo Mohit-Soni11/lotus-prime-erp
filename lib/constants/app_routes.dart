@@ -58,6 +58,7 @@ class AppRoutes {
 
   // Finance
   static const String cashBookRoute = '/finance/cashbook';
+  static const String cashLedgerRoute = '/finance/cashbook/ledger';
   static const String bankBookRoute = '/finance/bankbook';
   static const String expenseEntryRoute = '/finance/expense';
   static const String dueReportRoute = '/finance/due-report';
@@ -101,6 +102,7 @@ class AppRoutes {
     interestCalcRoute: 'Interest Entry',
     noticeAuctionRoute: 'Contact & Recovery',
     cashBookRoute: 'Account Book',
+    cashLedgerRoute: 'Cash Book',
     bankBookRoute: 'Bank Book',
     expenseEntryRoute: 'Expense Book',
     dueReportRoute: 'Due Report',
@@ -249,6 +251,7 @@ class RouteMapper {
     AppRoutes.interestCalcRoute: RoutePaths.girviInterest,
     AppRoutes.noticeAuctionRoute: RoutePaths.girviNotice,
     AppRoutes.cashBookRoute: RoutePaths.financeCashBook,
+    AppRoutes.cashLedgerRoute: RoutePaths.financeCashLedger,
     AppRoutes.bankBookRoute: RoutePaths.financeBankBook,
     AppRoutes.expenseEntryRoute: RoutePaths.financeExpense,
     AppRoutes.dueReportRoute: RoutePaths.financeDueReport,

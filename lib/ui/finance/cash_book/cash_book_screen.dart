@@ -1,123 +1,290 @@
 import 'package:flutter/material.dart';
 
-import '../../../logic/finance/cash_book/cash_book_controller.dart';
+import '../../../constants/app_routes.dart';
+import '../../../core/router/app_back_navigation.dart';
+import '../../../logic/finance/cash_book/cash_book_dashboard_controller.dart';
 import '../../../logic/finance/cash_book/cash_book_export_service.dart';
-import '../../../logic/finance/cash_book/cash_book_history_controller.dart';
-import '../../../models/finance/cash_book/cash_book_enums.dart';
-import '../../../theme/finance/cash_book/cash_book_theme.dart';
-import '../../shared/system_status_badge.dart';
-import 'cash_book_app_bar.dart';
-import 'cash_book_body.dart';
+import '../../shared/lotus_module_app_bar.dart';
+import 'cash_book_dashboard.dart';
+import 'cash_book_design.dart';
+import 'cash_book_ledger.dart';
+import 'cash_book_reports.dart';
+
+enum _CashBookPage { transactions, reports, summary }
 
 class CashBookScreen extends StatefulWidget {
-  const CashBookScreen({super.key, required this.onBack});
-
-  final VoidCallback onBack;
+  const CashBookScreen({super.key, this.onBack, this.controller});
+  final VoidCallback? onBack;
+  final CashBookDashboardController? controller;
 
   @override
   State<CashBookScreen> createState() => _CashBookScreenState();
 }
 
 class _CashBookScreenState extends State<CashBookScreen> {
-  late final CashBookController _ctrl;
-  late final CashBookHistoryController _history;
-  late final Listenable _screenState;
+  late final CashBookDashboardController _controller;
+  _CashBookPage _page = _CashBookPage.transactions;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = CashBookController();
-    _history = CashBookHistoryController();
-    _screenState = Listenable.merge([_ctrl, _history]);
+    _controller = widget.controller ?? CashBookDashboardController();
   }
 
   @override
   void dispose() {
-    _ctrl.dispose();
-    _history.dispose();
+    if (widget.controller == null) _controller.dispose();
     super.dispose();
   }
 
-  void _goHome() {
-    _history.showDaily();
-    _ctrl.setFilter(CashBookFilter.all);
-    _ctrl.selectDate(DateTime.now());
-  }
-
-  void _handleBack() {
-    if (_history.view == CashBookHistoryView.daily) {
-      widget.onBack();
-    } else {
-      _goHome();
-    }
-  }
-
-  Future<void> _exportCsv() async {
+  Future<void> _export(String format) async {
+    if (_controller.loading || _controller.error != null) return;
     try {
-      final path = await CashBookExportService.exportCsv(_ctrl.exportData);
-      if (mounted && path != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Cash ledger CSV exported.')),
-        );
+      if (format == 'csv') {
+        await CashBookExportService.exportCsv(_controller.exportData);
+      } else {
+        await CashBookExportService.printPdf(_controller.exportData);
       }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Cash ledger export failed.')),
-        );
-      }
-    }
-  }
-
-  Future<void> _printPdf() async {
-    try {
-      await CashBookExportService.printPdf(_ctrl.exportData);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Cash ledger PDF could not be opened.')),
-        );
-      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Cash Book export failed: $error'),
+      ));
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _screenState,
-      builder: (context, _) => Scaffold(
-        backgroundColor: CashBookColors.bodyBg,
-        appBar: CashBookAppBar(
-          onBack: _handleBack,
-          title: 'Cash Ledger',
-          onHome: _goHome,
-          showHomeAction: _history.view != CashBookHistoryView.daily,
-          onExportCsv: _history.view != CashBookHistoryView.daily ||
-                  _ctrl.isLoading ||
-                  _ctrl.errorMessage != null
-              ? null
-              : _exportCsv,
-          onPrintPdf: _history.view != CashBookHistoryView.daily ||
-                  _ctrl.isLoading ||
-                  _ctrl.errorMessage != null
-              ? null
-              : _printPdf,
-          status: (_history.view == CashBookHistoryView.daily
-                  ? _ctrl.isLoading
-                  : _history.isLoading)
-              ? SystemStatus.loading
-              : (_history.view == CashBookHistoryView.daily
-                          ? _ctrl.errorMessage
-                          : _history.errorMessage) !=
-                      null
-                  ? SystemStatus.unavailable
-                  : SystemStatus.online,
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: CashBookDesign.background,
+        appBar: LotusModuleAppBar(
+          onBack: widget.onBack ??
+              () => AppBackNavigation.backOr(context, RoutePaths.dashboard),
+          icon: Icons.savings_rounded,
+          title: 'CASH BOOK',
         ),
-        body: SafeArea(
-          child: CashBookBody(
-            ctrl: _ctrl,
-            history: _history,
+        body: Theme(
+          data: _bodyTheme(context),
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(
+                color: CashBookDesign.ink,
+                fontSize: 13,
+                fontWeight: FontWeight.w700),
+            child: ListenableBuilder(
+              listenable: _controller,
+              builder: (context, _) => LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: constraints.maxWidth < 1060
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                                CashBookDashboard(controller: _controller),
+                                const SizedBox(height: 18),
+                                _workspace(),
+                              ])
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                                SizedBox(
+                                    width: 284,
+                                    child: CashBookDashboard(
+                                        controller: _controller)),
+                                const SizedBox(width: 16),
+                                Expanded(child: _workspace()),
+                              ]),
+                  ),
+                ),
+              ),
+            ),
           ),
+        ),
+      );
+
+  ThemeData _bodyTheme(BuildContext context) {
+    final current = Theme.of(context);
+    return current.copyWith(
+      brightness: Brightness.light,
+      canvasColor: Colors.white,
+      colorScheme: const ColorScheme.light(
+          primary: CashBookDesign.gold,
+          onPrimary: Colors.white,
+          surface: Colors.white,
+          onSurface: CashBookDesign.ink),
+      textTheme: current.textTheme.apply(
+          bodyColor: CashBookDesign.ink, displayColor: CashBookDesign.ink),
+      iconTheme: const IconThemeData(color: CashBookDesign.ink),
+      popupMenuTheme: const PopupMenuThemeData(
+          color: Colors.white,
+          surfaceTintColor: Colors.white,
+          textStyle: TextStyle(
+              color: CashBookDesign.ink, fontWeight: FontWeight.w700)),
+      inputDecorationTheme: const InputDecorationTheme(
+        hintStyle: TextStyle(color: CashBookDesign.ink),
+        border: OutlineInputBorder(),
+      ),
+    );
+  }
+
+  Widget _workspace() => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(spacing: 9, runSpacing: 9, children: [
+            _tab(_CashBookPage.transactions, 'Transactions',
+                Icons.swap_horiz_rounded),
+            _tab(_CashBookPage.reports, 'Reports', Icons.bar_chart_rounded),
+            _tab(_CashBookPage.summary, 'Cash Summary', Icons.savings_rounded),
+          ]),
+          const SizedBox(height: 16),
+          CashBookSurface(
+              child: Padding(
+            padding: const EdgeInsets.all(17),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                const Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.savings_rounded,
+                      size: 30, color: CashBookDesign.gold),
+                  SizedBox(width: 12),
+                  Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Cash Account',
+                            style: TextStyle(
+                                fontSize: 21,
+                                fontWeight: FontWeight.w900,
+                                color: CashBookDesign.ink)),
+                        Text('Physical Cash / Shop Cash',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: CashBookDesign.ink)),
+                      ]),
+                ]),
+                Text(_controller.periodLabel,
+                    style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: CashBookDesign.ink)),
+              ],
+            ),
+          )),
+          const SizedBox(height: 16),
+          if (_controller.error case final message?)
+            CashBookSurface(
+                child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Row(children: [
+                      Expanded(child: Text(message)),
+                      TextButton(
+                          onPressed: _controller.retry,
+                          child: const Text('Retry')),
+                    ])))
+          else ...[
+            _periodMetrics(),
+            const SizedBox(height: 16),
+            CashBookSurface(
+                child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Text(
+                  switch (_page) {
+                    _CashBookPage.transactions => 'Cash Transactions',
+                    _CashBookPage.reports => 'Cash Reports',
+                    _CashBookPage.summary => 'Cash Summary',
+                  },
+                  style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: CashBookDesign.ink)),
+            )),
+            const SizedBox(height: 10),
+            switch (_page) {
+              _CashBookPage.transactions =>
+                CashBookLedger(controller: _controller, onExport: _export),
+              _CashBookPage.reports =>
+                CashBookReports(controller: _controller, onExport: _export),
+              _CashBookPage.summary =>
+                CashBookSummaryView(controller: _controller),
+            },
+          ],
+        ],
+      );
+
+  Widget _periodMetrics() => LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth >= 780
+              ? (constraints.maxWidth - 30) / 4
+              : constraints.maxWidth >= 460
+                  ? (constraints.maxWidth - 10) / 2
+                  : constraints.maxWidth;
+          final summary = _controller.summary;
+          return Wrap(spacing: 10, runSpacing: 10, children: [
+            SizedBox(
+                width: width,
+                child: CashBookMetric(
+                    label: 'Total Available Balance',
+                    value: _controller.totalAvailableBalance,
+                    icon: Icons.account_balance_wallet_rounded,
+                    accent: CashBookDesign.gold,
+                    highlighted: true)),
+            SizedBox(
+                width: width,
+                child: CashBookMetric(
+                    label: 'Cash In',
+                    value: _controller.loading ? null : summary.totalIncome,
+                    icon: Icons.south_rounded,
+                    accent: CashBookDesign.green)),
+            SizedBox(
+                width: width,
+                child: CashBookMetric(
+                    label: 'Cash Out',
+                    value: _controller.loading ? null : summary.totalExpense,
+                    icon: Icons.north_rounded,
+                    accent: CashBookDesign.red)),
+            SizedBox(
+                width: width,
+                child: CashBookMetric(
+                    label: 'Closing Cash',
+                    value: _controller.loading ? null : summary.closingBalance,
+                    icon: Icons.savings_rounded,
+                    accent: CashBookDesign.gold,
+                    highlighted: true)),
+          ]);
+        },
+      );
+
+  Widget _tab(_CashBookPage page, String label, IconData icon) {
+    final active = _page == page;
+    return Material(
+      color: active ? CashBookDesign.gold : Colors.white,
+      borderRadius: BorderRadius.circular(11),
+      child: InkWell(
+        onTap: () => setState(() => _page = page),
+        borderRadius: BorderRadius.circular(11),
+        child: Container(
+          width: 172,
+          height: 50,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+              border: Border.all(
+                  color: active ? CashBookDesign.gold : CashBookDesign.border),
+              borderRadius: BorderRadius.circular(11)),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon,
+                size: 18, color: active ? Colors.white : CashBookDesign.ink),
+            const SizedBox(width: 7),
+            Flexible(
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(label,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                            color: active ? Colors.white : CashBookDesign.ink,
+                            fontWeight: FontWeight.w800)))),
+          ]),
         ),
       ),
     );

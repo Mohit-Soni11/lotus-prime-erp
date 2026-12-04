@@ -21,6 +21,14 @@ class CashBookRepository {
   final AppDatabase _db;
   CashBookRepository({AppDatabase? db}) : _db = db ?? AppDatabase();
 
+  Stream<void> watchLedgerChanges() => _db
+      .customSelect(
+        'SELECT 1 AS revision',
+        readsFrom: {_db.cashTransactions, _db.shopProfiles},
+      )
+      .watch()
+      .map((_) {});
+
   FinanceTransactionNumbering get _numbering =>
       FinanceTransactionNumbering(_db);
 
@@ -57,8 +65,12 @@ class CashBookRepository {
           ..where((t) => t.type.equals(CashTransactionType.expense.dbValue));
       }
 
-      final rows =
-          await (query..orderBy([(t) => OrderingTerm.desc(t.txnDate)])).get();
+      final rows = await (query
+            ..orderBy([
+              (t) => OrderingTerm.desc(t.txnDate),
+              (t) => OrderingTerm.desc(t.id),
+            ]))
+          .get();
 
       var models = rows.map(_rowToModel).toList();
 

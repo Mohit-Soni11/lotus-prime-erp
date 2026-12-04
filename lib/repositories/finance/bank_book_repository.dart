@@ -25,6 +25,7 @@ import 'package:lotus_erp/features/finance/transactions/domain/services/finance_
 import '../../models/finance/bank_book/bank_book_enums.dart';
 import '../../models/finance/bank_book/bank_account_model.dart';
 import '../../models/finance/bank_book/bank_book_summary_model.dart';
+import '../../models/finance/ledger_source_label.dart';
 import '../reports/day_book_money_repository.dart';
 import 'package:lotus_erp/core/logging/app_logger.dart';
 
@@ -35,6 +36,7 @@ class UnassignedBankMovement {
     required this.type,
     required this.amount,
     required this.paymentMode,
+    required this.sourceLabel,
     this.partyName,
     this.referenceId,
     this.referenceType,
@@ -45,6 +47,7 @@ class UnassignedBankMovement {
   final String type;
   final double amount;
   final String paymentMode;
+  final String sourceLabel;
   final String? partyName;
   final String? referenceId;
   final String? referenceType;
@@ -77,6 +80,14 @@ class BankBookRepository {
                 type: row.type,
                 amount: row.amount,
                 paymentMode: row.paymentMode,
+                sourceLabel: LedgerSourceLabel.resolve(
+                  referenceType: row.referenceType,
+                  category: row.category,
+                  categoryLabel: row.type == 'CREDIT'
+                      ? BankCreditCategory.fromDb(row.category).displayLabel
+                      : BankDebitCategory.fromDb(row.category).displayLabel,
+                  isCredit: row.type == 'CREDIT',
+                ),
                 partyName: row.partyName,
                 referenceId: row.referenceId,
                 referenceType: row.referenceType,
@@ -164,6 +175,14 @@ class BankBookRepository {
       .customSelect(
         'SELECT 1',
         readsFrom: {_db.cashTransactions, _db.shopProfiles},
+      )
+      .watch()
+      .map((_) {});
+
+  Stream<void> watchPortfolioBalanceChanges() => _db
+      .customSelect(
+        'SELECT 1',
+        readsFrom: {_db.bankAccounts, _db.bankTransactions},
       )
       .watch()
       .map((_) {});

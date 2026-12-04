@@ -45,7 +45,7 @@ class CashBookExportService {
 
   static Future<String?> exportCsv(CashBookExportData data) async {
     final path = await FilePicker.platform.saveFile(
-      dialogTitle: 'Export Account Book Cash Ledger',
+      dialogTitle: 'Export Cash Book',
       fileName: _fileName(data, 'csv'),
       type: FileType.custom,
       allowedExtensions: const ['csv'],
@@ -67,11 +67,11 @@ class CashBookExportService {
 
   static String buildCsv(CashBookExportData data) {
     final rows = <List<String>>[
-      ['Lotus ERP Account Book - Cash', data.periodLabel],
+      ['Lotus ERP Cash Book', data.periodLabel],
       [
         'Date',
         'Transaction ID',
-        'Category',
+        'Source',
         'Party',
         'Reference',
         'Description',
@@ -94,7 +94,7 @@ class CashBookExportService {
         [
           DateFormat('dd-MM-yyyy HH:mm').format(txn.txnDate),
           txn.txnId,
-          txn.categoryLabel,
+          txn.sourceLabel,
           txn.partyName ?? '',
           txn.referenceId ?? '',
           txn.description ?? '',
@@ -119,7 +119,7 @@ class CashBookExportService {
 
   static Future<Uint8List> buildPdf(CashBookExportData data) async {
     final document = pw.Document(
-      title: 'Account Book - Cash - ${data.periodLabel}',
+      title: 'Cash Book - ${data.periodLabel}',
       author: 'Lotus ERP',
       theme: await LotusPdfTheme.reportTheme(),
     );
@@ -141,7 +141,7 @@ class CashBookExportService {
           headers: const [
             'Date',
             'Transaction ID',
-            'Category / Party',
+            'Source / Party',
             'Reference',
             'Cash In',
             'Cash Out',
@@ -161,7 +161,7 @@ class CashBookExportService {
               [
                 DateFormat('dd MMM yyyy HH:mm').format(txn.txnDate),
                 txn.txnId,
-                '${txn.categoryLabel}${txn.partyName == null ? '' : ' / ${txn.partyName}'}',
+                '${txn.sourceLabel}${txn.partyName == null ? '' : ' / ${txn.partyName}'}',
                 txn.referenceId ?? '',
                 txn.isIncome ? _money(txn.amount) : '',
                 txn.isExpense ? _money(txn.amount) : '',
@@ -191,7 +191,7 @@ class CashBookExportService {
   }
 
   static String _fileName(CashBookExportData data, String extension) =>
-      'account-book-cash-${DateFormat('yyyyMMdd').format(data.periodStart)}-${DateFormat('yyyyMMdd').format(data.periodEnd)}.$extension';
+      'cash-book-${DateFormat('yyyyMMdd').format(data.periodStart)}-${DateFormat('yyyyMMdd').format(data.periodEnd)}.$extension';
 
   static String _amount(double value) => value.toStringAsFixed(2);
   static String _money(double value) => 'Rs ${_amount(value)}';

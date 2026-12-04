@@ -319,8 +319,10 @@ class BankBookController extends ChangeNotifier {
       final q = _searchQuery.toLowerCase();
       txns = txns.where((t) {
         return t.categoryLabel.toLowerCase().contains(q) ||
+            t.sourceLabel.toLowerCase().contains(q) ||
             (t.partyName?.toLowerCase().contains(q) ?? false) ||
             (t.description?.toLowerCase().contains(q) ?? false) ||
+            (t.referenceId?.toLowerCase().contains(q) ?? false) ||
             t.txnId.toLowerCase().contains(q) ||
             (t.chequeNumber?.toLowerCase().contains(q) ?? false);
       }).toList();

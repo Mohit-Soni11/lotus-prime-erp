@@ -93,7 +93,7 @@ class _BankBookUnassignedMovementsState
           SizedBox(
             width: 260,
             child: Text(
-              '${movement.partyName?.isNotEmpty == true ? movement.partyName : movement.referenceType ?? 'Movement'} · ${movement.referenceId ?? 'No reference'}',
+              '${movement.partyName?.isNotEmpty == true ? movement.partyName : movement.sourceLabel} · ${movement.referenceId ?? 'No reference'}',
               overflow: TextOverflow.ellipsis,
             ),
           ),

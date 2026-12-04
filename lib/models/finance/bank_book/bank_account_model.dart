@@ -9,6 +9,7 @@
 
 import 'package:intl/intl.dart';
 import 'bank_book_enums.dart';
+import '../ledger_source_label.dart';
 
 // =============================================================================
 // BANK ACCOUNT MODEL
@@ -134,6 +135,12 @@ class BankTransactionModel {
   // ── Convenience Getters ───────────────────────────────────────────────────
   bool get isCredit => type == BankTransactionType.credit;
   bool get isDebit => type == BankTransactionType.debit;
+  String get sourceLabel => LedgerSourceLabel.resolve(
+        referenceType: referenceType,
+        category: categoryDbValue,
+        categoryLabel: categoryLabel,
+        isCredit: isCredit,
+      );
   bool get isCheque => paymentMode == BankPaymentMode.cheque;
   bool get isPending =>
       isCheque &&
