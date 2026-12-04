@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../logic/finance/expense/expense_available_balance_controller.dart';
 import '../../../logic/finance/expense/expense_controller.dart';
 import '../../../models/finance/expense/expense_draft.dart';
 import '../../../theme/finance/expense/expense_theme.dart';
@@ -29,6 +30,7 @@ class ExpenseScreen extends StatefulWidget {
 
 class _ExpenseScreenState extends State<ExpenseScreen> {
   late final ExpenseController _controller;
+  late final ExpenseAvailableBalanceController _balanceController;
 
   @override
   void initState() {
@@ -37,6 +39,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       initialDate: widget.initialDraft?.date ?? widget.initialDate,
       initialReference: widget.initialReference,
     );
+    _balanceController = ExpenseAvailableBalanceController();
     final amount = widget.initialDraft?.amount ?? widget.initialDraftAmount;
     if (amount != null && amount.isFinite && amount > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -51,6 +54,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
   @override
   void dispose() {
+    _balanceController.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -81,6 +85,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
         body: SafeArea(
           child: ExpenseDashboardBody(
             controller: _controller,
+            balanceController: _balanceController,
             openCompactEntry: _showAddExpenseDialog,
           ),
         ),

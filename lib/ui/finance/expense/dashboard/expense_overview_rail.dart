@@ -3,17 +3,24 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../logic/finance/expense/expense_available_balance_controller.dart';
 import '../../../../logic/finance/expense/expense_controller.dart';
 import '../../../../models/finance/expense/expense_enums.dart';
 import '../../../../models/finance/expense/expense_model.dart';
 import 'expense_book_type.dart';
+import 'expense_available_balance_card.dart';
 import 'expense_dashboard_tokens.dart';
 import 'expense_period_picker.dart';
 
 class ExpenseOverviewRail extends StatelessWidget {
-  const ExpenseOverviewRail({super.key, required this.controller});
+  const ExpenseOverviewRail({
+    super.key,
+    required this.controller,
+    this.balanceController,
+  });
 
   final ExpenseController controller;
+  final ExpenseAvailableBalanceController? balanceController;
 
   Future<void> _choosePeriod(BuildContext context) async {
     final selected = await ExpensePeriodPicker.show(
@@ -86,6 +93,10 @@ class ExpenseOverviewRail extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          if (balanceController != null) ...[
+            ExpenseAvailableBalanceCard(controller: balanceController!),
+            const SizedBox(height: 12),
+          ],
           Container(
             padding: const EdgeInsets.all(18),
             decoration: ExpenseDashboardTokens.card(),

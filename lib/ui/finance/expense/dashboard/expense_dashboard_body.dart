@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../logic/finance/expense/expense_available_balance_controller.dart';
 import '../../../../logic/finance/expense/expense_controller.dart';
 import '../../../../models/finance/cash_book/cash_book_enums.dart';
 import '../../../../models/finance/expense/expense_enums.dart';
@@ -28,9 +29,11 @@ class ExpenseDashboardBody extends StatefulWidget {
     super.key,
     required this.controller,
     required this.openCompactEntry,
+    this.balanceController,
   });
 
   final ExpenseController controller;
+  final ExpenseAvailableBalanceController? balanceController;
   final VoidCallback openCompactEntry;
 
   @override
@@ -115,28 +118,35 @@ class ExpenseDashboardBodyState extends State<ExpenseDashboardBody> {
                   Expanded(
                     child: ListenableBuilder(
                       listenable: widget.controller,
-                      builder: (context, _) => Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            SizedBox(
-                              width: railWidth,
-                              child: ExpenseOverviewRail(
-                                  controller: widget.controller),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(child: _mainPanel()),
-                            if (!compact &&
-                                _section == ExpenseDashboardSection.entry) ...[
-                              const SizedBox(width: 12),
-                              SizedBox(
-                                width: formWidth,
-                                child: ExpenseEntryPanel(
-                                  key: _entryKey,
-                                  controller: widget.controller,
-                                ),
-                              ),
-                            ],
-                          ]),
+                      builder: (context, _) => widget.controller.errorMessage !=
+                              null
+                          ? _loadError()
+                          : Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                  SizedBox(
+                                    width: railWidth,
+                                    child: ExpenseOverviewRail(
+                                      controller: widget.controller,
+                                      balanceController:
+                                          widget.balanceController,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(child: _mainPanel()),
+                                  if (!compact &&
+                                      _section ==
+                                          ExpenseDashboardSection.entry) ...[
+                                    const SizedBox(width: 12),
+                                    SizedBox(
+                                      width: formWidth,
+                                      child: ExpenseEntryPanel(
+                                        key: _entryKey,
+                                        controller: widget.controller,
+                                      ),
+                                    ),
+                                  ],
+                                ]),
                     ),
                   ),
                 ]),
@@ -174,6 +184,25 @@ class ExpenseDashboardBodyState extends State<ExpenseDashboardBody> {
             onScopeChanged: (scope) => setState(() => _reportScope = scope),
           ),
       };
+
+  Widget _loadError() => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline_rounded,
+                size: 32, color: ExpenseDashboardTokens.ink),
+            const SizedBox(height: 12),
+            Text(widget.controller.errorMessage!,
+                style: ExpenseDashboardTokens.title(16)),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: widget.controller.retry,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      );
 }
 
 class _PeriodToggle extends StatelessWidget {

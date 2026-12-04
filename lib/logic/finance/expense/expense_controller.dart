@@ -131,10 +131,22 @@ class ExpenseController extends ChangeNotifier {
       (expenses) async {
         if (_disposed || version != _watchVersion) return;
         final emission = ++latestEmission;
-        final summary = await _repository.computeSummary(
-          from: range.start,
-          to: range.end,
-        );
+        late final ExpenseSummaryModel summary;
+        try {
+          summary = await _repository.computeSummary(
+            from: range.start,
+            to: range.end,
+          );
+        } catch (error) {
+          if (_disposed ||
+              version != _watchVersion ||
+              emission != latestEmission) {
+            return;
+          }
+          AppLogger.debug('Expense summary load error: $error');
+          _failLoad();
+          return;
+        }
         if (_disposed ||
             version != _watchVersion ||
             emission != latestEmission) {
@@ -149,12 +161,21 @@ class ExpenseController extends ChangeNotifier {
       onError: (e) {
         if (_disposed || version != _watchVersion) return;
         AppLogger.debug('❌ ExpenseController watch error: $e');
-        _errorMessage = 'Failed to load expenses.';
-        _isLoading = false;
-        notifyListeners();
+        _failLoad();
       },
     );
   }
+
+  void _failLoad() {
+    _allItems = [];
+    _groups = [];
+    _summary = ExpenseSummaryModel.loading();
+    _errorMessage = 'Expense Book could not be loaded. Please retry.';
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  void retry() => _loadPeriod();
 
   // ==========================================================================
   // VIEW MODE NAVIGATION
@@ -206,6 +227,7 @@ class ExpenseController extends ChangeNotifier {
     _groups = [];
     _summary = ExpenseSummaryModel.loading();
     _isLoading = true;
+    _errorMessage = null;
     notifyListeners();
     _startWatch();
   }
@@ -305,6 +327,7 @@ class ExpenseController extends ChangeNotifier {
             (e.partyName?.toLowerCase().contains(q) ?? false) ||
             (e.description?.toLowerCase().contains(q) ?? false) ||
             (e.customLabel?.toLowerCase().contains(q) ?? false) ||
+            (e.referenceId?.toLowerCase().contains(q) ?? false) ||
             e.expenseId.toLowerCase().contains(q);
       }).toList();
     }

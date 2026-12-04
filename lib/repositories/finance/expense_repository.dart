@@ -94,6 +94,7 @@ class ExpenseRepository {
               (m.partyName?.toLowerCase().contains(q) ?? false) ||
               (m.description?.toLowerCase().contains(q) ?? false) ||
               (m.customLabel?.toLowerCase().contains(q) ?? false) ||
+              (m.referenceId?.toLowerCase().contains(q) ?? false) ||
               m.expenseId.toLowerCase().contains(q);
         }).toList();
       }
@@ -101,7 +102,7 @@ class ExpenseRepository {
       return models;
     } catch (e) {
       AppLogger.debug('❌ ExpenseRepository.fetchExpenses: $e');
-      return [];
+      rethrow;
     }
   }
 
@@ -199,7 +200,7 @@ class ExpenseRepository {
       );
     } catch (e) {
       AppLogger.debug('❌ ExpenseRepository.computeSummary: $e');
-      return ExpenseSummaryModel.zero();
+      rethrow;
     }
   }
 
