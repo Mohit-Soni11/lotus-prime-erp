@@ -55,10 +55,11 @@ void main() {
       ]) {
         final templates = PrintTemplateRegistry.forDocument(type);
 
-        expect(templates, hasLength(3), reason: type.label);
+        expect(templates, hasLength(4), reason: type.label);
         expect(templates, contains(PrintTemplateRegistry.lotusClassic));
         expect(templates, contains(PrintTemplateRegistry.lotusEconomy));
         expect(templates, contains(PrintTemplateRegistry.lotusSignature));
+        expect(templates, contains(PrintTemplateRegistry.lotusStandard));
       }
     });
   });

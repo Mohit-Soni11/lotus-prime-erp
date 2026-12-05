@@ -138,6 +138,7 @@ class PosInvoiceModel {
   final String customerMobile;
   final String customerCity;
   final String customerPan;
+  final String customerAadhaar;
   final String customerGstin;
   final String customerStateCode;
   final String placeOfSupply;
@@ -299,6 +300,7 @@ class PosInvoiceModel {
     required this.customerMobile,
     required this.customerCity,
     required this.customerPan,
+    this.customerAadhaar = '',
     required this.customerGstin,
     this.customerStateCode = '',
     this.placeOfSupply = '',
@@ -358,6 +360,7 @@ class PosInvoiceModel {
     String? customerMobile,
     String? customerCity,
     String? customerPan,
+    String? customerAadhaar,
     String? customerGstin,
     String? customerStateCode,
     String? placeOfSupply,
@@ -416,6 +419,7 @@ class PosInvoiceModel {
       customerMobile: customerMobile ?? this.customerMobile,
       customerCity: customerCity ?? this.customerCity,
       customerPan: customerPan ?? this.customerPan,
+      customerAadhaar: customerAadhaar ?? this.customerAadhaar,
       customerGstin: customerGstin ?? this.customerGstin,
       customerStateCode: customerStateCode ?? this.customerStateCode,
       placeOfSupply: placeOfSupply ?? this.placeOfSupply,

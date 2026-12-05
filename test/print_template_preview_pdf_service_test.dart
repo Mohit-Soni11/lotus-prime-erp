@@ -27,6 +27,10 @@ void main() {
           previews[PrintTemplateRegistry.lotusEconomy.id],
           isNot(previews[PrintTemplateRegistry.lotusSignature.id]),
         );
+        expect(
+          previews[PrintTemplateRegistry.lotusStandard.id],
+          isNot(previews[PrintTemplateRegistry.lotusEconomy.id]),
+        );
       }
     });
   });

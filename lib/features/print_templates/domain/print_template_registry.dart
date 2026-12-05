@@ -93,10 +93,30 @@ class PrintTemplateRegistry {
     ],
   );
 
+  static const PrintTemplateDefinition lotusStandard = PrintTemplateDefinition(
+    id: 'lotus_standard',
+    name: 'Lotus Standard Document',
+    shortName: 'Lotus Standard',
+    description:
+        'Refined low-ink A4 jewellery document with a clear bill, payment and settlement hierarchy.',
+    designReference:
+        'Shop-branded monochrome invoice with compact jewellery details and signature.',
+    isSystemDefault: false,
+    supportedDocuments: [
+      PrintTemplateDocumentType.salesInvoice,
+      PrintTemplateDocumentType.salesReturn,
+      PrintTemplateDocumentType.purchaseVoucher,
+      PrintTemplateDocumentType.purchaseReturn,
+      PrintTemplateDocumentType.bookingAdvance,
+      PrintTemplateDocumentType.girviReceipt,
+    ],
+  );
+
   static const List<PrintTemplateDefinition> templates = [
     lotusClassic,
     lotusEconomy,
     lotusSignature,
+    lotusStandard,
   ];
 
   static List<String> get templateIds {

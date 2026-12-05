@@ -559,7 +559,8 @@ class _GirviDocumentTemplateTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isEconomy = template.id == PrintTemplateRegistry.lotusEconomy.id;
     final isSignature = template.id == PrintTemplateRegistry.lotusSignature.id;
-    final accent = isEconomy
+    final isStandard = template.id == PrintTemplateRegistry.lotusStandard.id;
+    final accent = isEconomy || isStandard
         ? GirviColors.textDark
         : isSignature
             ? GirviColors.warning

@@ -1,0 +1,172 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lotus_erp/features/print_templates/application/preview/print_template_preview_fixtures.dart';
+import 'package:lotus_erp/features/print_templates/domain/print_template_registry.dart';
+import 'package:lotus_erp/features/sales_pos/application/pdf/pos_invoice_pdf_builder.dart';
+import 'package:lotus_erp/features/sales_pos/application/pdf/pos_invoice_print_config.dart';
+import 'package:lotus_erp/features/sales_pos/application/pdf/standard/standard_amount_words.dart';
+import 'package:lotus_erp/models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
+import 'package:lotus_erp/models/sales_orders/sales_pos_models/pos_invoice_model.dart';
+import 'package:lotus_erp/models/sales_orders/sales_pos_models/sales_pos_models.dart';
+import 'package:lotus_erp/features/settings/billing_setup/shop_info/domain/shop_print_information.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('spells Indian currency and paise without losing precision', () {
+    expect(StandardAmountWords.rupees(0), 'Rupees Zero Only');
+    expect(StandardAmountWords.rupees(1.05), 'Rupees One and Five Paise Only');
+    expect(StandardAmountWords.rupees(12345678.90),
+        'Rupees One Crore Twenty Three Lakh Forty Five Thousand Six Hundred Seventy Eight and Ninety Paise Only');
+  });
+
+  test('Standard invoice spans long jewellery tables across A4 pages',
+      () async {
+    final invoice = PrintTemplatePreviewFixtures.salesInvoice(
+      ShopPrintDocumentProfile.empty,
+    );
+    final items = <SaleItemModel>[];
+    try {
+      for (var index = 0; index < 65; index++) {
+        final item = SaleItemModel(metal: MetalType.gold);
+        item.descCtrl.text = 'Gold jewellery item ${index + 1}';
+        item.pcsCtrl.text = '1';
+        item.purityCtrl.text = '22KT';
+        item.grossCtrl.text = '2.000';
+        item.rateCtrl.text = '10000';
+        items.add(item);
+      }
+      final longInvoice = invoice.copyWith(saleItems: items);
+      final pdf = await const PosInvoicePdfBuilder().build(
+        invoice: longInvoice,
+        options: PosInvoicePdfBuildOptions(
+          format: PrintFormat.a4,
+          copies: 1,
+          includeDuplicateStamp: false,
+          templateId: PrintTemplateRegistry.lotusStandard.id,
+          metalPrintSettings: PrintTemplatePreviewFixtures.salesPrintSettings,
+        ),
+      );
+      final pageMarkers = RegExp(r'/Type\s*/Page\b')
+          .allMatches(String.fromCharCodes(pdf))
+          .length;
+      expect(pageMarkers, greaterThan(1));
+    } finally {
+      for (final item in items) {
+        item.dispose();
+      }
+      for (final item in invoice.saleItems) {
+        item.dispose();
+      }
+    }
+  });
+
+  test('Standard invoice embeds configured shop logo and signature', () async {
+    final invoice = PrintTemplatePreviewFixtures.salesInvoice(
+      ShopPrintDocumentProfile.empty,
+    );
+    try {
+      final options = PosInvoicePdfBuildOptions(
+        format: PrintFormat.a4,
+        copies: 1,
+        includeDuplicateStamp: false,
+        templateId: PrintTemplateRegistry.lotusStandard.id,
+        metalPrintSettings: PrintTemplatePreviewFixtures.salesPrintSettings,
+      );
+      final plain = await const PosInvoicePdfBuilder().build(
+        invoice: invoice,
+        options: options,
+      );
+      final branded = await const PosInvoicePdfBuilder().build(
+        invoice: invoice.copyWith(
+          shopLogoPath: 'lib/logo/1.png',
+          shopSignaturePath: 'lib/logo/2.png',
+        ),
+        options: options,
+      );
+      expect(branded.length, greaterThan(plain.length + 100000));
+    } finally {
+      for (final item in invoice.saleItems) {
+        item.dispose();
+      }
+    }
+  });
+
+  test('Standard customer details fit on A4 with PAN and Aadhaar', () async {
+    final invoice = PrintTemplatePreviewFixtures.salesInvoice(
+      ShopPrintDocumentProfile.empty,
+    ).copyWith(
+      customerName: 'REYANSH SONI',
+      customerCity: 'Main Road, Patna, Bihar 800001',
+      customerMobile: '9876543210',
+      customerPan: 'ABCDE1234F',
+      customerAadhaar: '1234 5678 9012',
+    );
+    try {
+      final pdf = await const PosInvoicePdfBuilder().build(
+        invoice: invoice,
+        options: PosInvoicePdfBuildOptions(
+          format: PrintFormat.a4,
+          copies: 1,
+          includeDuplicateStamp: false,
+          templateId: PrintTemplateRegistry.lotusStandard.id,
+          metalPrintSettings: PrintTemplatePreviewFixtures.salesPrintSettings,
+        ),
+      );
+      expect(
+        RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf)),
+        hasLength(1),
+      );
+    } finally {
+      for (final item in invoice.saleItems) {
+        item.dispose();
+      }
+    }
+  });
+
+  test('Standard GST invoice renders customer metal settlement', () async {
+    final invoice = PrintTemplatePreviewFixtures.salesInvoice(
+      ShopPrintDocumentProfile.empty,
+    );
+    final exchange = TradeInItemModel(metal: MetalType.gold);
+    exchange.descCtrl.text = 'Old Gold Ring';
+    exchange.grossCtrl.text = '1.000';
+    exchange.purityCtrl.text = '100';
+    exchange.rateCtrl.text = '5000';
+    try {
+      final taxable = invoice.taxableAmount;
+      final gst = (taxable * 0.03 * 100).round() / 100;
+      final pdf = await const PosInvoicePdfBuilder().build(
+        invoice: invoice.copyWith(
+          billType: BillType.gst,
+          customerGstin: '10ABCDE1234F1Z5',
+          tradeInItems: [exchange],
+          cgst: gst / 2,
+          sgst: gst / 2,
+          totalGst: gst,
+          grandTotal: taxable + gst,
+          totalTradeInDeduction: exchange.totalValue,
+        ),
+        options: PosInvoicePdfBuildOptions(
+          format: PrintFormat.a4,
+          copies: 1,
+          includeDuplicateStamp: false,
+          templateId: PrintTemplateRegistry.lotusStandard.id,
+          metalPrintSettings: {
+            MetalType.gold: BillSettings(
+              showGstBreakup: true,
+              showHsnCode: true,
+              showExchangeBreakdown: true,
+            ),
+          },
+        ),
+      );
+      expect(String.fromCharCodes(pdf.take(4)), '%PDF');
+      expect(pdf.length, greaterThan(1000));
+    } finally {
+      exchange.dispose();
+      for (final item in invoice.saleItems) {
+        item.dispose();
+      }
+    }
+  });
+}

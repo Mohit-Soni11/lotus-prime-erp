@@ -216,6 +216,7 @@ void main() {
         PrintTemplateRegistry.lotusClassic,
         PrintTemplateRegistry.lotusEconomy,
         PrintTemplateRegistry.lotusSignature,
+        PrintTemplateRegistry.lotusStandard,
       ]) {
         for (final metal in [MetalType.gold, MetalType.silver]) {
           final scoped = const PosInvoiceScopeService().scopedInvoiceForMetal(

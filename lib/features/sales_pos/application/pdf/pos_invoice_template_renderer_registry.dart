@@ -10,6 +10,7 @@ import 'pos_invoice_pdf_text_renderer.dart';
 import 'pos_lotus_economy_invoice_pdf_layout.dart';
 import 'pos_lotus_classic_invoice_pdf_layout.dart';
 import 'pos_lotus_signature_invoice_pdf_layout.dart';
+import 'standard/pos_lotus_standard_invoice_pdf_layout.dart';
 
 class PosInvoiceTemplateRenderContext {
   final PosInvoiceScopeService scopeService;
@@ -30,6 +31,11 @@ class PosInvoiceTemplateRenderContext {
 }
 
 typedef PosInvoiceTemplateRenderer = pw.Widget Function(
+  PosInvoiceModel invoice,
+  PosInvoiceTemplateRenderContext context,
+);
+
+typedef PosInvoiceTemplateSectionRenderer = List<pw.Widget> Function(
   PosInvoiceModel invoice,
   PosInvoiceTemplateRenderContext context,
 );
@@ -82,6 +88,17 @@ class PosInvoiceTemplateRendererRegistry {
     },
   };
 
+  static final Map<String, PosInvoiceTemplateSectionRenderer>
+      _a4SectionRenderers = {
+    PrintTemplateRegistry.lotusStandard.id: (invoice, context) =>
+        PosLotusStandardInvoicePdfLayout(
+          scopeService: context.scopeService,
+          metalPrintSettings: context.metalPrintSettings,
+          suppressPaymentSettlement: context.suppressPaymentSettlement,
+          textRenderer: context.textRenderer,
+        ).buildSections(invoice),
+  };
+
   static final Map<String, PosInvoiceTemplatePolicyPageRenderer>
       _a4PolicyRenderers = {
     PrintTemplateRegistry.lotusSignature.id: ({
@@ -117,7 +134,18 @@ class PosInvoiceTemplateRendererRegistry {
   }
 
   static bool hasA4Renderer(String templateId) {
-    return _a4Renderers.containsKey(PrintTemplateRegistry.byId(templateId).id);
+    final id = PrintTemplateRegistry.byId(templateId).id;
+    return _a4Renderers.containsKey(id) || _a4SectionRenderers.containsKey(id);
+  }
+
+  static List<pw.Widget>? tryBuildA4Sections({
+    required String templateId,
+    required PosInvoiceModel invoice,
+    required PosInvoiceTemplateRenderContext context,
+  }) {
+    final renderer =
+        _a4SectionRenderers[PrintTemplateRegistry.byId(templateId).id];
+    return renderer?.call(invoice, context);
   }
 
   static bool tryAddA4PolicyPages({

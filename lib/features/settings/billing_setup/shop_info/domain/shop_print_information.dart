@@ -205,6 +205,7 @@ class ShopPrintDocumentProfile {
     return fields
         .where((field) {
           if (field.id == 'shop_name') return false;
+          if (field.id == 'owner_mobile') return false;
           if (field.id == 'legal_name' &&
               headerName.isNotEmpty &&
               field.value.trim().toLowerCase() == headerName) {
@@ -361,6 +362,15 @@ class ShopPrintInformationCatalog {
         value: _pathStatus(basic['signature_path']),
         group: ShopPrintFieldGroup.identity,
         defaultEnabled: false,
+      ),
+      ShopPrintField(
+        id: 'owner_mobile',
+        label: 'Owner Mobile',
+        description: 'Owner contact number for the Lotus Standard header.',
+        sourceSection: 'Basic Info',
+        value: _value(basic['owner_phone']),
+        group: ShopPrintFieldGroup.contact,
+        defaultEnabled: true,
       ),
       ShopPrintField(
         id: 'mobile_number',

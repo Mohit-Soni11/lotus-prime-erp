@@ -9,6 +9,8 @@ import 'package:lotus_erp/repositories/setting/shop_setup/shop_session_manager.d
 import 'package:lotus_erp/repositories/setting/shop_setup/shop_setup_repository.dart';
 
 class ShopPrintInformationRepository {
+  static const int _enabledFieldsVersion = 2;
+  static const String _newDefaultFieldId = 'owner_mobile';
   static const String _preferencePrefix =
       'billing_setup.shop_print_information.enabled_fields';
 
@@ -80,15 +82,33 @@ class ShopPrintInformationRepository {
         .getSingleOrNull();
 
     if (existing != null) {
-      return _resolveEnabledIds(
-        fields,
-        _decodeEnabledFieldIds(existing.enabledFieldIdsJson),
-      );
+      final stored = _decodeEnabledFieldIds(existing.enabledFieldIdsJson);
+      final enabled = _resolveEnabledIds(fields, stored?.ids);
+      if (stored != null &&
+          stored.isLegacy &&
+          fields.any((field) =>
+              field.id == _newDefaultFieldId && field.isConfigured)) {
+        enabled.add(_newDefaultFieldId);
+        await _saveEnabledFieldIds(
+          tenantId: tenantId,
+          configuredIds: {
+            for (final field in fields)
+              if (field.isConfigured) field.id,
+          },
+          enabledFieldIds: enabled,
+        );
+      }
+      return enabled;
     }
 
     final prefs = await SharedPreferences.getInstance();
     final legacySaved = prefs.getStringList(_keyFor(tenantId));
     final enabledIds = _resolveEnabledIds(fields, legacySaved);
+    if (legacySaved != null &&
+        fields.any(
+            (field) => field.id == _newDefaultFieldId && field.isConfigured)) {
+      enabledIds.add(_newDefaultFieldId);
+    }
     await _saveEnabledFieldIds(
       tenantId: tenantId,
       configuredIds: {
@@ -111,7 +131,10 @@ class ShopPrintInformationRepository {
         .where(configuredIds.contains)
         .toList(growable: false)
       ..sort();
-    final payload = jsonEncode(enabledIds);
+    final payload = jsonEncode({
+      'version': _enabledFieldsVersion,
+      'enabled': enabledIds,
+    });
     final existing = await (_db.select(_db.shopPrintInformationSettings)
           ..where((tbl) => tbl.tenantId.equals(tenantId))
           ..limit(1))
@@ -132,11 +155,21 @@ class ShopPrintInformationRepository {
         .write(companion);
   }
 
-  List<String>? _decodeEnabledFieldIds(String payload) {
+  _StoredEnabledFields? _decodeEnabledFieldIds(String payload) {
     try {
       final decoded = jsonDecode(payload);
       if (decoded is List) {
-        return decoded.map((value) => value.toString()).toList();
+        return _StoredEnabledFields(
+          ids: decoded.map((value) => value.toString()).toList(),
+          isLegacy: true,
+        );
+      }
+      if (decoded is Map && decoded['enabled'] is List) {
+        final ids = decoded['enabled'] as List;
+        return _StoredEnabledFields(
+          ids: ids.map((value) => value.toString()).toList(),
+          isLegacy: decoded['version'] != _enabledFieldsVersion,
+        );
       }
     } catch (_) {}
     return null;
@@ -162,6 +195,13 @@ class ShopPrintInformationRepository {
   }
 
   String _keyFor(String tenantId) => '$_preferencePrefix.$tenantId.v1';
+}
+
+class _StoredEnabledFields {
+  final List<String> ids;
+  final bool isLegacy;
+
+  const _StoredEnabledFields({required this.ids, required this.isLegacy});
 }
 
 class _ShopPrintLoadResult {

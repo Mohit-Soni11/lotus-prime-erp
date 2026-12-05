@@ -7,11 +7,16 @@ import 'package:pdf/widgets.dart' as pw;
 class LotusPdfTheme {
   LotusPdfTheme._();
 
+  static pw.Font? _standardShopNameFont;
+
+  static pw.Font? get standardShopNameFont => _standardShopNameFont;
+
   static const String devanagariFontAsset =
       'assets/fonts/lohit_devanagari/Lohit-Devanagari.ttf';
 
   static Future<pw.ThemeData> reportTheme() async {
     WidgetsFlutterBinding.ensureInitialized();
+    _standardShopNameFont ??= await _loadStandardShopNameFont();
     final devanagariFont = await loadDevanagariFont();
     final fallback = devanagariFont == null ? null : <pw.Font>[devanagariFont];
 
@@ -32,6 +37,16 @@ class LotusPdfTheme {
       base: pw.Font.helvetica(),
       bold: pw.Font.helveticaBold(),
     );
+  }
+
+  static Future<pw.Font?> _loadStandardShopNameFont() async {
+    try {
+      return pw.Font.ttf(
+        await rootBundle.load('assets/fonts/eczar/Eczar-SemiBold.ttf'),
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<pw.Font?> loadDevanagariFont() async {

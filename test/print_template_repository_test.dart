@@ -82,6 +82,24 @@ void main() {
     }
   });
 
+  test('Lotus Standard default reaches every document family', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final repository = PrintTemplateRepository(db: db);
+    try {
+      await repository.applyDefaultTemplate(
+        templateId: PrintTemplateRegistry.lotusStandard.id,
+      );
+      expect(await repository.loadSharedDefaultTemplateId(),
+          PrintTemplateRegistry.lotusStandard.id);
+      for (final type in PrintTemplateDocumentType.values) {
+        expect(await repository.loadDefaultForDocument(type),
+            PrintTemplateRegistry.lotusStandard.id);
+      }
+    } finally {
+      await db.close();
+    }
+  });
+
   test('unknown template cannot change billing settings', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     final repository = PrintTemplateRepository(

@@ -126,6 +126,9 @@ pw.Widget _legalSignatureFooter(
               caption: _shopName(document).isEmpty
                   ? 'For business'
                   : 'For ${_shopName(document)}',
+              signature: profile.isStandard
+                  ? _loadLogoImage(document.shopProfile.signaturePath)
+                  : null,
             ),
           ),
         ],
@@ -235,6 +238,9 @@ pw.Widget _girviLegalSignatureFooter(
             child: _girviSignatureFooterBox(
               profile,
               title: 'Authorised Signature',
+              signature: profile.isStandard
+                  ? _loadLogoImage(document.shopProfile.signaturePath)
+                  : null,
             ),
           ),
         ],
@@ -255,6 +261,7 @@ pw.Widget _girviLegalSignatureFooter(
 pw.Widget _girviSignatureFooterBox(
   PrintTemplatePdfProfile profile, {
   required String title,
+  pw.MemoryImage? signature,
 }) {
   return pw.Container(
     height: 50,
@@ -268,6 +275,8 @@ pw.Widget _girviSignatureFooterBox(
       mainAxisAlignment: pw.MainAxisAlignment.end,
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
+        if (signature != null)
+          pw.Expanded(child: pw.Image(signature, fit: pw.BoxFit.contain)),
         pw.Container(height: 0.85, color: profile.bodyTextColor),
         pw.SizedBox(height: 6),
         pw.Text(
@@ -310,10 +319,17 @@ pw.Widget _signatureFooterBlock(
   PrintTemplatePdfProfile profile, {
   required String title,
   required String caption,
+  pw.MemoryImage? signature,
 }) {
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.stretch,
     children: [
+      if (signature != null)
+        pw.Container(
+          height: 32,
+          alignment: pw.Alignment.center,
+          child: pw.Image(signature, fit: pw.BoxFit.contain),
+        ),
       pw.Container(height: 0.75, color: profile.borderColor),
       pw.SizedBox(height: 4),
       pw.Text(

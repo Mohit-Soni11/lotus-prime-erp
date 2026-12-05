@@ -209,14 +209,16 @@ class _GirviTemplateThumbnail extends StatelessWidget {
   Widget build(BuildContext context) {
     final isEconomy = template.id == PrintTemplateRegistry.lotusEconomy.id;
     final isSignature = template.id == PrintTemplateRegistry.lotusSignature.id;
-    final pageColor =
-        isEconomy || isSignature ? Colors.white : GirviColors.shellBg;
-    final accentColor = isEconomy
+    final isStandard = template.id == PrintTemplateRegistry.lotusStandard.id;
+    final pageColor = isEconomy || isSignature || isStandard
+        ? Colors.white
+        : GirviColors.shellBg;
+    final accentColor = isEconomy || isStandard
         ? GirviColors.shellTextTitle
         : isSignature
             ? const Color(0xFFB87819)
             : GirviColors.brandGold;
-    final lineColor = isEconomy
+    final lineColor = isEconomy || isStandard
         ? GirviColors.shellBorder
         : isSignature
             ? const Color(0xFFE8D7B3)
@@ -235,7 +237,7 @@ class _GirviTemplateThumbnail extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            height: isEconomy ? 1.5 : (isSignature ? 1.2 : 6),
+            height: isEconomy ? 1.5 : (isSignature || isStandard ? 1.2 : 6),
             decoration: BoxDecoration(
               color: accentColor,
               borderRadius: BorderRadius.circular(3),

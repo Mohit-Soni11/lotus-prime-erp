@@ -409,6 +409,37 @@ class _PosInvoicePdfDocumentBuilder {
   void _addA4InvoicePage(
       pw.Document doc, PosInvoiceModel invoice, PdfPageFormat pageFormat,
       {required bool includeDuplicateStamp}) {
+    final sections = PosInvoiceTemplateRendererRegistry.tryBuildA4Sections(
+      templateId: options.templateId,
+      invoice: invoice,
+      context: PosInvoiceTemplateRenderContext(
+        scopeService: scopeService,
+        metalPrintSettings: options.metalPrintSettings,
+        policyIconImages: policyIconImages,
+        includePolicyBlock: false,
+        suppressPaymentSettlement: options.suppressPaymentSettlement,
+        textRenderer: textRenderer,
+      ),
+    );
+    if (sections != null) {
+      doc.addPage(
+        pw.MultiPage(
+          pageTheme: pw.PageTheme(
+            pageFormat: pageFormat,
+            margin: const pw.EdgeInsets.all(24),
+            buildBackground: _hasPageWatermark(includeDuplicateStamp)
+                ? (_) => pw.Center(
+                      child: options.watermarkText.trim().isNotEmpty
+                          ? _statusWatermark(fontSize: 64)
+                          : _duplicateWatermark(fontSize: 60),
+                    )
+                : null,
+          ),
+          build: (_) => sections,
+        ),
+      );
+      return;
+    }
     doc.addPage(
       pw.Page(
         pageFormat: pageFormat,

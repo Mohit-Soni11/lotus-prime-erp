@@ -1,4 +1,5 @@
 import 'package:drift/native.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
@@ -63,6 +64,7 @@ void main() {
         'basic_info': {
           'brand_display_name': 'Lotus Jewellers',
           'shop_phone': '9304479436',
+          'owner_phone': '9876543210',
           'shop_whatsapp': '9304479436',
           'help_desk_number': '9123456780',
           'logo_path': r'D:\Lotus\logo.png',
@@ -98,6 +100,7 @@ void main() {
     );
 
     final initial = await repository.load();
+    expect(initial.enabledFieldIds, contains('owner_mobile'));
     await repository.save(
       initial.copyWith(
         enabledFieldIds: {
@@ -127,6 +130,7 @@ void main() {
     final reloaded = await repository.load();
     expect(reloaded.enabledFieldIds, containsAll({'shop_name', 'gstin'}));
     expect(reloaded.enabledFieldIds, contains('upi_id'));
+    expect(reloaded.enabledFieldIds, isNot(contains('owner_mobile')));
     expect(reloaded.configuredFieldIds, contains('whatsapp_number'));
     expect(
       reloaded.fields
@@ -178,6 +182,49 @@ void main() {
       isFalse,
     );
     expect(profile.headerLines, contains('UPI ID: lotus@upi'));
+  });
+
+  test('legacy print settings enable owner mobile once and preserve OFF',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'lotus_erp_permanent_tenant_id': 'tenant_owner_mobile_migration',
+    });
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    await db.ensureBillingSetupSchema();
+    await db.into(db.shopPrintInformationSettings).insert(
+          const ShopPrintInformationSettingsCompanion(
+            tenantId: Value('tenant_owner_mobile_migration'),
+            enabledFieldIdsJson: Value('["shop_name","help_desk_number"]'),
+          ),
+        );
+    final repository = ShopPrintInformationRepository(
+      db: db,
+      shopSetupLoader: (_) async => const {
+        'basic_info': {
+          'display_name': 'ANJALI JEWELLERS',
+          'owner_phone': '9876543210',
+          'help_desk_number': '9123456780',
+        },
+      },
+    );
+
+    final migrated = await repository.load();
+    expect(migrated.enabledFieldIds, contains('owner_mobile'));
+    expect(migrated.enabledFieldIds, contains('help_desk_number'));
+    final profile = await repository.loadDocumentProfile();
+    expect(profile.valueOf('owner_mobile'), '9876543210');
+    expect(profile.valueOf('help_desk_number'), '9123456780');
+    expect(
+      profile.headerLines.any((line) => line.startsWith('Owner Mobile:')),
+      isFalse,
+    );
+
+    await repository.save(migrated.copyWith(
+      enabledFieldIds: {'shop_name', 'help_desk_number'},
+    ));
+    final reloaded = await repository.load();
+    expect(reloaded.enabledFieldIds, isNot(contains('owner_mobile')));
   });
 
   test('shop print profile prefers full invoice shop name over short brand',

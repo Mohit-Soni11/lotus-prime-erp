@@ -723,6 +723,7 @@ class PosInvoiceController extends ChangeNotifier {
       customerMobile: billing.mobileCtrl.text,
       customerCity: _customerAddressForInvoice(),
       customerPan: billing.panCtrl.text,
+      customerAadhaar: billing.selectedCustomer?.aadhaarNumber ?? '',
       customerGstin: billing.gstCtrl.text,
       customerStateCode: billing.placeOfSupplyStateCode,
       placeOfSupply: billing.placeOfSupplyName,
@@ -758,14 +759,20 @@ class PosInvoiceController extends ChangeNotifier {
 
   String _customerAddressForInvoice() {
     final enteredAddress = billing.cityCtrl.text.trim();
-    final selectedAddress = billing.selectedCustomer?.city.trim() ?? '';
+    final selectedCustomer = billing.selectedCustomer;
+    final selectedAddress = selectedCustomer?.formattedAddress?.trim() ??
+        selectedCustomer?.city.trim() ??
+        '';
     if (selectedAddress.isEmpty) return enteredAddress;
     if (enteredAddress.isEmpty) return selectedAddress;
 
     final normalizedEntered = _normalizeAddressForComparison(enteredAddress);
     final normalizedSelected = _normalizeAddressForComparison(selectedAddress);
+    final normalizedCity =
+        _normalizeAddressForComparison(selectedCustomer?.city ?? '');
     if (normalizedSelected.length > normalizedEntered.length &&
-        normalizedSelected.contains(normalizedEntered)) {
+        (normalizedEntered == normalizedCity ||
+            normalizedSelected.contains(normalizedEntered))) {
       return selectedAddress;
     }
     return enteredAddress;

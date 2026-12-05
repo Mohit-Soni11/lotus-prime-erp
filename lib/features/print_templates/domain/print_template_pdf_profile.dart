@@ -73,6 +73,8 @@ class PrintTemplatePdfProfile {
 
   bool get isSignature => templateId == PrintTemplateRegistry.lotusSignature.id;
 
+  bool get isStandard => templateId == PrintTemplateRegistry.lotusStandard.id;
+
   factory PrintTemplatePdfProfile.forTemplate(String templateId) {
     final template = PrintTemplateRegistry.byId(templateId);
 
@@ -81,6 +83,9 @@ class PrintTemplatePdfProfile {
     }
     if (template.id == PrintTemplateRegistry.lotusSignature.id) {
       return signature;
+    }
+    if (template.id == PrintTemplateRegistry.lotusStandard.id) {
+      return standard;
     }
     return classic;
   }
@@ -182,5 +187,38 @@ class PrintTemplatePdfProfile {
     bodyFontSize: 9,
     tableFontSize: 8.1,
     policyFontSize: 8.4,
+  );
+
+  static const standard = PrintTemplatePdfProfile(
+    templateId: 'lotus_standard',
+    accentColor: PdfColors.black,
+    headerColor: PdfColors.white,
+    headerBorderColor: PdfColors.grey700,
+    headerPrimaryTextColor: PdfColors.black,
+    headerSecondaryTextColor: PdfColors.black,
+    panelColor: PdfColors.white,
+    policyPanelColor: PdfColors.white,
+    summaryColor: PdfColors.white,
+    borderColor: PdfColors.grey600,
+    bodyTextColor: PdfColors.black,
+    tableHeaderColor: PdfColors.grey200,
+    tableHeaderTextColor: PdfColors.black,
+    tableBorderColor: PdfColors.grey600,
+    duplicateStampColor: PdfColors.grey200,
+    duplicateStampTextColor: PdfColors.black,
+    headerBorderWidth: 0.6,
+    borderWidth: 0.6,
+    tableBorderWidth: 0.45,
+    radius: 0,
+    headerPadding: 9,
+    panelPadding: 9,
+    tableCellPadding: 4.2,
+    sectionGap: 11,
+    titleFontSize: 17,
+    documentTitleFontSize: 14,
+    labelFontSize: 8.5,
+    bodyFontSize: 8.5,
+    tableFontSize: 7.8,
+    policyFontSize: 8.2,
   );
 }

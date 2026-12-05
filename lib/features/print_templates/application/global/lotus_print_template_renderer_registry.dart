@@ -7,6 +7,7 @@ import '../../../../core/pdf/lotus_pdf_text_renderer.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../domain/print_template_registry.dart';
 import '../../domain/print_template_pdf_profile.dart';
+import '../standard/lotus_standard_header_primitives.dart';
 import 'lotus_printable_document.dart';
 
 part 'layout/headers.dart';
@@ -15,6 +16,7 @@ part 'layout/policy.dart';
 part 'layout/footers.dart';
 part 'layout/details.dart';
 part 'layout/assets.dart';
+part 'layout/lotus_standard.dart';
 
 const _lotusDetailDangerTextColor = PdfColor.fromInt(0xFFB91C1C);
 
@@ -43,6 +45,7 @@ class LotusPrintTemplateRendererRegistry {
         _LotusDocumentLayoutEngine.buildStandard,
     PrintTemplateRegistry.lotusSignature.id:
         _LotusDocumentLayoutEngine.buildSignature,
+    PrintTemplateRegistry.lotusStandard.id: _buildLotusStandard,
   };
 
   static Future<void> warmPolicyText(

@@ -24,6 +24,8 @@ class CustomerListItemModel {
   final String country;
   final String gstNumber;
   final String panNumber;
+  final String idProofType;
+  final String idProofNumber;
   final CustomerType type;
   final CustomerCategoryScore? categoryScore;
   final int billCount;
@@ -51,6 +53,8 @@ class CustomerListItemModel {
     this.country = 'India',
     this.gstNumber = '',
     this.panNumber = '',
+    this.idProofType = '',
+    this.idProofNumber = '',
     required this.type,
     this.categoryScore,
     required this.billCount,
@@ -68,6 +72,21 @@ class CustomerListItemModel {
   }) : lastActivityAt = lastActivityAt ?? createdAt;
 
   bool get isVip => type == CustomerType.elite;
+  String get aadhaarNumber {
+    final type = idProofType.trim().toLowerCase();
+    return type.contains('aadhaar') || type.contains('aadhar')
+        ? idProofNumber.trim()
+        : '';
+  }
+
+  String get panCardNumber {
+    final pan = panNumber.trim();
+    if (pan.isNotEmpty) return pan.toUpperCase();
+    return idProofType.trim().toLowerCase().startsWith('pan')
+        ? idProofNumber.trim().toUpperCase()
+        : '';
+  }
+
   bool get hasDue => dueAmount > _moneyTolerance;
   bool get hasDueInvoices => dueInvoiceCount > 0;
   bool get hasOpenWork => activeAdvanceCount > 0 || activeGirviCount > 0;

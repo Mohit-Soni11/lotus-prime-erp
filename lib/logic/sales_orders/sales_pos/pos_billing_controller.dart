@@ -415,7 +415,7 @@ class PosBillingController extends ChangeNotifier {
     nameCtrl.text = customer.name;
     mobileCtrl.text = customer.mobile;
     cityCtrl.text = customer.city;
-    panCtrl.text = customer.panNumber.trim().toUpperCase();
+    panCtrl.text = customer.panCardNumber;
     gstCtrl.text = customer.gstNumber.trim().toUpperCase();
     _setPlaceOfSupplyFromCustomer(
       stateText: customer.state,
@@ -518,6 +518,8 @@ class PosBillingController extends ChangeNotifier {
         state: row.state ?? '',
         gstNumber: row.gstNumber ?? '',
         panNumber: row.panNumber ?? '',
+        idProofType: row.idProofType ?? '',
+        idProofNumber: row.idProofNumber ?? '',
         type: CustomerType.fromString(row.type),
         billCount: 0,
         createdAt: row.createdAt,
@@ -548,6 +550,8 @@ class PosBillingController extends ChangeNotifier {
       state: row.state ?? '',
       gstNumber: row.gstNumber ?? '',
       panNumber: row.panNumber ?? '',
+      idProofType: row.idProofType ?? '',
+      idProofNumber: row.idProofNumber ?? '',
       type: CustomerType.fromString(row.type),
       billCount: 0,
       createdAt: row.createdAt,
@@ -2381,7 +2385,7 @@ class PosBillingController extends ChangeNotifier {
       nameCtrl.text = selectedCustomer!.name;
       mobileCtrl.text = selectedCustomer!.mobile;
       cityCtrl.text = selectedCustomer!.city;
-      panCtrl.text = selectedCustomer!.panNumber.trim().toUpperCase();
+      panCtrl.text = selectedCustomer!.panCardNumber;
       gstCtrl.text = selectedCustomer!.gstNumber.trim().toUpperCase();
       if (syncPlaceOfSupply) {
         _setPlaceOfSupplyFromCustomer(
