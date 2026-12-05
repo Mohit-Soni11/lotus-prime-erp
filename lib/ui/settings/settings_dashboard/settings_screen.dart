@@ -9,13 +9,11 @@ import '../settings_dashboard/settings_ui/settings_card.dart';
 import '../../../models/setting/settings_model.dart';
 
 import '../shop_setup/shop_setup_wizard.dart';
-import '../account_profile/account_profile_screen.dart';
 
 import '../metal_rate/metal_rate_hub_screen.dart';
 
 import '../tax_gst/tax_gst_hub_screen.dart';
 import '../../../features/settings/billing_setup/presentation/screens/billing_setup_workspace_screen.dart';
-import '../../../features/settings/security_access/presentation/security_access_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   final Function(String routeId) onNavigate;
@@ -25,11 +23,6 @@ class SettingsScreen extends StatelessWidget {
     switch (item.id) {
       case AppRoutes.backupRestoreRoute:
         context.push(RoutePaths.settingsBackupRestore);
-        break;
-      case AppRoutes.securityAccessRoute:
-        Navigator.of(context, rootNavigator: true).push(
-          MaterialPageRoute(builder: (_) => const SecurityAccessScreen()),
-        );
         break;
       case 'shop_profile':
         Navigator.of(context, rootNavigator: true).push(
@@ -45,13 +38,6 @@ class SettingsScreen extends StatelessWidget {
             ),
             transitionDuration: const Duration(milliseconds: 260),
           ),
-        );
-        break;
-
-      case 'account_profile':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const AccountProfileScreen()),
         );
         break;
 

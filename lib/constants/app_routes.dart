@@ -12,14 +12,12 @@ class AppRoutes {
   static const String dashboardRoute = '/dashboard';
   static const String settingsRoute = '/settings';
   static const String exitAppRoute = '/exit_app';
-  static const String accountProfileRoute = '/account/profile';
 
   // Settings
   static const String billingSetupRoute = '/settings/billing-setup';
   static const String printTemplatesRoute = '/settings/print-templates';
   static const String metalCostAnalyserRoute = '/settings/metal-cost-analyser';
   static const String backupRestoreRoute = '/settings/backup-restore';
-  static const String securityAccessRoute = '/settings/security-access';
 
   // Customer
   static const String customerListRoute = '/customer/list';
@@ -75,7 +73,6 @@ class AppRoutes {
     dashboardRoute: 'Dashboard',
     settingsRoute: 'Settings',
     exitAppRoute: 'Exit Application',
-    accountProfileRoute: 'My Account',
     billingSetupRoute: 'Billing Setup',
     printTemplatesRoute: 'Print Templates',
     metalCostAnalyserRoute: 'Metal Valuation Desk',
@@ -128,7 +125,6 @@ class RoutePaths {
   // Core
   static const String dashboard = '/app/dashboard';
   static const String settings = '/app/settings';
-  static const String accountProfile = '/app/account/profile';
 
   // Settings
   static const String billingSetup = '/app/settings/billing-setup';
@@ -223,7 +219,6 @@ class RouteMapper {
   static const Map<String, String> _pathByRouteId = {
     AppRoutes.dashboardRoute: RoutePaths.dashboard,
     AppRoutes.settingsRoute: RoutePaths.settings,
-    AppRoutes.accountProfileRoute: RoutePaths.accountProfile,
     AppRoutes.billingSetupRoute: RoutePaths.billingSetup,
     AppRoutes.printTemplatesRoute: RoutePaths.printTemplates,
     AppRoutes.metalCostAnalyserRoute: RoutePaths.settingsMetalCostAnalyser,

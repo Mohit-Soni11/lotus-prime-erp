@@ -376,13 +376,6 @@ class _TopBarState extends State<TopBar> with TickerProviderStateMixin {
       elevation: 10,
       items: [
         const PopupMenuItem(
-            value: "profile",
-            child: Row(children: [
-              Icon(Icons.person, color: TopBarColors.accentGold),
-              SizedBox(width: 10),
-              Text("My Profile", style: TextStyle(color: Colors.white))
-            ])),
-        const PopupMenuItem(
             value: "logout",
             child: Row(children: [
               Icon(Icons.logout, color: TopBarColors.notificationRed),
@@ -394,8 +387,6 @@ class _TopBarState extends State<TopBar> with TickerProviderStateMixin {
 
     if (selectedValue == "logout") {
       await AuthSessionController.instance.signOut();
-    } else if (selectedValue == 'profile') {
-      widget.onNavChange('My Profile');
     }
   }
 

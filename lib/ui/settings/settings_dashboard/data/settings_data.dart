@@ -26,14 +26,6 @@ class SettingsData {
       accentColor: Color(0xFFD4AF37),
     ),
     SettingsModel(
-      id: 'account_profile',
-      icon: SettingsIcons.ownerDetails,
-      title: 'Account & Profile',
-      subtitle: 'Update owner name, profile photo & login credentials',
-      category: SettingsCategory.business,
-      accentColor: Color(0xFF7C6AE8),
-    ),
-    SettingsModel(
       id: AppRoutes.billingSetupRoute,
       icon: SettingsIcons.billing,
       title: 'Billing Setup',
@@ -74,14 +66,6 @@ class SettingsData {
       accentColor: Color(0xFFD97706),
     ),
     SettingsModel(
-      id: AppRoutes.securityAccessRoute,
-      icon: SettingsIcons.security,
-      title: 'Security & Access',
-      subtitle: 'Verify your current password and set a new sign-in password',
-      category: SettingsCategory.security,
-      accentColor: Color(0xFFDC2626),
-    ),
-    SettingsModel(
       id: AppRoutes.backupRestoreRoute,
       icon: SettingsIcons.backup,
       title: 'Backup & Restore',
@@ -101,11 +85,6 @@ class SettingsData {
       label: 'FINANCE & TAX',
       icon: Icons.account_balance_rounded,
       color: Color(0xFF16A34A),
-    ),
-    SettingsCategory.security: CategoryMeta(
-      label: 'SECURITY',
-      icon: Icons.shield_rounded,
-      color: Color(0xFFDC2626),
     ),
     SettingsCategory.system: CategoryMeta(
       label: 'SYSTEM',

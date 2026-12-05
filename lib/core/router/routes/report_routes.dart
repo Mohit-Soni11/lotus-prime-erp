@@ -60,10 +60,4 @@ List<RouteBase> reportRoutes() => [
         path: '${RoutePaths.settingsMetalCostAnalyser}/audit',
         redirect: (context, state) => RoutePaths.settingsMetalCostAnalyser,
       ),
-      GoRoute(
-        path: RoutePaths.accountProfile,
-        builder: (context, state) => AccountProfileScreen(
-          onBack: () => _goBackOr(context, RoutePaths.dashboard),
-        ),
-      ),
     ];

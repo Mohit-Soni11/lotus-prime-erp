@@ -4,7 +4,7 @@
 
 import 'package:flutter/material.dart';
 
-enum SettingsCategory { business, finance, security, system }
+enum SettingsCategory { business, finance, system }
 
 class SettingsModel {
   final String id;

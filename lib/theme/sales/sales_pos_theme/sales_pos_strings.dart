@@ -14,7 +14,6 @@ class SalesPosStrings {
   static const String defaultCity = "Patna";
 
   // --- LOGIN BADGE ---
-  static const String menuProfile = "My Profile";
   static const String menuLogout = "Logout";
 
   // --- TOP CONTROL BAR ---
