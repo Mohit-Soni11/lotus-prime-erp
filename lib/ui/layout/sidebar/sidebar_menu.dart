@@ -49,7 +49,7 @@ class SidebarMenu {
       icon: Icons.shopping_bag_outlined,
       subItems: [
         MenuItemData(AppRoutes.purchaseEntryRoute),
-        MenuItemData(AppRoutes.addStockRoute, label: 'Stock Intake'),
+        MenuItemData(AppRoutes.addStockRoute),
       ],
     ),
     SidebarItem(
