@@ -2,39 +2,27 @@ part of 'pos_lotus_standard_invoice_pdf_layout.dart';
 
 extension _StandardSettlement on PosLotusStandardInvoicePdfLayout {
   pw.Widget _paymentAndSummary(PosInvoiceModel invoice) {
-    final summaryRows = PosInvoiceFinancialBreakdown.summaryRows(
-      invoice,
-      showGstBreakup: _showGstBreakup(invoice),
-    );
-    final summary = _panel('BILL SUMMARY', [
-      for (final row in summaryRows) ...[
-        if (row.isEmphasized)
-          pw.Container(
-            height: 0.6,
-            margin: const pw.EdgeInsets.only(bottom: 5),
-            color: PosLotusStandardInvoicePdfLayout._line,
-          ),
-        _pair(
-          row.label,
-          '${row.isDeduction ? '- ' : ''}${_amount(row.amount.abs())}',
-          strong: row.isEmphasized,
-        ),
-      ],
-    ]);
+    final summary = _billSummary(invoice);
     if (suppressPaymentSettlement) return summary;
     final payments = PosInvoiceFinancialBreakdown.payments(invoice);
+    final hasDue = PosInvoiceFinancialBreakdown.hasDue(invoice);
     final payment = _panel('PAYMENT DETAILS', [
       if (payments.isEmpty)
-        _pair('Payment Received', 'No Payment Recorded')
+        _pair('Payment Received', 'None')
       else
-        for (final item in payments) _pair(item.label, _amount(item.amount)),
-      _pair('Total Received', _amount(invoice.totalPaid), strong: true),
-      if (invoice.balanceDue > posInvoiceMoneyEpsilon)
-        _pair('Balance Due', _amount(invoice.balanceDue), strong: true),
-      if (invoice.promiseDate != null &&
-          invoice.balanceDue > posInvoiceMoneyEpsilon)
+        for (final item in payments)
+          _pair(_paymentLabel(item.label), _amount(item.amount)),
+      pw.Container(
+        height: 0.7,
+        margin: const pw.EdgeInsets.only(top: 2, bottom: 7),
+        color: PosLotusStandardInvoicePdfLayout._line,
+      ),
+      _pair('Total Payment Applied', _amount(invoice.totalPaid), strong: true),
+      if (hasDue)
+        _pair('Due Balance', _amount(invoice.balanceDue), strong: true),
+      if (invoice.promiseDate != null && hasDue)
         _pair(
-            'Due Date',
+            'Payment Due By',
             PosLotusStandardInvoicePdfLayout._dateFormat
                 .format(invoice.promiseDate!)),
       if (invoice.changeSettlementAmount > posInvoiceMoneyEpsilon)
@@ -51,22 +39,46 @@ extension _StandardSettlement on PosLotusStandardInvoicePdfLayout {
     );
   }
 
+  String _paymentLabel(String label) => switch (label) {
+        'Cash' => 'Cash Received',
+        'UPI' => 'UPI Received',
+        'Card' => 'Card Payment Received',
+        'Customer Advance' => 'Advance Applied',
+        'Due Collection' => 'Due Payment Received',
+        _ => label,
+      };
+
   pw.Widget _amountWords(PosInvoiceModel invoice) {
     final words = StandardAmountWords.rupees(invoice.netPayable.abs());
     return pw.Container(
       width: double.infinity,
-      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: const pw.BoxDecoration(
-        border: pw.Border(
-          top: pw.BorderSide(
-              color: PosLotusStandardInvoicePdfLayout._line, width: 0.55),
-          bottom: pw.BorderSide(
-              color: PosLotusStandardInvoicePdfLayout._line, width: 0.55),
-        ),
+      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(
+            color: PosLotusStandardInvoicePdfLayout._line, width: 0.7),
+        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(5)),
       ),
-      child: pw.Text(
-        '${invoice.netPayable < -posInvoiceDueEpsilon ? 'Refund amount' : 'Amount'} in words: $words',
-        style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(
+            invoice.netPayable < -posInvoiceDueEpsilon
+                ? 'REFUND AMOUNT IN WORDS'
+                : 'AMOUNT IN WORDS',
+            style: pw.TextStyle(
+                fontSize: 8.7,
+                color: PosLotusStandardInvoicePdfLayout._ink,
+                fontWeight: pw.FontWeight.bold),
+          ),
+          pw.SizedBox(height: 4),
+          pw.Text(
+            words,
+            style: pw.TextStyle(
+                fontSize: 9.1,
+                color: PosLotusStandardInvoicePdfLayout._ink,
+                fontWeight: pw.FontWeight.bold),
+          ),
+        ],
       ),
     );
   }

@@ -20,6 +20,7 @@ import 'standard_amount_words.dart';
 
 part 'standard_header.dart';
 part 'standard_items.dart';
+part 'standard_bill_summary.dart';
 part 'standard_settlement.dart';
 
 class PosLotusStandardInvoicePdfLayout {
@@ -94,17 +95,20 @@ class PosLotusStandardInvoicePdfLayout {
 
   pw.Widget _panel(String title, List<pw.Widget> children) => pw.Container(
         width: double.infinity,
-        padding: const pw.EdgeInsets.all(8),
+        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: pw.BoxDecoration(
-          border: pw.Border.all(color: _line, width: 0.55),
+          border: pw.Border.all(color: _line, width: 0.7),
+          borderRadius: const pw.BorderRadius.all(pw.Radius.circular(5)),
         ),
         child: pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Text(title,
                 style: pw.TextStyle(
-                    fontSize: 8.4, fontWeight: pw.FontWeight.bold)),
-            pw.SizedBox(height: 6),
+                    fontSize: 9, color: _ink, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 5),
+            pw.Container(height: 0.6, color: _line),
+            pw.SizedBox(height: 7),
             ...children,
           ],
         ),
@@ -112,33 +116,34 @@ class PosLotusStandardInvoicePdfLayout {
 
   pw.Widget _pair(String label, String value, {bool strong = false}) =>
       pw.Padding(
-        padding: const pw.EdgeInsets.only(bottom: 4),
+        padding: const pw.EdgeInsets.only(bottom: 6),
         child: pw.Row(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Expanded(
-              flex: 4,
+              flex: 6,
               child: pw.Text(label,
                   style: pw.TextStyle(
-                      fontSize: strong ? 8.8 : 8.1,
-                      fontWeight:
-                          strong ? pw.FontWeight.bold : pw.FontWeight.normal)),
+                      fontSize: strong ? 9.3 : 8.7,
+                      color: _ink,
+                      fontWeight: pw.FontWeight.bold)),
             ),
-            pw.SizedBox(width: 6),
+            pw.SizedBox(width: 4),
             pw.Expanded(
-              flex: 5,
+              flex: 4,
               child: pw.Text(value,
                   textAlign: pw.TextAlign.right,
                   style: pw.TextStyle(
-                      fontSize: strong ? 9.2 : 8.1,
-                      fontWeight:
-                          strong ? pw.FontWeight.bold : pw.FontWeight.normal)),
+                      fontSize: strong ? 9.3 : 8.7,
+                      color: _ink,
+                      fontWeight: pw.FontWeight.bold)),
             ),
           ],
         ),
       );
 
-  String _amount(double value) => PosInvoicePdfValueFormatter.rupees(value);
+  String _amount(double value) =>
+      '₹${PosInvoicePdfValueFormatter.amount(value)}';
 
   pw.MemoryImage? _image(String rawPath) {
     var path = rawPath.trim();

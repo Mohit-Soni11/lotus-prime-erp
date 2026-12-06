@@ -127,6 +127,9 @@ void main() {
     final invoice = PrintTemplatePreviewFixtures.salesInvoice(
       ShopPrintDocumentProfile.empty,
     );
+    invoice.saleItems.first.descCtrl.text = 'H.W.';
+    invoice.saleItems.first.setInvoiceHsnCode('71131910');
+    invoice.saleItems.first.setHuidText('FRD14M');
     final exchange = TradeInItemModel(metal: MetalType.gold);
     exchange.descCtrl.text = 'Old Gold Ring';
     exchange.grossCtrl.text = '1.000';
@@ -155,6 +158,7 @@ void main() {
             MetalType.gold: BillSettings(
               showGstBreakup: true,
               showHsnCode: true,
+              showFineWeight: true,
               showExchangeBreakdown: true,
             ),
           },
@@ -162,6 +166,55 @@ void main() {
       );
       expect(String.fromCharCodes(pdf.take(4)), '%PDF');
       expect(pdf.length, greaterThan(1000));
+      expect(
+        RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf)),
+        hasLength(1),
+      );
+    } finally {
+      exchange.dispose();
+      for (final item in invoice.saleItems) {
+        item.dispose();
+      }
+    }
+  });
+
+  test('Standard payment boxes fit advance, exchange and due on A4', () async {
+    final invoice = PrintTemplatePreviewFixtures.salesInvoice(
+      ShopPrintDocumentProfile.empty,
+    );
+    final exchange = TradeInItemModel(metal: MetalType.gold);
+    exchange.descCtrl.text = 'Old Gold Ring';
+    exchange.grossCtrl.text = '1.000';
+    exchange.purityCtrl.text = '100';
+    exchange.rateCtrl.text = '5000';
+    try {
+      final pdf = await const PosInvoicePdfBuilder().build(
+        invoice: invoice.copyWith(
+          tradeInItems: [exchange],
+          discountAmount: 1000,
+          taxableAmount: 34000,
+          grandTotal: 34000,
+          totalTradeInDeduction: exchange.totalValue,
+          cashPaid: 10000,
+          upiPaid: 5000,
+          advancePaid: 5000,
+          balanceDue: 9000,
+          promiseDate: DateTime(2026, 12, 20),
+        ),
+        options: PosInvoicePdfBuildOptions(
+          format: PrintFormat.a4,
+          copies: 1,
+          includeDuplicateStamp: false,
+          templateId: PrintTemplateRegistry.lotusStandard.id,
+          metalPrintSettings: {
+            MetalType.gold: BillSettings(showExchangeBreakdown: true),
+          },
+        ),
+      );
+      expect(
+        RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf)),
+        hasLength(1),
+      );
     } finally {
       exchange.dispose();
       for (final item in invoice.saleItems) {

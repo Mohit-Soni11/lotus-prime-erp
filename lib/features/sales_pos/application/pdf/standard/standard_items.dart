@@ -12,15 +12,15 @@ extension _StandardItems on PosLotusStandardInvoicePdfLayout {
       config,
     );
     final headers = <String>[
-      'No.',
-      'Jewellery / Particulars',
+      'S.No.',
+      'Item Description',
       if (showHsn) 'HSN',
       if (config.showPurity) 'Purity',
       if (config.showPcs) 'Qty',
-      if (config.showGrossWt) 'Gross',
-      if (config.showLessWt) 'Less',
-      if (config.showNetWt) isWholesale ? 'Fine' : 'Net',
-      if (config.showFineWeight && !isWholesale) 'Fine',
+      if (config.showGrossWt) 'Gross Wt.',
+      if (config.showLessWt) 'Less Wt.',
+      if (config.showNetWt) isWholesale ? 'Fine Wt.' : 'Net Wt.',
+      if (config.showFineWeight && !isWholesale) 'Fine Wt.',
       if (config.showRate) 'Rate',
       if (config.showMaking || config.showMakingType)
         isWholesale ? 'Labour' : 'Making',
@@ -33,10 +33,10 @@ extension _StandardItems on PosLotusStandardInvoicePdfLayout {
             ? metal.displayName
             : item.descCtrl.text.trim(),
         if (config.showHuid && item.huidText.trim().isNotEmpty)
-          'HUID ${item.huidText.trim()}',
+          'HUID: ${item.huidText.trim()}',
         if (!config.showPcs && item.invoiceUnitLabelOverride != null)
           PosInvoiceQuantityText.format(item),
-      ].join(' | ');
+      ].join('\n');
       return <String>[
         '${entry.key + 1}',
         description,
@@ -44,19 +44,16 @@ extension _StandardItems on PosLotusStandardInvoicePdfLayout {
         if (config.showPurity) item.purityCtrl.text.trim(),
         if (config.showPcs) PosInvoiceQuantityText.format(item),
         if (config.showGrossWt)
-          PosInvoicePdfValueFormatter.grams(
-              double.tryParse(item.grossCtrl.text.trim()) ?? 0),
-        if (config.showLessWt)
-          PosInvoicePdfValueFormatter.grams(item.totalLessWt),
+          _weightInGrams(double.tryParse(item.grossCtrl.text.trim()) ?? 0),
+        if (config.showLessWt) _weightInGrams(item.totalLessWt),
         if (config.showNetWt)
-          PosInvoicePdfValueFormatter.grams(
-              isWholesale ? item.fineWt : item.netWt),
-        if (config.showFineWeight && !isWholesale)
-          PosInvoicePdfValueFormatter.grams(item.fineWt),
-        if (config.showRate) PosInvoicePdfValueFormatter.ratePerGram(item.rate),
+          _weightInGrams(isWholesale ? item.fineWt : item.netWt),
+        if (config.showFineWeight && !isWholesale) _weightInGrams(item.fineWt),
+        if (config.showRate) '${_amount(item.rate)}/g',
         if (config.showMaking || config.showMakingType)
           PosInvoicePdfValueFormatter.making(item, config,
-              isWholesale: isWholesale),
+                  isWholesale: isWholesale)
+              .replaceAll('Rs ', '₹'),
         if (config.showAmount) _amount(item.totalValue),
       ];
     }).toList(growable: false);
@@ -72,28 +69,30 @@ extension _StandardItems on PosLotusStandardInvoicePdfLayout {
         item.descCtrl.text.trim().isEmpty
             ? 'Customer metal'
             : item.descCtrl.text.trim(),
-        PosInvoicePdfValueFormatter.grams(
-            double.tryParse(item.grossCtrl.text.trim()) ?? 0),
-        PosInvoicePdfValueFormatter.grams(item.netWt),
-        PosInvoicePdfValueFormatter.grams(item.fineWt),
-        PosInvoicePdfValueFormatter.ratePerGram(item.rate),
+        _weightInGrams(double.tryParse(item.grossCtrl.text.trim()) ?? 0),
+        _weightInGrams(item.netWt),
+        _weightInGrams(item.fineWt),
+        '${_amount(item.rate)}/g',
         _amount(item.totalValue),
       ];
     }).toList(growable: false);
     return _table(
       const [
-        'No.',
+        'S.No.',
         'Metal',
-        'Particulars',
-        'Gross',
-        'Net',
-        'Fine',
+        'Item Description',
+        'Gross Wt.',
+        'Net Wt.',
+        'Fine Wt.',
         'Rate',
         'Value'
       ],
       rows,
     );
   }
+
+  String _weightInGrams(double value) =>
+      '${PosInvoicePdfValueFormatter.grams(value)} g';
 
   pw.Widget _table(List<String> headers, List<List<String>> rows) => pw.Table(
         border: const pw.TableBorder(
@@ -105,8 +104,8 @@ extension _StandardItems on PosLotusStandardInvoicePdfLayout {
               color: PosLotusStandardInvoicePdfLayout._softLine, width: 0.35),
         ),
         columnWidths: {
-          0: const pw.FixedColumnWidth(25),
-          1: const pw.FlexColumnWidth(2.6),
+          for (var index = 0; index < headers.length; index++)
+            index: pw.FlexColumnWidth(_columnFlex(headers[index])),
         },
         children: [
           pw.TableRow(
@@ -115,20 +114,55 @@ extension _StandardItems on PosLotusStandardInvoicePdfLayout {
                 headers.map((value) => _cell(value, header: true)).toList(),
           ),
           for (final row in rows)
-            pw.TableRow(children: row.map((value) => _cell(value)).toList()),
+            pw.TableRow(
+              children: [
+                for (var index = 0; index < row.length; index++)
+                  _cell(row[index], singleLine: headers[index] == 'HSN'),
+              ],
+            ),
         ],
       );
 
-  pw.Widget _cell(String value, {bool header = false}) => pw.Padding(
+  pw.Widget _cell(String value,
+          {bool header = false, bool singleLine = false}) =>
+      pw.Padding(
         padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 4),
-        child: pw.Text(
-          value,
-          maxLines: header ? 2 : 3,
-          overflow: pw.TextOverflow.clip,
-          style: pw.TextStyle(
-            fontSize: header ? 7.2 : 7.4,
-            fontWeight: header ? pw.FontWeight.bold : pw.FontWeight.normal,
-          ),
-        ),
+        child: singleLine && value.isNotEmpty
+            ? pw.FittedBox(
+                fit: pw.BoxFit.scaleDown,
+                alignment: pw.Alignment.centerLeft,
+                child: pw.Text(
+                  value,
+                  maxLines: 1,
+                  style: pw.TextStyle(
+                    fontSize: 8.2,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.black,
+                  ),
+                ),
+              )
+            : pw.Text(
+                value,
+                maxLines: header ? 1 : 4,
+                overflow: pw.TextOverflow.clip,
+                style: pw.TextStyle(
+                  fontSize: header ? 8.1 : 8.2,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.black,
+                ),
+              ),
       );
+
+  double _columnFlex(String header) => switch (header) {
+        'S.No.' => 0.65,
+        'Item Description' => 2.0,
+        'Metal' => 0.9,
+        'HSN' => 1.15,
+        'Purity' || 'Qty' => 0.75,
+        'Gross Wt.' => 0.95,
+        'Less Wt.' || 'Net Wt.' || 'Fine Wt.' => 0.92,
+        'Rate' || 'Making' || 'Labour' => 1.15,
+        'Amount' || 'Value' => 1.2,
+        _ => 1.0,
+      };
 }
