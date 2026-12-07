@@ -6,6 +6,8 @@ import 'package:lotus_erp/features/settings/billing_setup/sales/application/sale
 import 'package:lotus_erp/features/settings/billing_setup/sales/data/sales_billing_settings_repository.dart';
 import 'package:lotus_erp/features/settings/billing_setup/sales/domain/sales_billing_metal_profile.dart';
 import 'package:lotus_erp/models/setting/billing_setup/sales_billing_model.dart';
+import 'package:lotus_erp/models/setting/billing_setup/gold_invoice_policy_copy.dart';
+import 'package:lotus_erp/models/setting/billing_setup/silver_invoice_policy_copy.dart';
 import 'package:lotus_erp/repositories/setting/billing_setup/sales_billing_repo.dart';
 
 void main() {
@@ -48,8 +50,9 @@ void main() {
 
     final gold = controller.state.settingsByMetal[BillingMetal.gold]!;
     expect(gold.printTermsAndConditions, isTrue);
-    expect(gold.printReturnPolicy, isTrue);
-    expect(gold.printBuybackPolicy, isTrue);
+    expect(gold.printReturnPolicy, isFalse);
+    expect(gold.printBuybackPolicy, isFalse);
+    expect(gold.termsAndConditions, GoldInvoicePolicyCopy.text);
   });
 
   test('Sales Billing saves only the selected metal settings', () async {
@@ -116,6 +119,62 @@ void main() {
     expect(saved.returnPolicyText, exactReturnPolicy);
     expect(saved.buybackPolicyText, exactBuybackPolicy);
     expect(saved.footerMessage, exactFooter);
+  });
+
+  test('Gold legacy default policy updates without replacing custom copy',
+      () async {
+    final legacy = SalesBillingModel.defaultFor(BillingMetal.gold).copyWith(
+      termsAndConditions: GoldInvoicePolicyCopy.legacyTerms,
+      returnPolicyText: GoldInvoicePolicyCopy.legacyReturnPolicy,
+      buybackPolicyText: GoldInvoicePolicyCopy.legacyBuybackPolicy,
+      printReturnPolicy: true,
+      printBuybackPolicy: true,
+    );
+    expect(await repo.saveForMetal(legacy), isTrue);
+
+    final updated = await repo.fetchForMetal(BillingMetal.gold);
+    expect(updated.termsAndConditions, GoldInvoicePolicyCopy.text);
+    expect(updated.returnPolicyText, isEmpty);
+    expect(updated.buybackPolicyText, isEmpty);
+    expect(updated.printReturnPolicy, isFalse);
+    expect(updated.printBuybackPolicy, isFalse);
+
+    final custom = legacy.copyWith(termsAndConditions: 'Store specific terms');
+    expect(await repo.saveForMetal(custom), isTrue);
+    expect((await repo.fetchForMetal(BillingMetal.gold)).termsAndConditions,
+        'Store specific terms');
+  });
+
+  test('Silver legacy default policy updates without replacing custom copy',
+      () async {
+    expect(
+        SilverInvoicePolicyCopy.isSupersededDefaultTerms(
+            SilverInvoicePolicyCopy.legacyTerms),
+        isTrue);
+    expect(
+        SilverInvoicePolicyCopy.isSupersededDefaultTerms(
+            SilverInvoicePolicyCopy.text),
+        isFalse);
+    final legacy = SalesBillingModel.defaultFor(BillingMetal.silver).copyWith(
+      termsAndConditions: SilverInvoicePolicyCopy.legacyTerms,
+      returnPolicyText: SilverInvoicePolicyCopy.legacyReturnPolicy,
+      buybackPolicyText: SilverInvoicePolicyCopy.legacyBuybackPolicy,
+      printReturnPolicy: true,
+      printBuybackPolicy: true,
+    );
+    expect(await repo.saveForMetal(legacy), isTrue);
+
+    final updated = await repo.fetchForMetal(BillingMetal.silver);
+    expect(updated.termsAndConditions, SilverInvoicePolicyCopy.text);
+    expect(updated.returnPolicyText, isEmpty);
+    expect(updated.buybackPolicyText, isEmpty);
+    expect(updated.printReturnPolicy, isFalse);
+    expect(updated.printBuybackPolicy, isFalse);
+
+    final custom = legacy.copyWith(termsAndConditions: 'Store specific terms');
+    expect(await repo.saveForMetal(custom), isTrue);
+    expect((await repo.fetchForMetal(BillingMetal.silver)).termsAndConditions,
+        'Store specific terms');
   });
 
   test('Sales Billing saves the selected print template for the metal',

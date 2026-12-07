@@ -3,6 +3,8 @@ import 'package:drift/drift.dart';
 import '../../../core/logging/app_logger.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 import '../../../models/setting/billing_setup/sales_billing_model.dart';
+import '../../../models/setting/billing_setup/gold_invoice_policy_copy.dart';
+import '../../../models/setting/billing_setup/silver_invoice_policy_copy.dart';
 
 class SalesBillingRepo {
   final AppDatabase _db;
@@ -107,6 +109,21 @@ class SalesBillingRepo {
     final storedTemplate = row.selectedTemplate;
     final hasLegacyPrintOptions =
         SalesBillingTemplateOptions.hasLegacyPrintOptions(storedTemplate);
+    final isGold = row.metal == BillingMetal.gold;
+    final hasLegacyGoldTerms =
+        isGold && row.termsAndConditions == GoldInvoicePolicyCopy.legacyTerms;
+    final hasLegacyGoldReturn = isGold &&
+        row.returnPolicyText == GoldInvoicePolicyCopy.legacyReturnPolicy;
+    final hasLegacyGoldBuyback = isGold &&
+        row.buybackPolicyText == GoldInvoicePolicyCopy.legacyBuybackPolicy;
+    final isSilver = row.metal == BillingMetal.silver;
+    final hasLegacySilverTerms = isSilver &&
+        SilverInvoicePolicyCopy.isSupersededDefaultTerms(
+            row.termsAndConditions);
+    final hasLegacySilverReturn = isSilver &&
+        row.returnPolicyText == SilverInvoicePolicyCopy.legacyReturnPolicy;
+    final hasLegacySilverBuyback = isSilver &&
+        row.buybackPolicyText == SilverInvoicePolicyCopy.legacyBuybackPolicy;
     return SalesBillingModel(
       metal: row.metal,
       showPieces: row.showPieces,
@@ -136,9 +153,17 @@ class SalesBillingRepo {
       handlingChargePercent: row.handlingChargePercent,
       buybackRatePercent: row.buybackRatePercent,
       buybackPurityDeductPercent: row.buybackPurityDeductPercent,
-      termsAndConditions: row.termsAndConditions,
-      returnPolicyText: row.returnPolicyText,
-      buybackPolicyText: row.buybackPolicyText,
+      termsAndConditions: hasLegacyGoldTerms
+          ? GoldInvoicePolicyCopy.text
+          : hasLegacySilverTerms
+              ? SilverInvoicePolicyCopy.text
+              : row.termsAndConditions,
+      returnPolicyText: hasLegacyGoldReturn || hasLegacySilverReturn
+          ? ''
+          : row.returnPolicyText,
+      buybackPolicyText: hasLegacyGoldBuyback || hasLegacySilverBuyback
+          ? ''
+          : row.buybackPolicyText,
       footerMessage: row.footerMessage,
       selectedTemplate: SalesBillingTemplateOptions.baseTemplate(
         storedTemplate,
@@ -150,20 +175,24 @@ class SalesBillingRepo {
         storedValue: row.printTermsAndConditions,
         defaultValue: true,
       ),
-      printReturnPolicy: _resolvePrintFlag(
-        storedTemplate: storedTemplate,
-        hasLegacyPrintOptions: hasLegacyPrintOptions,
-        key: 'return',
-        storedValue: row.printReturnPolicy,
-        defaultValue: true,
-      ),
-      printBuybackPolicy: _resolvePrintFlag(
-        storedTemplate: storedTemplate,
-        hasLegacyPrintOptions: hasLegacyPrintOptions,
-        key: 'buyback',
-        storedValue: row.printBuybackPolicy,
-        defaultValue: true,
-      ),
+      printReturnPolicy: !hasLegacyGoldReturn &&
+          !hasLegacySilverReturn &&
+          _resolvePrintFlag(
+            storedTemplate: storedTemplate,
+            hasLegacyPrintOptions: hasLegacyPrintOptions,
+            key: 'return',
+            storedValue: row.printReturnPolicy,
+            defaultValue: true,
+          ),
+      printBuybackPolicy: !hasLegacyGoldBuyback &&
+          !hasLegacySilverBuyback &&
+          _resolvePrintFlag(
+            storedTemplate: storedTemplate,
+            hasLegacyPrintOptions: hasLegacyPrintOptions,
+            key: 'buyback',
+            storedValue: row.printBuybackPolicy,
+            defaultValue: true,
+          ),
       printFooterMessage: _resolvePrintFlag(
         storedTemplate: storedTemplate,
         hasLegacyPrintOptions: hasLegacyPrintOptions,

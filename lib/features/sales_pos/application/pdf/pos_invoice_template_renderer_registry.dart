@@ -11,6 +11,7 @@ import 'pos_lotus_economy_invoice_pdf_layout.dart';
 import 'pos_lotus_classic_invoice_pdf_layout.dart';
 import 'pos_lotus_signature_invoice_pdf_layout.dart';
 import 'standard/pos_lotus_standard_invoice_pdf_layout.dart';
+import 'standard/standard_policy_pdf_layout.dart';
 
 class PosInvoiceTemplateRenderContext {
   final PosInvoiceScopeService scopeService;
@@ -101,6 +102,24 @@ class PosInvoiceTemplateRendererRegistry {
 
   static final Map<String, PosInvoiceTemplatePolicyPageRenderer>
       _a4PolicyRenderers = {
+    PrintTemplateRegistry.lotusStandard.id: ({
+      required doc,
+      required invoice,
+      required pageFormat,
+      required context,
+      required includeDuplicateStamp,
+    }) {
+      PosLotusStandardPolicyPdfLayout(
+        scopeService: context.scopeService,
+        metalPrintSettings: context.metalPrintSettings,
+        textRenderer: context.textRenderer!,
+      ).addPolicyPages(
+        doc,
+        invoice,
+        pageFormat,
+        includeDuplicateStamp: includeDuplicateStamp,
+      );
+    },
     PrintTemplateRegistry.lotusSignature.id: ({
       required doc,
       required invoice,

@@ -12,6 +12,8 @@ import '../../../../features/sales_pos/domain/services/pos_payment_labels.dart';
 import '../../../../models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 import '../../../../models/sales_orders/sales_pos_models/pos_invoice_model.dart';
 import '../../../../models/sales_orders/sales_pos_models/sales_pos_models.dart';
+import '../../../../models/setting/billing_setup/gold_invoice_policy_copy.dart';
+import '../../../../models/setting/billing_setup/silver_invoice_policy_copy.dart';
 import '../services/pos_invoice_scope_service.dart';
 import 'pos_invoice_financial_breakdown.dart';
 import 'pos_invoice_policy_copy.dart';
@@ -23,6 +25,7 @@ import 'pos_invoice_shop_print_blocks.dart';
 import 'pos_invoice_shop_header_details.dart';
 import 'pos_invoice_tax_display_policy.dart';
 import 'pos_invoice_template_renderer_registry.dart';
+import 'standard/standard_policy_pdf_layout.dart';
 
 class PosInvoicePdfBuildOptions {
   final PrintFormat format;
@@ -172,15 +175,21 @@ class _PosInvoicePdfDocumentBuilder {
     List<PosInvoiceModel> invoices,
     PdfPageFormat pageFormat,
   ) async {
-    final lines = invoices
-        .expand(
-          (invoice) => PosInvoicePolicyCopy.entries(
-            invoice: invoice,
-            scopeService: scopeService,
-            metalPrintSettings: options.metalPrintSettings,
-          ),
-        )
-        .expand((entry) => PosInvoicePolicyCopy.lines(entry.body))
+    final isStandard = PrintTemplateRegistry.byId(options.templateId).id ==
+        PrintTemplateRegistry.lotusStandard.id;
+    final policyEntries = invoices
+        .expand((invoice) => PosInvoicePolicyCopy.entries(
+              invoice: invoice,
+              scopeService: scopeService,
+              metalPrintSettings: options.metalPrintSettings,
+            ))
+        .toList(growable: false);
+    final lines = policyEntries
+        .expand((entry) => isStandard &&
+                (entry.body == GoldInvoicePolicyCopy.text ||
+                    entry.body == SilverInvoicePolicyCopy.text)
+            ? const <String>[]
+            : PosInvoicePolicyCopy.lines(entry.body))
         .followedBy(_footerTextLines(invoices))
         .followedBy(_policyPageShopNames(invoices))
         .followedBy(_shopPrintTextLines(invoices))
@@ -317,6 +326,9 @@ class _PosInvoicePdfDocumentBuilder {
         ),
       ],
     );
+    if (isStandard) {
+      await PosLotusStandardPolicyPdfLayout.warm(textRenderer, policyEntries);
+    }
   }
 
   Iterable<String> _footerTextLines(List<PosInvoiceModel> invoices) sync* {

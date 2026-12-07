@@ -9,6 +9,8 @@ class LotusPdfTextRenderer {
   static const _devanagariFamily = 'LotusPdfDevanagari';
   static const _devanagariAsset =
       'assets/fonts/lohit_devanagari/Lohit-Devanagari.ttf';
+  static const _latinFamily = 'LotusPdfLatin';
+  static const _latinAsset = 'assets/fonts/eczar/Eczar-SemiBold.ttf';
   static Future<void>? _fontLoad;
 
   final bool _enabled;
@@ -27,6 +29,9 @@ class LotusPdfTextRenderer {
         final loader = FontLoader(_devanagariFamily)
           ..addFont(rootBundle.load(_devanagariAsset));
         await loader.load();
+        final latinLoader = FontLoader(_latinFamily)
+          ..addFont(rootBundle.load(_latinAsset));
+        await latinLoader.load();
       }());
       return true;
     } catch (_) {
@@ -106,6 +111,7 @@ class LotusPdfTextRenderer {
         style: painting.TextStyle(
           color: spec.flutterColor,
           fontFamily: _devanagariFamily,
+          fontFamilyFallback: const [_latinFamily],
           fontSize: spec.fontSize,
           fontWeight:
               spec.bold ? painting.FontWeight.w700 : painting.FontWeight.w400,

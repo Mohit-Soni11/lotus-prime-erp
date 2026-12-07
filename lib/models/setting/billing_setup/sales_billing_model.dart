@@ -6,6 +6,8 @@
 // =============================================================================
 
 import '../../../features/print_templates/domain/print_template_registry.dart';
+import 'gold_invoice_policy_copy.dart';
+import 'silver_invoice_policy_copy.dart';
 
 // Metal identifier constants — matches MetalType enum values
 class BillingMetal {
@@ -248,25 +250,11 @@ class SalesBillingModel {
           handlingChargePercent: 0.0,
           buybackRatePercent: 90.0,
           buybackPurityDeductPercent: 2.0,
-          termsAndConditions:
-              'Gold items once sold will not be taken back or exchanged.\n'
-              'सोने की वस्तु बिक्री के बाद वापस या एक्सचेंज नहीं की जाएगी.\n'
-              'Guarantee is provided as per BIS Hallmark standards.\n'
-              'गारंटी BIS Hallmark मानकों के अनुसार दी जाएगी.\n'
-              'HUID is mandatory for all gold items as per Govt. norms.\n'
-              'सरकारी नियमों के अनुसार सोने की वस्तु में HUID आवश्यक है.\n'
-              'Original bill is mandatory for any service claim.\n'
-              'किसी भी सेवा दावे के लिए मूल बिल आवश्यक है.',
-          returnPolicyText:
-              'Gold jewellery is eligible for exchange within 7 days with the original invoice.\n'
-              'सोने की ज्वेलरी मूल बिल के साथ 7 दिनों के अंदर एक्सचेंज के लिए मान्य है.\n'
-              'Used, damaged, altered or custom-made items are not eligible for return.\n'
-              'उपयोग की गई, टूटी, बदली हुई या कस्टम वस्तु रिटर्न के लिए मान्य नहीं होगी.',
-          buybackPolicyText:
-              'Gold buyback is calculated on the current market rate after purity verification.\n'
-              'सोने का बायबैक शुद्धता जांच के बाद मौजूदा बाजार दर पर calculated होगा.\n'
-              'HUID/original invoice may be required for compliance and valuation.\n'
-              'नियमों और मूल्यांकन के लिए HUID या मूल बिल मांगा जा सकता है.',
+          termsAndConditions: GoldInvoicePolicyCopy.text,
+          returnPolicyText: '',
+          buybackPolicyText: '',
+          printReturnPolicy: false,
+          printBuybackPolicy: false,
           footerMessage: 'Thank you for shopping with us! Visit us again.\n'
               'खरीदारी के लिए धन्यवाद! फिर पधारें.\n'
               'This is a computer generated tax invoice.',
@@ -297,23 +285,11 @@ class SalesBillingModel {
           handlingChargePercent: 0.0,
           buybackRatePercent: 85.0,
           buybackPurityDeductPercent: 3.0,
-          termsAndConditions:
-              'Silver items once sold will not be taken back or exchanged.\n'
-              'चांदी की वस्तु बिक्री के बाद वापस या एक्सचेंज नहीं की जाएगी.\n'
-              'Exchange subject to purity verification.\n'
-              'एक्सचेंज शुद्धता जांच पर निर्भर करेगा.\n'
-              'Original bill is mandatory for any service claim.\n'
-              'किसी भी सेवा दावे के लिए मूल बिल आवश्यक है.',
-          returnPolicyText:
-              'Silver items can be exchanged within 7 days with the original invoice.\n'
-              'चांदी की वस्तु मूल बिल के साथ 7 दिनों के अंदर एक्सचेंज की जा सकती है.\n'
-              'Tarnish, usage marks, damage or customised orders are not covered under return.\n'
-              'दाग, उपयोग के निशान, टूट-फूट या कस्टम ऑर्डर रिटर्न में शामिल नहीं होंगे.',
-          buybackPolicyText:
-              'Silver buyback is based on current silver rate, purity test and applicable deductions.\n'
-              'चांदी का बायबैक मौजूदा दर, शुद्धता जांच और लागू कटौती पर आधारित होगा.\n'
-              'Original invoice is recommended for faster valuation.\n'
-              'तेज मूल्यांकन के लिए मूल बिल साथ लाना बेहतर है.',
+          termsAndConditions: SilverInvoicePolicyCopy.text,
+          returnPolicyText: '',
+          buybackPolicyText: '',
+          printReturnPolicy: false,
+          printBuybackPolicy: false,
           footerMessage: 'Thank you for shopping with us! Visit us again.\n'
               'खरीदारी के लिए धन्यवाद! फिर पधारें.\n'
               'This is a computer generated tax invoice.',

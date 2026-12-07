@@ -8,6 +8,8 @@ import 'package:lotus_erp/models/sales_orders/sales_pos_enums/sales_pos_enums.da
 import 'package:lotus_erp/models/sales_orders/sales_pos_models/pos_invoice_model.dart';
 import 'package:lotus_erp/models/sales_orders/sales_pos_models/sales_pos_models.dart';
 import 'package:lotus_erp/features/settings/billing_setup/shop_info/domain/shop_print_information.dart';
+import 'package:lotus_erp/models/setting/billing_setup/sales_billing_model.dart';
+import 'package:lotus_erp/models/setting/billing_setup/silver_invoice_policy_copy.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -217,6 +219,80 @@ void main() {
       );
     } finally {
       exchange.dispose();
+      for (final item in invoice.saleItems) {
+        item.dispose();
+      }
+    }
+  });
+
+  test('Standard Gold policy keeps both languages on the second A4 page',
+      () async {
+    final invoice = PrintTemplatePreviewFixtures.salesInvoice(
+      ShopPrintDocumentProfile.empty,
+    );
+    try {
+      final pdf = await const PosInvoicePdfBuilder().build(
+        invoice: invoice.copyWith(billType: BillType.gst),
+        options: PosInvoicePdfBuildOptions(
+          format: PrintFormat.a4,
+          copies: 1,
+          includeDuplicateStamp: false,
+          templateId: PrintTemplateRegistry.lotusStandard.id,
+          metalPrintSettings: {
+            MetalType.gold: BillSettings.fromSalesBilling(
+              SalesBillingModel.defaultFor(BillingMetal.gold),
+            ),
+          },
+        ),
+      );
+      expect(
+        RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf)),
+        hasLength(2),
+      );
+    } finally {
+      for (final item in invoice.saleItems) {
+        item.dispose();
+      }
+    }
+  });
+
+  test('Standard Silver policy keeps both languages on the second A4 page',
+      () async {
+    expect(SilverInvoicePolicyCopy.clauses, hasLength(5));
+    expect(SilverInvoicePolicyCopy.text, contains('50% deduction: Exchange'));
+    expect(SilverInvoicePolicyCopy.text, contains('40% कटौती: कैश बायबैक पर'));
+    expect(SilverInvoicePolicyCopy.text, isNot(contains('Without hallmark')));
+    expect(SilverInvoicePolicyCopy.text, isNot(contains('हॉलमार्क')));
+    final invoice = PrintTemplatePreviewFixtures.salesInvoice(
+      ShopPrintDocumentProfile.empty,
+    );
+    final silver = SaleItemModel(metal: MetalType.silver);
+    silver.descCtrl.text = 'Silver Ring';
+    silver.pcsCtrl.text = '1';
+    silver.purityCtrl.text = '925';
+    silver.grossCtrl.text = '10.000';
+    silver.rateCtrl.text = '100';
+    try {
+      final pdf = await const PosInvoicePdfBuilder().build(
+        invoice: invoice.copyWith(billType: BillType.gst, saleItems: [silver]),
+        options: PosInvoicePdfBuildOptions(
+          format: PrintFormat.a4,
+          copies: 1,
+          includeDuplicateStamp: false,
+          templateId: PrintTemplateRegistry.lotusStandard.id,
+          metalPrintSettings: {
+            MetalType.silver: BillSettings.fromSalesBilling(
+              SalesBillingModel.defaultFor(BillingMetal.silver),
+            ),
+          },
+        ),
+      );
+      expect(
+        RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf)),
+        hasLength(2),
+      );
+    } finally {
+      silver.dispose();
       for (final item in invoice.saleItems) {
         item.dispose();
       }

@@ -53,21 +53,27 @@ class SalesBillingValidator {
       label: 'Terms & Conditions',
       messages: messages,
     );
-    _requireText(
-      returnPolicyText,
-      label: 'Return Policy',
-      messages: messages,
-    );
-    _requireText(
-      buybackPolicyText,
-      label: 'Buyback Policy',
-      messages: messages,
-    );
-    _requireText(
-      footerMessage,
-      label: 'Footer message',
-      messages: messages,
-    );
+    if (baseModel.printReturnPolicy) {
+      _requireText(
+        returnPolicyText,
+        label: 'Return Policy',
+        messages: messages,
+      );
+    }
+    if (baseModel.printBuybackPolicy) {
+      _requireText(
+        buybackPolicyText,
+        label: 'Buyback Policy',
+        messages: messages,
+      );
+    }
+    if (baseModel.printFooterMessage) {
+      _requireText(
+        footerMessage,
+        label: 'Footer message',
+        messages: messages,
+      );
+    }
 
     if (messages.isNotEmpty) {
       return SalesBillingValidationResult(model: null, messages: messages);
