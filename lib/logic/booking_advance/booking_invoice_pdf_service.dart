@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:lotus_erp/core/pdf/standard_amount_words.dart';
 
 import '../../core/pdf/lotus_pdf_theme.dart';
 import '../../core/pdf/lotus_pdf_text_renderer.dart';
@@ -137,8 +138,35 @@ class BookingInvoicePdfService {
         pw.MultiPage(
           pageTheme: pw.PageTheme(
             pageFormat: pageFormatFor(options.format),
-            margin: _pageMarginFor(options.format),
+            margin: _pageMarginFor(
+              options.format,
+              lotusStandard: profile.isStandard,
+            ),
           ),
+          header: (context) {
+            if (options.format != PrintFormat.a4 ||
+                !printableDocument!.profile.isStandard ||
+                !printableDocument.policyPageChrome ||
+                context.pageNumber <= 1) {
+              return pw.SizedBox();
+            }
+            return LotusPrintTemplateRendererRegistry.standardPolicyPageHeader(
+              printableDocument,
+              textRenderer!,
+            );
+          },
+          footer: (context) {
+            if (options.format != PrintFormat.a4 ||
+                !printableDocument!.profile.isStandard ||
+                !printableDocument.policyPageChrome ||
+                context.pageNumber <= 1) {
+              return pw.SizedBox();
+            }
+            return LotusPrintTemplateRendererRegistry.standardPolicyPageFooter(
+              printableDocument,
+              context,
+            );
+          },
           build: (context) {
             if (options.format == PrintFormat.a4) {
               return LotusPrintTemplateRendererRegistry.buildA4(

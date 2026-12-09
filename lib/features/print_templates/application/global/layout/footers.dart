@@ -3,6 +3,60 @@ part of '../lotus_print_template_renderer_registry.dart';
 pw.Widget _footer(LotusPrintTemplateRenderContext context) {
   final document = context.document;
   final profile = document.profile;
+  if (profile.isStandard) {
+    final signature =
+        StandardSignatureImage.load(document.shopProfile.signaturePath);
+    final footerLines = document.footerMessage
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
+        .split('\n')
+        .where((line) => line.trim().isNotEmpty);
+    return pw.Column(
+      children: [
+        pw.Container(height: 0.7, color: PdfColors.black),
+        pw.SizedBox(height: 8),
+        pw.Align(
+          alignment: pw.Alignment.centerRight,
+          child: pw.SizedBox(
+            width: 200,
+            child: pw.Column(
+              children: [
+                if (signature != null)
+                  pw.SizedBox(
+                    width: 175,
+                    height: 34,
+                    child: pw.Image(
+                      signature,
+                      fit: pw.BoxFit.contain,
+                      alignment: pw.Alignment.bottomCenter,
+                    ),
+                  )
+                else
+                  pw.SizedBox(height: 30),
+                pw.Container(height: 0.7, width: 175, color: PdfColors.black),
+                pw.SizedBox(height: 2),
+                pw.Text('Authorised Signatory',
+                    style: pw.TextStyle(
+                        fontSize: 9,
+                        color: PdfColors.black,
+                        fontWeight: pw.FontWeight.bold)),
+              ],
+            ),
+          ),
+        ),
+        pw.SizedBox(height: 5),
+        pw.Container(height: 0.7, color: PdfColors.black),
+        pw.SizedBox(height: 5),
+        for (final line in footerLines)
+          pw.Text(line.trim(),
+              textAlign: pw.TextAlign.center,
+              style: pw.TextStyle(
+                  fontSize: 9,
+                  color: PdfColors.black,
+                  fontWeight: pw.FontWeight.bold)),
+      ],
+    );
+  }
   if (document.showLegalSignatureFooter) {
     return pw.Inseparable(child: _legalSignatureFooter(context));
   }

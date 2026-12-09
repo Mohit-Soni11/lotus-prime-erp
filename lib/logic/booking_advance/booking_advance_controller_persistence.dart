@@ -314,6 +314,13 @@ extension BookingAdvanceControllerPersistence on BookingAdvanceController {
                   ),
                 ]
               : const [],
+          paymentAmounts: index == 0
+              ? {
+                  if (cashAdvance > 0) 'CASH': cashAdvance,
+                  if (upiAdvance > 0) 'UPI': upiAdvance,
+                  if (cardAdvance > 0) 'CARD': cardAdvance,
+                }
+              : const {},
         ),
       );
     }

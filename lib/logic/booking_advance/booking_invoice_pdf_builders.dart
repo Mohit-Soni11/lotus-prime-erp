@@ -15,8 +15,8 @@ LotusPrintableDocument _printableDocument({
     shopProfile: shopProfile,
     template: template,
     profile: profile,
-    title: 'BOOKING ADVANCE INVOICE',
-    subtitle: 'Advance booking document',
+    title: 'BOOKING INVOICE',
+    subtitle: 'CUSTOMER COPY',
     documentNumberLabel: 'Booking No',
     documentNumber: _documentNumber(bookings),
     documentDateLabel: 'Booking Date',
@@ -26,27 +26,35 @@ LotusPrintableDocument _printableDocument({
       customer,
       includeAddress: options.includeCustomerAddress,
     ),
-    secondaryPanel: _printableBookingPanel(bookings),
+    secondaryPanel: _printableBookingPanel(bookings, createdAt),
     itemTable: _printableItemTable(bookings, options),
     settlementPanels: _printableSettlementPanels(
+      bookings: bookings,
       estimatedTotal: estimatedTotal,
       totalAdvance: totalAdvance,
     ),
     policySections: options.includeTerms
         ? [
             LotusPrintablePolicySection(
-              title: 'Booking Terms',
+              title: 'Advance Booking Policy',
+              hindiTitle: 'एडवांस बुकिंग नीति',
               body: options.termsAndConditions,
+              inlineHindiClauseTitle: true,
             ),
           ]
         : const [],
     footerMessage: options.includeFooterMessage ? options.footerMessage : '',
-    showHeaderDocumentMeta: true,
-    showHeaderBadge: true,
+    amountInWords: StandardAmountWords.rupees(totalAdvance),
+    customerDeclaration:
+        'Customer confirms the booking details and accepts the applicable terms.',
+    showHeaderDocumentMeta: false,
+    showHeaderBadge: false,
+    showShopGstin: false,
     useFallbackShopName: true,
-    renderPolicySectionsAsPages: false,
-    startPolicySectionsOnNewPage: false,
+    renderPolicySectionsAsPages: true,
+    startPolicySectionsOnNewPage: true,
     showLegalSignatureFooter: false,
+    policyPageChrome: true,
   );
 }
 
@@ -59,16 +67,15 @@ LotusPrintablePanel _printableCustomerPanel(
     details: [
       LotusPrintableDetail(
         iconKey: 'customer',
-        label: 'Customer',
+        label: 'Customer Name',
         value: customer?.name.trim().isNotEmpty == true
             ? customer!.name.trim()
             : 'Walk-in Customer',
-        highlight: true,
       ),
       if ((customer?.mobile.trim() ?? '').isNotEmpty)
         LotusPrintableDetail(
           iconKey: 'phone',
-          label: 'Mobile',
+          label: 'Mobile Number',
           value: customer!.mobile.trim(),
         ),
       if (includeAddress && _customerAddress(customer) != '-')
@@ -84,31 +91,31 @@ LotusPrintablePanel _printableCustomerPanel(
 
 LotusPrintablePanel _printableBookingPanel(
   List<EditableBookingAdvance> bookings,
+  DateTime createdAt,
 ) {
   return LotusPrintablePanel(
-    title: 'BOOKING DETAILS',
+    title: 'INVOICE DETAILS',
     details: [
       LotusPrintableDetail(
         iconKey: 'invoice',
-        label: 'Booking No',
+        label: 'Invoice No.',
         value: _documentNumber(bookings),
         highlight: true,
+      ),
+      LotusPrintableDetail(
+        iconKey: 'calendar',
+        label: 'Invoice Date',
+        value: DateFormat('dd MMM yyyy').format(createdAt),
+      ),
+      LotusPrintableDetail(
+        iconKey: 'calendar',
+        label: 'Delivery Date',
+        value: _deliverySummary(bookings),
       ),
       LotusPrintableDetail(
         iconKey: 'status',
         label: 'Rate Type',
         value: _rateTypeSummary(bookings),
-        highlight: true,
-      ),
-      LotusPrintableDetail(
-        iconKey: 'items',
-        label: 'Booking Lines',
-        value: '${bookings.length}',
-      ),
-      LotusPrintableDetail(
-        iconKey: 'calendar',
-        label: 'Delivery',
-        value: _deliverySummary(bookings),
       ),
     ],
   );
@@ -119,18 +126,18 @@ LotusPrintableTable _printableItemTable(
   BookingInvoicePrintOptions options,
 ) {
   final headers = <String>[
-    'S. No.',
-    'Item',
+    'S.No.',
+    'Item Description',
     'Metal',
     'Purity',
-    'Weight',
+    'Approx. Wt.',
     'Rate Type',
   ];
   if (options.includeRateColumn) headers.add('Rate');
-  headers.addAll(['Delivery', 'Estimate', 'Advance']);
+  headers.addAll(['Delivery Date', 'Estimate', 'Advance']);
 
   return LotusPrintableTable(
-    title: 'BOOKING ITEMS',
+    title: 'BOOKING DETAILS',
     headers: headers,
     rows: [
       for (var index = 0; index < bookings.length; index++)
@@ -144,12 +151,71 @@ LotusPrintableTable _printableItemTable(
 }
 
 List<LotusPrintablePanel> _printableSettlementPanels({
+  required List<EditableBookingAdvance> bookings,
   required double estimatedTotal,
   required double totalAdvance,
 }) {
+  final paymentCount = bookings.fold<int>(
+    0,
+    (count, booking) => count + booking.advances.length,
+  );
+  final paymentAmounts = <String, double>{};
+  for (final booking in bookings) {
+    for (final entry in booking.paymentAmounts.entries) {
+      paymentAmounts.update(
+        entry.key.toUpperCase(),
+        (amount) => amount + entry.value,
+        ifAbsent: () => entry.value,
+      );
+    }
+  }
+  final balanceDue = estimatedTotal - totalAdvance;
   return [
     LotusPrintablePanel(
-      title: 'ADVANCE SUMMARY',
+      title: 'ADVANCE PAYMENT DETAILS',
+      details: [
+        if (paymentAmounts.isEmpty)
+          LotusPrintableDetail(
+            iconKey: 'payment',
+            label: 'Advance Received',
+            value: _money(totalAdvance),
+            highlight: true,
+          )
+        else ...[
+          if ((paymentAmounts['CASH'] ?? 0) > 0)
+            LotusPrintableDetail(
+              iconKey: 'payment',
+              label: 'Cash Received',
+              value: _money(paymentAmounts['CASH']!),
+            ),
+          if ((paymentAmounts['UPI'] ?? 0) > 0)
+            LotusPrintableDetail(
+              iconKey: 'payment',
+              label: 'UPI Received',
+              value: _money(paymentAmounts['UPI']!),
+            ),
+          if ((paymentAmounts['CARD'] ?? 0) > 0)
+            LotusPrintableDetail(
+              iconKey: 'payment',
+              label: 'Card Payment Received',
+              value: _money(paymentAmounts['CARD']!),
+            ),
+          LotusPrintableDetail(
+            iconKey: 'payment',
+            label: 'Total Advance Received',
+            value: _money(totalAdvance),
+            highlight: true,
+          ),
+        ],
+        LotusPrintableDetail(
+          iconKey: 'items',
+          label: 'Payment Entries',
+          value: '$paymentCount',
+        ),
+      ],
+    ),
+    LotusPrintablePanel(
+      title: 'BOOKING SUMMARY',
       details: [
         LotusPrintableDetail(
           iconKey: 'amount',
@@ -159,8 +225,15 @@ List<LotusPrintablePanel> _printableSettlementPanels({
         ),
         LotusPrintableDetail(
           iconKey: 'payment',
-          label: 'Advance Received',
+          label: 'Advance Applied',
           value: _money(totalAdvance),
+        ),
+        LotusPrintableDetail(
+          iconKey: 'amount',
+          label: 'Balance Due',
+          value: estimatedTotal > 0
+              ? _money(balanceDue.clamp(0.0, double.infinity))
+              : 'To be determined at billing',
           highlight: true,
         ),
       ],
@@ -377,9 +450,11 @@ double _estimatedTotal(SalesOrder order) {
   return order.lockedRate * order.approxWeight;
 }
 
-pw.EdgeInsets _pageMarginFor(PrintFormat format) {
+pw.EdgeInsets _pageMarginFor(PrintFormat format, {bool lotusStandard = false}) {
   return switch (format) {
-    PrintFormat.a4 => const pw.EdgeInsets.all(32),
+    PrintFormat.a4 => lotusStandard
+        ? const pw.EdgeInsets.fromLTRB(22, 23, 22, 23)
+        : const pw.EdgeInsets.all(24),
     PrintFormat.thermal3inch => const pw.EdgeInsets.all(
         4 * PdfPageFormat.mm,
       ),

@@ -216,9 +216,9 @@ class PrintTemplatePdfProfile {
     sectionGap: 11,
     titleFontSize: 17,
     documentTitleFontSize: 14,
-    labelFontSize: 8.5,
-    bodyFontSize: 8.5,
-    tableFontSize: 7.8,
-    policyFontSize: 8.2,
+    labelFontSize: 9.2,
+    bodyFontSize: 9.1,
+    tableFontSize: 8.2,
+    policyFontSize: 9,
   );
 }

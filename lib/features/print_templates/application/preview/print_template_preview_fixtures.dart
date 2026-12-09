@@ -1,10 +1,12 @@
 import 'package:intl/intl.dart';
+import 'package:lotus_erp/core/pdf/standard_amount_words.dart';
 
 import '../../../../models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 import '../../../../models/sales_orders/sales_pos_models/pos_invoice_model.dart';
 import '../../../../models/sales_orders/sales_pos_models/sales_pos_models.dart';
 import '../../../sales_pos/application/pdf/pos_invoice_print_config.dart';
 import '../../../settings/billing_setup/shop_info/domain/shop_print_information.dart';
+import '../../../../models/setting/billing_setup/booking_advance_billing_model.dart';
 import '../../domain/print_template_pdf_profile.dart';
 import '../../domain/print_template_registry.dart';
 import '../global/lotus_printable_document.dart';
@@ -72,14 +74,14 @@ class PrintTemplatePreviewFixtures {
     required PrintTemplateDocumentType documentType,
     required ShopPrintDocumentProfile shopProfile,
   }) {
-    final title = documentType.label;
+    final isBooking = documentType == PrintTemplateDocumentType.bookingAdvance;
+    final title = isBooking ? 'BOOKING INVOICE' : documentType.label;
     final date = DateFormat('dd MMM yyyy').format(DateTime.now());
     const number = 'PREVIEW-001';
     final isPurchase =
         documentType == PrintTemplateDocumentType.purchaseVoucher ||
             documentType == PrintTemplateDocumentType.purchaseReturn;
     final isGirvi = documentType == PrintTemplateDocumentType.girviReceipt;
-    final isBooking = documentType == PrintTemplateDocumentType.bookingAdvance;
     final partyLabel = isPurchase ? 'Seller' : 'Customer';
     final amountLabel = isGirvi ? 'Loan Amount' : 'Total Amount';
     final amount = isGirvi ? 'Rs. 20,000.00' : 'Rs. 33,000.00';
@@ -89,18 +91,23 @@ class PrintTemplatePreviewFixtures {
       template: template,
       profile: PrintTemplatePdfProfile.forTemplate(template.id),
       title: title,
-      subtitle: 'Sample document for template preview',
+      subtitle:
+          isBooking ? 'CUSTOMER COPY' : 'Sample document for template preview',
       documentNumberLabel: 'Document No',
       documentNumber: number,
       documentDateLabel: 'Date',
       documentDate: date,
       badgeLabel: 'PREVIEW',
+      showHeaderBadge: !isBooking,
+      showHeaderDocumentMeta: !isBooking,
+      showShopGstin: !isBooking,
       primaryPanel: LotusPrintablePanel(
         title: '$partyLabel DETAILS',
+        prominentFirstDetailValue: isBooking,
         details: [
           LotusPrintableDetail(
             iconKey: 'customer',
-            label: partyLabel,
+            label: isBooking ? '' : partyLabel,
             value: 'Sample $partyLabel',
             highlight: true,
           ),
@@ -112,60 +119,145 @@ class PrintTemplatePreviewFixtures {
         ],
       ),
       secondaryPanel: LotusPrintablePanel(
-        title: 'DOCUMENT DETAILS',
+        title: isBooking ? 'INVOICE DETAILS' : 'DOCUMENT DETAILS',
         details: [
           const LotusPrintableDetail(
             iconKey: 'invoice',
-            label: 'Document No',
+            label: 'Invoice No.',
             value: number,
             highlight: true,
           ),
           LotusPrintableDetail(
             iconKey: 'calendar',
-            label: 'Date',
+            label: isBooking ? 'Invoice Date' : 'Date',
             value: date,
           ),
+          if (isBooking)
+            const LotusPrintableDetail(
+              iconKey: 'calendar',
+              label: 'Delivery Date',
+              value: '24 Dec 2026',
+            ),
           LotusPrintableDetail(
             iconKey: 'items',
-            label: 'Type',
-            value: title,
+            label: isBooking ? 'Rate Type' : 'Type',
+            value: isBooking ? 'LOCKED RATE' : title,
           ),
         ],
       ),
       itemTable: LotusPrintableTable(
         title: isBooking ? 'BOOKING DETAILS' : 'ITEM DETAILS',
-        headers: const ['#', 'Description', 'Metal', 'Weight', 'Amount'],
+        headers: isBooking
+            ? const [
+                'S.No.',
+                'Item Description',
+                'Metal',
+                'Purity',
+                'Approx. Wt.',
+                'Rate Type',
+                'Delivery Date',
+                'Estimate',
+                'Advance',
+              ]
+            : const ['#', 'Description', 'Metal', 'Weight', 'Amount'],
         rows: [
-          [
-            '1',
-            isGirvi ? 'Pledged Gold Ring' : 'Gold Ring',
-            'Gold',
-            '5.000 g',
-            amount,
-          ],
+          isBooking
+              ? const [
+                  '1',
+                  'Gold Ring',
+                  'Gold',
+                  '22KT',
+                  '5.000 g',
+                  'LOCKED',
+                  '24 Dec 2026',
+                  'Rs. 33,000.00',
+                  'Rs. 20,000.00',
+                ]
+              : [
+                  '1',
+                  isGirvi ? 'Pledged Gold Ring' : 'Gold Ring',
+                  'Gold',
+                  '5.000 g',
+                  amount,
+                ],
         ],
       ),
-      settlementPanels: [
-        LotusPrintablePanel(
-          title: isGirvi ? 'LOAN SUMMARY' : 'PAYMENT SUMMARY',
-          details: [
-            LotusPrintableDetail(
-              iconKey: 'amount',
-              label: amountLabel,
-              value: amount,
-              highlight: true,
-            ),
-            LotusPrintableDetail(
-              iconKey: 'payment',
-              label: isBooking ? 'Advance Received' : 'Paid',
-              value: amount,
-            ),
-          ],
-        ),
-      ],
-      policySections: const [],
+      settlementPanels: isBooking
+          ? [
+              const LotusPrintablePanel(
+                title: 'ADVANCE PAYMENT DETAILS',
+                details: [
+                  LotusPrintableDetail(
+                    iconKey: 'payment',
+                    label: 'Advance Received',
+                    value: 'Rs. 20,000.00',
+                    highlight: true,
+                  ),
+                  LotusPrintableDetail(
+                    iconKey: 'items',
+                    label: 'Payment Entries',
+                    value: '1',
+                  ),
+                ],
+              ),
+              const LotusPrintablePanel(
+                title: 'BOOKING SUMMARY',
+                details: [
+                  LotusPrintableDetail(
+                    iconKey: 'amount',
+                    label: 'Estimated Booking Value',
+                    value: 'Rs. 33,000.00',
+                    highlight: true,
+                  ),
+                  LotusPrintableDetail(
+                    iconKey: 'payment',
+                    label: 'Advance Applied',
+                    value: 'Rs. 20,000.00',
+                  ),
+                  LotusPrintableDetail(
+                    iconKey: 'amount',
+                    label: 'Balance Due',
+                    value: 'Rs. 13,000.00',
+                    highlight: true,
+                  ),
+                ],
+              ),
+            ]
+          : [
+              LotusPrintablePanel(
+                title: isGirvi ? 'LOAN SUMMARY' : 'PAYMENT SUMMARY',
+                details: [
+                  LotusPrintableDetail(
+                    iconKey: 'amount',
+                    label: amountLabel,
+                    value: amount,
+                    highlight: true,
+                  ),
+                  LotusPrintableDetail(
+                    iconKey: 'payment',
+                    label: 'Paid',
+                    value: amount,
+                  ),
+                ],
+              ),
+            ],
+      policySections: isBooking
+          ? const [
+              LotusPrintablePolicySection(
+                title: 'ADVANCE BOOKING POLICY',
+                hindiTitle: 'एडवांस बुकिंग नीति',
+                body: BookingAdvanceBillingModel.defaultTermsAndConditions,
+                inlineHindiClauseTitle: true,
+              ),
+            ]
+          : const [],
       footerMessage: 'Sample preview. No transaction has been created.',
+      amountInWords: isBooking ? StandardAmountWords.rupees(20000) : '',
+      renderPolicySectionsAsPages: isBooking,
+      startPolicySectionsOnNewPage: true,
       showLegalSignatureFooter: true,
+      policyPageChrome:
+          isBooking && template.id == PrintTemplateRegistry.lotusStandard.id,
     );
   }
 

@@ -11,19 +11,21 @@ List<pw.Widget> _buildLotusStandard(
     _lotusStandardHeader(document),
     if (_hasPanelDetails(document.primaryPanel) ||
         _hasPanelDetails(document.secondaryPanel)) ...[
-      pw.SizedBox(height: profile.sectionGap),
+      pw.SizedBox(height: profile.isStandard ? 10 : profile.sectionGap),
       pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           if (_hasPanelDetails(document.primaryPanel))
-            pw.Expanded(child: _panel(document.primaryPanel, profile)),
+            pw.Expanded(child: _standardDetailPanel(document.primaryPanel)),
           if (_hasPanelDetails(document.primaryPanel) &&
               _hasPanelDetails(document.secondaryPanel))
-            pw.SizedBox(width: 8),
+            pw.SizedBox(width: 18),
           if (_hasPanelDetails(document.secondaryPanel))
-            pw.Expanded(child: _panel(document.secondaryPanel, profile)),
+            pw.Expanded(child: _standardDetailPanel(document.secondaryPanel)),
         ],
       ),
+      pw.SizedBox(height: 11),
+      pw.Container(height: 0.65, color: PdfColors.black),
     ],
     pw.SizedBox(height: profile.sectionGap),
     pw.Container(
@@ -45,19 +47,216 @@ List<pw.Widget> _buildLotusStandard(
     ),
     pw.SizedBox(height: 4),
     _itemTable(document.itemTable, profile),
-    for (final panel in document.settlementPanels.where(_hasPanelDetails)) ...[
+    if (document.settlementPanels.where(_hasPanelDetails).length == 2) ...[
       pw.SizedBox(height: profile.sectionGap),
-      _panel(panel, profile),
+      pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(child: _panel(document.settlementPanels[0], profile)),
+          pw.SizedBox(width: 8),
+          pw.Expanded(child: _panel(document.settlementPanels[1], profile)),
+        ],
+      ),
+    ] else
+      for (final panel
+          in document.settlementPanels.where(_hasPanelDetails)) ...[
+        pw.SizedBox(height: profile.sectionGap),
+        _panel(panel, profile),
+      ],
+    if (document.amountInWords.trim().isNotEmpty) ...[
+      pw.SizedBox(height: 9),
+      _standardAmountWords(document),
     ],
+    if (document.customerDeclaration.trim().isNotEmpty) ...[
+      pw.SizedBox(height: 8),
+      _standardCustomerDeclaration(document.customerDeclaration),
+    ],
+    if (document.renderPolicySectionsAsPages) pw.SizedBox(height: 14),
+    if (document.renderPolicySectionsAsPages) _footer(context),
     ..._policySections(context),
-    _footer(context),
+    if (!document.renderPolicySectionsAsPages) _footer(context),
   ];
+}
+
+pw.Widget _standardAmountWords(LotusPrintableDocument document) => pw.Container(
+      width: double.infinity,
+      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: PdfColors.grey600, width: 0.7),
+        borderRadius: pw.BorderRadius.circular(5),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(
+            document.amountInWordsLabel,
+            style: pw.TextStyle(
+              fontSize: 8.7,
+              color: PdfColors.black,
+              fontWeight: pw.FontWeight.bold,
+            ),
+          ),
+          pw.SizedBox(height: 4),
+          pw.Text(
+            document.amountInWords,
+            style: pw.TextStyle(
+              fontSize: 9.1,
+              color: PdfColors.black,
+              fontWeight: pw.FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+
+pw.Widget _standardCustomerDeclaration(String declaration) => pw.Container(
+      width: double.infinity,
+      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: PdfColors.grey600, width: 0.7),
+        borderRadius: pw.BorderRadius.circular(5),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(
+            'CUSTOMER DECLARATION',
+            style: pw.TextStyle(
+              fontSize: 8.7,
+              color: PdfColors.black,
+              fontWeight: pw.FontWeight.bold,
+            ),
+          ),
+          pw.SizedBox(height: 4),
+          pw.Text(
+            declaration,
+            style: pw.TextStyle(
+              fontSize: 9.1,
+              color: PdfColors.black,
+              fontWeight: pw.FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+
+pw.Widget _standardDetailPanel(LotusPrintablePanel panel) {
+  final details = panel.details
+      .where((detail) => detail.value.trim().isNotEmpty)
+      .toList(growable: false);
+  final isInvoiceDetails =
+      panel.title.trim().toUpperCase() == 'INVOICE DETAILS';
+  final isCustomerDetails =
+      panel.title.trim().toUpperCase() == 'CUSTOMER DETAILS';
+  return pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [
+      pw.Padding(
+        padding: pw.EdgeInsets.only(left: isInvoiceDetails ? 34 : 0),
+        child: pw.Text(
+          panel.title.toUpperCase(),
+          style: pw.TextStyle(
+            fontSize: 9.2,
+            color: PdfColors.black,
+            fontWeight: pw.FontWeight.bold,
+          ),
+        ),
+      ),
+      pw.SizedBox(height: 4),
+      if (panel.prominentFirstDetailValue && details.isNotEmpty) ...[
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(left: 12, top: 3),
+          child: pw.Text(
+            details.first.value,
+            style: pw.TextStyle(
+              fontSize: 11,
+              color: PdfColors.black,
+              fontWeight: pw.FontWeight.bold,
+            ),
+          ),
+        ),
+        for (final detail in details.skip(1))
+          LotusStandardHeaderPrimitives.infoLine(
+            detail.iconKey,
+            detail.value,
+            maxLines: detail.multiline ? 3 : 1,
+          ),
+      ] else
+        for (final detail in details)
+          pw.Padding(
+            padding: pw.EdgeInsets.only(
+              left: isInvoiceDetails ? 34 : 0,
+              top: 3,
+              bottom: 1,
+            ),
+            child: pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                if (isCustomerDetails) ...[
+                  pw.SizedBox(
+                    width: 86,
+                    child: pw.Text(
+                      detail.label,
+                      style: pw.TextStyle(
+                        fontSize: 9.1,
+                        color: PdfColors.black,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  pw.SizedBox(width: 8),
+                  pw.Expanded(
+                    child: pw.Text(
+                      detail.value,
+                      maxLines: detail.multiline ? 2 : 1,
+                      textAlign: pw.TextAlign.left,
+                      style: pw.TextStyle(
+                        fontSize: 9.1,
+                        color: PdfColors.black,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ] else ...[
+                  pw.Expanded(
+                    child: pw.Text(
+                      detail.label,
+                      style: pw.TextStyle(
+                        fontSize: 9.1,
+                        color: PdfColors.black,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  pw.SizedBox(width: 8),
+                  pw.Expanded(
+                    child: pw.Text(
+                      detail.value,
+                      textAlign: pw.TextAlign.right,
+                      style: pw.TextStyle(
+                        fontSize: 9.1,
+                        color: PdfColors.black,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+    ],
+  );
 }
 
 pw.Widget _lotusStandardHeader(LotusPrintableDocument document) {
   final profile = document.profile;
+  final isBookingDocument = document.title.toUpperCase().contains('BOOKING');
   final logo = _loadLogoImage(document.shopProfile.logoPath);
   final name = _shopName(document);
+  final shopAddress = _shopHeaderAddress(
+    document.shopProfile.primaryAddress,
+    omitIndia: isBookingDocument,
+  );
   final phones = LotusStandardHeaderPrimitives.phoneNumbers(
     document.shopProfile.valueOf('owner_mobile'),
     document.shopProfile.valueOf('help_desk_number'),
@@ -72,44 +271,47 @@ pw.Widget _lotusStandardHeader(LotusPrintableDocument document) {
         children: [
           if (logo != null) ...[
             pw.Container(
-              width: 55,
-              height: 55,
+              width: 58,
+              height: 58,
               child: pw.Image(logo, fit: pw.BoxFit.contain),
             ),
             pw.SizedBox(width: 10),
           ],
           pw.Expanded(
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                if (name.isNotEmpty)
-                  LotusStandardHeaderPrimitives.shopName(name),
-                if (document.shopProfile.primaryAddress.isNotEmpty)
-                  LotusStandardHeaderPrimitives.infoLine(
-                    'location',
-                    document.shopProfile.primaryAddress,
-                  ),
-                if (phones.isNotEmpty)
-                  LotusStandardHeaderPrimitives.infoLine(
-                    'phone',
-                    phones,
-                    maxLines: 1,
-                  ),
-                if (email.isNotEmpty)
-                  LotusStandardHeaderPrimitives.infoLine(
-                    'mail',
-                    email,
-                    maxLines: 1,
-                  ),
-                if (gstin.isNotEmpty)
-                  LotusStandardHeaderPrimitives.infoLine(
-                    'gst',
-                    'GSTIN: $gstin',
-                    maxLines: 1,
-                  ),
-                if (bis.isNotEmpty)
-                  LotusStandardHeaderPrimitives.infoLine('bis', 'BIS: $bis'),
-              ],
+            child: pw.Transform.translate(
+              offset: PdfPoint(0, isBookingDocument ? 6 : 0),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  if (name.isNotEmpty)
+                    LotusStandardHeaderPrimitives.shopName(name),
+                  if (shopAddress.isNotEmpty)
+                    LotusStandardHeaderPrimitives.infoLine(
+                      'location',
+                      shopAddress,
+                    ),
+                  if (phones.isNotEmpty)
+                    LotusStandardHeaderPrimitives.infoLine(
+                      'phone',
+                      phones,
+                      maxLines: 1,
+                    ),
+                  if (email.isNotEmpty)
+                    LotusStandardHeaderPrimitives.infoLine(
+                      'mail',
+                      email,
+                      maxLines: 1,
+                    ),
+                  if (document.showShopGstin && gstin.isNotEmpty)
+                    LotusStandardHeaderPrimitives.infoLine(
+                      'gst',
+                      'GSTIN: $gstin',
+                      maxLines: 1,
+                    ),
+                  if (bis.isNotEmpty)
+                    LotusStandardHeaderPrimitives.infoLine('bis', 'BIS: $bis'),
+                ],
+              ),
             ),
           ),
           pw.SizedBox(width: 12),
@@ -151,10 +353,18 @@ pw.Widget _lotusStandardHeader(LotusPrintableDocument document) {
           ),
         ],
       ),
-      pw.SizedBox(height: 8),
+      pw.SizedBox(height: 9),
       pw.Container(height: 0.8, color: PdfColors.black),
     ],
   );
+}
+
+String _shopHeaderAddress(String value, {required bool omitIndia}) {
+  final address = value.trim();
+  if (!omitIndia) return address;
+  return address
+      .replaceFirst(RegExp(r'(?:,\s*|\s+)India\s*$', caseSensitive: false), '')
+      .trim();
 }
 
 pw.Widget _lotusStandardMeta(String label, String value) => pw.Padding(

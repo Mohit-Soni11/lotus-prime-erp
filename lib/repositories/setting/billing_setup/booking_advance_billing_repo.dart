@@ -67,6 +67,11 @@ class BookingAdvanceBillingRepo {
   }
 
   BookingAdvanceBillingModel _rowToModel(BookingAdvanceBillingSetting row) {
+    final savedTerms = row.termsAndConditions.trim();
+    final isPreviousBuiltInPolicy = savedTerms.startsWith(
+            'ADVANCE BOOKING – TERMS & CONDITIONS (Gold & Silver Jewellery)') &&
+        savedTerms.contains('09 Customer declaration.') &&
+        savedTerms.contains('09 ग्राहक की पुष्टि।');
     return BookingAdvanceBillingModel(
       documentPrefix: _resolveDocumentPrefix(row.documentPrefix),
       defaultBookingType: _resolveBookingType(row.defaultBookingType),
@@ -80,9 +85,9 @@ class BookingAdvanceBillingRepo {
       includeRateColumn: row.includeRateColumn,
       printTermsAndConditions: row.printTermsAndConditions,
       printFooterMessage: row.printFooterMessage,
-      termsAndConditions: row.termsAndConditions.trim().isEmpty
+      termsAndConditions: savedTerms.isEmpty || isPreviousBuiltInPolicy
           ? BookingAdvanceBillingModel.defaults().termsAndConditions
-          : row.termsAndConditions,
+          : savedTerms,
       footerMessage: row.footerMessage.trim().isEmpty
           ? BookingAdvanceBillingModel.defaults().footerMessage
           : row.footerMessage,

@@ -4,11 +4,13 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 import 'package:pdf/widgets.dart' as pw;
 
+/// Loads a shop signature for Lotus Standard PDFs and removes photographed
+/// paper backgrounds while preserving the original ink proportions.
 class StandardSignatureImage {
   const StandardSignatureImage._();
 
-  static pw.MemoryImage? load(String rawPath) {
-    final path = rawPath.trim();
+  static pw.MemoryImage? load(String? rawPath) {
+    final path = rawPath?.trim() ?? '';
     if (path.isEmpty) return null;
 
     try {

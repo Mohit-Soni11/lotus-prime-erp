@@ -66,8 +66,32 @@ class PrintTemplatePreviewPdfService {
       pw.MultiPage(
         pageTheme: pw.PageTheme(
           pageFormat: pageFormat,
-          margin: const pw.EdgeInsets.fromLTRB(28, 24, 28, 22),
+          margin: document.profile.isStandard
+              ? const pw.EdgeInsets.fromLTRB(22, 23, 22, 23)
+              : const pw.EdgeInsets.all(24),
         ),
+        header: (context) {
+          if (!document.profile.isStandard ||
+              !document.policyPageChrome ||
+              context.pageNumber <= 1) {
+            return pw.SizedBox();
+          }
+          return LotusPrintTemplateRendererRegistry.standardPolicyPageHeader(
+            document,
+            textRenderer,
+          );
+        },
+        footer: (context) {
+          if (!document.profile.isStandard ||
+              !document.policyPageChrome ||
+              context.pageNumber <= 1) {
+            return pw.SizedBox();
+          }
+          return LotusPrintTemplateRendererRegistry.standardPolicyPageFooter(
+            document,
+            context,
+          );
+        },
         build: (_) => LotusPrintTemplateRendererRegistry.buildA4(
           templateId: template.id,
           context: LotusPrintTemplateRenderContext(

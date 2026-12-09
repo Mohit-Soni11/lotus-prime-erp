@@ -16,7 +16,7 @@ import '../pos_invoice_quantity_text.dart';
 import '../pos_invoice_shop_print_blocks.dart';
 import '../pos_invoice_tax_display_policy.dart';
 import '../../../../print_templates/application/standard/lotus_standard_header_primitives.dart';
-import 'standard_amount_words.dart';
+import 'package:lotus_erp/core/pdf/standard_amount_words.dart';
 import 'standard_invoice_footer.dart';
 
 part 'standard_header.dart';

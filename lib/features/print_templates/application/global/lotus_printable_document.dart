@@ -19,12 +19,17 @@ class LotusPrintableDocument {
   final List<LotusPrintablePanel> settlementPanels;
   final List<LotusPrintablePolicySection> policySections;
   final String footerMessage;
+  final String amountInWords;
+  final String amountInWordsLabel;
+  final String customerDeclaration;
   final bool showHeaderDocumentMeta;
   final bool showHeaderBadge;
+  final bool showShopGstin;
   final bool useFallbackShopName;
   final bool renderPolicySectionsAsPages;
   final bool startPolicySectionsOnNewPage;
   final bool showLegalSignatureFooter;
+  final bool policyPageChrome;
 
   const LotusPrintableDocument({
     required this.shopProfile,
@@ -43,12 +48,17 @@ class LotusPrintableDocument {
     required this.settlementPanels,
     required this.policySections,
     required this.footerMessage,
+    this.amountInWords = '',
+    this.amountInWordsLabel = 'AMOUNT IN WORDS',
+    this.customerDeclaration = '',
     this.showHeaderDocumentMeta = true,
     this.showHeaderBadge = true,
+    this.showShopGstin = true,
     this.useFallbackShopName = true,
     this.renderPolicySectionsAsPages = false,
     this.startPolicySectionsOnNewPage = true,
     this.showLegalSignatureFooter = false,
+    this.policyPageChrome = false,
   });
 }
 
@@ -59,6 +69,7 @@ class LotusPrintablePanel {
   final String photoLabel;
   final bool extractPhotoProof;
   final bool compactDetailDividers;
+  final bool prominentFirstDetailValue;
 
   const LotusPrintablePanel({
     required this.title,
@@ -67,6 +78,7 @@ class LotusPrintablePanel {
     this.photoLabel = '',
     this.extractPhotoProof = true,
     this.compactDetailDividers = false,
+    this.prominentFirstDetailValue = false,
   });
 }
 
@@ -102,10 +114,14 @@ class LotusPrintableTable {
 
 class LotusPrintablePolicySection {
   final String title;
+  final String hindiTitle;
   final String body;
+  final bool inlineHindiClauseTitle;
 
   const LotusPrintablePolicySection({
     required this.title,
     required this.body,
+    this.hindiTitle = '',
+    this.inlineHindiClauseTitle = false,
   });
 }

@@ -27,11 +27,13 @@ class EditableBookingAdvance {
     required this.order,
     required this.customer,
     required this.advances,
+    this.paymentAmounts = const {},
   });
 
   final SalesOrder order;
   final Customer? customer;
   final List<OrderAdvance> advances;
+  final Map<String, double> paymentAmounts;
 }
 
 class BookingAdvanceLineDraft {
@@ -533,11 +535,17 @@ class BookingAdvanceRepository {
           ..where((tbl) => tbl.orderId.equals(orderId))
           ..orderBy([(tbl) => OrderingTerm.asc(tbl.paymentDate)]))
         .get();
+    final posted = await fetchPostedMoney(order.orderNo);
 
     return EditableBookingAdvance(
       order: order,
       customer: customer,
       advances: advances,
+      paymentAmounts: {
+        if (posted.cash > 0) 'CASH': posted.cash,
+        if (posted.upi > 0) 'UPI': posted.upi,
+        if (posted.card > 0) 'CARD': posted.card,
+      },
     );
   }
 

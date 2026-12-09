@@ -11,7 +11,9 @@ pw.Widget _panel(
       color: profile.panelColor,
       border:
           pw.Border.all(color: profile.borderColor, width: profile.borderWidth),
-      borderRadius: pw.BorderRadius.all(pw.Radius.circular(profile.radius)),
+      borderRadius: pw.BorderRadius.all(
+        pw.Radius.circular(profile.isStandard ? 5 : profile.radius),
+      ),
     ),
     child: pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -462,26 +464,67 @@ pw.Widget? _panelPhoto(
 
 pw.Widget _itemTable(
     LotusPrintableTable table, PrintTemplatePdfProfile profile) {
-  return pw.TableHelper.fromTextArray(
-    headerDecoration: pw.BoxDecoration(color: profile.tableHeaderColor),
-    headerStyle: pw.TextStyle(
-      color: profile.tableHeaderTextColor,
-      fontSize: profile.tableFontSize,
-      fontWeight: pw.FontWeight.bold,
+  return pw.Table(
+    columnWidths: {
+      for (var index = 0; index < table.headers.length; index++)
+        index: pw.FlexColumnWidth(_masterTableColumnFlex(table.headers[index])),
+    },
+    border: pw.TableBorder(
+      top: pw.BorderSide(color: profile.tableBorderColor, width: 0.7),
+      bottom: pw.BorderSide(color: profile.tableBorderColor, width: 0.7),
+      horizontalInside:
+          pw.BorderSide(color: profile.tableBorderColor, width: 0.35),
     ),
-    cellStyle: pw.TextStyle(
-      color: profile.bodyTextColor,
-      fontSize: profile.tableFontSize,
-      fontWeight:
-          profile.isSignature ? pw.FontWeight.bold : pw.FontWeight.normal,
-    ),
-    cellAlignment: pw.Alignment.centerLeft,
-    cellPadding: pw.EdgeInsets.all(profile.tableCellPadding),
-    border: pw.TableBorder.all(
-      color: profile.tableBorderColor,
-      width: profile.tableBorderWidth,
-    ),
-    headers: table.headers,
-    data: table.rows,
+    children: [
+      pw.TableRow(
+        decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+        children: table.headers.map(_masterTableCellHeader).toList(),
+      ),
+      for (final row in table.rows)
+        pw.TableRow(children: row.map(_masterTableCell).toList()),
+    ],
   );
 }
+
+pw.Widget _masterTableCellHeader(String value) => pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+      child: pw.Text(
+        value,
+        maxLines: 1,
+        overflow: pw.TextOverflow.clip,
+        style: pw.TextStyle(
+          fontSize: 8.1,
+          fontWeight: pw.FontWeight.bold,
+          color: PdfColors.black,
+        ),
+      ),
+    );
+
+pw.Widget _masterTableCell(String value) => pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+      child: pw.Text(
+        value,
+        maxLines: 4,
+        overflow: pw.TextOverflow.clip,
+        style: pw.TextStyle(
+          fontSize: 8.2,
+          fontWeight: pw.FontWeight.bold,
+          color: PdfColors.black,
+        ),
+      ),
+    );
+
+double _masterTableColumnFlex(String header) => switch (header) {
+      'S.No.' || 'S. No.' => 0.65,
+      'Item Description' => 2.0,
+      'Metal' => 0.9,
+      'HSN' => 1.15,
+      'Purity' || 'Qty' => 0.75,
+      'Gross Wt.' => 0.95,
+      'Less Wt.' || 'Net Wt.' || 'Fine Wt.' || 'Approx. Wt.' => 0.92,
+      'Rate' || 'Making' || 'Labour' => 1.15,
+      'Amount' || 'Value' || 'Estimate' || 'Advance' => 1.2,
+      'Rate Type' => 1.1,
+      'Delivery' || 'Delivery Date' => 1.2,
+      _ => 1.0,
+    };

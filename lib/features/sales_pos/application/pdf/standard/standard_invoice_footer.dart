@@ -1,8 +1,8 @@
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../../../core/printing/standard_signature_image.dart';
 import '../../../../../models/sales_orders/sales_pos_models/pos_invoice_model.dart';
-import 'standard_signature_image.dart';
 
 class LotusStandardInvoiceFooter {
   static const _ink = PdfColors.black;

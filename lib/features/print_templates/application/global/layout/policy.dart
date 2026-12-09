@@ -10,6 +10,22 @@ List<pw.Widget> _policySections(
       .toList(growable: false);
   if (sections.isEmpty) return const [];
   if (document.renderPolicySectionsAsPages) {
+    if (profile.isStandard) {
+      return [
+        document.startPolicySectionsOnNewPage
+            ? pw.NewPage()
+            : pw.NewPage(
+                freeSpace: _LotusDocumentLayoutEngine._policyStartMinimumSpace),
+        if (!document.policyPageChrome) ...[
+          _standardPolicyPageHeader(document, context.textRenderer),
+          pw.SizedBox(height: 8),
+        ],
+        for (var index = 0; index < sections.length; index++) ...[
+          if (index > 0) pw.SizedBox(height: 8),
+          ..._standardPolicyBody(sections[index], context),
+        ],
+      ];
+    }
     return [
       document.startPolicySectionsOnNewPage
           ? pw.NewPage()
@@ -54,6 +70,436 @@ List<pw.Widget> _policySections(
       ),
     ),
   ];
+}
+
+pw.Widget _standardPolicyPageHeader(
+  LotusPrintableDocument document,
+  LotusPdfTextRenderer textRenderer,
+) {
+  final bookingDocument = document.title.toUpperCase().contains('BOOKING');
+  return pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [
+      pw.Container(height: 2, color: PdfColors.black),
+      pw.SizedBox(height: 5),
+      pw.Row(
+        crossAxisAlignment: bookingDocument
+            ? pw.CrossAxisAlignment.center
+            : pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                if (!bookingDocument)
+                  pw.Text(document.title.toUpperCase(),
+                      style: pw.TextStyle(
+                          fontSize: 9,
+                          color: PdfColors.black,
+                          fontWeight: pw.FontWeight.bold)),
+                pw.Text('TERMS & CONDITIONS',
+                    style: pw.TextStyle(
+                        fontSize: 18,
+                        color: PdfColors.black,
+                        fontWeight: pw.FontWeight.bold)),
+              ],
+            ),
+          ),
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
+            children: [
+              pw.SizedBox(
+                width: 200,
+                child: pw.Text(
+                    bookingDocument
+                        ? 'BOOKING POLICY PAGE'
+                        : '${document.title.toUpperCase()} / POLICY PAGE',
+                    textAlign: pw.TextAlign.right,
+                    style: pw.TextStyle(
+                        fontSize: 9,
+                        color: PdfColors.black,
+                        fontWeight: pw.FontWeight.bold)),
+              ),
+              pw.SizedBox(
+                width: 200,
+                child: pw.Align(
+                  alignment: pw.Alignment.centerRight,
+                  child: textRenderer.text(
+                    'नियम और शर्तें',
+                    maxWidth: 70,
+                    style: pw.TextStyle(
+                      fontSize: 13,
+                      color: PdfColors.black,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      pw.SizedBox(height: 5),
+      pw.Container(height: 0.8, color: PdfColors.black),
+      pw.SizedBox(height: 6),
+    ],
+  );
+}
+
+List<pw.Widget> _standardPolicyBody(
+  LotusPrintablePolicySection section,
+  LotusPrintTemplateRenderContext context,
+) {
+  final parsed = _parseStandardPolicy(section.body);
+  final widgets = <pw.Widget>[];
+  if (parsed.englishClauses.isNotEmpty || parsed.englishExtras.isNotEmpty) {
+    widgets
+      ..add(_standardPolicyLanguageBar(section.title.toUpperCase(), 'ENGLISH'))
+      ..add(pw.SizedBox(height: 4));
+    for (final clause in parsed.englishClauses) {
+      widgets.add(_standardEnglishPolicyClause(clause));
+    }
+    for (final line in parsed.englishExtras) {
+      widgets.add(_standardPolicyParagraph(line));
+    }
+  }
+  if (parsed.hindiClauses.isNotEmpty || parsed.hindiExtras.isNotEmpty) {
+    widgets
+      ..add(pw.SizedBox(height: 3))
+      ..add(_standardPolicyLanguageBar(
+        section.hindiTitle.trim().isNotEmpty
+            ? section.hindiTitle.trim()
+            : parsed.hindiHeading.isEmpty
+                ? 'नीति और शर्तें'
+                : parsed.hindiHeading,
+        'HINDI',
+        textRenderer: context.textRenderer,
+      ))
+      ..add(pw.SizedBox(height: 4));
+    for (final clause in parsed.hindiClauses) {
+      widgets.add(_standardHindiPolicyClause(
+        clause,
+        context.textRenderer,
+        inlineTitleAndBody: section.inlineHindiClauseTitle,
+      ));
+    }
+    for (final line in parsed.hindiExtras) {
+      widgets.add(_standardPolicyParagraph(
+        line,
+        textRenderer: context.textRenderer,
+      ));
+    }
+  }
+  return widgets;
+}
+
+typedef _StandardPolicyClause = ({String number, String text});
+typedef _ParsedStandardPolicy = ({
+  List<_StandardPolicyClause> englishClauses,
+  List<_StandardPolicyClause> hindiClauses,
+  List<String> englishExtras,
+  List<String> hindiExtras,
+  String hindiHeading,
+});
+
+_ParsedStandardPolicy _parseStandardPolicy(String body) {
+  final englishClauses = <_StandardPolicyClause>[];
+  final hindiClauses = <_StandardPolicyClause>[];
+  final englishExtras = <String>[];
+  final hindiExtras = <String>[];
+  var englishHeadingSeen = false;
+  var hindiHeading = '';
+  var hindiHeadingSeen = false;
+  for (final rawLine
+      in body.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n')) {
+    final line = rawLine.trim();
+    if (line.isEmpty) continue;
+    final hindi = LotusPdfTextRenderer.containsDevanagari(line);
+    final clauseMatch = RegExp(r'^(\d{1,2})[.)]?\s+(.+)$').firstMatch(line);
+    if (clauseMatch != null) {
+      final clause = (
+        number: clauseMatch.group(1)!,
+        text: clauseMatch.group(2)!,
+      );
+      (hindi ? hindiClauses : englishClauses).add(clause);
+    } else if (hindi) {
+      if (!hindiHeadingSeen) {
+        hindiHeading = line;
+        hindiHeadingSeen = true;
+      } else {
+        hindiExtras.add(line);
+      }
+    } else if (!englishHeadingSeen) {
+      englishHeadingSeen = true;
+    } else {
+      englishExtras.add(line);
+    }
+  }
+  return (
+    englishClauses: englishClauses,
+    hindiClauses: hindiClauses,
+    englishExtras: englishExtras,
+    hindiExtras: hindiExtras,
+    hindiHeading: hindiHeading,
+  );
+}
+
+Iterable<String> _standardPolicyWarmLines(
+    LotusPrintableDocument document) sync* {
+  if (!document.profile.isStandard) return;
+  yield 'नियम और शर्तें';
+  for (final section in document.policySections) {
+    if (section.hindiTitle.trim().isNotEmpty) {
+      yield section.hindiTitle.trim();
+    }
+    final parsed = _parseStandardPolicy(section.body);
+    if (parsed.hindiHeading.isNotEmpty) yield parsed.hindiHeading;
+    for (final clause in parsed.hindiClauses) {
+      if (section.inlineHindiClauseTitle) {
+        yield clause.text;
+      } else {
+        final delimiter = clause.text.indexOf('। ');
+        if (delimiter < 0) {
+          yield clause.text;
+        } else {
+          yield clause.text.substring(0, delimiter + 1);
+          yield clause.text.substring(delimiter + 2);
+        }
+      }
+    }
+    yield* parsed.hindiExtras;
+  }
+}
+
+pw.Widget _standardPolicyLanguageBar(
+  String title,
+  String language, {
+  LotusPdfTextRenderer? textRenderer,
+}) =>
+    pw.Container(
+      width: double.infinity,
+      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: const pw.BoxDecoration(
+        border:
+            pw.Border(bottom: pw.BorderSide(color: PdfColors.black, width: 1)),
+      ),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: [
+          textRenderer == null
+              ? pw.Text(title,
+                  style: pw.TextStyle(
+                    fontSize: 9,
+                    color: PdfColors.black,
+                    fontWeight: pw.FontWeight.bold,
+                  ))
+              : textRenderer.text(
+                  title,
+                  maxWidth: 400,
+                  style: pw.TextStyle(
+                    fontSize: 13,
+                    color: PdfColors.black,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+          pw.Text(language,
+              style: pw.TextStyle(
+                fontSize: 9,
+                color: PdfColors.black,
+                fontWeight: pw.FontWeight.bold,
+              )),
+        ],
+      ),
+    );
+
+pw.Widget _standardEnglishPolicyClause(_StandardPolicyClause clause) {
+  final delimiter = clause.text.indexOf('. ');
+  final title = delimiter < 0 ? '' : clause.text.substring(0, delimiter + 1);
+  final content =
+      delimiter < 0 ? clause.text : clause.text.substring(delimiter + 2);
+  return pw.Padding(
+    padding: pw.EdgeInsets.zero,
+    child: pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        _standardPolicyNumber(clause.number),
+        pw.SizedBox(width: 7),
+        pw.Expanded(
+          child: pw.RichText(
+            text: pw.TextSpan(
+              style: pw.TextStyle(
+                fontSize: 9,
+                color: PdfColors.black,
+                fontWeight: pw.FontWeight.bold,
+              ),
+              children: [
+                if (title.isNotEmpty) pw.TextSpan(text: '$title '),
+                pw.TextSpan(text: content),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+pw.Widget _standardHindiPolicyClause(
+  _StandardPolicyClause clause,
+  LotusPdfTextRenderer textRenderer, {
+  bool inlineTitleAndBody = false,
+}) {
+  final delimiter = clause.text.indexOf('। ');
+  final title = delimiter < 0 ? '' : clause.text.substring(0, delimiter + 1);
+  final content =
+      delimiter < 0 ? clause.text : clause.text.substring(delimiter + 2);
+  return pw.Padding(
+    padding: pw.EdgeInsets.zero,
+    child: pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        _standardPolicyNumber(clause.number),
+        pw.SizedBox(width: 7),
+        pw.Expanded(
+          child: inlineTitleAndBody
+              ? textRenderer.text(
+                  clause.text,
+                  maxWidth: 520,
+                  style: pw.TextStyle(
+                    fontSize: 9,
+                    color: PdfColors.black,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                )
+              : pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    if (title.isNotEmpty)
+                      textRenderer.text(
+                        title,
+                        maxWidth: 520,
+                        style: pw.TextStyle(
+                          fontSize: 9,
+                          color: PdfColors.black,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
+                      ),
+                    textRenderer.text(
+                      content,
+                      maxWidth: 520,
+                      style: pw.TextStyle(
+                        fontSize: 9,
+                        color: PdfColors.black,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    ),
+  );
+}
+
+pw.Widget _standardPolicyNumber(String number) => pw.SizedBox(
+      width: 22,
+      child: pw.Text(number,
+          style: pw.TextStyle(
+            fontSize: 9,
+            color: PdfColors.black,
+            fontWeight: pw.FontWeight.bold,
+          )),
+    );
+
+pw.Widget _standardPolicyParagraph(
+  String text, {
+  LotusPdfTextRenderer? textRenderer,
+}) {
+  final style = pw.TextStyle(
+    fontSize: 9,
+    color: PdfColors.black,
+    fontWeight: pw.FontWeight.bold,
+  );
+  return pw.Padding(
+    padding: const pw.EdgeInsets.only(bottom: 2.5),
+    child: textRenderer == null
+        ? pw.Text(text, style: style)
+        : textRenderer.text(text, maxWidth: 520, style: style),
+  );
+}
+
+pw.Widget _standardPolicyPageFooter(
+  LotusPrintableDocument document,
+  pw.Context context,
+) {
+  final pageNote = 'This page forms part of the '
+      '${document.title.trim().toLowerCase()}.';
+  final footerTextStyle = pw.TextStyle(
+    fontSize: 9,
+    color: PdfColors.black,
+    fontWeight: pw.FontWeight.bold,
+  );
+  final signature =
+      StandardSignatureImage.load(document.shopProfile.signaturePath);
+  final shopName = document.shopProfile.primaryName.trim();
+  return pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [
+      pw.Container(height: 0.7, color: PdfColors.black),
+      pw.SizedBox(height: 8),
+      pw.Align(
+        alignment: pw.Alignment.centerRight,
+        child: pw.SizedBox(
+          width: 200,
+          child: pw.Column(
+            children: [
+              if (signature != null)
+                pw.SizedBox(
+                  width: 175,
+                  height: 34,
+                  child: pw.Image(
+                    signature,
+                    fit: pw.BoxFit.contain,
+                    alignment: pw.Alignment.bottomCenter,
+                  ),
+                )
+              else
+                pw.SizedBox(height: 30),
+              pw.Container(height: 0.7, width: 175, color: PdfColors.black),
+              pw.SizedBox(height: 2),
+              pw.Text('Authorised Signatory', style: footerTextStyle),
+            ],
+          ),
+        ),
+      ),
+      pw.SizedBox(height: 5),
+      pw.Container(height: 0.7, color: PdfColors.black),
+      pw.SizedBox(height: 4),
+      pw.Center(
+        child: pw.Column(
+          children: [
+            pw.Text(
+                shopName.isEmpty
+                    ? 'Thank you for choosing us.'
+                    : 'Thank you for choosing $shopName.',
+                style: footerTextStyle),
+            pw.Text('Your Trust. Our Commitment.', style: footerTextStyle),
+            pw.Text('Please retain this invoice for future transactions.',
+                style: footerTextStyle),
+          ],
+        ),
+      ),
+      pw.SizedBox(height: 4),
+      pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: [
+          pw.Text(pageNote, style: footerTextStyle),
+          pw.Text('Page ${context.pageNumber} of ${context.pagesCount}',
+              style: footerTextStyle),
+        ],
+      ),
+    ],
+  );
 }
 
 pw.Widget _policyPageHeader(LotusPrintableDocument document) {

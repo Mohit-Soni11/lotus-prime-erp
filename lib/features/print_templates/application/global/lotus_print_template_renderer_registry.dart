@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../../core/printing/standard_signature_image.dart';
 import '../../../../core/pdf/lotus_pdf_text_renderer.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../domain/print_template_registry.dart';
@@ -58,37 +59,79 @@ class LotusPrintTemplateRendererRegistry {
         .split('\n');
     final lines = [
       ...document.policySections.expand((section) => section.body.split('\n')),
+      ..._standardPolicyWarmLines(document),
       ...footerLines,
     ].map((line) => line.trimRight()).where((line) => line.isNotEmpty).toSet();
     if (lines.isEmpty) return;
+    final specs = <LotusPdfTextSpec>[
+      LotusPdfTextSpec(
+        fontSize: document.profile.policyFontSize,
+        color: document.profile.bodyTextColor,
+        bold: false,
+        maxWidth: 500,
+      ),
+      LotusPdfTextSpec(
+        fontSize: _LotusDocumentLayoutEngine._policyEnglishFontSize,
+        color: document.profile.bodyTextColor,
+        bold: true,
+        maxWidth: 456,
+      ),
+      LotusPdfTextSpec(
+        fontSize: _LotusDocumentLayoutEngine._policyHindiFontSize,
+        color: document.profile.bodyTextColor,
+        bold: true,
+        maxWidth: 456,
+      ),
+      LotusPdfTextSpec(
+        fontSize: _LotusDocumentLayoutEngine._legalFooterFontSize,
+        color: document.profile.bodyTextColor,
+        bold: false,
+        maxWidth: 500,
+      ),
+    ];
+    if (document.profile.isStandard) {
+      specs.add(const LotusPdfTextSpec(
+        fontSize: 9,
+        color: PdfColors.black,
+        bold: true,
+        maxWidth: 500,
+      ));
+      specs.add(const LotusPdfTextSpec(
+        fontSize: 9,
+        color: PdfColors.black,
+        bold: true,
+        maxWidth: 520,
+      ));
+      specs.addAll(const [
+        LotusPdfTextSpec(
+          fontSize: 9,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 474,
+        ),
+        LotusPdfTextSpec(
+          fontSize: 13,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 400,
+        ),
+        LotusPdfTextSpec(
+          fontSize: 13,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 70,
+        ),
+        LotusPdfTextSpec(
+          fontSize: 13,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 180,
+        ),
+      ]);
+    }
     await textRenderer.warmTextLines(
       lines,
-      specs: [
-        LotusPdfTextSpec(
-          fontSize: document.profile.policyFontSize,
-          color: document.profile.bodyTextColor,
-          bold: false,
-          maxWidth: 500,
-        ),
-        LotusPdfTextSpec(
-          fontSize: _LotusDocumentLayoutEngine._policyEnglishFontSize,
-          color: document.profile.bodyTextColor,
-          bold: true,
-          maxWidth: 456,
-        ),
-        LotusPdfTextSpec(
-          fontSize: _LotusDocumentLayoutEngine._policyHindiFontSize,
-          color: document.profile.bodyTextColor,
-          bold: true,
-          maxWidth: 456,
-        ),
-        LotusPdfTextSpec(
-          fontSize: _LotusDocumentLayoutEngine._legalFooterFontSize,
-          color: document.profile.bodyTextColor,
-          bold: false,
-          maxWidth: 500,
-        ),
-      ],
+      specs: specs,
     );
   }
 
@@ -102,6 +145,18 @@ class LotusPrintTemplateRendererRegistry {
         _a4Renderers[PrintTemplateRegistry.defaultTemplateId]!;
     return renderer(context, isDuplicateCopy: isDuplicateCopy);
   }
+
+  static pw.Widget standardPolicyPageHeader(
+    LotusPrintableDocument document,
+    LotusPdfTextRenderer textRenderer,
+  ) =>
+      _standardPolicyPageHeader(document, textRenderer);
+
+  static pw.Widget standardPolicyPageFooter(
+    LotusPrintableDocument document,
+    pw.Context context,
+  ) =>
+      _standardPolicyPageFooter(document, context);
 }
 
 class _LotusDocumentLayoutEngine {

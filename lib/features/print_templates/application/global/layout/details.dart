@@ -25,8 +25,9 @@ pw.Widget _standardDetail(
                     ? profile.accentColor
                     : profile.bodyTextColor,
             fontSize: profile.bodyFontSize,
-            fontWeight:
-                detail.highlight ? pw.FontWeight.bold : pw.FontWeight.normal,
+            fontWeight: profile.isStandard || detail.highlight
+                ? pw.FontWeight.bold
+                : pw.FontWeight.normal,
           ),
         ),
       ],
