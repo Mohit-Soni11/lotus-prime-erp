@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../../../../models/sales_orders/sales_pos_models/pos_invoice_model.dart';
+import 'standard_signature_image.dart';
 
 class LotusStandardInvoiceFooter {
   static const _ink = PdfColors.black;
@@ -17,27 +16,19 @@ class LotusStandardInvoiceFooter {
     String? pageNumberLabel,
   }) {
     final shopName = invoice.printShopName.trim();
-    final signature = _signatureImage(invoice.shopSignaturePath);
+    final signature = StandardSignatureImage.load(invoice.shopSignaturePath);
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         pw.Container(height: 0.7, color: _ink),
-        pw.SizedBox(height: 4),
-        pw.Text(
-          'Customer acknowledges receipt after verifying the jewellery and weight.',
-          style: _textStyle(),
-        ),
-        pw.SizedBox(height: 9),
-        pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.end,
-          children: [
-            pw.Expanded(child: _signatureField('Customer Signature')),
-            pw.SizedBox(width: 30),
-            pw.Expanded(
-              child:
-                  _signatureField('Authorised Signatory', signature: signature),
-            ),
-          ],
+        pw.SizedBox(height: 8),
+        pw.Align(
+          alignment: pw.Alignment.centerRight,
+          child: pw.SizedBox(
+            width: 200,
+            child:
+                _signatureField('Authorised Signatory', signature: signature),
+          ),
         ),
         pw.SizedBox(height: 5),
         pw.Container(height: 0.7, color: _ink),
@@ -76,8 +67,13 @@ class LotusStandardInvoiceFooter {
         children: [
           if (signature != null)
             pw.SizedBox(
-              height: 30,
-              child: pw.Image(signature, fit: pw.BoxFit.contain),
+              width: 175,
+              height: 34,
+              child: pw.Image(
+                signature,
+                fit: pw.BoxFit.contain,
+                alignment: pw.Alignment.bottomCenter,
+              ),
             )
           else
             pw.SizedBox(height: 30),
@@ -92,17 +88,4 @@ class LotusStandardInvoiceFooter {
         color: _ink,
         fontWeight: pw.FontWeight.bold,
       );
-
-  static pw.MemoryImage? _signatureImage(String rawPath) {
-    final path = rawPath.trim();
-    if (path.isEmpty) return null;
-    try {
-      final uri = Uri.tryParse(path);
-      final file =
-          File(uri != null && uri.isScheme('file') ? uri.toFilePath() : path);
-      return file.existsSync() ? pw.MemoryImage(file.readAsBytesSync()) : null;
-    } catch (_) {
-      return null;
-    }
-  }
 }

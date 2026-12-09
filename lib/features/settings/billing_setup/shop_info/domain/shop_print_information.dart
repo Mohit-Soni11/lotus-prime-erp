@@ -153,9 +153,7 @@ class ShopPrintDocumentProfile {
           ? _nullablePath(basic['logo_path'])
           : null,
       logoShape: _shape(basic['logo_shape']),
-      signaturePath: enabledIds.contains('signature')
-          ? _nullablePath(basic['signature_path'])
-          : null,
+      signaturePath: _nullablePath(basic['signature_path']),
       signatureShape: _shape(basic['signature_shape']),
     );
   }
