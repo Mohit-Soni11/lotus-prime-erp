@@ -18,7 +18,39 @@ pw.Widget _panel(
     child: pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
-        pw.Text(
+        if (panel.alignPhotoTitleWithPanel && !panel.extractPhotoProof)
+          _alignedPhotoPanelTitle(panel, profile)
+        else
+          pw.Text(
+            panel.title,
+            style: pw.TextStyle(
+              color: profile.accentColor,
+              fontSize: profile.labelFontSize,
+              fontWeight: pw.FontWeight.bold,
+            ),
+          ),
+        pw.SizedBox(height: 7),
+        if (panel.alignPhotoTitleWithPanel && !panel.extractPhotoProof)
+          _alignedPhotoPanelBody(panel, profile)
+        else
+          _standardPanelBody(panel, profile),
+      ],
+    ),
+  );
+}
+
+pw.Widget _alignedPhotoPanelTitle(
+  LotusPrintablePanel panel,
+  PrintTemplatePdfProfile profile,
+) {
+  final title = panel.photoLabel.trim().isEmpty
+      ? 'ATTACHED PHOTO'
+      : panel.photoLabel.trim().toUpperCase();
+  return pw.Row(
+    crossAxisAlignment: pw.CrossAxisAlignment.center,
+    children: [
+      pw.Expanded(
+        child: pw.Text(
           panel.title,
           style: pw.TextStyle(
             color: profile.accentColor,
@@ -26,10 +58,41 @@ pw.Widget _panel(
             fontWeight: pw.FontWeight.bold,
           ),
         ),
-        pw.SizedBox(height: 7),
-        _standardPanelBody(panel, profile),
-      ],
-    ),
+      ),
+      pw.SizedBox(width: 14),
+      pw.SizedBox(
+        width: 118,
+        child: _inlinePhotoTitle(title, profile, compact: true),
+      ),
+    ],
+  );
+}
+
+pw.Widget _alignedPhotoPanelBody(
+  LotusPrintablePanel panel,
+  PrintTemplatePdfProfile profile,
+) {
+  final details =
+      panel.details.where((detail) => detail.value.trim().isNotEmpty).toList();
+  final image = _loadLogoImage(panel.photoPath);
+  return pw.Row(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [
+      pw.Expanded(
+        child: pw.Column(
+          children: [
+            for (final detail in details) _standardDetail(detail, profile),
+          ],
+        ),
+      ),
+      pw.SizedBox(width: 14),
+      pw.SizedBox(
+        width: 118,
+        child: image == null
+            ? _missingPhotoPlaceholder(width: 118, height: 104)
+            : _inlinePanelPhotoBox(image, profile, compact: true),
+      ),
+    ],
   );
 }
 

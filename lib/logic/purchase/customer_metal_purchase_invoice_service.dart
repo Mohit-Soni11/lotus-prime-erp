@@ -6,6 +6,7 @@ import 'package:printing/printing.dart';
 
 import '../../core/pdf/lotus_pdf_theme.dart';
 import '../../core/pdf/lotus_pdf_text_renderer.dart';
+import '../../core/pdf/standard_amount_words.dart';
 import '../../features/print_templates/application/global/lotus_print_template_renderer_registry.dart';
 import '../../features/print_templates/application/global/lotus_printable_document.dart';
 import '../../features/print_templates/domain/print_template_pdf_profile.dart';
@@ -297,7 +298,34 @@ class CustomerMetalPurchaseInvoiceService {
       document.addPage(
         pw.MultiPage(
           pageFormat: _pageFormatFor(format),
-          margin: _pageMarginFor(format),
+          margin: _pageMarginFor(
+            format,
+            lotusStandard: printableDocument?.profile.isStandard ?? false,
+          ),
+          header: (context) {
+            if (format != PrintFormat.a4 ||
+                printableDocument?.profile.isStandard != true ||
+                printableDocument?.policyPageChrome != true ||
+                context.pageNumber <= 1) {
+              return pw.SizedBox();
+            }
+            return LotusPrintTemplateRendererRegistry.standardPolicyPageHeader(
+              printableDocument!,
+              textRenderer!,
+            );
+          },
+          footer: (context) {
+            if (format != PrintFormat.a4 ||
+                printableDocument?.profile.isStandard != true ||
+                printableDocument?.policyPageChrome != true ||
+                context.pageNumber <= 1) {
+              return pw.SizedBox();
+            }
+            return LotusPrintTemplateRendererRegistry.standardPolicyPageFooter(
+              printableDocument!,
+              context,
+            );
+          },
           build: (_) {
             if (format == PrintFormat.a4 &&
                 printableDocument != null &&
@@ -409,8 +437,8 @@ class CustomerMetalPurchaseInvoiceService {
       shopProfile: shopProfile,
       template: template,
       profile: PrintTemplatePdfProfile.forTemplate(template.id),
-      title: '',
-      subtitle: '',
+      title: 'METAL PURCHASE INVOICE',
+      subtitle: 'CUSTOMER COPY',
       documentNumberLabel: 'Invoice No',
       documentNumber: invoice.purchaseNo,
       documentDateLabel: 'Invoice Date',
@@ -421,13 +449,22 @@ class CustomerMetalPurchaseInvoiceService {
       itemTable: _printableItemTable(invoice.lineItems, displaySettings),
       settlementPanels: [
         _printablePayoutPanel(invoice),
+        _printablePurchaseSummaryPanel(invoice),
       ],
       showHeaderDocumentMeta: false,
       showHeaderBadge: false,
+      showShopGstin: false,
       useFallbackShopName: false,
+      amountInWords: StandardAmountWords.rupees(invoice.sellerPayable),
+      customerDeclaration:
+          'Seller confirms the item details, valuation and payout, accepts these terms including Point 06, and takes responsibility for the information and ownership declared.',
+      customerDeclarationTitle: 'SELLER ACKNOWLEDGEMENT',
+      customerPhotoPath: invoice.sellerPhotoPath,
+      showCustomerSignature: true,
       renderPolicySectionsAsPages: true,
-      startPolicySectionsOnNewPage: false,
-      showLegalSignatureFooter: true,
+      startPolicySectionsOnNewPage: true,
+      showLegalSignatureFooter: false,
+      policyPageChrome: true,
       policySections: _printablePolicySections(settings),
       footerMessage: _purchaseFooterMessage(settings),
     );
@@ -441,7 +478,7 @@ class CustomerMetalPurchaseInvoiceService {
     return LotusPrintablePanel(
       title: 'SELLER DETAILS',
       photoPath: invoice.sellerPhotoPath,
-      photoLabel: 'Seller Photo',
+      photoLabel: 'Customer Photo',
       details: [
         if (settings.showSupplierDetails)
           LotusPrintableDetail(
@@ -514,6 +551,22 @@ class CustomerMetalPurchaseInvoiceService {
   static List<LotusPrintablePolicySection> _printablePolicySections(
     PurchaseBillingModel settings,
   ) {
+    final usesConsolidatedGoldSilverPolicy =
+        (settings.metal == 'gold' || settings.metal == 'silver') &&
+            settings.printTermsAndConditions &&
+            settings.termsAndConditions.trim() ==
+                PurchaseBillingModel.goldSilverPurchaseTermsAndConditions;
+    if (usesConsolidatedGoldSilverPolicy) {
+      return [
+        LotusPrintablePolicySection(
+          title: 'PURCHASE POLICY',
+          hindiTitle: 'PURCHASE POLICY',
+          body: settings.termsAndConditions.trim(),
+          inlineHindiClauseTitle: true,
+        ),
+      ];
+    }
+
     final sellerDeclaration = _sellerDeclarationText(settings);
     return [
       if (settings.printSellerDeclaration && sellerDeclaration.isNotEmpty)
@@ -524,8 +577,10 @@ class CustomerMetalPurchaseInvoiceService {
       if (settings.printTermsAndConditions &&
           settings.termsAndConditions.trim().isNotEmpty)
         LotusPrintablePolicySection(
-          title: 'Terms & Conditions',
+          title: 'PURCHASE POLICY',
+          hindiTitle: 'PURCHASE POLICY',
           body: settings.termsAndConditions.trim(),
+          inlineHindiClauseTitle: true,
         ),
       if (settings.printBuybackPolicy &&
           settings.buybackPolicyText.trim().isNotEmpty)
@@ -548,7 +603,7 @@ class CustomerMetalPurchaseInvoiceService {
   ) {
     final columns = _visibleColumns(items, displaySettings);
     return LotusPrintableTable(
-      title: 'CUSTOMER METAL ITEMS',
+      title: 'PURCHASE DETAILS',
       headers: columns.map((column) => column.label).toList(growable: false),
       rows: [
         for (final entry in items.asMap().entries)
@@ -564,21 +619,8 @@ class CustomerMetalPurchaseInvoiceService {
     CustomerMetalPurchaseInvoiceData invoice,
   ) {
     return LotusPrintablePanel(
-      title: 'PAYOUT SUMMARY',
+      title: 'PAYOUT DETAILS',
       details: [
-        LotusPrintableDetail(
-          iconKey: 'amount',
-          label: 'Assessed Value',
-          value: _amount(invoice.grossPurchaseAmount),
-          highlight: true,
-        ),
-        if (_amountsDiffer(invoice.grossPurchaseAmount, invoice.sellerPayable))
-          LotusPrintableDetail(
-            iconKey: 'amount',
-            label: 'Seller Payable',
-            value: _amount(invoice.sellerPayable),
-            highlight: true,
-          ),
         if (invoice.cashPaid > 0.005)
           LotusPrintableDetail(
             iconKey: 'payment',
@@ -597,21 +639,44 @@ class CustomerMetalPurchaseInvoiceService {
             label: 'Card Paid',
             value: _amount(invoice.cardPaid),
           ),
-        if (!invoice.hasPendingSellerPayout &&
-            !invoice.hasSellerPayoutExcess &&
-            invoice.totalPaid > 0.005)
-          const LotusPrintableDetail(
-            iconKey: 'status',
-            label: 'Settlement',
-            value: 'Paid in Full',
-            highlight: true,
-          ),
-        if (invoice.balanceDue.abs() > 0.005)
+        LotusPrintableDetail(
+          iconKey: 'amount',
+          label: 'Total Paid',
+          value: _amount(invoice.totalPaid),
+          highlight: true,
+        ),
+      ],
+    );
+  }
+
+  static LotusPrintablePanel _printablePurchaseSummaryPanel(
+    CustomerMetalPurchaseInvoiceData invoice,
+  ) {
+    return LotusPrintablePanel(
+      title: 'PURCHASE SUMMARY',
+      details: [
+        LotusPrintableDetail(
+          iconKey: 'amount',
+          label: 'Assessed Value',
+          value: _amount(invoice.grossPurchaseAmount),
+        ),
+        LotusPrintableDetail(
+          iconKey: 'amount',
+          label: 'Seller Payable',
+          value: _amount(invoice.sellerPayable),
+          highlight: true,
+        ),
+        if (invoice.hasPendingSellerPayout)
           LotusPrintableDetail(
             iconKey: 'amount',
-            label: invoice.hasSellerPayoutExcess
-                ? 'Payout Excess'
-                : 'Pending Payout',
+            label: 'Balance Due',
+            value: _amount(invoice.balanceDue),
+            highlight: true,
+          ),
+        if (invoice.hasSellerPayoutExcess)
+          LotusPrintableDetail(
+            iconKey: 'amount',
+            label: 'Payout Excess',
             value: _amount(invoice.balanceDue.abs()),
             highlight: true,
           ),
@@ -1040,10 +1105,15 @@ class CustomerMetalPurchaseInvoiceService {
     }
   }
 
-  static pw.EdgeInsets _pageMarginFor(PrintFormat format) {
+  static pw.EdgeInsets _pageMarginFor(
+    PrintFormat format, {
+    bool lotusStandard = false,
+  }) {
     switch (format) {
       case PrintFormat.a4:
-        return const pw.EdgeInsets.all(24);
+        return lotusStandard
+            ? const pw.EdgeInsets.fromLTRB(22, 23, 22, 23)
+            : const pw.EdgeInsets.all(24);
       case PrintFormat.thermal3inch:
         return const pw.EdgeInsets.all(4 * PdfPageFormat.mm);
       case PrintFormat.thermal2inch:
@@ -1126,14 +1196,17 @@ class CustomerMetalPurchaseInvoiceService {
   static String _purchaseFooterMessage(PurchaseBillingModel settings) {
     if (!settings.printFooterMessage) return '';
     final text = settings.footerMessage.trim();
-    if (text.isEmpty || text.contains('Thank you for trusting us')) {
-      return _legalPurchaseFooterMessage;
+    if (text.isEmpty ||
+        text.contains('Thank you for trusting us') ||
+        text.startsWith(
+          'Seller and business acknowledge that this purchase invoice records',
+        ) ||
+        text.startsWith(
+          'The seller/customer confirms that all invoice terms, policies',
+        )) {
+      return '';
     }
     return text;
-  }
-
-  static bool _amountsDiffer(double first, double second) {
-    return (first - second).abs() > 0.005;
   }
 
   static const String _legalSellerDeclarationText =
@@ -1143,8 +1216,4 @@ class CustomerMetalPurchaseInvoiceService {
       'विक्रेता घोषणा करता/करती है कि item(s) theft, dispute, pledge, loan, lien, police case या third-party claim से मुक्त हैं और false declaration या future claim की पूरी जिम्मेदारी स्वीकार करता/करती है.\n'
       'After the agreed payout is released or recorded, ownership and possession rights of the item(s) stand transferred to the business.\n'
       'Agreed payout release या record होने के बाद item(s) का ownership और possession rights business को transfer माना जाएगा.';
-
-  static const String _legalPurchaseFooterMessage =
-      'The seller/customer confirms that all invoice terms, policies, metal valuation and payout details have been read, verified and accepted, and accepts full responsibility for the declaration and ownership claim.\n'
-      'विक्रेता/customer पुष्टि करता/करती है कि सभी invoice terms, policies, metal valuation और payout details पढ़कर verify और accept कर लिए गए हैं, और declaration तथा ownership claim की पूरी जिम्मेदारी स्वीकार करता/करती है.';
 }

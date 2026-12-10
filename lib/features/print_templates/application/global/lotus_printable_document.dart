@@ -22,6 +22,8 @@ class LotusPrintableDocument {
   final String amountInWords;
   final String amountInWordsLabel;
   final String customerDeclaration;
+  final String customerDeclarationTitle;
+  final String customerPhotoPath;
   final bool showHeaderDocumentMeta;
   final bool showHeaderBadge;
   final bool showShopGstin;
@@ -29,6 +31,7 @@ class LotusPrintableDocument {
   final bool renderPolicySectionsAsPages;
   final bool startPolicySectionsOnNewPage;
   final bool showLegalSignatureFooter;
+  final bool showCustomerSignature;
   final bool policyPageChrome;
 
   const LotusPrintableDocument({
@@ -51,6 +54,8 @@ class LotusPrintableDocument {
     this.amountInWords = '',
     this.amountInWordsLabel = 'AMOUNT IN WORDS',
     this.customerDeclaration = '',
+    this.customerDeclarationTitle = 'CUSTOMER DECLARATION',
+    this.customerPhotoPath = '',
     this.showHeaderDocumentMeta = true,
     this.showHeaderBadge = true,
     this.showShopGstin = true,
@@ -58,6 +63,7 @@ class LotusPrintableDocument {
     this.renderPolicySectionsAsPages = false,
     this.startPolicySectionsOnNewPage = true,
     this.showLegalSignatureFooter = false,
+    this.showCustomerSignature = false,
     this.policyPageChrome = false,
   });
 }
@@ -70,6 +76,7 @@ class LotusPrintablePanel {
   final bool extractPhotoProof;
   final bool compactDetailDividers;
   final bool prominentFirstDetailValue;
+  final bool alignPhotoTitleWithPanel;
 
   const LotusPrintablePanel({
     required this.title,
@@ -79,6 +86,7 @@ class LotusPrintablePanel {
     this.extractPhotoProof = true,
     this.compactDetailDividers = false,
     this.prominentFirstDetailValue = false,
+    this.alignPhotoTitleWithPanel = false,
   });
 }
 

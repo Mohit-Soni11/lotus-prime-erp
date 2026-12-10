@@ -71,7 +71,7 @@ class GirviInvoicePdfService {
   static const _muted = PdfColor.fromInt(0xFF111111);
   static const _line = PdfColor.fromInt(0xFFD8DEE8);
   static const _surface = PdfColor.fromInt(0xFFF6F8FB);
-  static const _pledgeTermsTitle = 'Pledge Terms';
+  static const _pledgeTermsTitle = 'GIRVI POLICY';
   static const _customerConsentTitle = 'Customer Consent';
 
   static const customerItemHeaders = <String>[
@@ -152,6 +152,26 @@ class GirviInvoicePdfService {
                           )
                       : null,
             ),
+            header: (context) {
+              if (!printable.policyPageChrome || context.pageNumber <= 1) {
+                return pw.SizedBox();
+              }
+              return LotusPrintTemplateRendererRegistry
+                  .standardPolicyPageHeader(
+                printable,
+                textRenderer,
+              );
+            },
+            footer: (context) {
+              if (!printable.policyPageChrome || context.pageNumber <= 1) {
+                return pw.SizedBox();
+              }
+              return LotusPrintTemplateRendererRegistry
+                  .standardPolicyPageFooter(
+                printable,
+                context,
+              );
+            },
             build: (_) => LotusPrintTemplateRendererRegistry.buildA4(
               templateId: template.id,
               context: LotusPrintTemplateRenderContext(
@@ -389,8 +409,10 @@ class GirviInvoicePdfService {
       showHeaderBadge: false,
       useFallbackShopName: false,
       renderPolicySectionsAsPages: true,
-      startPolicySectionsOnNewPage: false,
+      startPolicySectionsOnNewPage: true,
       showLegalSignatureFooter: _showGirviLegalFooter(policySettings),
+      showCustomerSignature: true,
+      policyPageChrome: true,
     );
   }
 
@@ -516,6 +538,7 @@ class GirviInvoicePdfService {
         photoPath: pledgedItemPhotoPath,
         photoLabel: 'Pledged Item Photo',
         extractPhotoProof: false,
+        alignPhotoTitleWithPanel: true,
         compactDetailDividers: true,
         details: [
           if (settings.showLoanAmount)
@@ -764,7 +787,9 @@ class GirviInvoicePdfService {
       sections.add(
         LotusPrintablePolicySection(
           title: _pledgeTermsTitle,
+          hindiTitle: 'गिरवी नीति',
           body: terms,
+          inlineHindiClauseTitle: true,
         ),
       );
     }

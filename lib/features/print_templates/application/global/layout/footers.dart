@@ -11,42 +11,55 @@ pw.Widget _footer(LotusPrintTemplateRenderContext context) {
         .replaceAll('\r', '\n')
         .split('\n')
         .where((line) => line.trim().isNotEmpty);
+    final customerPhoto = _loadLogoImage(document.customerPhotoPath);
     return pw.Column(
       children: [
         pw.Container(height: 0.7, color: PdfColors.black),
         pw.SizedBox(height: 8),
-        pw.Align(
-          alignment: pw.Alignment.centerRight,
-          child: pw.SizedBox(
-            width: 200,
-            child: pw.Column(
-              children: [
-                if (signature != null)
-                  pw.SizedBox(
-                    width: 175,
-                    height: 34,
-                    child: pw.Image(
-                      signature,
-                      fit: pw.BoxFit.contain,
-                      alignment: pw.Alignment.bottomCenter,
+        _standardSignatureRow(document, signature),
+        if (customerPhoto != null) ...[
+          pw.SizedBox(height: 5),
+          pw.Container(height: 0.7, color: PdfColors.black),
+          pw.SizedBox(height: 5),
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.SizedBox(
+                width: 200,
+                child: pw.Column(
+                  children: [
+                    pw.Container(
+                      width: 140,
+                      height: 160,
+                      decoration: pw.BoxDecoration(
+                        border: pw.Border.all(
+                          color: PdfColors.black,
+                          width: 0.6,
+                        ),
+                      ),
+                      child: pw.Image(customerPhoto, fit: pw.BoxFit.cover),
                     ),
-                  )
-                else
-                  pw.SizedBox(height: 30),
-                pw.Container(height: 0.7, width: 175, color: PdfColors.black),
-                pw.SizedBox(height: 2),
-                pw.Text('Authorised Signatory',
-                    style: pw.TextStyle(
-                        fontSize: 9,
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      'Customer Photo',
+                      style: pw.TextStyle(
+                        fontSize: 7.5,
                         color: PdfColors.black,
-                        fontWeight: pw.FontWeight.bold)),
-              ],
-            ),
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(width: 24),
+              pw.SizedBox(width: 200),
+            ],
           ),
-        ),
-        pw.SizedBox(height: 5),
-        pw.Container(height: 0.7, color: PdfColors.black),
-        pw.SizedBox(height: 5),
+        ] else if (footerLines.isNotEmpty) ...[
+          pw.SizedBox(height: 5),
+          pw.Container(height: 0.7, color: PdfColors.black),
+          pw.SizedBox(height: 5),
+        ],
         for (final line in footerLines)
           pw.Text(line.trim(),
               textAlign: pw.TextAlign.center,
@@ -93,6 +106,64 @@ pw.Widget _footer(LotusPrintTemplateRenderContext context) {
     ],
   );
 }
+
+pw.Widget _standardSignatureRow(
+  LotusPrintableDocument document,
+  pw.MemoryImage? signature,
+) {
+  final authorised = _standardSignatureBlock(
+    'Authorised Signatory',
+    signature: signature,
+  );
+  if (!document.showCustomerSignature) {
+    return pw.Align(
+      alignment: pw.Alignment.centerRight,
+      child: authorised,
+    );
+  }
+  return pw.Row(
+    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+    crossAxisAlignment: pw.CrossAxisAlignment.end,
+    children: [
+      _standardSignatureBlock('Customer Signature'),
+      authorised,
+    ],
+  );
+}
+
+pw.Widget _standardSignatureBlock(
+  String title, {
+  pw.MemoryImage? signature,
+}) =>
+    pw.SizedBox(
+      width: 200,
+      child: pw.Column(
+        children: [
+          if (signature != null)
+            pw.SizedBox(
+              width: 175,
+              height: 34,
+              child: pw.Image(
+                signature,
+                fit: pw.BoxFit.contain,
+                alignment: pw.Alignment.bottomCenter,
+              ),
+            )
+          else
+            pw.SizedBox(height: 30),
+          pw.Container(height: 0.7, width: 175, color: PdfColors.black),
+          pw.SizedBox(height: 2),
+          pw.Text(
+            title,
+            style: pw.TextStyle(
+              fontSize: 9,
+              color: PdfColors.black,
+              fontWeight: pw.FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
 
 pw.Widget _legalSignatureFooter(
   LotusPrintTemplateRenderContext context,

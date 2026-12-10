@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'girvi_invoice_policy_copy.dart';
+
 class GirviBillingMetal {
   GirviBillingMetal._();
 
@@ -147,7 +149,8 @@ class GirviInvoiceFieldSettings {
 }
 
 class GirviBillingModel {
-  static const defaultFooterMessage = 'Please keep this Girvi receipt safely.';
+  static const defaultFooterMessage =
+      'Please retain this Girvi receipt for interest payments and redemption.';
 
   final String girviPrefix;
   final int startingNumber;
@@ -202,19 +205,10 @@ class GirviBillingModel {
     this.defaultDuration = '6 Months',
     this.reminderDays = 15,
     this.noticeDays = 7,
-    this.termsAndConditions =
-        'Interest will be charged per month on the loan amount.\n'
-            'Unredeemed pledge accounts will be handled through the overdue recovery process.\n'
-            'Customer is responsible for timely repayment.',
-    this.termsAndConditionsHindi = 'ऋण राशि पर ब्याज प्रति माह लिया जाएगा।\n'
-        'नोटिस अवधि के बाद न छुड़ाए गए गिरवी खातों पर बकाया वसूली प्रक्रिया लागू की जा सकती है।\n'
-        'ग्राहक समय पर भुगतान और ऋण छुड़ाने के लिए जिम्मेदार है।',
-    this.customerDeclaration =
-        'I declare that the pledged articles belong to me, are free from dispute, and the information provided by me is true. '
-            'I have verified the item details, loan amount and interest terms, and have received the stated disbursement.',
-    this.customerDeclarationHindi =
-        'मैं घोषणा करता/करती हूं कि गिरवी रखी गई वस्तुएं मेरी हैं, किसी विवाद से मुक्त हैं और मेरे द्वारा दी गई जानकारी सत्य है। '
-            'मैंने वस्तुओं का विवरण, ऋण राशि और ब्याज की शर्तें जांच ली हैं तथा बताई गई भुगतान राशि प्राप्त कर ली है।',
+    this.termsAndConditions = GirviInvoicePolicyCopy.english,
+    this.termsAndConditionsHindi = GirviInvoicePolicyCopy.hindi,
+    this.customerDeclaration = '',
+    this.customerDeclarationHindi = '',
     this.footerMessage = defaultFooterMessage,
     this.autoPrint = true,
     this.selectedTemplate = 'default',
@@ -241,7 +235,7 @@ class GirviBillingModel {
     this.showTotalDue = false,
     this.showDisbursementDetails = false,
     this.showNotes = false,
-    this.printTermsAndConditions = false,
+    this.printTermsAndConditions = true,
     this.printCustomerDeclaration = false,
     this.printFooterMessage = true,
   });
@@ -249,6 +243,39 @@ class GirviBillingModel {
   static GirviBillingModel get defaults => const GirviBillingModel();
 
   GirviBillingModel withGirviSafePolicyCopy() {
+    final hasLegacyDefaultTerms = _samePolicyCopy(
+            termsAndConditions, GirviInvoicePolicyCopy.legacyEnglishTerms) &&
+        _samePolicyCopy(
+          termsAndConditionsHindi,
+          GirviInvoicePolicyCopy.legacyHindiTerms,
+        );
+    if (hasLegacyDefaultTerms) {
+      final hasLegacyDefaultDeclaration = _samePolicyCopy(
+            customerDeclaration,
+            GirviInvoicePolicyCopy.legacyEnglishDeclaration,
+          ) &&
+          _samePolicyCopy(
+            customerDeclarationHindi,
+            GirviInvoicePolicyCopy.legacyHindiDeclaration,
+          );
+      final hasLegacyFooter = _samePolicyCopy(
+        footerMessage,
+        'Please keep this Girvi receipt safely.',
+      );
+      return copyWith(
+        termsAndConditions: GirviInvoicePolicyCopy.english,
+        termsAndConditionsHindi: GirviInvoicePolicyCopy.hindi,
+        customerDeclaration:
+            hasLegacyDefaultDeclaration ? '' : customerDeclaration,
+        customerDeclarationHindi:
+            hasLegacyDefaultDeclaration ? '' : customerDeclarationHindi,
+        printTermsAndConditions: true,
+        printCustomerDeclaration:
+            hasLegacyDefaultDeclaration ? false : printCustomerDeclaration,
+        footerMessage: hasLegacyFooter ? defaultFooterMessage : footerMessage,
+      );
+    }
+
     final defaults = GirviBillingModel.defaults;
     final hasForeignTerms = looksLikeForeignPolicyCopy(
       '$termsAndConditions\n$termsAndConditionsHindi',
@@ -276,6 +303,11 @@ class GirviBillingModel {
       printCustomerDeclaration:
           hasForeignDeclaration ? false : printCustomerDeclaration,
     );
+  }
+
+  static bool _samePolicyCopy(String left, String right) {
+    return left.trim().replaceAll(RegExp(r'\s+'), ' ') ==
+        right.trim().replaceAll(RegExp(r'\s+'), ' ');
   }
 
   static bool looksLikeForeignPolicyCopy(String value) {

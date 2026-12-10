@@ -127,7 +127,7 @@ void main() {
     );
   });
 
-  test('printable purchase header hides title while invoice details keep type',
+  test('printable purchase header and invoice details carry document labels',
       () {
     final document =
         CustomerMetalPurchaseInvoiceService.buildPrintableDocumentForTesting(
@@ -140,8 +140,15 @@ void main() {
         document.secondaryPanel.details.map((detail) => detail.label).toList();
 
     expect(labels, containsAll(['Invoice No', 'Date', 'Type']));
-    expect(document.title, isEmpty);
-    expect(document.subtitle, isEmpty);
+    expect(document.title, 'METAL PURCHASE INVOICE');
+    expect(document.subtitle, 'CUSTOMER COPY');
+    expect(document.showShopGstin, isFalse);
+    expect(document.showCustomerSignature, isTrue);
+    expect(document.footerMessage, isEmpty);
+    expect(document.settlementPanels, hasLength(2));
+    expect(document.renderPolicySectionsAsPages, isTrue);
+    expect(document.startPolicySectionsOnNewPage, isTrue);
+    expect(document.policyPageChrome, isTrue);
   });
 
   test('printable purchase seller panel carries seller photo for print', () {
@@ -153,7 +160,8 @@ void main() {
     );
 
     expect(document.primaryPanel.photoPath, 'C:\\seller-proof.jpg');
-    expect(document.primaryPanel.photoLabel, 'Seller Photo');
+    expect(document.primaryPanel.photoLabel, 'Customer Photo');
+    expect(document.customerPhotoPath, 'C:\\seller-proof.jpg');
   });
 
   test('printable purchase shop header obeys business profile shop name toggle',
@@ -211,6 +219,26 @@ void main() {
     expect(policyCopy, contains('Silver custom reclaim policy'));
     expect(policyCopy, isNot(contains('Gold custom')));
     expect(document.footerMessage, 'Silver custom footer');
+  });
+
+  test('new gold and silver policy replaces duplicate legacy policy blocks',
+      () {
+    final document =
+        CustomerMetalPurchaseInvoiceService.buildPrintableDocumentForTesting(
+      _mixedMetalInvoice,
+      shopProfile: _profile,
+      invoiceDate: DateTime(2026, 8, 23),
+      metalScope: 'gold',
+    );
+
+    expect(document.policySections, hasLength(1));
+    expect(document.policySections.single.title, 'PURCHASE POLICY');
+    expect(document.policySections.single.hindiTitle, 'PURCHASE POLICY');
+    expect(document.policySections.single.inlineHindiClauseTitle, isTrue);
+    expect(document.policySections.single.body,
+        contains('01 Identity & ownership.'));
+    expect(
+        document.policySections.single.body, contains('06 ग्राहक की पुष्टि।'));
   });
 
   test('printable purchase display follows metal-wise billing field toggles',

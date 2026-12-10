@@ -47,6 +47,50 @@ void main() {
     );
   });
 
+  test('purchase terms defaults use the new gold and silver policy', () {
+    final gold = PurchaseBillingModel.defaultFor(BillingMetal.gold);
+    final silver = PurchaseBillingModel.defaultFor(BillingMetal.silver);
+
+    expect(
+      gold.termsAndConditions,
+      PurchaseBillingModel.goldSilverPurchaseTermsAndConditions,
+    );
+    expect(silver.termsAndConditions, gold.termsAndConditions);
+    expect(gold.termsAndConditions, contains('01 Identity & ownership.'));
+    expect(gold.termsAndConditions, contains('01 पहचान और स्वामित्व।'));
+    expect(gold.termsAndConditions, contains('06 Customer declaration.'));
+    expect(gold.termsAndConditions, contains('06 ग्राहक की पुष्टि।'));
+  });
+
+  test('fetch upgrades only the previously built-in gold purchase terms',
+      () async {
+    final oldSettings =
+        PurchaseBillingModel.defaultFor(BillingMetal.gold).copyWith(
+      termsAndConditions: PurchaseBillingModel.legacyGoldTermsAndConditions,
+      selectedTemplate: 'lotus_standard',
+    );
+    await repo.saveForMetal(oldSettings);
+
+    final upgraded = await repo.fetchForMetal(BillingMetal.gold);
+
+    expect(
+      upgraded.termsAndConditions,
+      PurchaseBillingModel.goldSilverPurchaseTermsAndConditions,
+    );
+    expect(upgraded.selectedTemplate, 'lotus_standard');
+    expect(upgraded.sellerDeclarationText, oldSettings.sellerDeclarationText);
+  });
+
+  test('fetch keeps custom purchase terms unchanged', () async {
+    final custom = PurchaseBillingModel.defaultFor(BillingMetal.silver)
+        .copyWith(termsAndConditions: 'Shop-specific policy');
+    await repo.saveForMetal(custom);
+
+    final loaded = await repo.fetchForMetal(BillingMetal.silver);
+
+    expect(loaded.termsAndConditions, 'Shop-specific policy');
+  });
+
   test('Purchase Billing saves only the selected metal settings', () async {
     await controller.load();
 

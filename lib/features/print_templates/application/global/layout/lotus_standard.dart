@@ -69,7 +69,10 @@ List<pw.Widget> _buildLotusStandard(
     ],
     if (document.customerDeclaration.trim().isNotEmpty) ...[
       pw.SizedBox(height: 8),
-      _standardCustomerDeclaration(document.customerDeclaration),
+      _standardCustomerDeclaration(
+        document.customerDeclarationTitle,
+        document.customerDeclaration,
+      ),
     ],
     if (document.renderPolicySectionsAsPages) pw.SizedBox(height: 14),
     if (document.renderPolicySectionsAsPages) _footer(context),
@@ -109,7 +112,8 @@ pw.Widget _standardAmountWords(LotusPrintableDocument document) => pw.Container(
       ),
     );
 
-pw.Widget _standardCustomerDeclaration(String declaration) => pw.Container(
+pw.Widget _standardCustomerDeclaration(String title, String declaration) =>
+    pw.Container(
       width: double.infinity,
       padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: pw.BoxDecoration(
@@ -120,7 +124,7 @@ pw.Widget _standardCustomerDeclaration(String declaration) => pw.Container(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           pw.Text(
-            'CUSTOMER DECLARATION',
+            title,
             style: pw.TextStyle(
               fontSize: 8.7,
               color: PdfColors.black,
@@ -146,8 +150,8 @@ pw.Widget _standardDetailPanel(LotusPrintablePanel panel) {
       .toList(growable: false);
   final isInvoiceDetails =
       panel.title.trim().toUpperCase() == 'INVOICE DETAILS';
-  final isCustomerDetails =
-      panel.title.trim().toUpperCase() == 'CUSTOMER DETAILS';
+  final isIdentityDetails = <String>{'CUSTOMER DETAILS', 'SELLER DETAILS'}
+      .contains(panel.title.trim().toUpperCase());
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
@@ -192,7 +196,7 @@ pw.Widget _standardDetailPanel(LotusPrintablePanel panel) {
             child: pw.Row(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                if (isCustomerDetails) ...[
+                if (isIdentityDetails) ...[
                   pw.SizedBox(
                     width: 86,
                     child: pw.Text(
@@ -251,11 +255,13 @@ pw.Widget _standardDetailPanel(LotusPrintablePanel panel) {
 pw.Widget _lotusStandardHeader(LotusPrintableDocument document) {
   final profile = document.profile;
   final isBookingDocument = document.title.toUpperCase().contains('BOOKING');
+  final isBookingOrPurchaseDocument =
+      isBookingDocument || document.title.toUpperCase().contains('PURCHASE');
   final logo = _loadLogoImage(document.shopProfile.logoPath);
   final name = _shopName(document);
   final shopAddress = _shopHeaderAddress(
     document.shopProfile.primaryAddress,
-    omitIndia: isBookingDocument,
+    omitIndia: isBookingOrPurchaseDocument,
   );
   final phones = LotusStandardHeaderPrimitives.phoneNumbers(
     document.shopProfile.valueOf('owner_mobile'),
@@ -279,7 +285,7 @@ pw.Widget _lotusStandardHeader(LotusPrintableDocument document) {
           ],
           pw.Expanded(
             child: pw.Transform.translate(
-              offset: PdfPoint(0, isBookingDocument ? 6 : 0),
+              offset: PdfPoint(0, isBookingOrPurchaseDocument ? 6 : 0),
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [

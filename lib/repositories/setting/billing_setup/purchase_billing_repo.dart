@@ -18,7 +18,22 @@ class PurchaseBillingRepo {
         .get();
 
     if (rows.isEmpty) return PurchaseBillingModel.defaultFor(metal);
-    return _rowToModel(rows.first);
+    final model = _rowToModel(rows.first);
+    final isLegacyMetalTerms = switch (metal) {
+      BillingMetal.gold => model.termsAndConditions.trim() ==
+          PurchaseBillingModel.legacyGoldTermsAndConditions,
+      BillingMetal.silver => model.termsAndConditions.trim() ==
+          PurchaseBillingModel.legacySilverTermsAndConditions,
+      _ => false,
+    };
+    if (!isLegacyMetalTerms) return model;
+
+    final updated = model.copyWith(
+      termsAndConditions:
+          PurchaseBillingModel.goldSilverPurchaseTermsAndConditions,
+    );
+    await saveForMetal(updated, preserveSelectedTemplate: true);
+    return updated;
   }
 
   Future<bool> saveForMetal(

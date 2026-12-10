@@ -1,6 +1,37 @@
 import 'sales_billing_model.dart';
 
 class PurchaseBillingModel {
+  static const goldSilverPurchaseTermsAndConditions =
+      '01 Identity & ownership. Please bring a valid photo ID and address proof. We will keep copies of your documents, along with your photograph and signature, for our records. By selling to us, you declare that the jewellery is your own, lawfully owned by you and free from any dispute, loan, pledge or claim by any other person, and that all details and documents you have given are true. We may decline any purchase if identity or ownership is not clear.\n'
+      '02 Testing & value. We will weigh and test the jewellery in front of you. The purity found in our test will be final for the purchase. The value will be calculated on the net weight and tested purity, at our purchase rate of the day. The rate is fixed once you accept the value.\n'
+      '03 Deductions. The weight of stones, pearls, lac, wax, enamel, thread and other non-gold and non-silver materials will be excluded. Making charges, wastage, GST, other purchase charges and discounts on the original purchase are not refundable and are not considered. A deduction will apply on the value of the gold or silver as per store policy, which will be told at the counter before the purchase is confirmed.\n'
+      '04 Payment. Payment will be made after you accept the value, in a mode permitted by law: cash only up to the legal limit, and the balance by bank transfer or account payee cheque in your name. A purchase receipt will be given. Please check it and sign it before you leave.\n'
+      '05 Final sale & claims. Once payment is made, the sale is final. The jewellery becomes ours and may be tested, melted or refined, so it cannot be returned and the sale cannot be cancelled. Later changes in the gold or silver rate will not affect the agreed value. If the jewellery is later found to be stolen, disputed or claimed by any person or authority, or if any detail or document you gave is false, you alone will be responsible. You will refund the amount we paid you and compensate us for related costs and legal expenses. We will share your details, documents and purchase records with the police or other authorities and cooperate with any investigation.\n'
+      '06 Customer declaration. I confirm that I am the lawful owner of the jewellery sold and that all details and documents I have given are true. I have seen its weighing and testing, and I am selling it of my own free will at the agreed value. I understand and accept my responsibility under Point 05, and I have read and agree to all the terms and conditions.\n'
+      'सोना और चांदी खरीद: नियम और शर्तें\n'
+      '01 पहचान और स्वामित्व। कृपया वैध फ़ोटो पहचान पत्र और पते का प्रमाण साथ लाएं। हम आपके दस्तावेज़ों की कॉपी, आपकी फ़ोटो और हस्ताक्षर के साथ, रिकॉर्ड के लिए रखेंगे। हमें बेचकर आप घोषणा करते हैं कि गहने आपके अपने हैं, कानूनी रूप से आपके पास हैं और उन पर कोई विवाद, कर्ज़, गिरवी या किसी और का दावा नहीं है, और आपने जो जानकारी और दस्तावेज़ दिए हैं वे सही हैं। पहचान या स्वामित्व साफ़ न होने पर हम खरीद से मना कर सकते हैं।\n'
+      '02 जांच और मूल्य। हम आपके सामने गहनों का वज़न और जांच करेंगे। हमारी जांच में मिली शुद्धता ही खरीद के लिए अंतिम मानी जाएगी। नेट वज़न और जांची गई शुद्धता के आधार पर, उस दिन के हमारे खरीद भाव से मूल्य निकाला जाएगा। आपके मूल्य स्वीकार करते ही भाव तय माना जाएगा।\n'
+      '03 कटौती। पत्थर, मोती, लाख (लाह), मोम, मीना, धागा और सोने-चांदी के अलावा अन्य सामग्री का वज़न घटाया जाएगा। मूल खरीद पर लगे मेकिंग चार्ज, वेस्टेज, GST, खरीद के अन्य शुल्क और दी गई छूट वापस नहीं होंगे और इसमें शामिल नहीं की जाएगी। सोने या चांदी के मूल्य पर स्टोर की नीति के अनुसार कटौती लागू होगी, जो खरीद पक्की होने से पहले काउंटर पर बताई जाएगी।\n'
+      '04 भुगतान। मूल्य स्वीकार करने के बाद कानून द्वारा मान्य तरीके से भुगतान किया जाएगा: नकद केवल कानूनी सीमा तक, और बाकी राशि आपके नाम पर बैंक ट्रांसफर या अकाउंट पेयी चेक से। आपको खरीद रसीद दी जाएगी। कृपया जाने से पहले उसे जांचकर उस पर हस्ताक्षर करें।\n'
+      '05 अंतिम बिक्री और दावे। भुगतान होने के बाद बिक्री अंतिम मानी जाएगी। गहने हमारे हो जाएंगे और उनकी जांच, गलाई या रिफाइनिंग की जा सकती है, इसलिए वे वापस नहीं मिलेंगे और बिक्री रद्द नहीं होगी। बाद में सोने या चांदी का भाव बदलने से तय मूल्य नहीं बदलेगा। यदि बाद में गहने चोरी के, विवादित पाए जाएं या कोई व्यक्ति या अधिकारी उन पर दावा करे, या आपके दिए गए किसी विवरण या दस्तावेज़ में गलत जानकारी निकले, तो पूरी ज़िम्मेदारी केवल आपकी होगी। हमने आपको जो राशि दी थी, वह आप हमें वापस करेंगे और संबंधित खर्च व कानूनी खर्च की भरपाई करेंगे। हम आपकी जानकारी, दस्तावेज़ और खरीद का रिकॉर्ड पुलिस या अन्य अधिकारियों को सौंपेंगे और किसी भी जांच में सहयोग करेंगे।\n'
+      '06 ग्राहक की पुष्टि। मैं पुष्टि करता/करती हूं कि बेचे गए गहनों का मैं कानूनी मालिक/मालकिन हूं और मेरे दिए सभी विवरण और दस्तावेज़ सही हैं। मैंने गहनों का वज़न और जांच देखी है, और मैं तय मूल्य पर अपनी मर्ज़ी से इन्हें बेच रहा/रही हूं। मैं बिंदु 05 के अनुसार अपनी ज़िम्मेदारी समझता/समझती हूं और स्वीकार करता/करती हूं, और मैंने सभी नियम और शर्तें पढ़ ली हैं और उनसे सहमत हूं.';
+
+  static const legacyGoldTermsAndConditions =
+      'Seller must submit Aadhaar or valid government ID before gold payout.\n'
+      'Gold payout से पहले विक्रेता को Aadhaar या valid government ID देना आवश्यक है.\n'
+      'Gold payout is calculated on verified fine weight, condition and applicable item-wise deductions.\n'
+      'Gold payout verified fine weight, condition और applicable item-wise deductions पर calculated होगा.\n'
+      'After payout, ownership of the gold item is transferred to the shop.\n'
+      'Payout के बाद gold item का ownership shop को transfer माना जाएगा.';
+
+  static const legacySilverTermsAndConditions =
+      'Seller must submit Aadhaar or valid government ID before silver payout.\n'
+      'Silver payout से पहले विक्रेता को Aadhaar या valid government ID देना आवश्यक है.\n'
+      'Silver payout is calculated on verified fine weight, condition and applicable item-wise deductions.\n'
+      'Silver payout verified fine weight, condition और applicable item-wise deductions पर calculated होगा.\n'
+      'After payout, ownership of the silver item is transferred to the shop.\n'
+      'Payout के बाद silver item का ownership shop को transfer माना जाएगा.';
+
   final String metal;
   final bool showGrossWeight;
   final bool showLessWeight;
@@ -97,7 +128,7 @@ class PurchaseBillingModel {
           lateReclaimPenaltyAmount: 2000.0,
           highValueReclaimThreshold: 50000.0,
           highValueReclaimPenaltyPercent: 12.0,
-          termsAndConditions: _goldTerms,
+          termsAndConditions: goldSilverPurchaseTermsAndConditions,
           sellerDeclarationText: _goldSellerDeclaration,
           returnPolicyText: _goldReclaimPolicy,
           buybackPolicyText: _goldPayoutNote,
@@ -123,7 +154,7 @@ class PurchaseBillingModel {
           lateReclaimPenaltyAmount: 2000.0,
           highValueReclaimThreshold: 50000.0,
           highValueReclaimPenaltyPercent: 12.0,
-          termsAndConditions: _silverTerms,
+          termsAndConditions: goldSilverPurchaseTermsAndConditions,
           sellerDeclarationText: _silverSellerDeclaration,
           returnPolicyText: _silverReclaimPolicy,
           buybackPolicyText: _silverPayoutNote,
@@ -305,14 +336,6 @@ const _defaultFooter =
     'Seller and business acknowledge that this purchase invoice records the verified metal valuation, payout settlement and ownership transfer.\n'
     'विक्रेता और business स्वीकार करते हैं कि यह purchase invoice verified metal valuation, payout settlement और ownership transfer का record है.';
 
-const _goldTerms =
-    'Seller must submit Aadhaar or valid government ID before gold payout.\n'
-    'Gold payout से पहले विक्रेता को Aadhaar या valid government ID देना आवश्यक है.\n'
-    'Gold payout is calculated on verified fine weight, condition and applicable item-wise deductions.\n'
-    'Gold payout verified fine weight, condition और applicable item-wise deductions पर calculated होगा.\n'
-    'After payout, ownership of the gold item is transferred to the shop.\n'
-    'Payout के बाद gold item का ownership shop को transfer माना जाएगा.';
-
 const _goldSellerDeclaration = _defaultSellerDeclaration;
 
 const _goldReclaimPolicy = _defaultReclaimPolicy;
@@ -322,14 +345,6 @@ const _goldPayoutNote =
     'Gold payout verified fine weight, purchase rate और item-wise testing/melting result पर based होगा.\n'
     'Stone, beads, dust, wax, thread, testing loss or melting loss will be deducted from payable value.\n'
     'Stone, beads, dust, wax, thread, testing loss या melting loss payable value से deduct होगा.';
-
-const _silverTerms =
-    'Seller must submit Aadhaar or valid government ID before silver payout.\n'
-    'Silver payout से पहले विक्रेता को Aadhaar या valid government ID देना आवश्यक है.\n'
-    'Silver payout is calculated on verified fine weight, condition and applicable item-wise deductions.\n'
-    'Silver payout verified fine weight, condition और applicable item-wise deductions पर calculated होगा.\n'
-    'After payout, ownership of the silver item is transferred to the shop.\n'
-    'Payout के बाद silver item का ownership shop को transfer माना जाएगा.';
 
 const _silverSellerDeclaration = _defaultSellerDeclaration;
 

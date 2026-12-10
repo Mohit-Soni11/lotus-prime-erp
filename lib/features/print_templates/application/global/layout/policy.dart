@@ -76,14 +76,17 @@ pw.Widget _standardPolicyPageHeader(
   LotusPrintableDocument document,
   LotusPdfTextRenderer textRenderer,
 ) {
-  final bookingDocument = document.title.toUpperCase().contains('BOOKING');
+  final title = document.title.toUpperCase();
+  final bookingDocument = title.contains('BOOKING');
+  final girviDocument = title.contains('GIRVI');
+  final compactModuleHeader = bookingDocument || title.contains('PURCHASE');
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
       pw.Container(height: 2, color: PdfColors.black),
       pw.SizedBox(height: 5),
       pw.Row(
-        crossAxisAlignment: bookingDocument
+        crossAxisAlignment: compactModuleHeader
             ? pw.CrossAxisAlignment.center
             : pw.CrossAxisAlignment.start,
         children: [
@@ -91,7 +94,7 @@ pw.Widget _standardPolicyPageHeader(
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                if (!bookingDocument)
+                if (!compactModuleHeader)
                   pw.Text(document.title.toUpperCase(),
                       style: pw.TextStyle(
                           fontSize: 9,
@@ -102,6 +105,15 @@ pw.Widget _standardPolicyPageHeader(
                         fontSize: 18,
                         color: PdfColors.black,
                         fontWeight: pw.FontWeight.bold)),
+                if (title.contains('PURCHASE'))
+                  pw.Text(
+                    'Purchase from Customer',
+                    style: pw.TextStyle(
+                      fontSize: 8,
+                      color: PdfColors.black,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -113,7 +125,11 @@ pw.Widget _standardPolicyPageHeader(
                 child: pw.Text(
                     bookingDocument
                         ? 'BOOKING POLICY PAGE'
-                        : '${document.title.toUpperCase()} / POLICY PAGE',
+                        : girviDocument
+                            ? 'GIRVI POLICY PAGE'
+                            : title.contains('PURCHASE')
+                                ? 'PURCHASE POLICY PAGE'
+                                : '$title / POLICY PAGE',
                     textAlign: pw.TextAlign.right,
                     style: pw.TextStyle(
                         fontSize: 9,
@@ -442,36 +458,13 @@ pw.Widget _standardPolicyPageFooter(
   final signature =
       StandardSignatureImage.load(document.shopProfile.signaturePath);
   final shopName = document.shopProfile.primaryName.trim();
+  final girviDocument = document.title.toUpperCase().contains('GIRVI');
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
       pw.Container(height: 0.7, color: PdfColors.black),
       pw.SizedBox(height: 8),
-      pw.Align(
-        alignment: pw.Alignment.centerRight,
-        child: pw.SizedBox(
-          width: 200,
-          child: pw.Column(
-            children: [
-              if (signature != null)
-                pw.SizedBox(
-                  width: 175,
-                  height: 34,
-                  child: pw.Image(
-                    signature,
-                    fit: pw.BoxFit.contain,
-                    alignment: pw.Alignment.bottomCenter,
-                  ),
-                )
-              else
-                pw.SizedBox(height: 30),
-              pw.Container(height: 0.7, width: 175, color: PdfColors.black),
-              pw.SizedBox(height: 2),
-              pw.Text('Authorised Signatory', style: footerTextStyle),
-            ],
-          ),
-        ),
-      ),
+      _standardSignatureRow(document, signature),
       pw.SizedBox(height: 5),
       pw.Container(height: 0.7, color: PdfColors.black),
       pw.SizedBox(height: 4),
@@ -484,8 +477,12 @@ pw.Widget _standardPolicyPageFooter(
                     : 'Thank you for choosing $shopName.',
                 style: footerTextStyle),
             pw.Text('Your Trust. Our Commitment.', style: footerTextStyle),
-            pw.Text('Please retain this invoice for future transactions.',
-                style: footerTextStyle),
+            pw.Text(
+              girviDocument
+                  ? 'Please retain this Girvi receipt for interest payments and redemption.'
+                  : 'Please retain this invoice for future transactions.',
+              style: footerTextStyle,
+            ),
           ],
         ),
       ),
