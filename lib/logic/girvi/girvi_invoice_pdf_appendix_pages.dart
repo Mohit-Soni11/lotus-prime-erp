@@ -5,7 +5,22 @@ void _appendLifecycleReceiptPages({
   required GirviInvoiceDraft draft,
   required PrintTemplatePdfProfile profile,
   required bool duplicateCopy,
+  required ShopPrintDocumentProfile shopProfile,
+  required LotusPdfTextRenderer textRenderer,
+  required GirviBillingModel settings,
 }) {
+  if (profile.isStandard) {
+    _appendStandardLifecycleReceiptPages(
+      pdf: pdf,
+      draft: draft,
+      profile: profile,
+      duplicateCopy: duplicateCopy,
+      shopProfile: shopProfile,
+      textRenderer: textRenderer,
+      settings: settings,
+    );
+    return;
+  }
   final summary = GirviReceiptFinancialSummary.fromDraft(draft);
   final interestEntries = summary.interestEntries;
   if (interestEntries.isNotEmpty) {

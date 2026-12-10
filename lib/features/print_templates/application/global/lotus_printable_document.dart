@@ -15,6 +15,7 @@ class LotusPrintableDocument {
   final String badgeLabel;
   final LotusPrintablePanel primaryPanel;
   final LotusPrintablePanel secondaryPanel;
+  final List<LotusPrintableTable> preItemTables;
   final LotusPrintableTable itemTable;
   final List<LotusPrintablePanel> settlementPanels;
   final List<LotusPrintablePolicySection> policySections;
@@ -32,6 +33,8 @@ class LotusPrintableDocument {
   final bool startPolicySectionsOnNewPage;
   final bool showLegalSignatureFooter;
   final bool showCustomerSignature;
+  final bool showShopHeader;
+  final bool showFooter;
   final bool policyPageChrome;
 
   const LotusPrintableDocument({
@@ -47,6 +50,7 @@ class LotusPrintableDocument {
     required this.badgeLabel,
     required this.primaryPanel,
     required this.secondaryPanel,
+    this.preItemTables = const [],
     required this.itemTable,
     required this.settlementPanels,
     required this.policySections,
@@ -64,6 +68,8 @@ class LotusPrintableDocument {
     this.startPolicySectionsOnNewPage = true,
     this.showLegalSignatureFooter = false,
     this.showCustomerSignature = false,
+    this.showShopHeader = true,
+    this.showFooter = true,
     this.policyPageChrome = false,
   });
 }

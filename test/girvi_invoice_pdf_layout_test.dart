@@ -495,6 +495,63 @@ void main() {
     }
   });
 
+  test('Lotus Standard interest receipt fits multi-year compound cycles',
+      () async {
+    final startDate = DateTime(2022, 2, 21);
+    final paymentDate = DateTime(2026, 9, 21);
+    final quote = GirviInterestCalculator.quoteAt(
+      principal: 10000,
+      monthlyRatePercent: 5,
+      startDate: startDate,
+      asOf: paymentDate,
+      adjustments: const [],
+    );
+    final draft = GirviInvoiceDraft(
+      ticketNo: 'GRV-COMPOUND-INTEREST',
+      createdAt: paymentDate,
+      customerName: 'Compound Interest Customer',
+      customerMobile: '9304479436',
+      customerCity: 'Patna',
+      items: _simpleDraft.items,
+      loanAmount: 10000,
+      interestRate: 5,
+      durationMonths: 55,
+      startDate: startDate,
+      maturityDate: DateTime(2026, 9, 21),
+      payments: const [],
+      disbursementSummary: '',
+      ledgerEntries: [
+        GirviInvoiceLedgerEntry(
+          date: paymentDate,
+          typeLabel: 'Interest Collection',
+          modeLabel: 'Cash',
+          amount: quote.grossInterest,
+          interestAmount: quote.grossInterest,
+          balanceAfter: 10000,
+          monthsCovered: quote.chargeableMonths,
+          interestFromDate: startDate,
+          interestToDate: paymentDate,
+        ),
+      ],
+      mode: GirviReceiptMode.interest,
+    );
+    final bytes = await GirviInvoicePdfService().build(
+      draft: draft,
+      format: GirviInvoiceFormat.a4,
+      settings: GirviBillingModel.defaults.copyWith(
+        selectedTemplate: PrintTemplateRegistry.lotusStandard.id,
+        printTermsAndConditions: false,
+        printCustomerDeclaration: false,
+      ),
+      templateId: PrintTemplateRegistry.lotusStandard.id,
+    );
+    expect(_pdfPageCount(bytes), 2);
+    final output = Platform.environment['GIRVI_STANDARD_COMPOUND_OUTPUT'];
+    if (output != null && output.isNotEmpty) {
+      await File(output).writeAsBytes(bytes);
+    }
+  });
+
   test('Girvi release receipt renders compound interest on interest appendix',
       () async {
     final outputPath = Platform.environment['GIRVI_COMPOUND_RELEASE_OUTPUT'];

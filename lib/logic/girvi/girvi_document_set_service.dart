@@ -1,6 +1,11 @@
 import 'dart:typed_data';
 
+import '../../features/print_templates/domain/print_template_registry.dart';
+import '../../models/girvi/girvi_invoice_branding.dart';
 import '../../models/girvi/girvi_invoice_draft.dart';
+import '../../models/setting/billing_setup/girvi_billing_model.dart';
+import '../../repositories/girvi/girvi_invoice_branding_repository.dart';
+import '../../repositories/setting/billing_setup/girvi_billing_repo.dart';
 import 'girvi_invoice_document_store.dart';
 import 'girvi_invoice_hub_controller.dart';
 import 'girvi_invoice_pdf_service.dart';
@@ -42,10 +47,7 @@ class GirviDocumentSetService {
           draft.deliveredAt == null) {
         return issuedInvoice;
       }
-      final appendix = hasReceipts
-          ? await (_pdfService ?? GirviInvoicePdfService())
-              .buildLifecycleAppendix(draft: draft)
-          : null;
+      final appendix = hasReceipts ? await _buildAppendix(draft) : null;
       return (_assembler ?? const GirviPdfDocumentAssembler()).assemble(
         issuedInvoice: issuedInvoice,
         appendix: appendix,
@@ -69,5 +71,33 @@ class GirviDocumentSetService {
     } finally {
       controller.dispose();
     }
+  }
+
+  Future<Uint8List> _buildAppendix(GirviInvoiceDraft draft) async {
+    final injectedService = _pdfService;
+    if (injectedService != null) {
+      return injectedService.buildLifecycleAppendix(draft: draft);
+    }
+    final pdfService = GirviInvoicePdfService();
+    GirviBillingModel settings;
+    GirviInvoiceBranding branding;
+    try {
+      settings = await GirviBillingRepo().fetch();
+    } catch (_) {
+      settings = GirviBillingModel.defaults.copyWith(
+        selectedTemplate: PrintTemplateRegistry.lotusStandard.id,
+      );
+    }
+    try {
+      branding = await GirviInvoiceBrandingRepository().fetch();
+    } catch (_) {
+      branding = GirviInvoiceBranding.fallback;
+    }
+    return pdfService.buildLifecycleAppendixWithBranding(
+      draft: draft,
+      templateId: settings.selectedTemplate,
+      branding: branding,
+      settings: settings,
+    );
   }
 }

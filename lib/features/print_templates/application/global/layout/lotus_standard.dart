@@ -6,7 +6,8 @@ List<pw.Widget> _buildLotusStandard(
 }) {
   final document = context.document;
   final profile = document.profile;
-  final girviPrint = document.title.toUpperCase().contains('GIRVI');
+  final girviPrint = document.title.toUpperCase().contains('GIRVI') ||
+      !document.showShopHeader;
   return [
     if (isDuplicateCopy) _duplicateStamp(profile),
     _lotusStandardHeader(document),
@@ -32,26 +33,10 @@ List<pw.Widget> _buildLotusStandard(
       pw.SizedBox(height: 11),
       pw.Container(height: 0.65, color: PdfColors.black),
     ],
-    pw.SizedBox(height: profile.sectionGap),
-    pw.Container(
-      width: double.infinity,
-      padding: const pw.EdgeInsets.only(bottom: 4),
-      decoration: pw.BoxDecoration(
-        border: pw.Border(
-          bottom: pw.BorderSide(color: profile.borderColor, width: 0.7),
-        ),
-      ),
-      child: pw.Text(
-        document.itemTable.title,
-        style: pw.TextStyle(
-          fontSize: girviPrint ? 10 : 9.2,
-          fontWeight: pw.FontWeight.bold,
-          color: profile.bodyTextColor,
-        ),
-      ),
-    ),
-    pw.SizedBox(height: 4),
-    _itemTable(document.itemTable, profile, girviPrint: girviPrint),
+    for (final table in document.preItemTables)
+      ..._lotusStandardTableWidgets(table, profile, girviPrint: girviPrint),
+    ..._lotusStandardTableWidgets(document.itemTable, profile,
+        girviPrint: girviPrint),
     if (document.settlementPanels.where(_hasPanelDetails).length == 2) ...[
       pw.SizedBox(height: profile.sectionGap),
       pw.Row(
@@ -80,12 +65,43 @@ List<pw.Widget> _buildLotusStandard(
         context.textRenderer,
       ),
     ],
-    if (document.renderPolicySectionsAsPages) pw.SizedBox(height: 14),
-    if (document.renderPolicySectionsAsPages) _footer(context),
+    if (document.renderPolicySectionsAsPages && document.showFooter)
+      pw.SizedBox(height: 14),
+    if (document.renderPolicySectionsAsPages && document.showFooter)
+      _footer(context),
     ..._policySections(context),
-    if (!document.renderPolicySectionsAsPages) _footer(context),
+    if (!document.renderPolicySectionsAsPages && document.showFooter)
+      _footer(context),
   ];
 }
+
+List<pw.Widget> _lotusStandardTableWidgets(
+  LotusPrintableTable table,
+  PrintTemplatePdfProfile profile, {
+  required bool girviPrint,
+}) =>
+    [
+      pw.SizedBox(height: profile.sectionGap),
+      pw.Container(
+        width: double.infinity,
+        padding: const pw.EdgeInsets.only(bottom: 4),
+        decoration: pw.BoxDecoration(
+          border: pw.Border(
+            bottom: pw.BorderSide(color: profile.borderColor, width: 0.7),
+          ),
+        ),
+        child: pw.Text(
+          table.title,
+          style: pw.TextStyle(
+            fontSize: girviPrint ? 10 : 9.2,
+            fontWeight: pw.FontWeight.bold,
+            color: profile.bodyTextColor,
+          ),
+        ),
+      ),
+      pw.SizedBox(height: 4),
+      _itemTable(table, profile, girviPrint: girviPrint),
+    ];
 
 pw.Widget _standardAmountWords(LotusPrintableDocument document) => pw.Container(
       width: double.infinity,
@@ -280,6 +296,34 @@ pw.Widget _standardDetailPanel(LotusPrintablePanel panel,
 
 pw.Widget _lotusStandardHeader(LotusPrintableDocument document) {
   final profile = document.profile;
+  if (!document.showShopHeader) {
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text(
+          document.title,
+          style: pw.TextStyle(
+            fontSize: profile.documentTitleFontSize,
+            fontWeight: pw.FontWeight.bold,
+            color: PdfColors.black,
+          ),
+        ),
+        if (document.subtitle.trim().isNotEmpty) ...[
+          pw.SizedBox(height: 3),
+          pw.Text(
+            document.subtitle.trim(),
+            style: pw.TextStyle(
+              fontSize: 9.8,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.black,
+            ),
+          ),
+        ],
+        pw.SizedBox(height: 9),
+        pw.Container(height: 0.8, color: PdfColors.black),
+      ],
+    );
+  }
   final girviPrint = document.title.toUpperCase().contains('GIRVI');
   final isBookingDocument = document.title.toUpperCase().contains('BOOKING');
   final isBookingOrPurchaseDocument =

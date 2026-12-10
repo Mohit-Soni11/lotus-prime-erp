@@ -16,6 +16,7 @@ import '../../features/print_templates/domain/print_template_registry.dart';
 import '../../features/settings/billing_setup/shop_info/domain/shop_print_information.dart';
 import '../../models/girvi/girvi_invoice_draft.dart';
 import '../../models/girvi/girvi_invoice_branding.dart';
+import '../../models/girvi/girvi_interest_calculator.dart';
 import '../../models/girvi/girvi_loan_model.dart';
 import '../../models/setting/billing_setup/girvi_billing_model.dart';
 import 'girvi_interest_period_text.dart';
@@ -26,6 +27,7 @@ part 'girvi_invoice_pdf_table_sections.dart';
 part 'girvi_invoice_pdf_detail_sections.dart';
 part 'girvi_invoice_pdf_media_sections.dart';
 part 'girvi_invoice_pdf_appendix_pages.dart';
+part 'girvi_invoice_pdf_standard_receipts.dart';
 part 'girvi_invoice_pdf_interest_sections.dart';
 part 'girvi_invoice_pdf_release_sections.dart';
 part 'girvi_invoice_pdf_models.dart';
@@ -47,13 +49,30 @@ class GirviInvoicePdfService {
   Future<Uint8List> buildLifecycleAppendix({
     required GirviInvoiceDraft draft,
     String templateId = PrintTemplateRegistry.defaultTemplateId,
+  }) =>
+      buildLifecycleAppendixWithBranding(
+        draft: draft,
+        templateId: templateId,
+        branding: GirviInvoiceBranding.fallback,
+        settings: GirviBillingModel.defaults,
+      );
+
+  Future<Uint8List> buildLifecycleAppendixWithBranding({
+    required GirviInvoiceDraft draft,
+    required String templateId,
+    required GirviInvoiceBranding branding,
+    GirviBillingModel settings = const GirviBillingModel(),
   }) async {
     final pdf = pw.Document(theme: await LotusPdfTheme.reportTheme());
+    final textRenderer = await LotusPdfTextRenderer.create();
     _appendLifecycleReceiptPages(
       pdf: pdf,
       draft: draft,
       profile: PrintTemplatePdfProfile.forTemplate(templateId),
       duplicateCopy: false,
+      shopProfile: _shopProfileFromBranding(branding),
+      textRenderer: textRenderer,
+      settings: settings,
     );
     return pdf.save();
   }
@@ -187,6 +206,9 @@ class GirviInvoicePdfService {
           draft: draft,
           profile: printable.profile,
           duplicateCopy: duplicateCopy,
+          shopProfile: printable.shopProfile,
+          textRenderer: textRenderer,
+          settings: settings,
         );
         continue;
       }
