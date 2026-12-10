@@ -85,11 +85,13 @@ class GirviBillingValidator {
       label: 'English terms and conditions',
       messages: messages,
     );
-    _requireText(
-      customerDeclaration,
-      label: 'English customer declaration',
-      messages: messages,
-    );
+    if (baseModel.printCustomerDeclaration) {
+      _requireText(
+        customerDeclaration,
+        label: 'English customer declaration',
+        messages: messages,
+      );
+    }
 
     if (baseModel.printTermsAndConditions && termsAndConditionsHindi.isEmpty) {
       messages.add('Hindi terms are required when receipt terms are enabled.');

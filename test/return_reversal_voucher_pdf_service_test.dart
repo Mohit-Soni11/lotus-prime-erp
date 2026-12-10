@@ -104,7 +104,7 @@ void main() {
       ReturnReversalVoucherDocumentKind
           .bookingCancellation.printTemplateDocumentType,
     );
-    expect(templates, hasLength(3));
+    expect(templates, hasLength(4));
 
     for (final template in templates) {
       final bytes = await ReturnReversalVoucherPdfService.buildVoucherBytes(

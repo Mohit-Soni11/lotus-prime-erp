@@ -233,6 +233,72 @@ class _LotusDocumentLayoutEngine {
     final settlementPanels = document.settlementPanels
         .where(_hasPanelDetails)
         .toList(growable: false);
+    if (document.itemTable.rows.length > 12) {
+      return [
+        if (isDuplicateCopy) _duplicateStamp(profile),
+        pw.Container(
+          padding: const pw.EdgeInsets.fromLTRB(14, 16, 14, 12),
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(color: profile.accentColor, width: 0.9),
+            borderRadius: pw.BorderRadius.circular(8),
+          ),
+          child: pw.Column(
+            children: [
+              _signatureHeader(document),
+              pw.SizedBox(height: 14),
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  if (hasPrimaryPanel)
+                    pw.Expanded(child: _signaturePanel(primaryPanel, profile)),
+                  if (hasPrimaryPanel && hasSecondaryPanel)
+                    pw.SizedBox(width: 14),
+                  if (hasSecondaryPanel)
+                    pw.Expanded(
+                        child: _signaturePanel(secondaryPanel, profile)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        pw.SizedBox(height: 14),
+        _sectionTitle(document.itemTable.title, profile),
+        pw.SizedBox(height: 8),
+        for (var start = 0;
+            start < document.itemTable.rows.length;
+            start += 8) ...[
+          if (start > 0) pw.SizedBox(height: 7),
+          pw.Inseparable(
+            child: _itemTable(
+              LotusPrintableTable(
+                title: document.itemTable.title,
+                headers: document.itemTable.headers,
+                rows: document.itemTable.rows.sublist(
+                  start,
+                  start + 8 < document.itemTable.rows.length
+                      ? start + 8
+                      : document.itemTable.rows.length,
+                ),
+              ),
+              profile,
+            ),
+          ),
+        ],
+        pw.SizedBox(height: 14),
+        if (settlementPanels.isNotEmpty || proofPhotoCard != null)
+          _signatureSettlementAndProofRow(
+            settlementPanels.take(2).toList(growable: false),
+            proofPhotoCard,
+            profile,
+          ),
+        for (final panel in settlementPanels.skip(2)) ...[
+          pw.SizedBox(height: profile.sectionGap),
+          _signaturePanel(panel, profile),
+        ],
+        ..._policySections(context),
+        _footer(context),
+      ];
+    }
     return [
       if (isDuplicateCopy) _duplicateStamp(profile),
       pw.Container(

@@ -30,12 +30,12 @@ void main() {
     expect(silver.showHuid, isFalse);
     expect(settings.showKycDetails, isFalse);
     expect(settings.showDisbursementDetails, isFalse);
-    expect(settings.printTermsAndConditions, isFalse);
+    expect(settings.printTermsAndConditions, isTrue);
     expect(settings.printCustomerDeclaration, isFalse);
     expect(settings.printFooterMessage, isTrue);
     expect(
       settings.footerMessage,
-      'Please keep this Girvi receipt safely.',
+      GirviBillingModel.defaultFooterMessage,
     );
   });
 

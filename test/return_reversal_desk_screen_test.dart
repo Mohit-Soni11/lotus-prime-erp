@@ -457,7 +457,7 @@ void main() {
       previewController.availableOutputDocuments,
       const [ReturnReversalOutputDocumentKind.returnVoucher],
     );
-    expect(previewController.supportedTemplates, hasLength(3));
+    expect(previewController.supportedTemplates, hasLength(4));
   });
 
   test('voucher hub keeps original and updated invoices only for sales source',
