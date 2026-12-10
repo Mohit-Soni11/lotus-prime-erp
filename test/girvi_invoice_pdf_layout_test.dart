@@ -431,6 +431,8 @@ void main() {
 
   test('Girvi A4 receipt builds every Lotus invoice design', () async {
     final service = GirviInvoicePdfService();
+    final standardPreviewPath =
+        Platform.environment['GIRVI_STANDARD_PREVIEW_OUTPUT'];
     for (final template in PrintTemplateRegistry.forDocument(
       PrintTemplateDocumentType.girviReceipt,
     )) {
@@ -447,6 +449,11 @@ void main() {
 
       expect(bytes.length, greaterThan(1000), reason: template.id);
       expect(String.fromCharCodes(bytes.take(5)), '%PDF-', reason: template.id);
+      if (standardPreviewPath != null &&
+          standardPreviewPath.isNotEmpty &&
+          template.id == PrintTemplateRegistry.lotusStandard.id) {
+        await File(standardPreviewPath).writeAsBytes(bytes);
+      }
     }
   });
 

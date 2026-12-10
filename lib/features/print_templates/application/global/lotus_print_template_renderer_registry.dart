@@ -60,6 +60,7 @@ class LotusPrintTemplateRendererRegistry {
     final lines = [
       ...document.policySections.expand((section) => section.body.split('\n')),
       ..._standardPolicyWarmLines(document),
+      ...document.customerDeclaration.split('\n'),
       ...footerLines,
     ].map((line) => line.trimRight()).where((line) => line.isNotEmpty).toSet();
     if (lines.isEmpty) return;
@@ -102,6 +103,12 @@ class LotusPrintTemplateRendererRegistry {
         bold: true,
         maxWidth: 520,
       ));
+      specs.add(const LotusPdfTextSpec(
+        fontSize: 9.5,
+        color: PdfColors.black,
+        bold: true,
+        maxWidth: 520,
+      ));
       specs.addAll(const [
         LotusPdfTextSpec(
           fontSize: 9,
@@ -126,6 +133,18 @@ class LotusPrintTemplateRendererRegistry {
           color: PdfColors.black,
           bold: true,
           maxWidth: 180,
+        ),
+        LotusPdfTextSpec(
+          fontSize: 8.7,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 500,
+        ),
+        LotusPdfTextSpec(
+          fontSize: 9.1,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 500,
         ),
       ]);
     }

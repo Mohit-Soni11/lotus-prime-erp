@@ -525,8 +525,8 @@ pw.Widget? _panelPhoto(
   );
 }
 
-pw.Widget _itemTable(
-    LotusPrintableTable table, PrintTemplatePdfProfile profile) {
+pw.Widget _itemTable(LotusPrintableTable table, PrintTemplatePdfProfile profile,
+    {bool girviPrint = false}) {
   return pw.Table(
     columnWidths: {
       for (var index = 0; index < table.headers.length; index++)
@@ -541,36 +541,45 @@ pw.Widget _itemTable(
     children: [
       pw.TableRow(
         decoration: const pw.BoxDecoration(color: PdfColors.grey200),
-        children: table.headers.map(_masterTableCellHeader).toList(),
+        children: table.headers
+            .map((value) =>
+                _masterTableCellHeader(value, fontSize: girviPrint ? 9.1 : 8.1))
+            .toList(),
       ),
       for (final row in table.rows)
-        pw.TableRow(children: row.map(_masterTableCell).toList()),
+        pw.TableRow(
+          children: row
+              .map((value) =>
+                  _masterTableCell(value, fontSize: girviPrint ? 9.2 : 8.2))
+              .toList(),
+        ),
     ],
   );
 }
 
-pw.Widget _masterTableCellHeader(String value) => pw.Padding(
+pw.Widget _masterTableCellHeader(String value, {double fontSize = 8.1}) =>
+    pw.Padding(
       padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 4),
       child: pw.Text(
         value,
         maxLines: 1,
         overflow: pw.TextOverflow.clip,
         style: pw.TextStyle(
-          fontSize: 8.1,
+          fontSize: fontSize,
           fontWeight: pw.FontWeight.bold,
           color: PdfColors.black,
         ),
       ),
     );
 
-pw.Widget _masterTableCell(String value) => pw.Padding(
+pw.Widget _masterTableCell(String value, {double fontSize = 8.2}) => pw.Padding(
       padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 4),
       child: pw.Text(
         value,
         maxLines: 4,
         overflow: pw.TextOverflow.clip,
         style: pw.TextStyle(
-          fontSize: 8.2,
+          fontSize: fontSize,
           fontWeight: pw.FontWeight.bold,
           color: PdfColors.black,
         ),

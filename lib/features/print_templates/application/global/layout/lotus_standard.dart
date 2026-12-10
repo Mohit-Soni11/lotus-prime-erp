@@ -6,6 +6,7 @@ List<pw.Widget> _buildLotusStandard(
 }) {
   final document = context.document;
   final profile = document.profile;
+  final girviPrint = document.title.toUpperCase().contains('GIRVI');
   return [
     if (isDuplicateCopy) _duplicateStamp(profile),
     _lotusStandardHeader(document),
@@ -16,12 +17,16 @@ List<pw.Widget> _buildLotusStandard(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           if (_hasPanelDetails(document.primaryPanel))
-            pw.Expanded(child: _standardDetailPanel(document.primaryPanel)),
+            pw.Expanded(
+                child: _standardDetailPanel(document.primaryPanel,
+                    girviPrint: girviPrint)),
           if (_hasPanelDetails(document.primaryPanel) &&
               _hasPanelDetails(document.secondaryPanel))
             pw.SizedBox(width: 18),
           if (_hasPanelDetails(document.secondaryPanel))
-            pw.Expanded(child: _standardDetailPanel(document.secondaryPanel)),
+            pw.Expanded(
+                child: _standardDetailPanel(document.secondaryPanel,
+                    girviPrint: girviPrint)),
         ],
       ),
       pw.SizedBox(height: 11),
@@ -39,14 +44,14 @@ List<pw.Widget> _buildLotusStandard(
       child: pw.Text(
         document.itemTable.title,
         style: pw.TextStyle(
-          fontSize: 9.2,
+          fontSize: girviPrint ? 10 : 9.2,
           fontWeight: pw.FontWeight.bold,
           color: profile.bodyTextColor,
         ),
       ),
     ),
     pw.SizedBox(height: 4),
-    _itemTable(document.itemTable, profile),
+    _itemTable(document.itemTable, profile, girviPrint: girviPrint),
     if (document.settlementPanels.where(_hasPanelDetails).length == 2) ...[
       pw.SizedBox(height: profile.sectionGap),
       pw.Row(
@@ -72,6 +77,7 @@ List<pw.Widget> _buildLotusStandard(
       _standardCustomerDeclaration(
         document.customerDeclarationTitle,
         document.customerDeclaration,
+        context.textRenderer,
       ),
     ],
     if (document.renderPolicySectionsAsPages) pw.SizedBox(height: 14),
@@ -112,7 +118,11 @@ pw.Widget _standardAmountWords(LotusPrintableDocument document) => pw.Container(
       ),
     );
 
-pw.Widget _standardCustomerDeclaration(String title, String declaration) =>
+pw.Widget _standardCustomerDeclaration(
+  String title,
+  String declaration,
+  LotusPdfTextRenderer textRenderer,
+) =>
     pw.Container(
       width: double.infinity,
       padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -132,19 +142,35 @@ pw.Widget _standardCustomerDeclaration(String title, String declaration) =>
             ),
           ),
           pw.SizedBox(height: 4),
-          pw.Text(
-            declaration,
-            style: pw.TextStyle(
-              fontSize: 9.1,
-              color: PdfColors.black,
-              fontWeight: pw.FontWeight.bold,
-            ),
-          ),
+          for (final line in declaration
+              .split('\n')
+              .where((line) => line.trim().isNotEmpty)) ...[
+            if (line == 'ग्राहक की स्वीकृति') pw.SizedBox(height: 4),
+            LotusPdfTextRenderer.containsDevanagari(line)
+                ? textRenderer.text(
+                    line,
+                    maxWidth: 500,
+                    style: pw.TextStyle(
+                      fontSize: line == 'ग्राहक की स्वीकृति' ? 8.7 : 9.1,
+                      color: PdfColors.black,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  )
+                : pw.Text(
+                    line,
+                    style: pw.TextStyle(
+                      fontSize: 9.1,
+                      color: PdfColors.black,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+          ],
         ],
       ),
     );
 
-pw.Widget _standardDetailPanel(LotusPrintablePanel panel) {
+pw.Widget _standardDetailPanel(LotusPrintablePanel panel,
+    {bool girviPrint = false}) {
   final details = panel.details
       .where((detail) => detail.value.trim().isNotEmpty)
       .toList(growable: false);
@@ -160,7 +186,7 @@ pw.Widget _standardDetailPanel(LotusPrintablePanel panel) {
         child: pw.Text(
           panel.title.toUpperCase(),
           style: pw.TextStyle(
-            fontSize: 9.2,
+            fontSize: girviPrint ? 10 : 9.2,
             color: PdfColors.black,
             fontWeight: pw.FontWeight.bold,
           ),
@@ -202,7 +228,7 @@ pw.Widget _standardDetailPanel(LotusPrintablePanel panel) {
                     child: pw.Text(
                       detail.label,
                       style: pw.TextStyle(
-                        fontSize: 9.1,
+                        fontSize: girviPrint ? 9.8 : 9.1,
                         color: PdfColors.black,
                         fontWeight: pw.FontWeight.bold,
                       ),
@@ -215,7 +241,7 @@ pw.Widget _standardDetailPanel(LotusPrintablePanel panel) {
                       maxLines: detail.multiline ? 2 : 1,
                       textAlign: pw.TextAlign.left,
                       style: pw.TextStyle(
-                        fontSize: 9.1,
+                        fontSize: girviPrint ? 9.8 : 9.1,
                         color: PdfColors.black,
                         fontWeight: pw.FontWeight.bold,
                       ),
@@ -226,7 +252,7 @@ pw.Widget _standardDetailPanel(LotusPrintablePanel panel) {
                     child: pw.Text(
                       detail.label,
                       style: pw.TextStyle(
-                        fontSize: 9.1,
+                        fontSize: girviPrint ? 9.8 : 9.1,
                         color: PdfColors.black,
                         fontWeight: pw.FontWeight.bold,
                       ),
@@ -238,7 +264,7 @@ pw.Widget _standardDetailPanel(LotusPrintablePanel panel) {
                       detail.value,
                       textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(
-                        fontSize: 9.1,
+                        fontSize: girviPrint ? 9.8 : 9.1,
                         color: PdfColors.black,
                         fontWeight: pw.FontWeight.bold,
                       ),
@@ -254,6 +280,7 @@ pw.Widget _standardDetailPanel(LotusPrintablePanel panel) {
 
 pw.Widget _lotusStandardHeader(LotusPrintableDocument document) {
   final profile = document.profile;
+  final girviPrint = document.title.toUpperCase().contains('GIRVI');
   final isBookingDocument = document.title.toUpperCase().contains('BOOKING');
   final isBookingOrPurchaseDocument =
       isBookingDocument || document.title.toUpperCase().contains('PURCHASE');
@@ -336,7 +363,7 @@ pw.Widget _lotusStandardHeader(LotusPrintableDocument document) {
                 pw.Text(document.subtitle.trim(),
                     textAlign: pw.TextAlign.right,
                     style: pw.TextStyle(
-                      fontSize: 9.1,
+                      fontSize: girviPrint ? 9.8 : 9.1,
                       fontWeight: pw.FontWeight.bold,
                       color: PdfColors.black,
                     )),

@@ -243,12 +243,22 @@ class GirviBillingModel {
   static GirviBillingModel get defaults => const GirviBillingModel();
 
   GirviBillingModel withGirviSafePolicyCopy() {
-    final hasLegacyDefaultTerms = _samePolicyCopy(
-            termsAndConditions, GirviInvoicePolicyCopy.legacyEnglishTerms) &&
-        _samePolicyCopy(
-          termsAndConditionsHindi,
-          GirviInvoicePolicyCopy.legacyHindiTerms,
-        );
+    final hasLegacyDefaultTerms = (_samePolicyCopy(
+              termsAndConditions,
+              GirviInvoicePolicyCopy.legacyEnglishTerms,
+            ) &&
+            _samePolicyCopy(
+              termsAndConditionsHindi,
+              GirviInvoicePolicyCopy.legacyHindiTerms,
+            )) ||
+        (_samePolicyCopy(
+              termsAndConditions,
+              GirviInvoicePolicyCopy.previousEnglish,
+            ) &&
+            _samePolicyCopy(
+              termsAndConditionsHindi,
+              GirviInvoicePolicyCopy.previousHindi,
+            ));
     if (hasLegacyDefaultTerms) {
       final hasLegacyDefaultDeclaration = _samePolicyCopy(
             customerDeclaration,

@@ -79,7 +79,8 @@ pw.Widget _standardPolicyPageHeader(
   final title = document.title.toUpperCase();
   final bookingDocument = title.contains('BOOKING');
   final girviDocument = title.contains('GIRVI');
-  final compactModuleHeader = bookingDocument || title.contains('PURCHASE');
+  final compactModuleHeader =
+      bookingDocument || girviDocument || title.contains('PURCHASE');
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
@@ -167,16 +168,18 @@ List<pw.Widget> _standardPolicyBody(
   LotusPrintTemplateRenderContext context,
 ) {
   final parsed = _parseStandardPolicy(section.body);
+  final bodyFontSize =
+      section.title.toUpperCase().contains('GIRVI') ? 9.5 : 9.0;
   final widgets = <pw.Widget>[];
   if (parsed.englishClauses.isNotEmpty || parsed.englishExtras.isNotEmpty) {
     widgets
       ..add(_standardPolicyLanguageBar(section.title.toUpperCase(), 'ENGLISH'))
       ..add(pw.SizedBox(height: 4));
     for (final clause in parsed.englishClauses) {
-      widgets.add(_standardEnglishPolicyClause(clause));
+      widgets.add(_standardEnglishPolicyClause(clause, bodyFontSize));
     }
     for (final line in parsed.englishExtras) {
-      widgets.add(_standardPolicyParagraph(line));
+      widgets.add(_standardPolicyParagraph(line, fontSize: bodyFontSize));
     }
   }
   if (parsed.hindiClauses.isNotEmpty || parsed.hindiExtras.isNotEmpty) {
@@ -197,12 +200,14 @@ List<pw.Widget> _standardPolicyBody(
         clause,
         context.textRenderer,
         inlineTitleAndBody: section.inlineHindiClauseTitle,
+        fontSize: bodyFontSize,
       ));
     }
     for (final line in parsed.hindiExtras) {
       widgets.add(_standardPolicyParagraph(
         line,
         textRenderer: context.textRenderer,
+        fontSize: bodyFontSize,
       ));
     }
   }
@@ -328,7 +333,8 @@ pw.Widget _standardPolicyLanguageBar(
       ),
     );
 
-pw.Widget _standardEnglishPolicyClause(_StandardPolicyClause clause) {
+pw.Widget _standardEnglishPolicyClause(
+    _StandardPolicyClause clause, double fontSize) {
   final delimiter = clause.text.indexOf('. ');
   final title = delimiter < 0 ? '' : clause.text.substring(0, delimiter + 1);
   final content =
@@ -338,13 +344,13 @@ pw.Widget _standardEnglishPolicyClause(_StandardPolicyClause clause) {
     child: pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
-        _standardPolicyNumber(clause.number),
+        _standardPolicyNumber(clause.number, fontSize),
         pw.SizedBox(width: 7),
         pw.Expanded(
           child: pw.RichText(
             text: pw.TextSpan(
               style: pw.TextStyle(
-                fontSize: 9,
+                fontSize: fontSize,
                 color: PdfColors.black,
                 fontWeight: pw.FontWeight.bold,
               ),
@@ -364,6 +370,7 @@ pw.Widget _standardHindiPolicyClause(
   _StandardPolicyClause clause,
   LotusPdfTextRenderer textRenderer, {
   bool inlineTitleAndBody = false,
+  double fontSize = 9,
 }) {
   final delimiter = clause.text.indexOf('। ');
   final title = delimiter < 0 ? '' : clause.text.substring(0, delimiter + 1);
@@ -374,7 +381,7 @@ pw.Widget _standardHindiPolicyClause(
     child: pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
-        _standardPolicyNumber(clause.number),
+        _standardPolicyNumber(clause.number, fontSize),
         pw.SizedBox(width: 7),
         pw.Expanded(
           child: inlineTitleAndBody
@@ -382,7 +389,7 @@ pw.Widget _standardHindiPolicyClause(
                   clause.text,
                   maxWidth: 520,
                   style: pw.TextStyle(
-                    fontSize: 9,
+                    fontSize: fontSize,
                     color: PdfColors.black,
                     fontWeight: pw.FontWeight.bold,
                   ),
@@ -395,7 +402,7 @@ pw.Widget _standardHindiPolicyClause(
                         title,
                         maxWidth: 520,
                         style: pw.TextStyle(
-                          fontSize: 9,
+                          fontSize: fontSize,
                           color: PdfColors.black,
                           fontWeight: pw.FontWeight.bold,
                         ),
@@ -404,7 +411,7 @@ pw.Widget _standardHindiPolicyClause(
                       content,
                       maxWidth: 520,
                       style: pw.TextStyle(
-                        fontSize: 9,
+                        fontSize: fontSize,
                         color: PdfColors.black,
                         fontWeight: pw.FontWeight.bold,
                       ),
@@ -417,11 +424,11 @@ pw.Widget _standardHindiPolicyClause(
   );
 }
 
-pw.Widget _standardPolicyNumber(String number) => pw.SizedBox(
+pw.Widget _standardPolicyNumber(String number, double fontSize) => pw.SizedBox(
       width: 22,
       child: pw.Text(number,
           style: pw.TextStyle(
-            fontSize: 9,
+            fontSize: fontSize,
             color: PdfColors.black,
             fontWeight: pw.FontWeight.bold,
           )),
@@ -430,9 +437,10 @@ pw.Widget _standardPolicyNumber(String number) => pw.SizedBox(
 pw.Widget _standardPolicyParagraph(
   String text, {
   LotusPdfTextRenderer? textRenderer,
+  double fontSize = 9,
 }) {
   final style = pw.TextStyle(
-    fontSize: 9,
+    fontSize: fontSize,
     color: PdfColors.black,
     fontWeight: pw.FontWeight.bold,
   );

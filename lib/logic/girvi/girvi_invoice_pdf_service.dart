@@ -386,13 +386,14 @@ class GirviInvoicePdfService {
       mode: GirviReceiptMode.pledge,
       clearLifecycleFields: true,
     );
+    final profile = PrintTemplatePdfProfile.forTemplate(template.id);
 
     return LotusPrintableDocument(
       shopProfile: shopProfile,
       template: template,
-      profile: PrintTemplatePdfProfile.forTemplate(template.id),
+      profile: profile,
       title: 'GIRVI INVOICE',
-      subtitle: '',
+      subtitle: 'CUSTOMER COPY',
       documentNumberLabel: 'Invoice No.',
       documentNumber: invoiceDraft.ticketNo,
       documentDateLabel: '',
@@ -403,16 +404,17 @@ class GirviInvoicePdfService {
       itemTable: _printableItemTable(invoiceDraft.items, settings),
       settlementPanels: _printableSettlementPanels(invoiceDraft, settings),
       policySections: _printablePolicySections(policySettings),
-      footerMessage:
-          policySettings.printFooterMessage ? policySettings.footerMessage : '',
-      showHeaderDocumentMeta: true,
+      customerDeclaration: _customerAcknowledgement(invoiceDraft),
+      customerDeclarationTitle: 'CUSTOMER ACKNOWLEDGEMENT',
+      footerMessage: _firstPageFooterMessage(policySettings, shopProfile),
+      showHeaderDocumentMeta: false,
       showHeaderBadge: false,
       useFallbackShopName: false,
       renderPolicySectionsAsPages: true,
       startPolicySectionsOnNewPage: true,
       showLegalSignatureFooter: _showGirviLegalFooter(policySettings),
       showCustomerSignature: true,
-      policyPageChrome: true,
+      policyPageChrome: profile.isStandard,
     );
   }
 
@@ -809,6 +811,43 @@ class GirviInvoicePdfService {
         settings.printCustomerDeclaration ||
         (settings.printFooterMessage &&
             settings.footerMessage.trim().isNotEmpty);
+  }
+
+  static String _firstPageFooterMessage(
+    GirviBillingModel settings,
+    ShopPrintDocumentProfile shopProfile,
+  ) {
+    if (!settings.printFooterMessage) return '';
+    final saved = settings.footerMessage.trim();
+    if (saved.isNotEmpty && saved != GirviBillingModel.defaultFooterMessage) {
+      return saved;
+    }
+    final shopName = shopProfile.primaryName.trim();
+    return [
+      shopName.isEmpty
+          ? 'Thank you for choosing us.'
+          : 'Thank you for choosing $shopName.',
+      'Your Trust. Our Commitment.',
+      GirviBillingModel.defaultFooterMessage,
+    ].join('\n');
+  }
+
+  String _customerAcknowledgement(GirviInvoiceDraft draft) {
+    final paidAmount = draft.payments.isNotEmpty
+        ? draft.payments.fold<double>(
+            0,
+            (total, payment) => total + payment.amount,
+          )
+        : draft.loanAmount;
+    final amount = _amount(paidAmount);
+    final rate = '${draft.interestRate.toStringAsFixed(2)}%';
+    final tenure = '${draft.durationMonths} months';
+    final maturity = _dateFormat.format(draft.maturityDate);
+    return [
+      'I confirm that I have verified the pledged item details, loan amount received ($amount), monthly interest rate ($rate), loan tenure ($tenure) and maturity date ($maturity). I accept all the policy terms mentioned in this invoice.',
+      'ग्राहक की स्वीकृति',
+      'मैं पुष्टि करता/करती हूं कि मैंने इनवॉइस में गिरवी रखे गहने का विवरण, प्राप्त ऋण राशि ($amount), मासिक ब्याज दर ($rate), ऋण अवधि (${draft.durationMonths} महीने) और छुड़ाने की अंतिम तारीख ($maturity) जांच ली है। मैं इस इनवॉइस में लिखी सभी नीति और शर्तें स्वीकार करता/करती हूं।',
+    ].join('\n');
   }
 
   static String _joinedBilingualBody(String english, String hindi) {
