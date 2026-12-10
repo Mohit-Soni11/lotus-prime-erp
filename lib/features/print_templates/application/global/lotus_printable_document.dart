@@ -35,6 +35,8 @@ class LotusPrintableDocument {
   final bool showCustomerSignature;
   final bool showShopHeader;
   final bool showFooter;
+  final bool interestReceiptLayout;
+  final bool releaseReceiptLayout;
   final bool policyPageChrome;
 
   const LotusPrintableDocument({
@@ -70,6 +72,8 @@ class LotusPrintableDocument {
     this.showCustomerSignature = false,
     this.showShopHeader = true,
     this.showFooter = true,
+    this.interestReceiptLayout = false,
+    this.releaseReceiptLayout = false,
     this.policyPageChrome = false,
   });
 }

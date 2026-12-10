@@ -25,7 +25,7 @@ void _appendStandardLifecycleReceiptPages({
   if (draft.isReleaseReceipt) {
     _addStandardGirviReceiptPage(
       pdf,
-      _standardReleaseReceipt(draft, summary, profile, shopProfile, settings),
+      _standardReleaseReceipt(draft, summary, profile, shopProfile),
       duplicateCopy,
       textRenderer,
     );
@@ -40,9 +40,18 @@ void _addStandardGirviReceiptPage(
 ) {
   pdf.addPage(
     pw.MultiPage(
-      pageTheme: const pw.PageTheme(
+      pageTheme: pw.PageTheme(
         pageFormat: PdfPageFormat.a4,
-        margin: pw.EdgeInsets.fromLTRB(24, 24, 24, 22),
+        margin: const pw.EdgeInsets.fromLTRB(24, 24, 24, 22),
+        buildForeground: document.interestReceiptLayout ||
+                document.releaseReceiptLayout
+            ? (_) => pw.Container(
+                  margin: const pw.EdgeInsets.all(-12),
+                  decoration: pw.BoxDecoration(
+                    border: pw.Border.all(color: PdfColors.black, width: 0.55),
+                  ),
+                )
+            : null,
       ),
       build: (_) => LotusPrintTemplateRendererRegistry.buildA4(
         templateId: PrintTemplateRegistry.lotusStandard.id,
@@ -75,17 +84,27 @@ LotusPrintableDocument _standardInterestReceipt(
     asOf: lastPayment.date,
     adjustments: adjustmentsThroughReceipt,
   );
-  final interestOutstandingAtReceipt = adjustmentsThroughReceipt.isEmpty
-      ? (quote.grossInterest - summary.priorInterest)
-          .clamp(0.0, double.infinity)
-          .toDouble()
-      : quote.interestOutstanding;
+  final interestOutstandingAtReceipt = draft.isReleaseReceipt
+      ? 0.0
+      : adjustmentsThroughReceipt.isEmpty
+          ? (quote.grossInterest - summary.priorInterest)
+              .clamp(0.0, double.infinity)
+              .toDouble()
+          : quote.interestOutstanding;
+  final principalOutstandingAtReceipt = draft.isReleaseReceipt
+      ? 0.0
+      : lastPayment.balanceAfter > 0
+          ? lastPayment.balanceAfter
+          : draft.principalOutstanding ??
+              (draft.loanAmount - summary.priorPrincipal)
+                  .clamp(0.0, double.infinity)
+                  .toDouble();
   return LotusPrintableDocument(
     shopProfile: shopProfile,
     template: PrintTemplateRegistry.lotusStandard,
     profile: profile,
     title: 'INTEREST RECEIPT',
-    subtitle: 'Interest calculation, collections and account balance',
+    subtitle: '',
     documentNumberLabel: 'Invoice No.',
     documentNumber: draft.ticketNo,
     documentDateLabel: '',
@@ -100,15 +119,6 @@ LotusPrintableDocument _standardInterestReceipt(
             iconKey: 'customer',
             label: 'Customer Name',
             value: draft.customerName),
-        LotusPrintableDetail(
-            iconKey: 'calendar',
-            label: 'Start Date',
-            value: GirviInvoicePdfService._dateFormat.format(draft.startDate)),
-        LotusPrintableDetail(
-            iconKey: 'calendar',
-            label: 'Maturity Date',
-            value:
-                GirviInvoicePdfService._dateFormat.format(draft.maturityDate)),
       ],
     ),
     secondaryPanel: const LotusPrintablePanel(title: '', details: []),
@@ -117,15 +127,14 @@ LotusPrintableDocument _standardInterestReceipt(
         _standardCompoundInterestTable(draft, quote),
     ],
     itemTable: LotusPrintableTable(
-      title: 'INTEREST RECEIPT - PAYMENT DETAILS',
+      title: 'INTEREST RECEIVED - PAYMENT DETAILS',
       headers: const [
         'S.No.',
         'Interest Period',
         'Months',
         'Paid On',
         'Mode',
-        'Interest',
-        'Amount'
+        'Amount Received'
       ],
       rows: [
         for (var index = 0; index < payments.length; index++)
@@ -135,45 +144,22 @@ LotusPrintableDocument _standardInterestReceipt(
             payments[index].monthsCovered?.toString() ?? '--',
             GirviInvoicePdfService._dateFormat.format(payments[index].date),
             payments[index].modeLabel,
-            GirviInvoicePdfService._formatAmount(
-                GirviReceiptFinancialSummary.interestFromEntry(
-                    payments[index])),
             GirviInvoicePdfService._formatAmount(payments[index].amount),
           ],
       ],
     ),
     settlementPanels: [
-      LotusPrintablePanel(title: 'INTEREST CALCULATION', details: [
-        LotusPrintableDetail(
-            iconKey: 'calendar',
-            label: 'Calculated From',
-            value: GirviInvoicePdfService._dateFormat.format(draft.startDate)),
-        LotusPrintableDetail(
-            iconKey: 'calendar',
-            label: 'Calculated To',
-            value: GirviInvoicePdfService._dateFormat.format(lastPayment.date)),
-        LotusPrintableDetail(
-            iconKey: 'calendar',
-            label: 'Chargeable Months',
-            value: '${quote.chargeableMonths}'),
-        LotusPrintableDetail(
-            iconKey: 'amount',
-            label: 'Monthly Interest Rate',
-            value: '${draft.interestRate.toStringAsFixed(2)}%'),
+      LotusPrintablePanel(title: 'INTEREST SUMMARY', details: [
         _receiptDetail('Total Interest Calculated', quote.grossInterest,
             highlight: true),
-      ]),
-      LotusPrintablePanel(title: 'PAYMENT SUMMARY', details: [
-        _receiptDetail('Interest Received', summary.priorInterest),
-        if (summary.priorPrincipal > 0)
-          _receiptDetail('Principal Adjusted', summary.priorPrincipal),
-        _receiptDetail('Total Payment Received', summary.previouslyCollected,
-            highlight: true),
-        _receiptDetail('Interest Outstanding', interestOutstandingAtReceipt),
-        if (lastPayment.balanceAfter > 0)
-          _receiptDetail('Principal Outstanding', lastPayment.balanceAfter)
-        else if (!draft.isReleaseReceipt && draft.principalOutstanding != null)
-          _receiptDetail('Principal Outstanding', draft.principalOutstanding!),
+        _receiptDetail('Interest Paid', summary.priorInterest),
+        _receiptDetail('Interest Balance Due', interestOutstandingAtReceipt,
+            danger: interestOutstandingAtReceipt > 0.005),
+        _receiptDetail(
+          'Principal Due',
+          principalOutstandingAtReceipt,
+          danger: principalOutstandingAtReceipt > 0.005,
+        ),
       ]),
     ],
     policySections: const [],
@@ -183,6 +169,7 @@ LotusPrintableDocument _standardInterestReceipt(
     showHeaderBadge: false,
     showShopHeader: false,
     showFooter: false,
+    interestReceiptLayout: true,
   );
 }
 
@@ -194,7 +181,7 @@ LotusPrintableTable _standardCompoundInterestTable(
       title: 'COMPOUND INTEREST CALCULATION',
       headers: const [
         'Period',
-        'Opening Amount',
+        'Opening',
         'Monthly Rate',
         'Interest / Month',
         'Months',
@@ -206,7 +193,7 @@ LotusPrintableTable _standardCompoundInterestTable(
           [
             _standardCompoundPeriodLabel(draft, line),
             GirviInvoicePdfService._formatAmount(line.principalBase),
-            '${_ratePercentLabel(line.monthlyRatePercent)} monthly',
+            _ratePercentLabel(line.monthlyRatePercent),
             GirviInvoicePdfService._formatAmount(line.monthlyInterest),
             '${line.months}',
             GirviInvoicePdfService._formatAmount(line.interestAmount),
@@ -223,7 +210,7 @@ String _standardCompoundPeriodLabel(
     loanStartDate: draft.startDate,
     line: line,
   );
-  return 'Year ${line.cycleNumber}\n${period.monthRangeLabel}';
+  return period.monthRangeLabel;
 }
 
 String _receiptInterestPeriod(GirviInvoiceLedgerEntry entry) {
@@ -239,7 +226,6 @@ LotusPrintableDocument _standardReleaseReceipt(
   GirviReceiptFinancialSummary summary,
   PrintTemplatePdfProfile profile,
   ShopPrintDocumentProfile shopProfile,
-  GirviBillingModel settings,
 ) {
   final releaseTotal = draft.releaseTotalAmount ??
       summary.collectedAtSettlement +
@@ -260,14 +246,34 @@ LotusPrintableDocument _standardReleaseReceipt(
           interestCharges +
           penalty -
           summary.discount);
-  return _standardGirviReceipt(
-    draft: draft,
-    profile: profile,
+  final receiptDate = draft.releaseDate ?? draft.createdAt;
+  final delivered = draft.deliveredAt != null;
+  return LotusPrintableDocument(
     shopProfile: shopProfile,
-    settings: settings,
-    receiptDate: draft.releaseDate ?? draft.createdAt,
-    table: LotusPrintableTable(
-      title: 'RELEASE RECEIPT - JEWELLERY DETAILS',
+    template: PrintTemplateRegistry.lotusStandard,
+    profile: profile,
+    title: 'GIRVI RELEASE RECEIPT',
+    subtitle: 'CUSTOMER COPY',
+    documentNumberLabel: 'Invoice No.',
+    documentNumber: draft.ticketNo,
+    documentDateLabel: 'Release Date',
+    documentDate: GirviInvoicePdfService._dateFormat.format(receiptDate),
+    badgeLabel: delivered ? 'LOAN RELEASED' : 'READY FOR DELIVERY',
+    primaryPanel: LotusPrintablePanel(title: 'RECEIPT DETAILS', details: [
+      LotusPrintableDetail(
+          iconKey: 'customer',
+          label: 'Customer Name',
+          value: draft.customerName),
+      LotusPrintableDetail(
+          iconKey: 'invoice', label: 'Invoice No.', value: draft.ticketNo),
+      LotusPrintableDetail(
+          iconKey: 'calendar',
+          label: 'Release Date',
+          value: GirviInvoicePdfService._dateFormat.format(receiptDate)),
+    ]),
+    secondaryPanel: const LotusPrintablePanel(title: '', details: []),
+    itemTable: LotusPrintableTable(
+      title: delivered ? 'RELEASED JEWELLERY' : 'JEWELLERY DETAILS',
       headers: const [
         'S.No.',
         'Item Description',
@@ -288,119 +294,49 @@ LotusPrintableDocument _standardReleaseReceipt(
           ],
       ],
     ),
-    panels: [
-      LotusPrintablePanel(title: 'SETTLEMENT DETAILS', details: [
-        _receiptDetail('Principal Received', summary.settlementPrincipal),
-        _receiptDetail('Interest Charges', interestCharges),
+    settlementPanels: [
+      LotusPrintablePanel(title: 'SETTLEMENT SUMMARY', details: [
+        _receiptDetail('Principal Amount', summary.settlementPrincipal),
+        _receiptDetail('Total Interest', interestCharges),
         if ((draft.releasePenalty ?? 0) > 0)
           _receiptDetail('Other Charges', draft.releasePenalty!),
         if (summary.discount > 0) _receiptDetail('Discount', -summary.discount),
         if (settlementAdjustment.abs() >= 0.01)
           _receiptDetail('Settlement Adjustment', settlementAdjustment),
         _receiptDetail('Total Received', releaseTotal, highlight: true),
-        if (summary.settlementModes.isNotEmpty)
-          LotusPrintableDetail(
-              iconKey: 'payment',
-              label: 'Payment Mode',
-              value: summary.settlementModes),
       ]),
-      LotusPrintablePanel(title: 'RELEASE SUMMARY', details: [
+      LotusPrintablePanel(title: 'PAYMENT DETAILS', details: [
         LotusPrintableDetail(
-            iconKey: 'status',
-            label: 'Status',
-            value:
-                draft.deliveredAt == null ? 'Ready for Delivery' : 'Delivered'),
-        if (draft.releaseDate != null)
-          LotusPrintableDetail(
-              iconKey: 'calendar',
-              label: 'Release Date',
-              value: GirviInvoicePdfService._dateFormat
-                  .format(draft.releaseDate!)),
-        if (draft.deliveredAt != null)
-          LotusPrintableDetail(
-              iconKey: 'calendar',
-              label: 'Delivered On',
-              value: GirviInvoicePdfService._dateFormat
-                  .format(draft.deliveredAt!)),
+            iconKey: '',
+            label: 'Payment Mode',
+            value: summary.settlementModes.isEmpty
+                ? 'Not recorded'
+                : summary.settlementModes),
+        LotusPrintableDetail(
+            iconKey: '',
+            label: 'Received On',
+            value: GirviInvoicePdfService._dateFormat.format(receiptDate)),
       ]),
     ],
-    acknowledgement: draft.deliveredAt == null
+    policySections: const [],
+    footerMessage: 'Please retain this receipt for your records.',
+    customerDeclaration: draft.deliveredAt == null
         ? 'The loan is settled and the pledged jewellery is ready for delivery.'
         : 'Customer acknowledges receipt of the released jewellery after verifying its details and condition.',
+    customerDeclarationTitle: 'CUSTOMER ACKNOWLEDGEMENT',
+    showCustomerSignature: true,
+    showShopHeader: false,
+    showFooter: false,
+    releaseReceiptLayout: true,
   );
 }
 
 LotusPrintableDetail _receiptDetail(String label, double amount,
-        {bool highlight = false}) =>
+        {bool highlight = false, bool danger = false}) =>
     LotusPrintableDetail(
       iconKey: 'amount',
       label: label,
       value: GirviInvoicePdfService._formatAmount(amount),
       highlight: highlight,
+      danger: danger,
     );
-
-LotusPrintableDocument _standardGirviReceipt({
-  required GirviInvoiceDraft draft,
-  required PrintTemplatePdfProfile profile,
-  required ShopPrintDocumentProfile shopProfile,
-  required GirviBillingModel settings,
-  required DateTime receiptDate,
-  required LotusPrintableTable table,
-  required List<LotusPrintablePanel> panels,
-  required String acknowledgement,
-}) {
-  final policySettings = settings.withGirviSafePolicyCopy();
-  return LotusPrintableDocument(
-    shopProfile: shopProfile,
-    template: PrintTemplateRegistry.lotusStandard,
-    profile: profile,
-    title: 'GIRVI INVOICE',
-    subtitle: 'CUSTOMER COPY',
-    documentNumberLabel: 'Invoice No.',
-    documentNumber: draft.ticketNo,
-    documentDateLabel: '',
-    documentDate: '',
-    badgeLabel: '',
-    primaryPanel:
-        GirviInvoicePdfService._printableCustomerPanel(draft, settings),
-    secondaryPanel: LotusPrintablePanel(title: 'LOAN DETAILS', details: [
-      LotusPrintableDetail(
-          iconKey: 'invoice',
-          label: 'Invoice No.',
-          value: draft.ticketNo,
-          highlight: true),
-      LotusPrintableDetail(
-          iconKey: 'calendar',
-          label: 'Receipt Date',
-          value: GirviInvoicePdfService._dateFormat.format(receiptDate)),
-      LotusPrintableDetail(
-          iconKey: 'calendar',
-          label: 'Start Date',
-          value: GirviInvoicePdfService._dateFormat.format(draft.startDate)),
-      LotusPrintableDetail(
-          iconKey: 'calendar',
-          label: 'Maturity Date',
-          value: GirviInvoicePdfService._dateFormat.format(draft.maturityDate)),
-      LotusPrintableDetail(
-          iconKey: 'amount',
-          label: 'Monthly Interest Rate',
-          value: '${draft.interestRate.toStringAsFixed(2)}%'),
-    ]),
-    itemTable: table,
-    settlementPanels: panels,
-    policySections: const [],
-    footerMessage: GirviInvoicePdfService._firstPageFooterMessage(
-        policySettings, shopProfile),
-    customerDeclaration: acknowledgement,
-    customerDeclarationTitle: 'CUSTOMER ACKNOWLEDGEMENT',
-    showHeaderDocumentMeta: false,
-    showHeaderBadge: false,
-    useFallbackShopName: false,
-    showCustomerSignature: true,
-    renderPolicySectionsAsPages: true,
-    startPolicySectionsOnNewPage: true,
-    showLegalSignatureFooter:
-        GirviInvoicePdfService._showGirviLegalFooter(policySettings),
-    policyPageChrome: profile.isStandard,
-  );
-}

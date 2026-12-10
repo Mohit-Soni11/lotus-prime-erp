@@ -497,8 +497,8 @@ void main() {
 
   test('Lotus Standard interest receipt fits multi-year compound cycles',
       () async {
-    final startDate = DateTime(2022, 2, 21);
-    final paymentDate = DateTime(2026, 9, 21);
+    final startDate = DateTime(2020, 8, 5);
+    final paymentDate = DateTime(2026, 12, 10);
     final quote = GirviInterestCalculator.quoteAt(
       principal: 10000,
       monthlyRatePercent: 5,
@@ -515,9 +515,9 @@ void main() {
       items: _simpleDraft.items,
       loanAmount: 10000,
       interestRate: 5,
-      durationMonths: 55,
+      durationMonths: 77,
       startDate: startDate,
-      maturityDate: DateTime(2026, 9, 21),
+      maturityDate: paymentDate,
       payments: const [],
       disbursementSummary: '',
       ledgerEntries: [
@@ -535,6 +535,7 @@ void main() {
       ],
       mode: GirviReceiptMode.interest,
     );
+    expect(quote.cycles, hasLength(7));
     final bytes = await GirviInvoicePdfService().build(
       draft: draft,
       format: GirviInvoiceFormat.a4,

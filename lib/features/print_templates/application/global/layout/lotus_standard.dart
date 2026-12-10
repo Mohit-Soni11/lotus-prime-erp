@@ -6,6 +6,14 @@ List<pw.Widget> _buildLotusStandard(
 }) {
   final document = context.document;
   final profile = document.profile;
+  if (document.interestReceiptLayout) {
+    return _buildLotusStandardInterestReceipt(document,
+        isDuplicateCopy: isDuplicateCopy);
+  }
+  if (document.releaseReceiptLayout) {
+    return _buildLotusStandardReleaseReceipt(document,
+        isDuplicateCopy: isDuplicateCopy);
+  }
   final girviPrint = document.title.toUpperCase().contains('GIRVI') ||
       !document.showShopHeader;
   return [
