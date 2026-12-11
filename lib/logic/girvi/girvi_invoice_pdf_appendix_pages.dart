@@ -8,6 +8,7 @@ void _appendLifecycleReceiptPages({
   required ShopPrintDocumentProfile shopProfile,
   required LotusPdfTextRenderer textRenderer,
   required GirviBillingModel settings,
+  required bool includeWatermark,
 }) {
   if (profile.isStandard) {
     _appendStandardLifecycleReceiptPages(
@@ -18,6 +19,7 @@ void _appendLifecycleReceiptPages({
       shopProfile: shopProfile,
       textRenderer: textRenderer,
       settings: settings,
+      includeWatermark: includeWatermark,
     );
     return;
   }
@@ -30,13 +32,10 @@ void _appendLifecycleReceiptPages({
         pageTheme: pw.PageTheme(
           pageFormat: PdfPageFormat.a4,
           margin: const pw.EdgeInsets.fromLTRB(30, 30, 30, 26),
-          buildForeground: draft.recoveryDisposition != null
-              ? (_) => girviRecoveryWatermark(draft.recoveryDisposition!)
-              : _shouldShowReleasedWatermark(draft)
-                  ? (_) => girviReleaseWatermark(
-                        delivered: draft.deliveredAt != null,
-                      )
-                  : null,
+          buildForeground: _girviClosureForeground(
+            draft,
+            includeWatermark: includeWatermark,
+          ),
         ),
         footer: (context) => _girviAppendixFooter(
           context,
@@ -77,8 +76,9 @@ void _appendLifecycleReceiptPages({
         pageTheme: pw.PageTheme(
           pageFormat: PdfPageFormat.a4,
           margin: const pw.EdgeInsets.fromLTRB(30, 30, 30, 26),
-          buildForeground: (_) => girviReleaseWatermark(
-            delivered: draft.deliveredAt != null,
+          buildForeground: _girviClosureForeground(
+            draft,
+            includeWatermark: includeWatermark,
           ),
         ),
         footer: (context) => _girviAppendixFooter(
@@ -114,6 +114,23 @@ bool _shouldShowReleasedWatermark(GirviInvoiceDraft draft) {
       status.contains('ready for delivery') ||
       draft.deliveredAt != null ||
       draft.releaseDate != null;
+}
+
+pw.Widget Function(pw.Context)? _girviClosureForeground(
+  GirviInvoiceDraft draft, {
+  bool includeWatermark = true,
+}) {
+  if (!includeWatermark) return null;
+  final disposition = draft.recoveryDisposition;
+  if (disposition != null) {
+    return (_) => girviRecoveryWatermark(disposition);
+  }
+  if (_shouldShowReleasedWatermark(draft)) {
+    return (_) => girviReleaseWatermark(
+          delivered: draft.deliveredAt != null,
+        );
+  }
+  return null;
 }
 
 const _receiptGreen = PdfColor.fromInt(0xFF059669);

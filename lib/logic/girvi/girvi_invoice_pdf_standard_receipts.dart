@@ -8,6 +8,7 @@ void _appendStandardLifecycleReceiptPages({
   required ShopPrintDocumentProfile shopProfile,
   required LotusPdfTextRenderer textRenderer,
   required GirviBillingModel settings,
+  required bool includeWatermark,
 }) {
   final summary = GirviReceiptFinancialSummary.fromDraft(draft);
   final interestPayments = summary.interestEntries
@@ -15,43 +16,65 @@ void _appendStandardLifecycleReceiptPages({
       .toList(growable: false);
   if (interestPayments.isNotEmpty) {
     _addStandardGirviReceiptPage(
-      pdf,
-      _standardInterestReceipt(
+      pdf: pdf,
+      document: _standardInterestReceipt(
           draft, summary, interestPayments, profile, shopProfile),
-      duplicateCopy,
-      textRenderer,
+      duplicateCopy: duplicateCopy,
+      textRenderer: textRenderer,
+      draft: draft,
+      includeWatermark: includeWatermark,
     );
   }
   if (draft.isReleaseReceipt) {
     _addStandardGirviReceiptPage(
-      pdf,
-      _standardReleaseReceipt(draft, summary, profile, shopProfile),
-      duplicateCopy,
-      textRenderer,
+      pdf: pdf,
+      document: _standardReleaseReceipt(draft, summary, profile, shopProfile),
+      duplicateCopy: duplicateCopy,
+      textRenderer: textRenderer,
+      draft: draft,
+      includeWatermark: includeWatermark,
     );
   }
 }
 
 void _addStandardGirviReceiptPage(
-  pw.Document pdf,
-  LotusPrintableDocument document,
-  bool duplicateCopy,
-  LotusPdfTextRenderer textRenderer,
-) {
+    {required pw.Document pdf,
+    required LotusPrintableDocument document,
+    required bool duplicateCopy,
+    required LotusPdfTextRenderer textRenderer,
+    required GirviInvoiceDraft draft,
+    required bool includeWatermark}) {
+  final watermarkForeground = _girviClosureForeground(
+    draft,
+    includeWatermark: includeWatermark,
+  );
   pdf.addPage(
     pw.MultiPage(
       pageTheme: pw.PageTheme(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.fromLTRB(24, 24, 24, 22),
-        buildForeground: document.interestReceiptLayout ||
-                document.releaseReceiptLayout
-            ? (_) => pw.Container(
-                  margin: const pw.EdgeInsets.all(-12),
-                  decoration: pw.BoxDecoration(
-                    border: pw.Border.all(color: PdfColors.black, width: 0.55),
-                  ),
-                )
-            : null,
+        buildForeground:
+            document.interestReceiptLayout || document.releaseReceiptLayout
+                ? (context) => pw.Stack(
+                      children: [
+                        pw.Positioned.fill(
+                          child: pw.Container(
+                            margin: const pw.EdgeInsets.all(-12),
+                            decoration: pw.BoxDecoration(
+                              border: pw.Border.all(
+                                color: PdfColors.black,
+                                width: 0.55,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (watermarkForeground != null)
+                          pw.Positioned.fill(
+                            child: watermarkForeground(context),
+                          ),
+                      ],
+                    )
+                : watermarkForeground,
       ),
       build: (_) => LotusPrintTemplateRendererRegistry.buildA4(
         templateId: PrintTemplateRegistry.lotusStandard.id,

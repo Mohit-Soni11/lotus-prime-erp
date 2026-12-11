@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
+import 'package:lotus_erp/core/girvi/girvi_closure_palette.dart';
 import 'package:lotus_erp/features/print_templates/domain/print_template_registry.dart';
 import 'package:lotus_erp/logic/girvi/girvi_document_set_service.dart';
 import 'package:lotus_erp/logic/girvi/girvi_invoice_document_store.dart';
@@ -61,6 +64,75 @@ void main() {
     expect(result, [9]);
     expect(assembler.issuedInvoice, same(original));
     expect(assembler.appendix, same(appendix));
+  });
+
+  test('delivered document stamps issued and appendix pages in one green',
+      () async {
+    final original = Uint8List.fromList([1]);
+    final appendix = Uint8List.fromList([2]);
+    final assembler = GirviPdfDocumentAssembler(
+      rasterPages: (bytes, dpi) async* {
+        expect(bytes, anyOf(same(original), same(appendix)));
+        expect(dpi, 200);
+        final pixels = Uint8List(300 * 420 * 4);
+        for (var offset = 0; offset < pixels.length; offset += 4) {
+          pixels[offset] = 255;
+          pixels[offset + 1] = 255;
+          pixels[offset + 2] = 255;
+          pixels[offset + 3] = 255;
+        }
+        for (var i = 0; i < 2; i++) {
+          yield PdfRaster(300, 420, pixels);
+        }
+      },
+    );
+
+    final pdf = await assembler.assemble(
+      issuedInvoice: original,
+      appendix: appendix,
+      draft: _deliveredDraft,
+    );
+
+    expect(_pdfPageCount(pdf), 4);
+    expect(_releaseWatermarkCount(pdf), 4);
+  });
+
+  test('delivered invoice, policy and receipts share one green stamp',
+      () async {
+    for (final templateId in [
+      PrintTemplateRegistry.lotusStandard.id,
+      PrintTemplateRegistry.lotusSignature.id,
+    ]) {
+      final pdf = await GirviInvoicePdfService().build(
+        draft: _deliveredDraft,
+        format: GirviInvoiceFormat.a4,
+        templateId: templateId,
+        settings: GirviBillingModel.defaults.copyWith(
+          selectedTemplate: templateId,
+          printTermsAndConditions: true,
+          printCustomerDeclaration: true,
+        ),
+      );
+
+      expect(_pdfPageCount(pdf), greaterThanOrEqualTo(4));
+      expect(_releaseWatermarkCount(pdf), _pdfPageCount(pdf));
+    }
+  });
+
+  test('lifecycle appendix is left unstamped for final document assembly',
+      () async {
+    for (final templateId in [
+      PrintTemplateRegistry.lotusStandard.id,
+      PrintTemplateRegistry.lotusSignature.id,
+    ]) {
+      final appendix = await GirviInvoicePdfService().buildLifecycleAppendix(
+        draft: _deliveredDraft,
+        templateId: templateId,
+      );
+
+      expect(_pdfPageCount(appendix), greaterThanOrEqualTo(2));
+      expect(_releaseWatermarkCount(appendix), 0);
+    }
   });
 
   test('shared document set includes interest and release pages', () async {
@@ -885,6 +957,74 @@ String? _previewPhotoPath() {
 
   final bundledSample = File('lib/logo/gold.jpeg');
   return bundledSample.existsSync() ? bundledSample.absolute.path : null;
+}
+
+final _deliveredDraft = GirviInvoiceDraft(
+  ticketNo: 'GRV-DELIVERED-001',
+  createdAt: DateTime(2026, 11, 20),
+  customerName: 'Delivered Test Customer',
+  customerMobile: '9000000020',
+  customerCity: 'Patna',
+  items: _simpleDraft.items,
+  loanAmount: 40000,
+  interestRate: 5,
+  durationMonths: 6,
+  startDate: DateTime(2026, 5, 20),
+  maturityDate: DateTime(2026, 11, 20),
+  payments: _simpleDraft.payments,
+  disbursementSummary: 'Cash',
+  ledgerEntries: [
+    GirviInvoiceLedgerEntry(
+      date: DateTime(2026, 10, 20),
+      typeLabel: 'Interest Payment',
+      modeLabel: 'Cash',
+      amount: 2000,
+      interestAmount: 2000,
+    ),
+    GirviInvoiceLedgerEntry(
+      date: DateTime(2026, 11, 20),
+      typeLabel: 'Final Release',
+      modeLabel: 'Cash',
+      amount: 42000,
+      principalAmount: 40000,
+      interestAmount: 2000,
+    ),
+  ],
+  mode: GirviReceiptMode.release,
+  accountStatus: 'Released',
+  releaseDate: DateTime(2026, 11, 20),
+  deliveredAt: DateTime(2026, 11, 20),
+  releasePrincipal: 40000,
+  releaseInterest: 2000,
+  releaseTotalAmount: 42000,
+  releasePaymentMode: 'Cash',
+);
+
+int _releaseWatermarkCount(Uint8List bytes) {
+  const color = PdfColor.fromInt(GirviClosurePalette.releasedWatermark);
+  final stroke = '${color.red.toStringAsFixed(5)} '
+      '${color.green.toStringAsFixed(5)} '
+      '${color.blue.toStringAsFixed(5)} RG 4 w';
+  final source = latin1.decode(bytes);
+  var count = 0;
+  for (final match in RegExp(r'stream\r?\n').allMatches(source)) {
+    final streamEnd = source.indexOf('endstream', match.end);
+    if (streamEnd < 0) continue;
+    var dataEnd = streamEnd;
+    while (dataEnd > match.end &&
+        (bytes[dataEnd - 1] == 10 || bytes[dataEnd - 1] == 13)) {
+      dataEnd--;
+    }
+    try {
+      final decoded = latin1.decode(
+        ZLibDecoder().convert(bytes.sublist(match.end, dataEnd)),
+      );
+      count += stroke.allMatches(decoded).length;
+    } catch (_) {
+      // Image and font streams are not page drawing commands.
+    }
+  }
+  return count;
 }
 
 int _pdfPageCount(List<int> bytes) {

@@ -22,10 +22,11 @@ class GirviPdfDocumentAssembler {
   }) async {
     const dpi = 200.0;
     final output = pw.Document(theme: await LotusPdfTheme.reportTheme());
+    final watermark = _watermark(draft);
     var originalPages = 0;
     await for (final page in rasterPages?.call(issuedInvoice, dpi) ??
         Printing.raster(issuedInvoice, dpi: dpi)) {
-      await _addPage(output, page, dpi: dpi, watermark: _watermark(draft));
+      await _addPage(output, page, dpi: dpi, watermark: watermark);
       originalPages++;
     }
     if (originalPages == 0) {
@@ -34,7 +35,7 @@ class GirviPdfDocumentAssembler {
     if (appendix != null) {
       await for (final page in rasterPages?.call(appendix, dpi) ??
           Printing.raster(appendix, dpi: dpi)) {
-        await _addPage(output, page, dpi: dpi);
+        await _addPage(output, page, dpi: dpi, watermark: watermark);
       }
     }
     return output.save();

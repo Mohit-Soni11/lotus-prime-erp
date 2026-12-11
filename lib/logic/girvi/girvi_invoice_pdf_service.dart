@@ -46,6 +46,7 @@ enum GirviInvoiceFormat {
 }
 
 class GirviInvoicePdfService {
+  /// The document assembler applies the closure stamp after merging pages.
   Future<Uint8List> buildLifecycleAppendix({
     required GirviInvoiceDraft draft,
     String templateId = PrintTemplateRegistry.defaultTemplateId,
@@ -73,6 +74,7 @@ class GirviInvoicePdfService {
       shopProfile: _shopProfileFromBranding(branding),
       textRenderer: textRenderer,
       settings: settings,
+      includeWatermark: false,
     );
     return pdf.save();
   }
@@ -163,13 +165,7 @@ class GirviInvoicePdfService {
             pageTheme: pw.PageTheme(
               pageFormat: PdfPageFormat.a4,
               margin: const pw.EdgeInsets.fromLTRB(24, 24, 24, 22),
-              buildForeground: draft.recoveryDisposition != null
-                  ? (_) => girviRecoveryWatermark(draft.recoveryDisposition!)
-                  : _shouldShowReleasedWatermark(draft)
-                      ? (_) => girviReleaseWatermark(
-                            delivered: draft.deliveredAt != null,
-                          )
-                      : null,
+              buildForeground: _girviClosureForeground(draft),
             ),
             header: (context) {
               if (!printable.policyPageChrome || context.pageNumber <= 1) {
@@ -209,6 +205,7 @@ class GirviInvoicePdfService {
           shopProfile: printable.shopProfile,
           textRenderer: textRenderer,
           settings: settings,
+          includeWatermark: true,
         );
         continue;
       }
@@ -223,13 +220,7 @@ class GirviInvoicePdfService {
               compact ? 18 : 28,
               compact ? 18 : 22,
             ),
-            buildForeground: draft.recoveryDisposition != null
-                ? (_) => girviRecoveryWatermark(draft.recoveryDisposition!)
-                : _shouldShowReleasedWatermark(draft)
-                    ? (_) => girviReleaseWatermark(
-                          delivered: draft.deliveredAt != null,
-                        )
-                    : null,
+            buildForeground: _girviClosureForeground(draft),
           ),
           footer: (context) => _buildPageFooter(
             context,
