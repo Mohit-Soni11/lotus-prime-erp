@@ -6,6 +6,7 @@ import '../../../theme/reports/day_book/day_book_theme.dart';
 import 'day_book_form_visuals.dart';
 import 'day_book_income_category_field.dart';
 import 'day_book_income_dialog_chrome.dart';
+import '../../shared/bank_account_selection_field.dart';
 
 typedef SaveDayBookIncome = Future<bool> Function({
   required double amount,
@@ -178,26 +179,32 @@ class _DayBookIncomeDialogState extends State<DayBookIncomeDialog> {
                                         color: DayBookColors.negative),
                                   )
                                 else
-                                  DropdownButtonFormField<int>(
+                                  FormField<int>(
                                     initialValue: _bankAccountId,
-                                    decoration: DayBookFormVisuals.field(
-                                        'Bank account',
-                                        Icons.account_balance_outlined),
-                                    items: widget.bankAccounts
-                                        .map((account) => DropdownMenuItem(
-                                              value: account.id,
-                                              child: Text(account.label,
-                                                  style: DayBookStyles
-                                                      .labelStrong),
-                                            ))
-                                        .toList(),
-                                    onChanged: _saving
-                                        ? null
-                                        : (accountId) => setState(
-                                            () => _bankAccountId = accountId),
                                     validator: (value) => value == null
                                         ? 'Select a bank account.'
                                         : null,
+                                    builder: (field) =>
+                                        BankAccountSelectionField(
+                                      label: 'Bank account',
+                                      selectedId: _bankAccountId,
+                                      errorText: field.errorText,
+                                      options: [
+                                        for (final account
+                                            in widget.bankAccounts)
+                                          BankAccountSelectionOption(
+                                            id: account.id,
+                                            label: account.label,
+                                          ),
+                                      ],
+                                      onSelected: _saving
+                                          ? null
+                                          : (accountId) {
+                                              field.didChange(accountId);
+                                              setState(() =>
+                                                  _bankAccountId = accountId);
+                                            },
+                                    ),
                                   ),
                               ],
                             ],

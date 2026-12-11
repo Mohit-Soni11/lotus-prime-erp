@@ -441,7 +441,7 @@ class _InvoicePaymentBreakdown extends StatelessWidget {
                 border: Border.all(color: GirviColors.cardBorder),
               ),
               child: Text(
-                'Enter Cash, UPI, Bank or Cheque amount above.',
+                'Enter Cash, UPI or Bank Transfer amount above.',
                 textAlign: TextAlign.center,
                 style: GirviStyles.caption.copyWith(
                   fontSize: 12.5,

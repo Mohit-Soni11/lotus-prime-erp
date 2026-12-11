@@ -85,9 +85,9 @@ class QuickActionsLogic extends ChangeNotifier {
       routeId: AppRoutes.purchaseEntryRoute,
     ),
     QuickActionPopupOption(
-      id: 'new_pledge',
-      label: 'New Pledge',
-      subtitle: 'Create a pledge ticket and record the loan',
+      id: 'new_girvi',
+      label: 'New Girvi Ticket',
+      subtitle: 'Create a Girvi ticket and record the loan',
       icon: Icons.lock_rounded,
       accentColor: Color(0xFFEC4899),
       routeId: AppRoutes.newGirviRoute,

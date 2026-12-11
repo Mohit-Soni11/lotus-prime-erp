@@ -10,6 +10,7 @@ import '../../../logic/finance/due_collection_entry/due_collection_entry_control
 import '../../../models/finance/due_collection_entry/due_collection_entry_model.dart';
 import '../../../theme/finance/due_collection_entry/due_collection_entry_theme.dart';
 import '../../shared/system_status_badge.dart';
+import '../../shared/bank_account_selection_field.dart';
 import 'due_collection_app_bar.dart';
 import 'due_collection_empty_state.dart';
 import 'due_collection_summary.dart';

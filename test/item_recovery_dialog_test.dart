@@ -4,6 +4,7 @@ import 'package:lotus_erp/models/girvi/contact_recovery_model.dart';
 import 'package:lotus_erp/models/girvi/girvi_loan_model.dart';
 import 'package:lotus_erp/models/girvi/recovery_pledged_item_detail.dart';
 import 'package:lotus_erp/ui/girvi/contact_recovery/item_recovery/item_recovery_dialog.dart';
+import 'package:lotus_erp/ui/shared/bank_account_selection_field.dart';
 
 void main() {
   testWidgets('melt form shows due without inventing a cash receipt',
@@ -58,7 +59,12 @@ void main() {
               netWeight: 5,
             ),
           ],
-          bankAccounts: const [],
+          bankAccounts: const [
+            RecoveryBankAccountOption(
+              id: 7,
+              label: 'SBI · Anjali Jewellers · xxxx xxxx 6958',
+            ),
+          ],
         ),
       ),
     ));
@@ -84,6 +90,30 @@ void main() {
     expect(find.text('Record Sale & Close Account'), findsOneWidget);
 
     expect(find.byKey(const ValueKey('item-recovery-amount')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('Sale proceeds received by')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('UPI').last);
+    await tester.pumpAndSettle();
+    final bankField = find.byType(BankAccountSelectionField);
+    final decorator = tester.widget<InputDecorator>(find.descendant(
+      of: bankField,
+      matching: find.byType(InputDecorator),
+    ));
+    expect(decorator.decoration.fillColor, Colors.white);
+    final bankDropdown = tester.widget<DropdownButton<int>>(find.descendant(
+      of: bankField,
+      matching: find.byType(DropdownButton<int>),
+    ));
+    expect(bankDropdown.dropdownColor, Colors.white);
+    await tester.tap(find.descendant(
+      of: bankField,
+      matching: find.byType(DropdownButton<int>),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('SBI · Anjali Jewellers · xxxx xxxx 6958').last,
+        findsOneWidget);
+    await tester.tap(find.text('SBI · Anjali Jewellers · xxxx xxxx 6958').last);
+    await tester.pumpAndSettle();
     expect(
       tester
           .widget<TextField>(find.byKey(const ValueKey('item-recovery-amount')))

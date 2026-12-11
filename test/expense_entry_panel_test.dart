@@ -148,8 +148,8 @@ void main() {
             .selected,
         PaymentMode.upi);
     expect(find.byType(ActiveBankAccountPicker), findsOneWidget);
-    await tester.ensureVisible(find.byType(DropdownButtonFormField<int>));
-    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.ensureVisible(find.byType(DropdownButton<int>));
+    await tester.tap(find.byType(DropdownButton<int>));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('SBI').last);
     await tester.pumpAndSettle();
@@ -173,8 +173,8 @@ void main() {
                 find.byType(ExpensePaymentModeSelector))
             .selected,
         PaymentMode.bank);
-    await tester.ensureVisible(find.byType(DropdownButtonFormField<int>));
-    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.ensureVisible(find.byType(DropdownButton<int>));
+    await tester.tap(find.byType(DropdownButton<int>));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('SBI').last);
     await tester.pumpAndSettle();

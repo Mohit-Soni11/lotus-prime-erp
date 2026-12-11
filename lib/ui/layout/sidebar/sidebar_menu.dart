@@ -65,7 +65,7 @@ class SidebarMenu {
       ],
     ),
     SidebarItem(
-      title: 'Pledge & Recovery',
+      title: 'Girvi & Recovery',
       icon: Icons.lock_outline_rounded,
       subItems: [
         MenuItemData(AppRoutes.newGirviRoute),

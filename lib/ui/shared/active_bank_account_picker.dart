@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/finance/bank_book/bank_account_model.dart';
 import '../../repositories/finance/bank_book_repository.dart';
+import 'bank_account_selection_field.dart';
 
 class ActiveBankAccountPicker extends StatefulWidget {
   const ActiveBankAccountPicker({
@@ -38,7 +39,10 @@ class _ActiveBankAccountPickerState extends State<ActiveBankAccountPicker> {
         future: _accounts,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Text('Bank accounts could not be loaded.');
+            return const Text(
+              'Bank accounts could not be loaded.',
+              style: TextStyle(color: BankAccountSelectionField.textColor),
+            );
           }
           if (!snapshot.hasData) {
             return const LinearProgressIndicator();
@@ -46,30 +50,24 @@ class _ActiveBankAccountPickerState extends State<ActiveBankAccountPicker> {
           final accounts = snapshot.data!;
           if (accounts.isEmpty) {
             return const Text(
-                'Add a bank account in Shop Profile → Banking first.');
+              'Add a bank account in Shop Profile → Banking first.',
+              style: TextStyle(color: BankAccountSelectionField.textColor),
+            );
           }
           final ids = accounts.map((account) => account.id).toSet();
-          return DropdownButtonFormField<int>(
-            key: ValueKey(widget.selectedId),
-            initialValue:
+          return BankAccountSelectionField(
+            label: widget.label,
+            selectedId:
                 ids.contains(widget.selectedId) ? widget.selectedId : null,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: widget.label,
-              hintText: 'Select the account used for this payment',
-              border: const OutlineInputBorder(),
-            ),
-            items: [
+            onSelected: widget.onSelected,
+            options: [
               for (final account in accounts)
-                DropdownMenuItem(
-                  value: account.id,
-                  child: Text(
-                    '${account.bankName} · ${account.holderName?.isNotEmpty == true ? account.holderName : account.accountName} · ${account.accountNumberMasked}',
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                BankAccountSelectionOption(
+                  id: account.id,
+                  label:
+                      '${account.bankName} · ${account.holderName?.trim().isNotEmpty == true ? account.holderName!.trim() : account.accountName} · ${account.accountNumberMasked}',
                 ),
             ],
-            onChanged: widget.onSelected,
           );
         },
       );

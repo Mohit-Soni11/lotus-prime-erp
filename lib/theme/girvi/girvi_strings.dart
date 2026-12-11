@@ -18,7 +18,7 @@ class GirviStrings {
   static const String systemOnline = 'SYSTEM ONLINE';
 
   // Screen titles
-  static const String newGirviTitle = 'NEW GIRVI TICKET';
+  static const String newGirviTitle = 'New Girvi Ticket';
   static const String newGirviSub = 'Pawn loan registration';
   static const String listTitle = 'PLEDGE LEDGER';
   static const String listSub = 'Secured pledge accounts';
@@ -52,7 +52,7 @@ class GirviStrings {
   static const String descRelease = 'Final settlement breakdown';
 
   // Messages
-  static const String successGirviSaved = 'Pledge ticket created successfully!';
+  static const String successGirviSaved = 'Girvi ticket created successfully!';
   static const String successReleased = 'Girvi released successfully!';
   static const String errorCustomerRequired = 'Please select a customer';
   static const String errorWeightZero = 'Net weight must be greater than zero';

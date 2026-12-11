@@ -5,6 +5,7 @@ import '../../../logic/finance/bank_book/bank_book_controller.dart';
 import '../../../models/finance/bank_book/bank_account_model.dart';
 import '../../../repositories/finance/bank_book_repository.dart';
 import '../../../theme/finance/bank_book/bank_book_theme.dart';
+import '../../shared/bank_account_selection_field.dart';
 
 class BankBookUnassignedMovements extends StatefulWidget {
   const BankBookUnassignedMovements({
@@ -100,32 +101,19 @@ class _BankBookUnassignedMovementsState
           SizedBox(width: 85, child: Text(movement.paymentMode)),
           SizedBox(width: 145, child: Text('${movement.type} $amount')),
           SizedBox(
-            width: 250,
-            child: DropdownButtonFormField<int>(
-              dropdownColor: Colors.white,
-              style: const TextStyle(
-                  color: BankBookColors.textPrimary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800),
-              initialValue: accounts.any((account) => account.id == selectedId)
-                  ? selectedId
-                  : null,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Verified bank account',
-                isDense: true,
-                border: OutlineInputBorder(),
-              ),
-              items: [
+            width: 320,
+            child: BankAccountSelectionField(
+              label: 'Verified bank account',
+              selectedId: selectedId,
+              options: [
                 for (final account in accounts)
-                  DropdownMenuItem(
-                    value: account.id,
-                    child: Text(
-                        '${account.bankName} · ${account.accountNumberMasked}',
-                        overflow: TextOverflow.ellipsis),
+                  BankAccountSelectionOption(
+                    id: account.id,
+                    label:
+                        '${account.bankName} · ${account.holderName?.trim().isNotEmpty == true ? account.holderName!.trim() : account.accountName} · ${account.accountNumberMasked}',
                   ),
               ],
-              onChanged: (id) => setState(() {
+              onSelected: (id) => setState(() {
                 if (id != null) _chosenAccounts[movement.id] = id;
               }),
             ),

@@ -33,7 +33,7 @@ void main() {
       'Sales',
       'Purchases',
       'Inventory',
-      'Pledge & Recovery',
+      'Girvi & Recovery',
       'Dues & Collections',
       'Finance & Ledgers',
       'Reports',
@@ -45,6 +45,11 @@ void main() {
         .toList();
     expect(routes.toSet(), hasLength(routes.length));
     expect(routes, contains(AppRoutes.noticeAuctionRoute));
+    final girviItems = SidebarMenu.menuItems
+        .singleWhere((group) => group.title == 'Girvi & Recovery')
+        .subItems;
+    expect(girviItems, hasLength(5));
+    expect(girviItems.first.displayTitle, 'New Girvi Ticket');
     expect(
       SidebarMenu.menuItems.first.subItems.map((item) => item.routeId),
       [

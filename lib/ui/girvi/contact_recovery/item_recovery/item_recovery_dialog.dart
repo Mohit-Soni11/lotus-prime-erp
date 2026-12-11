@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../../models/girvi/contact_recovery_model.dart';
 import '../../../../models/girvi/recovery_pledged_item_detail.dart';
 import '../../../../theme/girvi/girvi_theme.dart';
+import '../../../shared/bank_account_selection_field.dart';
 
 part 'item_recovery_sections.dart';
 
@@ -243,14 +244,14 @@ class _ItemRecoveryDialogState extends State<ItemRecoveryDialog> {
           ],
           if (!_isMelted && _paymentMethod.requiresBankAccount) ...[
             const SizedBox(height: 12),
-            _recoveryDropdown<int?>(
+            BankAccountSelectionField(
               label: 'Receiving bank account',
-              value: _bankAccountId,
-              entries: [
+              selectedId: _bankAccountId,
+              options: [
                 for (final bank in widget.bankAccounts)
-                  DropdownMenuItem(value: bank.id, child: Text(bank.label)),
+                  BankAccountSelectionOption(id: bank.id, label: bank.label),
               ],
-              onChanged: (value) => setState(() {
+              onSelected: (value) => setState(() {
                 _bankAccountId = value;
                 _error = null;
               }),

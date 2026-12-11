@@ -6,6 +6,7 @@ import '../../features/finance/ledger/data/finance_day_closure_repository.dart';
 import '../../features/finance/transactions/domain/services/finance_transaction_numbering.dart';
 import '../../models/finance/bank_book/bank_book_enums.dart' as bank;
 import '../../models/finance/cash_book/cash_book_enums.dart';
+import '../../models/finance/bank_book/bank_account_model.dart';
 
 class ManualIncomeBankAccount {
   const ManualIncomeBankAccount(this.id, this.label);
@@ -26,7 +27,7 @@ class DayBookManualIncomeRepository {
     accounts.sort((a, b) => a.accountName.compareTo(b.accountName));
     return List.unmodifiable(accounts.map((account) => ManualIncomeBankAccount(
           account.id,
-          '${account.accountName} · ${account.bankName}',
+          '${account.bankName} · ${account.holderName?.trim().isNotEmpty == true ? account.holderName!.trim() : account.accountName} · ${BankAccountModel.maskAccountNumber(account.accountNumber)}',
         )));
   }
 

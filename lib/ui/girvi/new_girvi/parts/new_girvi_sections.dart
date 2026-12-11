@@ -261,31 +261,19 @@ extension NewGirviSections on _NewGirviScreenState {
           amountFor: _disbursementAmountFor,
           modeLabel: _disbursementModeLabel,
           onModeTap: _activateDisbursementMode,
+          bankAccounts: _activeDisbursementBanks,
+          bankAccountsLoading: _bankAccountsLoading,
+          bankAccountsError: _bankAccountsError,
+          selectedBankIdFor: (mode) => _selectedDisbursementBankIds[mode],
+          onBankSelected: _selectDisbursementBank,
+          onRefreshBankAccounts: () =>
+              unawaited(_loadDisbursementBankAccounts()),
         ),
       ]),
     );
   }
 
   // â”€â”€ SECTION 5: DISBURSEMENT â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-  // ignore: unused_element
-  Widget _buildSection5Disbursement() {
-    return GirviSectionCard(
-      icon: GirviIcons.cash,
-      title: GirviStrings.secDisbursement,
-      subtitle: GirviStrings.descDisbursement,
-      accent: GirviColors.accentInterest,
-      child: Column(children: [
-        Text('How will the loan amount be paid to the customer?',
-            style: GirviStyles.caption.copyWith(fontSize: 12.5)),
-        const SizedBox(height: 12),
-        _PaymentModeSelector(
-          selected: _ctrl.disbursementMode,
-          onChanged: _ctrl.setDisbursementMode,
-        ),
-      ]),
-    );
-  }
 
   // â”€â”€ SECTION 6: DATES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 

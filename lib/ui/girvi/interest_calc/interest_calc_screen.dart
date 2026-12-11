@@ -21,10 +21,12 @@ import '../../../logic/girvi/girvi_invoice_hub_controller.dart';
 import '../../../models/girvi/girvi_enums.dart';
 import '../../../models/girvi/girvi_invoice_draft.dart';
 import '../../../models/girvi/girvi_loan_model.dart';
+import '../../../models/finance/bank_book/bank_account_model.dart';
 import '../../../repositories/customer/customer_profile_repository.dart';
 import '../../../repositories/girvi/girvi_repository.dart';
 import '../../../theme/girvi/girvi_theme.dart';
 import '../shared/girvi_shared_widgets.dart';
+import '../../shared/bank_account_selection_field.dart';
 import 'package:lotus_erp/core/feedback/app_feedback.dart';
 
 part 'parts/interest_customer_panel.dart';

@@ -22,7 +22,9 @@ void main() {
     final repository = DayBookManualIncomeRepository(db);
     final day = DateTime(2026, 11, 8, 11);
 
-    expect((await repository.listActiveBankAccounts()).single.id, accountId);
+    final bankOption = (await repository.listActiveBankAccounts()).single;
+    expect(bankOption.id, accountId);
+    expect(bankOption.label, 'Test Bank · Current Account · xxxx xxxx 6789');
     expect(
       await repository.save(
         category: IncomeCategory.goldRepairIncome,

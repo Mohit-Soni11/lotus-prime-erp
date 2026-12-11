@@ -14,6 +14,7 @@ import 'package:lotus_erp/models/reports/day_book/day_book_money_flow.dart';
 import 'package:lotus_erp/repositories/finance/cash_book_repository.dart';
 import 'package:lotus_erp/repositories/reports/day_book_manual_income_repository.dart';
 import 'package:lotus_erp/ui/report/day_book/day_book_income_dialog.dart';
+import 'package:lotus_erp/ui/shared/bank_account_selection_field.dart';
 import 'package:lotus_erp/ui/report/day_book/day_book_balance_dialog.dart';
 import 'package:lotus_erp/ui/report/day_book/day_book_balance_summary.dart';
 import 'package:lotus_erp/ui/report/day_book/day_book_primary_grid.dart';
@@ -204,6 +205,7 @@ void main() {
     PaymentMode? savedMode;
     int? savedAccount;
     await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.dark(),
       home: Scaffold(
         body: DayBookIncomeDialog(
           date: DateTime(2026, 11, 8),
@@ -230,10 +232,25 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bank').last);
     await tester.pumpAndSettle();
+    final bankField = find.byType(BankAccountSelectionField);
+    final bankDecorator = tester.widget<InputDecorator>(find.descendant(
+      of: bankField,
+      matching: find.byType(InputDecorator),
+    ));
+    expect(bankDecorator.decoration.fillColor, DayBookColors.bodyPanel);
+    final bankDropdown = tester.widget<DropdownButton<int>>(find.descendant(
+      of: bankField,
+      matching: find.byType(DropdownButton<int>),
+    ));
+    expect(bankDropdown.dropdownColor, DayBookColors.bodyPanel);
+    expect(bankDropdown.style?.color, DayBookColors.textPrimary);
     await tester.tap(find.text('Save Income'));
     await tester.pump();
     expect(find.text('Select a bank account.'), findsOneWidget);
-    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.tap(find.descendant(
+      of: bankField,
+      matching: find.byType(DropdownButton<int>),
+    ));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Current Account').last);
     await tester.pumpAndSettle();
@@ -356,7 +373,7 @@ void main() {
     await tester.tap(find.text('Misc. Expense').last);
     await tester.pumpAndSettle();
     tester.binding.focusManager.primaryFocus?.unfocus();
-    final bankPicker = find.byType(DropdownButtonFormField<int>);
+    final bankPicker = find.byType(DropdownButton<int>);
     await tester.ensureVisible(bankPicker);
     await tester.tap(bankPicker);
     await tester.pumpAndSettle();

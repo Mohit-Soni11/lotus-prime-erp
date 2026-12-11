@@ -8,7 +8,7 @@ extension NewGirviActions on _NewGirviScreenState {
   Future<void> _onSave({bool generateInvoice = false}) async {
     FocusScope.of(context).unfocus();
     if (!_validateGirviEntry()) return;
-    if (!await _chooseDisbursementBankIfNeeded()) return;
+    if (!_validateDisbursementBankSelection()) return;
 
     if (generateInvoice) {
       await _openGirviInvoiceHub();
@@ -39,7 +39,7 @@ extension NewGirviActions on _NewGirviScreenState {
       final totalDisbursed = _totalDisbursementAmount;
       if (totalDisbursed <= 0) {
         _showError(
-            'Enter the disbursement amount for Cash, UPI, Bank or Cheque.');
+            'Enter the disbursement amount for Cash, UPI or Bank Transfer.');
         return false;
       }
       if ((totalDisbursed - _ctrl.loanAmount).abs() > 0.50) {
@@ -65,39 +65,27 @@ extension NewGirviActions on _NewGirviScreenState {
     );
   }
 
-  Future<bool> _chooseDisbursementBankIfNeeded() async {
-    final needsBank = _visibleDisbursementModes.any(
-      (mode) =>
-          mode != GirviPaymentMode.cash && _disbursementAmountFor(mode) > 0,
-    );
-    if (!needsBank) return true;
-    final accounts = (await _db.select(_db.bankAccounts).get())
-        .where((account) => account.isActive)
-        .toList(growable: false);
-    if (!mounted) return false;
-    if (accounts.isEmpty) {
-      _showError('Add an active bank account before non-cash disbursement.');
+  bool _validateDisbursementBankSelection() {
+    if (!_needsDisbursementBank) return true;
+    if (_bankAccountsLoading || !_bankAccountsLoaded) {
+      _showError('Wait for the bank accounts to load.');
       return false;
     }
-    if (accounts.length == 1) {
-      _selectedDisbursementBankId = accounts.single.id;
-      return true;
+    if (_bankAccountsError != null) {
+      _showError('Refresh bank accounts before continuing.');
+      return false;
     }
-    final selected = await showDialog<int>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('Bank account for non-cash disbursement'),
-        children: [
-          for (final account in accounts)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(dialogContext).pop(account.id),
-              child: Text(account.accountName),
-            ),
-        ],
-      ),
-    );
-    if (selected == null) return false;
-    _selectedDisbursementBankId = selected;
+    for (final mode in const [
+      GirviPaymentMode.upi,
+      GirviPaymentMode.bankTransfer,
+    ]) {
+      if (_disbursementAmountFor(mode) <= 0) continue;
+      final selectedId = _selectedDisbursementBankIds[mode];
+      if (!_activeDisbursementBanks.any((account) => account.id == selectedId)) {
+        _showError('Choose an active bank account for ${_disbursementModeLabel(mode)}.');
+        return false;
+      }
+    }
     return true;
   }
 
@@ -132,9 +120,7 @@ extension NewGirviActions on _NewGirviScreenState {
           mode: mode.dbValue,
           displayLabel: _disbursementModeLabel(mode),
           amount: amount,
-          bankAccountId: mode == GirviPaymentMode.cash
-              ? null
-              : _selectedDisbursementBankId,
+          bankAccountId: _selectedDisbursementBankIds[mode],
         ),
       );
     }
@@ -448,7 +434,6 @@ extension NewGirviActions on _NewGirviScreenState {
       _cashDisbursementCtrl,
       _upiDisbursementCtrl,
       _bankDisbursementCtrl,
-      _chequeDisbursementCtrl,
       _idProofNoCtrl,
       _notesCtrl,
     ]) {
@@ -456,6 +441,7 @@ extension NewGirviActions on _NewGirviScreenState {
     }
     _itemPhotoPath = null;
     _idProofImagePath = null;
+    _selectedDisbursementBankIds.clear();
     await _ctrl.resetForm();
     _interestCtrl.clear();
     _durationCtrl.clear();

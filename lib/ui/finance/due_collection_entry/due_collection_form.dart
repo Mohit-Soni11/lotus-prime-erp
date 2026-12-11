@@ -178,8 +178,6 @@ class _CollectionForm extends StatelessWidget {
         ),
         if (ctrl.requiresBankAccount) ...[
           const SizedBox(height: 14),
-          const Text('Bank Account', style: DueCollectionEntryStyles.label),
-          const SizedBox(height: 7),
           _BankAccountDropdown(ctrl: ctrl),
           if (ctrl.needsUpiSetup) ...[
             const SizedBox(height: 8),

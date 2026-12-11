@@ -9,6 +9,7 @@ import '../../models/girvi/girvi_customer_response_model.dart';
 import '../../models/girvi/girvi_loan_model.dart';
 import '../../models/girvi/girvi_notice_action_model.dart';
 import '../../models/girvi/contact_recovery_model.dart';
+import '../../models/finance/bank_book/bank_account_model.dart';
 import '../../models/girvi/recovery_pledged_item_detail.dart';
 import '../../models/girvi/girvi_recovery_disposition.dart';
 import '../../repositories/girvi/girvi_notice_action_repository.dart';
@@ -87,7 +88,8 @@ class ContactRecoveryController extends ChangeNotifier {
         .map(
           (account) => RecoveryBankAccountOption(
             id: account.id,
-            label: '${account.accountName} · ${account.bankName}',
+            label:
+                '${account.bankName} · ${account.holderName?.trim().isNotEmpty == true ? account.holderName!.trim() : account.accountName} · ${BankAccountModel.maskAccountNumber(account.accountNumber)}',
           ),
         )
         .toList(growable: false);

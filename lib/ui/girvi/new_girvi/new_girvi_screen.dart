@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 // =============================================================================
@@ -31,13 +32,15 @@ import '../../../logic/girvi/new_girvi_controller.dart';
 import '../../../models/girvi/girvi_enums.dart';
 import '../../../models/girvi/girvi_invoice_draft.dart';
 import '../../../models/girvi/girvi_persistence_models.dart';
+import '../../../models/finance/bank_book/bank_account_model.dart';
 import '../../../repositories/girvi/girvi_details_repository.dart';
 import '../../../theme/girvi/girvi_theme.dart';
 import '../invoice_hub/girvi_invoice_hub_screen.dart';
-import 'new_girvi_app_bar.dart'; // NAYA IMPORT
+import 'new_girvi_app_bar.dart';
 import '../shared/girvi_shared_widgets.dart';
 import '../shared/select_customer_dialog.dart';
 import '../../shared/live_camera_dialog.dart';
+import '../../shared/bank_account_selection_field.dart';
 
 part 'parts/new_girvi_actions.dart';
 part 'parts/new_girvi_photo_actions.dart';
@@ -50,17 +53,20 @@ part 'parts/new_girvi_widgets.dart';
 part 'parts/new_girvi_invoice_summary_widgets.dart';
 part 'parts/new_girvi_input_widgets.dart';
 part 'parts/new_girvi_loan_terms_widgets.dart';
+part 'parts/new_girvi_disbursement_bank_picker.dart';
 part 'parts/new_girvi_ledger_cells.dart';
 part 'parts/new_girvi_pledged_media_widgets.dart';
 
 class NewGirviScreen extends StatefulWidget {
   final int? editLoanId;
   final VoidCallback? onBack;
+  final AppDatabase? database;
 
   const NewGirviScreen({
     super.key,
     this.editLoanId,
     this.onBack,
+    this.database,
   });
 
   @override
@@ -72,7 +78,7 @@ class _NewGirviScreenState extends State<NewGirviScreen>
   // â”€â”€ Controller â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   late final NewGirviController _ctrl;
   late final DateCardLogic _dateLogic;
-  final AppDatabase _db = AppDatabase();
+  late final AppDatabase _db;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
   // â”€â”€ Text Controllers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -86,8 +92,11 @@ class _NewGirviScreenState extends State<NewGirviScreen>
   final _cashDisbursementCtrl = TextEditingController();
   final _upiDisbursementCtrl = TextEditingController();
   final _bankDisbursementCtrl = TextEditingController();
-  final _chequeDisbursementCtrl = TextEditingController();
-  int? _selectedDisbursementBankId;
+  final Map<GirviPaymentMode, int> _selectedDisbursementBankIds = {};
+  List<BankAccount> _activeDisbursementBanks = const [];
+  bool _bankAccountsLoaded = false;
+  bool _bankAccountsLoading = false;
+  String? _bankAccountsError;
   final _idProofNoCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   String? _itemPhotoPath;
@@ -115,6 +124,7 @@ class _NewGirviScreenState extends State<NewGirviScreen>
   @override
   void initState() {
     super.initState();
+    _db = widget.database ?? AppDatabase();
     _ctrl = NewGirviController(_db);
     _dateLogic = DateCardLogic();
     _dateLogic.init();
@@ -214,10 +224,14 @@ class _NewGirviScreenState extends State<NewGirviScreen>
     }
     for (final disbursement in details.disbursements) {
       final mode = GirviPaymentMode.fromDb(disbursement.mode);
+      if (!_visibleDisbursementModes.contains(mode)) continue;
       _setControllerTextIfChanged(
         _disbursementControllerFor(mode),
         _formatSmartNumber(disbursement.amount),
       );
+      if (disbursement.bankAccountId case final bankId?) {
+        _selectedDisbursementBankIds[mode] = bankId;
+      }
     }
 
     _syncPledgedItemsToController();
@@ -440,7 +454,6 @@ class _NewGirviScreenState extends State<NewGirviScreen>
         _cashDisbursementCtrl,
         _upiDisbursementCtrl,
         _bankDisbursementCtrl,
-        _chequeDisbursementCtrl,
       ];
 
   TextEditingController _disbursementControllerFor(GirviPaymentMode mode) {
@@ -450,11 +463,10 @@ class _NewGirviScreenState extends State<NewGirviScreen>
       case GirviPaymentMode.upi:
         return _upiDisbursementCtrl;
       case GirviPaymentMode.bankTransfer:
-        return _bankDisbursementCtrl;
-      case GirviPaymentMode.cheque:
-        return _chequeDisbursementCtrl;
       case GirviPaymentMode.neft:
         return _bankDisbursementCtrl;
+      case GirviPaymentMode.cheque:
+        throw UnsupportedError('Cheque is unavailable for new Girvi tickets.');
     }
   }
 
@@ -491,11 +503,11 @@ class _NewGirviScreenState extends State<NewGirviScreen>
       case GirviPaymentMode.upi:
         return 'UPI';
       case GirviPaymentMode.bankTransfer:
-        return 'Bank / IMPS';
+        return 'Bank Transfer';
       case GirviPaymentMode.cheque:
         return 'Cheque';
       case GirviPaymentMode.neft:
-        return 'Bank / IMPS';
+        return 'Bank Transfer';
     }
   }
 
@@ -531,12 +543,61 @@ class _NewGirviScreenState extends State<NewGirviScreen>
         GirviPaymentMode.cash,
         GirviPaymentMode.upi,
         GirviPaymentMode.bankTransfer,
-        GirviPaymentMode.cheque,
       ];
 
   void _onDisbursementAmountChanged() {
     _syncPrimaryDisbursementMode();
+    if (_needsDisbursementBank &&
+        !_bankAccountsLoaded &&
+        !_bankAccountsLoading) {
+      unawaited(_loadDisbursementBankAccounts());
+    }
     if (mounted) setState(() {});
+  }
+
+  bool get _needsDisbursementBank =>
+      _disbursementAmountFor(GirviPaymentMode.upi) > 0 ||
+      _disbursementAmountFor(GirviPaymentMode.bankTransfer) > 0;
+
+  Future<void> _loadDisbursementBankAccounts() async {
+    if (_bankAccountsLoading) return;
+    setState(() {
+      _bankAccountsLoading = true;
+      _bankAccountsError = null;
+    });
+    try {
+      final accounts = (await _db.select(_db.bankAccounts).get())
+          .where((account) => account.isActive)
+          .toList()
+        ..sort((a, b) => a.accountName.compareTo(b.accountName));
+      if (!mounted) return;
+      final activeIds = accounts.map((account) => account.id).toSet();
+      setState(() {
+        _activeDisbursementBanks = accounts;
+        _bankAccountsLoaded = true;
+        _bankAccountsLoading = false;
+        _selectedDisbursementBankIds.removeWhere(
+          (_, bankId) => !activeIds.contains(bankId),
+        );
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _bankAccountsLoading = false;
+        _bankAccountsLoaded = true;
+        _bankAccountsError = 'Bank accounts could not be loaded.';
+      });
+    }
+  }
+
+  void _selectDisbursementBank(GirviPaymentMode mode, int? bankId) {
+    setState(() {
+      if (bankId == null) {
+        _selectedDisbursementBankIds.remove(mode);
+      } else {
+        _selectedDisbursementBankIds[mode] = bankId;
+      }
+    });
   }
 
   void _syncPrimaryDisbursementMode() {
@@ -580,7 +641,6 @@ class _NewGirviScreenState extends State<NewGirviScreen>
       _cashDisbursementCtrl,
       _upiDisbursementCtrl,
       _bankDisbursementCtrl,
-      _chequeDisbursementCtrl,
       _idProofNoCtrl,
       _notesCtrl,
     ]) {
@@ -616,7 +676,6 @@ class _NewGirviScreenState extends State<NewGirviScreen>
         autofocus: true,
         child: Scaffold(
           backgroundColor: GirviColors.bodyBg,
-          // NAYA APP BAR CALL YAHAN HAI
           appBar: NewGirviAppBar(
             title: _ctrl.isEditMode
                 ? 'Edit Girvi Ticket'

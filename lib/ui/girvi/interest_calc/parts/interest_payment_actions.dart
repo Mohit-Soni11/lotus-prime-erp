@@ -55,18 +55,48 @@ extension InterestPaymentActions on _InterestCalcScreenState {
       _ctrl.setBankAccountId(accounts.single.id);
       return true;
     }
+    var pendingAccountId =
+        accounts.any((account) => account.id == _ctrl.bankAccountId)
+            ? _ctrl.bankAccountId
+            : null;
     final selected = await showDialog<int>(
       context: context,
-      builder: (dialogContext) => SimpleDialog(
-        backgroundColor: Colors.white,
-        title: const Text('Bank account for this collection'),
-        children: [
-          for (final account in accounts)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(dialogContext).pop(account.id),
-              child: Text(account.accountName),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          backgroundColor: Colors.white,
+          title: const Text(
+            'Bank account for this collection',
+            style: TextStyle(color: GirviColors.textDark),
+          ),
+          content: SizedBox(
+            width: 420,
+            child: BankAccountSelectionField(
+              label: 'Receiving bank account',
+              selectedId: pendingAccountId,
+              onSelected: (id) => refresh(() => pendingAccountId = id),
+              options: [
+                for (final account in accounts)
+                  BankAccountSelectionOption(
+                    id: account.id,
+                    label:
+                        '${account.bankName} · ${account.holderName?.trim().isNotEmpty == true ? account.holderName!.trim() : account.accountName} · ${BankAccountModel.maskAccountNumber(account.accountNumber)}',
+                  ),
+              ],
             ),
-        ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: pendingAccountId == null
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(pendingAccountId),
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
       ),
     );
     if (selected == null) return false;

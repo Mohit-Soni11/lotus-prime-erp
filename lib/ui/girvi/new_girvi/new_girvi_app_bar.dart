@@ -2,8 +2,7 @@
 // FILE        : new_girvi_app_bar.dart
 // MODULE      : Girvi / Pawn
 // LAYER       : UI / Component
-// DESCRIPTION : Premium Dark shell AppBar for the New Girvi Ticket screen.
-//               Zero hardcoded colors, styles, icons or strings.
+// DESCRIPTION : AppBar for the New Girvi Ticket screen.
 // =============================================================================
 
 import 'package:flutter/material.dart';

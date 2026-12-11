@@ -15,7 +15,7 @@ extension _GirviLedgerDetailPanel on _GirviListScreenState {
               ? null
               : _LedgerPrimaryButton(
                   icon: Icons.add_rounded,
-                  label: 'New Pledge Ticket',
+                  label: AppRoutes.getTitle(AppRoutes.newGirviRoute),
                   onTap: _openNewGirvi,
                 ),
         ),

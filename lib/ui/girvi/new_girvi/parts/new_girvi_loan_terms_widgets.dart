@@ -10,6 +10,12 @@ class _DisbursementSplitEditor extends StatelessWidget {
   final double Function(GirviPaymentMode mode) amountFor;
   final String Function(GirviPaymentMode mode) modeLabel;
   final void Function(GirviPaymentMode mode) onModeTap;
+  final List<BankAccount> bankAccounts;
+  final bool bankAccountsLoading;
+  final String? bankAccountsError;
+  final int? Function(GirviPaymentMode mode) selectedBankIdFor;
+  final void Function(GirviPaymentMode mode, int? bankId) onBankSelected;
+  final VoidCallback onRefreshBankAccounts;
 
   const _DisbursementSplitEditor({
     required this.modes,
@@ -21,6 +27,12 @@ class _DisbursementSplitEditor extends StatelessWidget {
     required this.amountFor,
     required this.modeLabel,
     required this.onModeTap,
+    required this.bankAccounts,
+    required this.bankAccountsLoading,
+    required this.bankAccountsError,
+    required this.selectedBankIdFor,
+    required this.onBankSelected,
+    required this.onRefreshBankAccounts,
   });
 
   @override
@@ -29,7 +41,7 @@ class _DisbursementSplitEditor extends StatelessWidget {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final columns = width >= 920
-            ? 4
+            ? modes.length
             : width >= 640
                 ? 2
                 : 1;
@@ -52,6 +64,20 @@ class _DisbursementSplitEditor extends StatelessWidget {
                       active: selected == mode || amountFor(mode) > 0,
                       amount: amountFor(mode),
                       onTap: () => onModeTap(mode),
+                      bankPicker: mode == GirviPaymentMode.cash ||
+                              amountFor(mode) <= 0
+                          ? null
+                          : _DisbursementBankPicker(
+                              mode: mode,
+                              label: modeLabel(mode),
+                              accounts: bankAccounts,
+                              loading: bankAccountsLoading,
+                              error: bankAccountsError,
+                              selectedId: selectedBankIdFor(mode),
+                              onSelected: (bankId) =>
+                                  onBankSelected(mode, bankId),
+                              onRefresh: onRefreshBankAccounts,
+                            ),
                     ),
                   ),
               ],
@@ -76,6 +102,7 @@ class _DisbursementAmountTile extends StatelessWidget {
   final bool active;
   final double amount;
   final VoidCallback onTap;
+  final Widget? bankPicker;
 
   const _DisbursementAmountTile({
     required this.mode,
@@ -84,6 +111,7 @@ class _DisbursementAmountTile extends StatelessWidget {
     required this.active,
     required this.amount,
     required this.onTap,
+    required this.bankPicker,
   });
 
   Color get _color {
@@ -213,6 +241,10 @@ class _DisbursementAmountTile extends StatelessWidget {
                 ),
               ]),
             ),
+            if (bankPicker != null) ...[
+              const SizedBox(height: 10),
+              bankPicker!,
+            ],
           ],
         ),
       ),
@@ -327,71 +359,6 @@ class _MiniAmountPanel extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-class _PaymentModeSelector extends StatelessWidget {
-  final GirviPaymentMode selected;
-  final void Function(GirviPaymentMode) onChanged;
-
-  const _PaymentModeSelector({required this.selected, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: GirviPaymentMode.values
-          .where((mode) => mode != GirviPaymentMode.neft)
-          .map((mode) {
-        final isSelected = mode == selected;
-        return GestureDetector(
-          onTap: () => onChanged(mode),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? GirviColors.brandGold.withValues(alpha: 0.12)
-                  : GirviColors.inputBg,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color:
-                    isSelected ? GirviColors.brandGold : GirviColors.cardBorder,
-                width: isSelected ? 1.5 : 1.0,
-              ),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (isSelected)
-                const Icon(GirviIcons.markDone,
-                    color: GirviColors.brandGold, size: 14)
-              else
-                Icon(_modeIcon(mode), color: GirviColors.textMuted, size: 14),
-              const SizedBox(width: 6),
-              Text(mode.displayName,
-                  style: GoogleFonts.inter(
-                    color: isSelected
-                        ? GirviColors.brandGold
-                        : GirviColors.textBody,
-                    fontSize: 12.5,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  )),
-            ]),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  IconData _modeIcon(GirviPaymentMode m) {
-    switch (m) {
-      case GirviPaymentMode.cash:
-        return GirviIcons.cash;
-      case GirviPaymentMode.upi:
-        return GirviIcons.upi;
-      default:
-        return GirviIcons.bank;
-    }
   }
 }
 
