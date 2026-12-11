@@ -25,6 +25,8 @@ part 'parts/girvi_invoice_template_picker.dart';
 part 'parts/girvi_shop_print_profile_drawer.dart';
 part 'parts/girvi_invoice_hub_preview.dart';
 
+enum GirviInvoiceHubResult { saved, printed, savedPrintOutput }
+
 class GirviInvoiceHubScreen extends StatefulWidget {
   const GirviInvoiceHubScreen({
     super.key,
@@ -37,13 +39,13 @@ class GirviInvoiceHubScreen extends StatefulWidget {
   final Future<bool> Function() onFinalize;
   final Future<int?> Function()? finalizedLoanIdResolver;
 
-  static Future<bool?> push(
+  static Future<GirviInvoiceHubResult?> push(
     BuildContext context, {
     required GirviInvoiceDraft draft,
     required Future<bool> Function() onFinalize,
     Future<int?> Function()? finalizedLoanIdResolver,
   }) {
-    return Navigator.of(context).push<bool>(
+    return Navigator.of(context).push<GirviInvoiceHubResult>(
       PageRouteBuilder(
         pageBuilder: (_, animation, __) => GirviInvoiceHubScreen(
           draft: draft,
@@ -66,6 +68,7 @@ class GirviInvoiceHubScreen extends StatefulWidget {
 class _GirviInvoiceHubScreenState extends State<GirviInvoiceHubScreen> {
   late final GirviInvoiceHubController _controller;
   bool _exported = false;
+  bool _isPrintingInvoice = false;
 
   @override
   void initState() {
@@ -97,7 +100,16 @@ class _GirviInvoiceHubScreenState extends State<GirviInvoiceHubScreen> {
   }
 
   void _closeHub() {
-    Navigator.of(context).pop(_controller.isFinalized);
+    if (_controller.isFinalized && !_controller.isIssuedPdfSaved) {
+      _showMessage(
+        'Ticket saved, but its invoice PDF is pending. Free storage if needed, then retry Print or Save & Close.',
+        error: true,
+      );
+      return;
+    }
+    Navigator.of(context).pop(
+      _controller.isIssuedPdfSaved ? GirviInvoiceHubResult.saved : null,
+    );
   }
 
   void _showMessage(String message, {bool error = false}) {
@@ -163,13 +175,47 @@ class _GirviInvoiceHubScreenState extends State<GirviInvoiceHubScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildFormatSelector(),
-                  const SizedBox(height: 20),
-                  _buildTemplateSelector(),
-                  const SizedBox(height: 20),
-                  _buildInvoiceSetupCard(),
-                  const SizedBox(height: 20),
-                  _buildPrintOptions(),
+                  if (_controller.isFinalized) ...[
+                    Text(
+                      _controller.isIssuedPdfSaved
+                          ? 'ISSUED PDF SAVED'
+                          : 'TICKET SAVED · PDF PENDING',
+                      style: TextStyle(
+                        color: _controller.isIssuedPdfSaved
+                            ? GirviColors.success
+                            : GirviColors.warning,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _controller.isIssuedPdfSaved
+                          ? 'Print, share and export now use this saved invoice.'
+                          : 'Retry an invoice action to finish saving the PDF.',
+                      style: const TextStyle(
+                        color: GirviColors.shellTextTitle,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                  Opacity(
+                    opacity: _controller.isFinalized ? 0.55 : 1,
+                    child: AbsorbPointer(
+                      absorbing: _controller.isFinalized,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildFormatSelector(),
+                          const SizedBox(height: 20),
+                          _buildTemplateSelector(),
+                          const SizedBox(height: 20),
+                          _buildInvoiceSetupCard(),
+                          const SizedBox(height: 20),
+                          _buildPrintOptions(),
+                        ],
+                      ),
+                    ),
+                  ),
                   if (_controller.errorMessage != null) ...[
                     const SizedBox(height: 14),
                     _buildErrorNotice(_controller.errorMessage!),

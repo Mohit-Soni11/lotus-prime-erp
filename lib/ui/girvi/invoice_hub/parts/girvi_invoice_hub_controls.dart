@@ -136,21 +136,21 @@ extension GirviInvoiceHubControls on _GirviInvoiceHubScreenState {
   String _formatLabel(GirviInvoiceFormat format) {
     return switch (format) {
       GirviInvoiceFormat.a4 => 'A4 Girvi Invoice',
-      GirviInvoiceFormat.compactA5 => '80 mm Girvi Receipt',
+      GirviInvoiceFormat.compactA5 => 'A5 Landscape Girvi Receipt',
     };
   }
 
   String _formatShortName(GirviInvoiceFormat format) {
     return switch (format) {
       GirviInvoiceFormat.a4 => 'A4',
-      GirviInvoiceFormat.compactA5 => '80 mm',
+      GirviInvoiceFormat.compactA5 => 'A5 Landscape',
     };
   }
 
   String _formatPaperSpec(GirviInvoiceFormat format) {
     return switch (format) {
       GirviInvoiceFormat.a4 => '210 x 297 mm',
-      GirviInvoiceFormat.compactA5 => '80 mm roll',
+      GirviInvoiceFormat.compactA5 => 'A5 landscape sheet',
     };
   }
 
@@ -205,7 +205,7 @@ extension GirviInvoiceHubControls on _GirviInvoiceHubScreenState {
                           Text(
                             isA4
                                 ? selectedTemplate.name
-                                : '80 mm Counter Receipt',
+                                : 'A5 Landscape Receipt',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(

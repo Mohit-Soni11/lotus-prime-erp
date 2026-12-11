@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
+import 'package:lotus_erp/core/printing/lotus_pdf_print_dispatcher.dart';
 import 'package:lotus_erp/features/print_templates/domain/print_template_registry.dart';
 import 'package:lotus_erp/logic/girvi/girvi_invoice_document_store.dart';
 import 'package:lotus_erp/logic/girvi/girvi_invoice_hub_controller.dart';
@@ -216,25 +218,135 @@ void main() {
     await controller.generatePreview();
 
     expect(await controller.finalizeIfNeeded(), isFalse);
+    expect(controller.isFinalized, isTrue);
+    expect(controller.isIssuedPdfSaved, isFalse);
     expect(controller.errorMessage, contains('PDF was not saved'));
     expect(await controller.finalizeIfNeeded(), isTrue);
+    expect(controller.isIssuedPdfSaved, isTrue);
     expect(finalizeCalls, 1);
     expect(store.attempts, 2);
   });
+
+  testWidgets('printing uses the issued PDF and distinguishes cancellation',
+      (tester) async {
+    late BuildContext pageContext;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) {
+        pageContext = context;
+        return const Scaffold();
+      }),
+    ));
+    var finalizeCalls = 0;
+    final printer = _RecordingPrintDispatcher();
+    final controller = GirviInvoiceHubController(
+      draft: _draft,
+      settingsLoader: () async => GirviBillingModel.defaults,
+      brandingLoader: () async => GirviInvoiceBranding.fallback,
+      documentStore: _SuccessfulDocumentStore(),
+      printDispatcher: printer,
+      onFinalize: () async {
+        finalizeCalls++;
+        return true;
+      },
+    );
+    addTearDown(controller.dispose);
+
+    await tester.runAsync(() async {
+      await controller.generatePreview();
+      final previewBytes = controller.pdfBytes;
+      expect(previewBytes, isNotNull);
+
+      expect(await controller.printInvoice(pageContext),
+          LotusPdfPrintResult.cancelled);
+      expect(controller.isFinalized, isTrue);
+      expect(finalizeCalls, 1);
+      expect(identical(printer.lastBytes, previewBytes), isTrue);
+      expect(identical(await controller.buildPrintPdfBytes(), previewBytes),
+          isTrue);
+
+      await controller.switchFormat(GirviInvoiceFormat.compactA5);
+      expect(controller.selectedFormat, GirviInvoiceFormat.a4);
+      printer.result = LotusPdfPrintResult.printed;
+      expect(await controller.printInvoice(pageContext),
+          LotusPdfPrintResult.printed);
+      expect(finalizeCalls, 1);
+      expect(identical(printer.lastBytes, previewBytes), isTrue);
+    });
+  });
+
+  test('updated Girvi invoice replaces current PDF and preserves prior copy',
+      () async {
+    final directory = await Directory.systemTemp.createTemp('girvi_invoice_');
+    addTearDown(() => directory.delete(recursive: true));
+    final store = GirviInvoiceDocumentStore(
+      supportDirectory: () async => directory,
+    );
+    const ticketNo = 'GRV-REPRINT-1';
+    final original = Uint8List.fromList([1, 2, 3]);
+    final updated = Uint8List.fromList([4, 5, 6]);
+
+    final file = await store.saveInvoice(
+      loanId: 42,
+      ticketNo: ticketNo,
+      bytes: original,
+    );
+    expect(file, isNotNull);
+    await store.saveInvoice(loanId: 42, ticketNo: ticketNo, bytes: updated);
+
+    expect(await store.readInvoice(loanId: 42, ticketNo: ticketNo), updated);
+    final revisions = await file!.parent
+        .list()
+        .where((entry) => entry.path.contains('.revision_'))
+        .toList();
+    expect(revisions, hasLength(1));
+    expect(await File(revisions.single.path).readAsBytes(), original);
+  });
+}
+
+class _RecordingPrintDispatcher extends LotusPdfPrintDispatcher {
+  LotusPdfPrintResult result = LotusPdfPrintResult.cancelled;
+  Uint8List? lastBytes;
+
+  @override
+  Future<LotusPdfPrintResult> dispatch({
+    required BuildContext context,
+    required Uint8List bytes,
+    required String documentName,
+    required String outputFileName,
+    required String printerPickerTitle,
+    required String virtualSaveDialogTitle,
+    bool usePrinterSettings = true,
+    LotusPrintColorMode colorMode = LotusPrintColorMode.color,
+  }) async {
+    lastBytes = bytes;
+    return result;
+  }
 }
 
 class _SuccessfulDocumentStore extends GirviInvoiceDocumentStore {
+  Uint8List? savedBytes;
+
   @override
   Future<File?> saveInvoice({
     required int? loanId,
     required String ticketNo,
     required Uint8List bytes,
+  }) async {
+    savedBytes = bytes;
+    return File('test_invoice_saved.pdf');
+  }
+
+  @override
+  Future<Uint8List?> readInvoice({
+    required int? loanId,
+    required String ticketNo,
   }) async =>
-      File('test_invoice_saved.pdf');
+      savedBytes;
 }
 
 class _FlakyDocumentStore extends GirviInvoiceDocumentStore {
   int attempts = 0;
+  Uint8List? savedBytes;
 
   @override
   Future<File?> saveInvoice({
@@ -243,8 +355,17 @@ class _FlakyDocumentStore extends GirviInvoiceDocumentStore {
     required Uint8List bytes,
   }) async {
     attempts++;
-    return attempts == 1 ? null : File('test_invoice_saved.pdf');
+    if (attempts == 1) return null;
+    savedBytes = bytes;
+    return File('test_invoice_saved.pdf');
   }
+
+  @override
+  Future<Uint8List?> readInvoice({
+    required int? loanId,
+    required String ticketNo,
+  }) async =>
+      savedBytes;
 }
 
 final _draft = GirviInvoiceDraft(

@@ -15,7 +15,7 @@ void main() {
     final service = GirviRecoveryPdfStampService(
       rasterPages: (bytes, dpi) async* {
         expect(identical(bytes, original), isTrue);
-        expect(dpi, 300);
+        expect(dpi, 200);
         for (var i = 0; i < 2; i++) {
           final pixels = Uint8List(300 * 420 * 4);
           for (var offset = 0; offset < pixels.length; offset += 4) {
@@ -52,7 +52,7 @@ void main() {
     final service = GirviRecoveryPdfStampService(
       rasterPages: (bytes, dpi) async* {
         expect(identical(bytes, original), isTrue);
-        expect(dpi, 300);
+        expect(dpi, 200);
         for (var i = 0; i < 2; i++) {
           final pixels = Uint8List(300 * 420 * 4);
           for (var offset = 0; offset < pixels.length; offset += 4) {

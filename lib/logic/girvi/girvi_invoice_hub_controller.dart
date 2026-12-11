@@ -32,12 +32,14 @@ class GirviInvoiceHubController extends ChangeNotifier {
     Future<GirviInvoiceBranding> Function()? brandingLoader,
     ShopPrintInformationRepository? shopPrintRepository,
     GirviInvoiceDocumentStore? documentStore,
+    LotusPdfPrintDispatcher? printDispatcher,
     Future<int?> Function()? finalizedLoanIdResolver,
   })  : _onFinalize = onFinalize,
         _pdfService = pdfService ?? GirviInvoicePdfService(),
         _brandingLoader =
             brandingLoader ?? GirviInvoiceBrandingRepository().fetch,
         _documentStore = documentStore ?? const GirviInvoiceDocumentStore(),
+        _printDispatcher = printDispatcher ?? const LotusPdfPrintDispatcher(),
         _finalizedLoanIdResolver = finalizedLoanIdResolver,
         _shopPrintRepository =
             shopPrintRepository ?? ShopPrintInformationRepository() {
@@ -53,6 +55,7 @@ class GirviInvoiceHubController extends ChangeNotifier {
   late final Future<bool> Function(GirviBillingModel model) _settingsSaver;
   final Future<GirviInvoiceBranding> Function() _brandingLoader;
   final GirviInvoiceDocumentStore _documentStore;
+  final LotusPdfPrintDispatcher _printDispatcher;
   final Future<int?> Function()? _finalizedLoanIdResolver;
   final ShopPrintInformationRepository _shopPrintRepository;
 
@@ -63,6 +66,7 @@ class GirviInvoiceHubController extends ChangeNotifier {
   GirviReceiptMode selectedReceiptMode = GirviReceiptMode.pledge;
   String selectedTemplateId = PrintTemplateRegistry.defaultTemplateId;
   Uint8List? pdfBytes;
+  Uint8List? _issuedPdfBytes;
   String? errorMessage;
   int printCopies = 1;
   bool includeDuplicateStamp = false;
@@ -79,6 +83,8 @@ class GirviInvoiceHubController extends ChangeNotifier {
   String? activePrintMetal;
 
   bool get isReady => state == GirviInvoiceHubState.ready && pdfBytes != null;
+  bool get isIssuedPdfSaved =>
+      isFinalized && _invoiceSnapshotSaved && _issuedPdfBytes != null;
 
   ShopPrintInformationState? get shopPrintInformationState => _shopPrintState;
 
@@ -113,6 +119,12 @@ class GirviInvoiceHubController extends ChangeNotifier {
   }
 
   Future<void> generatePreview() async {
+    if (isFinalized && _issuedPdfBytes != null) {
+      pdfBytes = _issuedPdfBytes;
+      state = GirviInvoiceHubState.ready;
+      notifyListeners();
+      return;
+    }
     state = GirviInvoiceHubState.generating;
     errorMessage = null;
     notifyListeners();
@@ -512,12 +524,14 @@ class GirviInvoiceHubController extends ChangeNotifier {
   }
 
   Future<void> switchFormat(GirviInvoiceFormat format) async {
+    if (isFinalized) return;
     if (selectedFormat == format) return;
     selectedFormat = format;
     await generatePreview();
   }
 
   Future<void> switchTemplate(String templateId) async {
+    if (isFinalized) return;
     final resolvedTemplateId = _resolveTemplateId(templateId);
     if (selectedTemplateId == resolvedTemplateId) return;
     selectedTemplateId = resolvedTemplateId;
@@ -530,6 +544,7 @@ class GirviInvoiceHubController extends ChangeNotifier {
     bool? useDriverSettings,
     LotusPrintColorMode? colorMode,
   }) async {
+    if (isFinalized) return;
     final normalizedCopies = copies.clamp(1, 5).toInt();
     printCopies = normalizedCopies;
     includeDuplicateStamp = normalizedCopies > 1 && duplicate;
@@ -539,7 +554,7 @@ class GirviInvoiceHubController extends ChangeNotifier {
   }
 
   Future<bool> finalizeIfNeeded() async {
-    if (isFinalized && _invoiceSnapshotSaved) return true;
+    if (isIssuedPdfSaved) return true;
     if (isFinalizing) return false;
 
     isFinalizing = true;
@@ -580,7 +595,15 @@ class GirviInvoiceHubController extends ChangeNotifier {
         ticketNo: draft.ticketNo,
         bytes: bytes,
       );
-      return savedFile != null;
+      if (savedFile == null) return false;
+      final issuedBytes = await _documentStore.readInvoice(
+        loanId: loanId,
+        ticketNo: draft.ticketNo,
+      );
+      if (issuedBytes == null || !listEquals(issuedBytes, bytes)) return false;
+      _issuedPdfBytes = issuedBytes;
+      pdfBytes = issuedBytes;
+      return true;
     } catch (error) {
       AppLogger.debug(
         'GirviInvoiceHubController: invoice snapshot was not saved: $error',
@@ -589,20 +612,22 @@ class GirviInvoiceHubController extends ChangeNotifier {
     }
   }
 
-  Future<bool> printInvoice([BuildContext? context]) async {
-    if (!await finalizeIfNeeded()) return false;
-    if (!_brandingLoaded) await _loadShopBranding();
+  Future<LotusPdfPrintResult> printInvoice([BuildContext? context]) async {
+    if (!await finalizeIfNeeded()) return LotusPdfPrintResult.failed;
     final bytes = await buildPrintPdfBytes();
-    if (bytes == null) return false;
+    if (bytes == null) return LotusPdfPrintResult.failed;
     if (context == null) {
-      return Printing.layoutPdf(
+      final printed = await Printing.layoutPdf(
         name: _fileName,
         onLayout: (_) async => bytes,
       );
+      return printed
+          ? LotusPdfPrintResult.printed
+          : LotusPdfPrintResult.cancelled;
     }
-    if (!context.mounted) return false;
+    if (!context.mounted) return LotusPdfPrintResult.cancelled;
 
-    final result = await const LotusPdfPrintDispatcher().dispatch(
+    return _printDispatcher.dispatch(
       context: context,
       bytes: bytes,
       documentName: _documentName,
@@ -612,24 +637,22 @@ class GirviInvoiceHubController extends ChangeNotifier {
       usePrinterSettings: usePrinterDriverSettings,
       colorMode: printColorMode,
     );
-    return result.completed;
   }
 
   Future<Uint8List?> buildPrintPdfBytes() async {
     if (!await finalizeIfNeeded()) return null;
-    if (!_brandingLoaded) await _loadShopBranding();
-    return _buildPdfBytes();
+    return _issuedPdfBytes;
   }
 
   Future<bool> shareInvoicePdf() async {
     if (!await finalizeIfNeeded()) return false;
-    if (!_brandingLoaded) await _loadShopBranding();
+    final bytes = _issuedPdfBytes;
+    if (bytes == null) return false;
 
     isSharing = true;
     errorMessage = null;
     notifyListeners();
     try {
-      final bytes = await _buildPdfBytes();
       final shareFile = await _writeTemporaryShareFile(_fileName, bytes);
       final result = await SharePlus.instance.share(
         ShareParams(
@@ -666,7 +689,8 @@ class GirviInvoiceHubController extends ChangeNotifier {
 
   Future<String?> exportPdf() async {
     if (!await finalizeIfNeeded()) return null;
-    if (!_brandingLoaded) await _loadShopBranding();
+    final bytes = _issuedPdfBytes;
+    if (bytes == null) return null;
     isExporting = true;
     notifyListeners();
     try {
@@ -682,7 +706,6 @@ class GirviInvoiceHubController extends ChangeNotifier {
       final outputPath = selectedPath.toLowerCase().endsWith('.pdf')
           ? selectedPath
           : '$selectedPath.pdf';
-      final bytes = await _buildPdfBytes();
       await File(outputPath).writeAsBytes(bytes, flush: true);
       return outputPath;
     } catch (error) {

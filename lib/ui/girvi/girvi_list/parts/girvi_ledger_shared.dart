@@ -150,7 +150,7 @@ class _GirviLedgerLoadingState extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              'Loading Pledge Ledger',
+              'Loading Girvi Ledger',
               style: GoogleFonts.manrope(
                 color: GirviColors.textDark,
                 fontSize: 15,

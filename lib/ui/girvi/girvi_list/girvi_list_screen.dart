@@ -3,9 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:pdf/pdf.dart';
-import 'package:printing/printing.dart';
-import 'package:lotus_erp/core/feedback/app_feedback.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 
 import '../../../constants/app_routes.dart';
@@ -19,6 +16,7 @@ import '../../../models/girvi/girvi_loan_model.dart';
 import '../../../repositories/customer/customer_profile_repository.dart';
 import '../../../theme/girvi/girvi_theme.dart';
 import 'girvi_ledger_money_formatter.dart';
+import '../shared/girvi_pdf_preview_dialog.dart';
 import 'girvi_list_app_bar.dart';
 
 part 'parts/girvi_ledger_controls.dart';
@@ -245,199 +243,74 @@ class _GirviListScreenState extends State<GirviListScreen>
     if (_openingInvoicePdf) return;
     setState(() => _openingInvoicePdf = true);
     try {
-      final savedBytes = item.loan.invoiceGenerated
-          ? await const GirviInvoiceDocumentStore().readInvoice(
-              loanId: item.loan.id,
-              ticketNo: item.loan.ticketNo,
-            )
-          : null;
-      if (!mounted) return;
-      if (savedBytes != null) {
-        final draft =
-            await CustomerProfileRepository(db: _db).fetchGirviInvoiceDraft(
-          customerId: item.loan.customerId,
-          loanId: item.loan.id,
-        );
-        final disposition = draft?.recoveryDisposition;
-        const stamp = GirviRecoveryPdfStampService();
-        final previewBytes = disposition != null
-            ? await stamp.stamp(savedBytes, disposition)
-            : item.loan.girviStatus == GirviStatus.readyForDelivery ||
-                    item.loan.girviStatus == GirviStatus.released ||
-                    item.loan.deliveredAt != null
-                ? await stamp.stampReleased(
-                    savedBytes,
-                    delivered: item.loan.deliveredAt != null,
-                  )
-                : savedBytes;
-        if (!mounted) return;
-        await _showInvoicePdfPreview(
-          ticketNo: item.loan.ticketNo,
-          customerName: item.customerName,
-          pdfBytes: previewBytes,
-        );
-        return;
-      }
-
-      if (item.loan.invoiceGenerated) {
-        _showLedgerMessage(
-          'The original issued invoice PDF is unavailable. Please restore the saved document.',
-        );
-        return;
-      }
-
-      final draft =
-          await CustomerProfileRepository(db: _db).fetchGirviInvoiceDraft(
-        customerId: item.loan.customerId,
-        loanId: item.loan.id,
+      await showGirviPdfPreview(
+        context: context,
+        loadPdf: () => _loadGirviInvoicePdf(item),
+        title: 'Girvi Invoice PDF',
+        subtitle: '${item.loan.ticketNo} | ${item.customerName}',
+        fileName: 'girvi_${item.loan.ticketNo}.pdf',
+        errorMessage: item.loan.invoiceGenerated
+            ? 'Girvi invoice could not be opened. Check the saved PDF.'
+            : 'Girvi invoice could not be generated.',
+        allowPrinting: true,
+        allowSharing: true,
       );
-      if (!mounted) return;
-      if (draft == null) {
-        _showLedgerMessage('Girvi invoice details could not be loaded.');
-        return;
-      }
-
-      final controller = GirviInvoiceHubController(
-        draft: draft,
-        onFinalize: () async => true,
-      );
-      try {
-        await controller.generatePreview();
-        if (!mounted) return;
-
-        final bytes = controller.pdfBytes;
-        if (bytes == null) {
-          _showLedgerMessage('Girvi invoice PDF could not be generated.');
-          return;
-        }
-
-        await _showInvoicePdfPreview(
-          ticketNo: item.loan.ticketNo,
-          customerName: item.customerName,
-          pdfBytes: bytes,
-        );
-      } finally {
-        controller.dispose();
-      }
-    } catch (_) {
-      if (mounted) {
-        _showLedgerMessage('Girvi invoice preview could not be opened.');
-      }
     } finally {
       if (mounted) setState(() => _openingInvoicePdf = false);
     }
   }
 
-  Future<void> _showInvoicePdfPreview({
-    required String ticketNo,
-    required String customerName,
-    required Uint8List pdfBytes,
-  }) {
-    return showDialog<void>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.78),
-      useSafeArea: false,
-      builder: (dialogContext) => Dialog.fullscreen(
-        backgroundColor: const Color(0xFF111827),
-        child: Column(
-          children: [
-            Container(
-              height: 68,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.24),
-                border: Border(
-                  bottom: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.10),
-                  ),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: GirviColors.brandGold.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: GirviColors.brandGold.withValues(alpha: 0.28),
-                      ),
-                    ),
-                    child: const Icon(
-                      GirviIcons.print,
-                      color: GirviColors.brandGold,
-                      size: 19,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Girvi Invoice PDF',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.manrope(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '$ticketNo | $customerName',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            color: Colors.white.withValues(alpha: 0.72),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Close preview',
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                    icon: const Icon(Icons.close_rounded, color: Colors.white),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: PdfPreview(
-                key: ValueKey<Uint8List>(pdfBytes),
-                build: (_) async => pdfBytes,
-                shouldRepaint: true,
-                initialPageFormat: PdfPageFormat.a4,
-                allowPrinting: true,
-                allowSharing: true,
-                canChangeOrientation: false,
-                canChangePageFormat: false,
-                canDebug: false,
-                maxPageWidth: 860,
-                pdfFileName: 'girvi_$ticketNo.pdf',
-                scrollViewDecoration: const BoxDecoration(
-                  color: Color(0xFF111827),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Future<Uint8List> _loadGirviInvoicePdf(GirviLoanWithCustomer item) async {
+    final savedBytes = item.loan.invoiceGenerated
+        ? await const GirviInvoiceDocumentStore().readInvoice(
+            loanId: item.loan.id,
+            ticketNo: item.loan.ticketNo,
+          )
+        : null;
+    if (savedBytes != null) {
+      final needsLifecycleStamp =
+          item.loan.girviStatus == GirviStatus.readyForDelivery ||
+              item.loan.girviStatus == GirviStatus.released ||
+              item.loan.girviStatus == GirviStatus.auctioned ||
+              item.loan.deliveredAt != null;
+      if (!needsLifecycleStamp) return savedBytes;
+      final draft =
+          await CustomerProfileRepository(db: _db).fetchGirviInvoiceDraft(
+        customerId: item.loan.customerId,
+        loanId: item.loan.id,
+      );
+      final disposition = draft?.recoveryDisposition;
+      const stamp = GirviRecoveryPdfStampService();
+      if (disposition != null) return stamp.stamp(savedBytes, disposition);
+      if (item.loan.girviStatus == GirviStatus.auctioned) return savedBytes;
+      return stamp.stampReleased(
+        savedBytes,
+        delivered: item.loan.deliveredAt != null,
+      );
+    }
 
-  void _showLedgerMessage(String message) {
-    AppFeedback.show(
-      context,
-      type: AppFeedbackType.info,
-      message: message,
+    if (item.loan.invoiceGenerated) {
+      throw StateError('The original issued invoice PDF is unavailable.');
+    }
+    final draft =
+        await CustomerProfileRepository(db: _db).fetchGirviInvoiceDraft(
+      customerId: item.loan.customerId,
+      loanId: item.loan.id,
     );
+    if (draft == null) {
+      throw StateError('Girvi invoice details could not be loaded.');
+    }
+    final controller = GirviInvoiceHubController(
+      draft: draft,
+      onFinalize: () async => true,
+    );
+    try {
+      await controller.generatePreview();
+      return controller.pdfBytes ??
+          (throw StateError('Girvi invoice PDF could not be generated.'));
+    } finally {
+      controller.dispose();
+    }
   }
 
   void _syncSelectionWithVisibleTickets() {

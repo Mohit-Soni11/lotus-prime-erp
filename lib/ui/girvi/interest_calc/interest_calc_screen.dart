@@ -6,8 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:pdf/pdf.dart';
-import 'package:printing/printing.dart';
 
 import 'package:lotus_erp/core/printing/lotus_pdf_print_dispatcher.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
@@ -26,6 +24,7 @@ import '../../../repositories/customer/customer_profile_repository.dart';
 import '../../../repositories/girvi/girvi_repository.dart';
 import '../../../theme/girvi/girvi_theme.dart';
 import '../shared/girvi_shared_widgets.dart';
+import '../shared/girvi_pdf_preview_dialog.dart';
 import '../../shared/bank_account_selection_field.dart';
 import 'package:lotus_erp/core/feedback/app_feedback.dart';
 

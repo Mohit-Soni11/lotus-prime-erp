@@ -81,8 +81,10 @@ extension NewGirviActions on _NewGirviScreenState {
     ]) {
       if (_disbursementAmountFor(mode) <= 0) continue;
       final selectedId = _selectedDisbursementBankIds[mode];
-      if (!_activeDisbursementBanks.any((account) => account.id == selectedId)) {
-        _showError('Choose an active bank account for ${_disbursementModeLabel(mode)}.');
+      if (!_activeDisbursementBanks
+          .any((account) => account.id == selectedId)) {
+        _showError(
+            'Choose an active bank account for ${_disbursementModeLabel(mode)}.');
         return false;
       }
     }
@@ -129,13 +131,37 @@ extension NewGirviActions on _NewGirviScreenState {
 
   Future<void> _openGirviInvoiceHub() async {
     final draft = _buildGirviInvoiceDraft();
-    final finalized = await GirviInvoiceHubScreen.push(
+    final outcome = await GirviInvoiceHubScreen.push(
       context,
       draft: draft,
       onFinalize: () => _saveCurrentGirvi(invoiceGenerated: true),
       finalizedLoanIdResolver: () async => _ctrl.lastSavedLoanId,
     );
-    if (finalized == true && mounted) {
+    if (!mounted) return;
+    if (outcome == GirviInvoiceHubResult.printed ||
+        outcome == GirviInvoiceHubResult.savedPrintOutput) {
+      final loanId = _ctrl.lastSavedLoanId;
+      if (_ctrl.isEditMode) {
+        if (loanId != null) context.go(RoutePaths.girviAccountFor(loanId));
+      } else {
+        await _resetAll();
+      }
+      if (mounted) {
+        AppFeedback.success(
+          context,
+          message: outcome == GirviInvoiceHubResult.savedPrintOutput
+              ? _ctrl.isEditMode
+                  ? 'Girvi print PDF updated and saved.'
+                  : 'Girvi print PDF saved. Ready for the next ticket.'
+              : _ctrl.isEditMode
+                  ? 'Girvi invoice updated and printed.'
+                  : 'Girvi invoice saved and printed. Ready for the next ticket.',
+          duration: const Duration(seconds: 3),
+        );
+      }
+      return;
+    }
+    if (outcome == GirviInvoiceHubResult.saved) {
       await _handleSavedTicket(invoiceGenerated: true);
     }
   }

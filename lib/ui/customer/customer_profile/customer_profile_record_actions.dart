@@ -72,7 +72,7 @@ extension _ProfileRecordActions on _CustomerProfileScreenState {
           CustomerProfileRecordAction(
             icon: Icons.account_balance_wallet_rounded,
             title: 'Open Girvi Account',
-            subtitle: 'View the complete pledge ledger and account status.',
+            subtitle: 'View the complete Girvi Ledger and account status.',
             color: const Color(0xFF7C3AED),
             onTap: () => widget.onOpenGirviAccount?.call(loan.id),
           ),

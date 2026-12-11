@@ -9,7 +9,7 @@ void main() {
     await _pumpGirviScreen(tester, const Size(1440, 1100));
 
     expect(find.text('LOAN INVOICE SUMMARY'), findsOneWidget);
-    expect(find.text('Create & Print Invoice'), findsOneWidget);
+    expect(find.text('Review & Print Girvi Invoice'), findsOneWidget);
     expect(find.text('INVOICE CHECKLIST'), findsOneWidget);
     expect(find.text('Total Amount Due'), findsNothing);
     expect(find.text('CHANGE'), findsNothing);

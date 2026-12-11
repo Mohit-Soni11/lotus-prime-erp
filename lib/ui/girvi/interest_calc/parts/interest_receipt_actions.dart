@@ -19,16 +19,16 @@ extension InterestReceiptActions on _InterestCalcScreenState {
     if (_openingReceipt) return;
     _setOpeningReceipt(true);
     try {
-      final bytes = await _buildStoredGirviDocumentSetPdf(data);
-      if (!mounted) return;
-      if (bytes == null) {
-        _showInfoFeedback('Girvi document details could not be loaded.');
-        return;
-      }
-
-      await _showGirviReleaseDocumentPreview(
-        pdfBytes: bytes,
+      await showGirviPdfPreview(
+        context: context,
+        loadPdf: () async =>
+            await _buildStoredGirviDocumentSetPdf(data) ??
+            (throw StateError('Girvi document details could not be loaded.')),
+        title: 'Complete Girvi PDF',
+        subtitle: data.loan.ticketNo,
         fileName: _girviDocumentSetFileName(data.loan.ticketNo),
+        allowPrinting: true,
+        allowSharing: true,
       );
     } catch (_) {
       if (mounted) {

@@ -3,9 +3,10 @@ part of '../contact_recovery_screen.dart';
 extension _AccountDocuments on _ContactRecoveryScreenState {
   Future<void> _viewInvoice(ContactRecoveryCase item) async {
     try {
-      final bytes = await _buildInvoicePdfBytes(item);
-      if (!mounted) return;
-      await _showInvoicePreview(item: item, bytes: bytes);
+      await _showInvoicePreview(
+        item: item,
+        loadPdf: () => _buildInvoicePdfBytes(item),
+      );
     } catch (_) {
       _controller.showInlineMessage(
         'Invoice PDF could not be opened for ticket ${item.loan.ticketNo}.',
@@ -80,124 +81,26 @@ extension _AccountDocuments on _ContactRecoveryScreenState {
 
   Future<void> _showInvoicePreview({
     required ContactRecoveryCase item,
-    required Uint8List bytes,
-  }) {
-    return showDialog<void>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.78),
-      useSafeArea: false,
-      builder: (dialogContext) => Dialog.fullscreen(
-        backgroundColor: const Color(0xFF111827),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: PdfPreview(
-                build: (_) async => bytes,
-                initialPageFormat: PdfPageFormat.a4,
-                allowPrinting: false,
-                allowSharing: false,
-                canChangeOrientation: false,
-                canChangePageFormat: false,
-                canDebug: false,
-                useActions: false,
-                maxPageWidth: 920,
-                scrollViewDecoration: const BoxDecoration(
-                  color: Color(0xFF111827),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 22,
-              top: 18,
-              child: _PreviewTitleBadge(
-                title: 'Invoice PDF',
-                subtitle: item.loan.ticketNo,
-              ),
-            ),
-            Positioned(
-              top: 18,
-              right: 18,
-              child: Material(
-                color: Colors.black.withValues(alpha: 0.62),
-                shape: const CircleBorder(),
-                child: IconButton(
-                  tooltip: 'Close preview',
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  icon: const Icon(Icons.close_rounded, color: Colors.white),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+    required Future<Uint8List> Function() loadPdf,
+  }) =>
+      showGirviPdfPreview(
+        context: context,
+        loadPdf: loadPdf,
+        title: 'Original Girvi Invoice',
+        subtitle: item.loan.ticketNo,
+      );
 
   Future<void> _showNoticePreview({
     required String title,
     required String subtitle,
-    required Uint8List bytes,
-  }) {
-    final media = MediaQuery.of(context);
-    final viewportWidth = media.size.width - 16;
-    final pageWidth = viewportWidth < 920 ? viewportWidth : 920.0;
-    final nativeDpi = pageWidth *
-        media.devicePixelRatio /
-        PdfPageFormat.a4.width *
-        PdfPageFormat.inch;
-    final previewDpi = nativeDpi.clamp(200.0, 260.0);
-    return showDialog<void>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.78),
-      useSafeArea: false,
-      builder: (dialogContext) => Dialog.fullscreen(
-        backgroundColor: const Color(0xFF111827),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: PdfPreview(
-                build: (_) async => bytes,
-                initialPageFormat: PdfPageFormat.a4,
-                allowPrinting: false,
-                allowSharing: false,
-                canChangeOrientation: false,
-                canChangePageFormat: false,
-                canDebug: false,
-                useActions: false,
-                dpi: previewDpi,
-                maxPageWidth: 920,
-                scrollViewDecoration: const BoxDecoration(
-                  color: Color(0xFF111827),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 22,
-              top: 18,
-              child: _PreviewTitleBadge(
-                title: title,
-                subtitle: subtitle,
-              ),
-            ),
-            Positioned(
-              top: 18,
-              right: 18,
-              child: Material(
-                color: Colors.black.withValues(alpha: 0.62),
-                shape: const CircleBorder(),
-                child: IconButton(
-                  tooltip: 'Close preview',
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  icon: const Icon(Icons.close_rounded, color: Colors.white),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
+    required Future<Uint8List> Function() loadPdf,
+  }) =>
+      showGirviPdfPreview(
+        context: context,
+        loadPdf: loadPdf,
+        title: title,
+        subtitle: subtitle,
+      );
   Future<void> _viewItemImage(ContactRecoveryCase item) async {
     final path = _firstExistingItemPhotoPath(item);
     if (path == null) {

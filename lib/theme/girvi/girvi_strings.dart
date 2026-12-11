@@ -20,7 +20,7 @@ class GirviStrings {
   // Screen titles
   static const String newGirviTitle = 'New Girvi Ticket';
   static const String newGirviSub = 'Pawn loan registration';
-  static const String listTitle = 'PLEDGE LEDGER';
+  static const String listTitle = 'GIRVI LEDGER';
   static const String listSub = 'Secured pledge accounts';
   static const String releaseTitle = 'GIRVI RELEASE';
   static const String releaseSub = 'Redeem & settle';

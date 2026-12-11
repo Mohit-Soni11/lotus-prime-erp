@@ -81,7 +81,7 @@ extension _NoticeStatementComposition on _NoticeStatementLayout {
   }
 
   pw.Widget _verifiedFinancialNote() => pw.Text(
-        'Financial figures recalculated from the verified pledge ledger '
+        'Financial figures recalculated from the verified Girvi Ledger '
         'as of ${DateFormat('dd MMMM yyyy').format(statement.financialAsOf!)}. '
         'The original approved notice remains in the audit record.',
         style: _style(8.7),

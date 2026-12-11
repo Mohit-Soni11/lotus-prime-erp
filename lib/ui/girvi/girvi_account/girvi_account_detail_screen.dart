@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
 import '../../../constants/app_routes.dart';
@@ -30,6 +29,7 @@ import '../../../repositories/girvi/girvi_details_repository.dart';
 import '../../../repositories/girvi/girvi_invoice_branding_repository.dart';
 import '../../../theme/girvi/girvi_theme.dart';
 import '../shared/girvi_shared_widgets.dart';
+import '../shared/girvi_pdf_preview_dialog.dart';
 import 'package:lotus_erp/core/feedback/app_feedback.dart';
 
 part 'parts/girvi_account_detail_layout.dart';
@@ -78,6 +78,7 @@ class _GirviAccountDetailScreenState extends State<GirviAccountDetailScreen> {
 
   bool _openingGirviInvoice = false;
   bool _printingGirviInvoice = false;
+  final Map<GirviAccountPdfKind, Uint8List> _accountPdfCache = {};
 
   @override
   void initState() {
@@ -89,6 +90,7 @@ class _GirviAccountDetailScreenState extends State<GirviAccountDetailScreen> {
   void didUpdateWidget(covariant GirviAccountDetailScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.loanId != widget.loanId) {
+      _accountPdfCache.clear();
       if (_paymentHistoryScrollController.hasClients) {
         _paymentHistoryScrollController.jumpTo(0);
       }
@@ -103,7 +105,10 @@ class _GirviAccountDetailScreenState extends State<GirviAccountDetailScreen> {
     super.dispose();
   }
 
-  Future<void> _reload() => _controller.load(widget.loanId);
+  Future<void> _reload() {
+    _accountPdfCache.clear();
+    return _controller.load(widget.loanId);
+  }
 
   void _setOpeningGirviInvoice(bool value) {
     if (mounted) setState(() => _openingGirviInvoice = value);
@@ -133,7 +138,10 @@ class _GirviAccountDetailScreenState extends State<GirviAccountDetailScreen> {
         },
       ).toString(),
     );
-    if (mounted) await _controller.load(widget.loanId, showLoading: false);
+    if (mounted) {
+      _accountPdfCache.clear();
+      await _controller.load(widget.loanId, showLoading: false);
+    }
   }
 
   String _safePdfName(String value) {

@@ -23,7 +23,7 @@ void main() {
     final assembler = GirviPdfDocumentAssembler(
       rasterPages: (bytes, dpi) async* {
         sources.add(bytes);
-        expect(dpi, 300);
+        expect(dpi, 200);
         final pixels = Uint8List.fromList(
           List<int>.generate(300 * 420 * 4, (_) => 255),
         );

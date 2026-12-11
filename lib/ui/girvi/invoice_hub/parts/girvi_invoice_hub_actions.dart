@@ -3,8 +3,12 @@ part of '../girvi_invoice_hub_screen.dart';
 extension GirviInvoiceHubActions on _GirviInvoiceHubScreenState {
   Widget _buildActionFooter({bool compact = false}) {
     final isReady = _controller.isReady;
-    final ready = isReady && !_controller.isFinalizing;
-    final isFinalized = _controller.isFinalized;
+    final ready = isReady &&
+        !_controller.isFinalizing &&
+        !_controller.isExporting &&
+        !_controller.isSharing &&
+        !_isPrintingInvoice;
+    final isFinalized = _controller.isIssuedPdfSaved;
     return Container(
       padding: EdgeInsets.fromLTRB(16, compact ? 12 : 14, 16, 16),
       decoration: const BoxDecoration(
@@ -30,6 +34,7 @@ extension GirviInvoiceHubActions on _GirviInvoiceHubScreenState {
             _GirviInvoiceActionStatus(
               isReady: isReady,
               isFinalized: isFinalized,
+              isPdfPending: _controller.isFinalized && !isFinalized,
             ),
             const SizedBox(height: 12),
             Row(
@@ -69,13 +74,17 @@ extension GirviInvoiceHubActions on _GirviInvoiceHubScreenState {
             ),
             const SizedBox(height: 8),
             _GirviInvoiceActionButton(
-              label: isFinalized ? 'Print & Close' : 'Finalize, Print & Close',
+              label: _isPrintingInvoice
+                  ? 'Printing...'
+                  : isFinalized
+                      ? 'Print & Close'
+                      : 'Finalize, Print & Close',
               icon: Icons.print_rounded,
               onPressed: ready ? _printInvoice : null,
               accentColor: GirviColors.brandGold,
               filled: true,
               isPrimary: true,
-              isBusy: _controller.isFinalizing,
+              isBusy: _controller.isFinalizing || _isPrintingInvoice,
             ),
             const SizedBox(height: 8),
             _GirviInvoiceActionButton(
@@ -92,26 +101,38 @@ extension GirviInvoiceHubActions on _GirviInvoiceHubScreenState {
   }
 
   Future<void> _printInvoice() async {
+    if (_isPrintingInvoice) return;
+    setState(() => _isPrintingInvoice = true);
     try {
-      final printed = await _controller.printInvoice(context);
-      if (!printed && mounted) {
-        _showMessage(
-          _controller.errorMessage ?? 'Invoice could not be printed.',
-          error: true,
-        );
-        return;
-      }
+      final result = await _controller.printInvoice(context);
       if (!mounted) return;
-      Navigator.of(context).pop(true);
-      AppFeedback.success(
-        context,
-        message: 'Girvi invoice saved and printed successfully.',
-        duration: const Duration(seconds: 3),
-      );
+      switch (result) {
+        case LotusPdfPrintResult.printed:
+          setState(() => _isPrintingInvoice = false);
+          Navigator.of(context).pop(GirviInvoiceHubResult.printed);
+        case LotusPdfPrintResult.savedVirtualOutput:
+          setState(() => _isPrintingInvoice = false);
+          Navigator.of(context).pop(GirviInvoiceHubResult.savedPrintOutput);
+        case LotusPdfPrintResult.cancelled:
+          AppFeedback.show(
+            context,
+            type: AppFeedbackType.info,
+            message: 'Print cancelled. Girvi ticket and invoice are saved.',
+          );
+        case LotusPdfPrintResult.failed:
+          _showMessage(
+            _controller.errorMessage ?? 'Invoice could not be printed.',
+            error: true,
+          );
+      }
     } catch (error) {
       if (mounted) {
         _showMessage('Printer could not be opened. Please try again.',
             error: true);
+      }
+    } finally {
+      if (mounted && _isPrintingInvoice) {
+        setState(() => _isPrintingInvoice = false);
       }
     }
   }
@@ -152,7 +173,7 @@ extension GirviInvoiceHubActions on _GirviInvoiceHubScreenState {
       );
       return;
     }
-    Navigator.of(context).pop(true);
+    Navigator.of(context).pop(GirviInvoiceHubResult.saved);
   }
 }
 
@@ -160,28 +181,36 @@ class _GirviInvoiceActionStatus extends StatelessWidget {
   const _GirviInvoiceActionStatus({
     required this.isReady,
     required this.isFinalized,
+    required this.isPdfPending,
   });
 
   final bool isReady;
   final bool isFinalized;
+  final bool isPdfPending;
 
   @override
   Widget build(BuildContext context) {
     final accent = isFinalized
         ? GirviColors.success
-        : isReady
-            ? GirviColors.brandGold
-            : GirviColors.warning;
+        : isPdfPending
+            ? GirviColors.warning
+            : isReady
+                ? GirviColors.brandGold
+                : GirviColors.warning;
     final title = isFinalized
         ? 'Invoice Finalized'
-        : isReady
-            ? 'Ready to Finalize'
-            : 'Preparing Invoice';
+        : isPdfPending
+            ? 'PDF Save Pending'
+            : isReady
+                ? 'Ready to Finalize'
+                : 'Preparing Invoice';
     final subtitle = isFinalized
         ? 'Saved'
-        : isReady
-            ? 'Review'
-            : 'Please wait';
+        : isPdfPending
+            ? 'Retry'
+            : isReady
+                ? 'Review'
+                : 'Please wait';
 
     return Row(
       children: [
@@ -196,9 +225,11 @@ class _GirviInvoiceActionStatus extends StatelessWidget {
           child: Icon(
             isFinalized
                 ? Icons.verified_rounded
-                : isReady
-                    ? Icons.receipt_long_rounded
-                    : Icons.hourglass_top_rounded,
+                : isPdfPending
+                    ? Icons.warning_amber_rounded
+                    : isReady
+                        ? Icons.receipt_long_rounded
+                        : Icons.hourglass_top_rounded,
             color: accent,
             size: 19,
           ),

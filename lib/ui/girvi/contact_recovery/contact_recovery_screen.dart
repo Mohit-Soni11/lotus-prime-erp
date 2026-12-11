@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -35,6 +34,7 @@ import '../../../repositories/customer/customer_profile_repository.dart';
 import '../../../repositories/girvi/girvi_invoice_branding_repository.dart';
 import '../../../theme/girvi/girvi_theme.dart';
 import 'contact_recovery_app_bar.dart';
+import '../shared/girvi_pdf_preview_dialog.dart';
 import 'item_recovery/item_recovery_dialog.dart';
 
 part 'parts/contact_recovery_body.dart';

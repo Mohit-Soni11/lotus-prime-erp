@@ -10,22 +10,22 @@ extension _NoticeDocuments on _ContactRecoveryScreenState {
     GirviInvoiceBranding branding,
   ) async {
     try {
-      final itemPhotoPath =
-          await _noticeItemPhotoResolver.resolve(item.loan.id);
-      final bytes = await _noticePdfService.build(
-        item: item,
-        noticeType: noticeType,
-        noticeLanguage: language,
-        noticeText: noticeText,
-        noticePeriodDays: noticePeriodDays,
-        branding: branding,
-        itemPhotoPath: itemPhotoPath,
-      );
-      if (!mounted) return;
       await _showNoticePreview(
         title: '${noticeType.label} PDF',
         subtitle: '${item.loan.ticketNo} · ${language.label} preview',
-        bytes: bytes,
+        loadPdf: () async {
+          final itemPhotoPath =
+              await _noticeItemPhotoResolver.resolve(item.loan.id);
+          return _noticePdfService.build(
+            item: item,
+            noticeType: noticeType,
+            noticeLanguage: language,
+            noticeText: noticeText,
+            noticePeriodDays: noticePeriodDays,
+            branding: branding,
+            itemPhotoPath: itemPhotoPath,
+          );
+        },
       );
     } catch (_) {
       _controller.showInlineMessage(
@@ -84,7 +84,7 @@ extension _NoticeDocuments on _ContactRecoveryScreenState {
       if (requiresCorrectedView) {
         if (!hasVerifiedCompoundTimeline) {
           _controller.showInlineMessage(
-            'The account requires Compound Interest. Refresh the pledge ledger before viewing its corrected notice.',
+            'The account requires Compound Interest. Refresh the Girvi Ledger before viewing its corrected notice.',
           );
           return;
         }
@@ -102,18 +102,16 @@ extension _NoticeDocuments on _ContactRecoveryScreenState {
           language: draft.language,
         );
       }
-      final bytes = await _buildSavedNoticePdf(
-        draft,
-        verifiedFinancialText: verifiedFinancialText,
-        financialAsOf: requiresCorrectedView ? currentItem.now : null,
-      );
-      if (!mounted) return;
       await _showNoticePreview(
         title: requiresCorrectedView
             ? '${action.noticeLabel} · Updated Financial View'
             : '${action.noticeLabel} PDF',
         subtitle: currentItem.loan.ticketNo,
-        bytes: bytes,
+        loadPdf: () => _buildSavedNoticePdf(
+          draft,
+          verifiedFinancialText: verifiedFinancialText,
+          financialAsOf: requiresCorrectedView ? currentItem.now : null,
+        ),
       );
     } catch (_) {
       _controller.showInlineMessage(

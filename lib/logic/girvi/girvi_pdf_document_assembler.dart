@@ -20,7 +20,7 @@ class GirviPdfDocumentAssembler {
     Uint8List? appendix,
     required GirviInvoiceDraft draft,
   }) async {
-    const dpi = 300.0;
+    const dpi = 200.0;
     final output = pw.Document(theme: await LotusPdfTheme.reportTheme());
     var originalPages = 0;
     await for (final page in rasterPages?.call(issuedInvoice, dpi) ??

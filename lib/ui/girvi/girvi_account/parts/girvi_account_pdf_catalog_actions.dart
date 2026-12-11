@@ -102,6 +102,19 @@ extension _GirviAccountPdfCatalogActions on _GirviAccountDetailScreenState {
     GirviLoanWithCustomer account,
     GirviAccountPdfKind kind,
   ) async {
+    final cached = _accountPdfCache[kind];
+    if (cached != null) return cached;
+    final bytes = await _generateAccountPdf(account, kind);
+    if (mounted && widget.loanId == account.loan.id) {
+      _accountPdfCache[kind] = bytes;
+    }
+    return bytes;
+  }
+
+  Future<Uint8List> _generateAccountPdf(
+    GirviLoanWithCustomer account,
+    GirviAccountPdfKind kind,
+  ) async {
     if (kind == GirviAccountPdfKind.originalInvoice) {
       return _buildGirviInvoicePdf(account);
     }

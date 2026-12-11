@@ -95,7 +95,7 @@ class AppRoutes {
     stockTransferRoute: 'Stock Transfer',
     lowStockAlertRoute: 'Low Stock Alerts',
     newGirviRoute: 'New Girvi Ticket',
-    girviReleaseRoute: 'Pledge Ledger',
+    girviReleaseRoute: 'Girvi Ledger',
     interestCalcRoute: 'Interest Entry',
     noticeAuctionRoute: 'Contact & Recovery',
     cashBookRoute: 'Account Book',

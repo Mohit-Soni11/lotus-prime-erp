@@ -9,13 +9,14 @@ extension _GirviAccountDocumentActions on _GirviAccountDetailScreenState {
     try {
       final kind = await _chooseAccountPdfKind(account);
       if (!mounted || kind == null || widget.loanId != account.loan.id) return;
-      final bytes = await _buildAccountPdf(account, kind);
-      if (!mounted || widget.loanId != account.loan.id) return;
-
-      await _showCleanPdfPreview(
-        pdfBytes: bytes,
-        allowPrinting: false,
+      await showGirviPdfPreview(
+        context: context,
+        loadPdf: () => _buildAccountPdf(account, kind),
         title: '${kind.title} PDF',
+        subtitle: account.loan.ticketNo,
+        errorMessage: kind == GirviAccountPdfKind.originalInvoice
+            ? 'The original Girvi invoice is unavailable. Restore the saved PDF.'
+            : 'Account PDF could not be opened.',
       );
     } on _IssuedInvoiceMissing {
       if (mounted) {
@@ -79,83 +80,6 @@ extension _GirviAccountDocumentActions on _GirviAccountDetailScreenState {
     } finally {
       _setPrintingGirviInvoice(false);
     }
-  }
-
-  Future<void> _showCleanPdfPreview({
-    required Uint8List pdfBytes,
-    required bool allowPrinting,
-    String? fileName,
-    String title = 'Invoice PDF',
-  }) {
-    return showDialog<void>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.74),
-      useSafeArea: false,
-      builder: (dialogContext) => Dialog.fullscreen(
-        backgroundColor: const Color(0xFF111827),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: PdfPreview(
-                key: ValueKey<Uint8List>(pdfBytes),
-                build: (_) async => pdfBytes,
-                shouldRepaint: true,
-                initialPageFormat: PdfPageFormat.a4,
-                allowPrinting: allowPrinting,
-                allowSharing: false,
-                canChangeOrientation: false,
-                canChangePageFormat: false,
-                canDebug: false,
-                useActions: allowPrinting,
-                pdfFileName: fileName,
-                maxPageWidth: 860,
-                dpi: 200,
-                scrollViewDecoration: const BoxDecoration(
-                  color: Color(0xFF111827),
-                ),
-                onError: (context, error) => const Center(
-                  child: Text(
-                    'PDF preview could not be displayed.',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 18,
-              left: 18,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.62),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  child: Text(
-                    '$title · Double-click a page to zoom',
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 18,
-              right: 18,
-              child: Material(
-                color: Colors.black.withValues(alpha: 0.62),
-                shape: const CircleBorder(),
-                child: IconButton(
-                  tooltip: 'Close preview',
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  icon: const Icon(Icons.close_rounded, color: Colors.white),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
 

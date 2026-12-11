@@ -134,7 +134,10 @@ extension InterestDocumentActions on _InterestCalcScreenState {
     );
   }
 
-  Future<Uint8List?> _buildGirviReleaseDocumentPdfForLoan(int loanId) async {
+  Future<Uint8List?> _buildGirviReleaseDocumentPdfForLoan(
+    int loanId, {
+    String? templateId,
+  }) async {
     final repo = GirviRepository(_db);
     final accounts = await repo.getLoansWithCustomer(loanId: loanId);
     if (accounts.isEmpty) return null;
@@ -146,26 +149,39 @@ extension InterestDocumentActions on _InterestCalcScreenState {
     );
     if (draft == null) return null;
 
-    final templateId = await _selectGirviDocumentTemplate(
-      title: 'Select Girvi PDF Design',
-      actionLabel: 'Use Design',
-    );
-    if (templateId == null) return null;
+    final selectedTemplateId = templateId ??
+        await _selectGirviDocumentTemplate(
+          title: 'Select Girvi PDF Design',
+          actionLabel: 'Use Design',
+        );
+    if (selectedTemplateId == null) return null;
 
     return _buildGirviTemplatePdfBytes(
       draft: draft.copyWith(mode: GirviReceiptMode.release),
-      templateId: templateId,
+      templateId: selectedTemplateId,
     );
   }
 
   Future<void> _previewGirviReleaseDocumentForLoan(int loanId) async {
     try {
-      final bytes = await _buildGirviReleaseDocumentPdfForLoan(loanId);
-      if (!mounted) return;
-      if (bytes == null) return;
-      await _showGirviReleaseDocumentPreview(
-        pdfBytes: bytes,
+      final templateId = await _selectGirviDocumentTemplate(
+        title: 'Select Girvi PDF Design',
+        actionLabel: 'Use Design',
+      );
+      if (!mounted || templateId == null) return;
+      await showGirviPdfPreview(
+        context: context,
+        loadPdf: () async =>
+            await _buildGirviReleaseDocumentPdfForLoan(
+              loanId,
+              templateId: templateId,
+            ) ??
+            (throw StateError('Girvi release document could not be loaded.')),
+        title: 'Girvi Release Document',
+        subtitle: 'Loan $loanId',
         fileName: _girviReleaseDocumentFileName(loanId),
+        allowPrinting: true,
+        allowSharing: true,
       );
     } catch (_) {
       if (mounted) _showInfoFeedback('Girvi document could not be opened.');
@@ -374,172 +390,6 @@ extension InterestDocumentActions on _InterestCalcScreenState {
           },
         );
       },
-    );
-  }
-
-  Future<void> _showGirviReleaseDocumentPreview({
-    required Uint8List pdfBytes,
-    required String fileName,
-  }) {
-    var previewScale = 1.15;
-
-    return showDialog<void>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.74),
-      useSafeArea: false,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            void setPreviewScale(double value) {
-              setDialogState(() {
-                previewScale = value.clamp(0.75, 2.25).toDouble();
-              });
-            }
-
-            return Dialog.fullscreen(
-              backgroundColor: const Color(0xFF111827),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: PdfPreview(
-                      key: ValueKey((pdfBytes, previewScale)),
-                      build: (_) async => pdfBytes,
-                      shouldRepaint: true,
-                      initialPageFormat: PdfPageFormat.a4,
-                      allowPrinting: true,
-                      allowSharing: true,
-                      canChangeOrientation: false,
-                      canChangePageFormat: false,
-                      canDebug: false,
-                      pdfFileName: fileName,
-                      maxPageWidth: 980 * previewScale,
-                      scrollViewDecoration: const BoxDecoration(
-                        color: Color(0xFF111827),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 24,
-                    bottom: 24,
-                    child: Material(
-                      color: Colors.black.withValues(alpha: 0.68),
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.14),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _PdfPreviewZoomButton(
-                              tooltip: 'Zoom out',
-                              icon: Icons.remove_rounded,
-                              onPressed: () =>
-                                  setPreviewScale(previewScale - 0.15),
-                            ),
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 10),
-                              child: Text(
-                                '${(previewScale * 100).round()}%',
-                                style: GoogleFonts.inter(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                            _PdfPreviewZoomButton(
-                              tooltip: 'Zoom in',
-                              icon: Icons.add_rounded,
-                              onPressed: () =>
-                                  setPreviewScale(previewScale + 0.15),
-                            ),
-                            const SizedBox(width: 6),
-                            TextButton(
-                              onPressed: () => setPreviewScale(1.15),
-                              style: TextButton.styleFrom(
-                                foregroundColor: Colors.white,
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 10),
-                                minimumSize: const Size(0, 34),
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: Text(
-                                'Reset',
-                                style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 18,
-                    right: 18,
-                    child: Material(
-                      color: Colors.black.withValues(alpha: 0.62),
-                      shape: const CircleBorder(),
-                      child: IconButton(
-                        tooltip: 'Close preview',
-                        onPressed: () => Navigator.of(dialogContext).pop(),
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
-class _PdfPreviewZoomButton extends StatelessWidget {
-  const _PdfPreviewZoomButton({
-    required this.tooltip,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: SizedBox(
-        width: 34,
-        height: 34,
-        child: IconButton(
-          onPressed: onPressed,
-          padding: EdgeInsets.zero,
-          visualDensity: VisualDensity.compact,
-          icon: Icon(
-            icon,
-            color: Colors.white,
-            size: 18,
-          ),
-        ),
-      ),
     );
   }
 }

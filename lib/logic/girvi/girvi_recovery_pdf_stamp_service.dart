@@ -31,7 +31,7 @@ class GirviRecoveryPdfStampService {
     Uint8List original,
     pw.Widget Function() watermark,
   ) async {
-    const dpi = 300.0;
+    const dpi = 200.0;
     final document = pw.Document(theme: await LotusPdfTheme.reportTheme());
     var pageCount = 0;
     await for (final page in rasterPages?.call(original, dpi) ??

@@ -348,8 +348,8 @@ extension NewGirviLayout on _NewGirviScreenState {
                 const SizedBox(height: 14),
                 _TicketActionButton(
                   label: _ctrl.isEditMode
-                      ? 'Update & Print Invoice'
-                      : 'Create & Print Invoice',
+                      ? 'Review & Print Updated Girvi Invoice'
+                      : 'Review & Print Girvi Invoice',
                   icon: GirviIcons.print,
                   filled: true,
                   busy: _ctrl.isSaving,
