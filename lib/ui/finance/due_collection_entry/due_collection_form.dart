@@ -33,8 +33,12 @@ class _CollectionPanel extends StatelessWidget {
                 Icon(DueCollectionEntryIcons.amount,
                     size: 19, color: DueCollectionEntryColors.brandGold),
                 SizedBox(width: 8),
-                Text(DueCollectionEntryStrings.collectionForm,
-                    style: DueCollectionEntryStyles.sectionTitle),
+                Expanded(
+                  child: Text(
+                    DueCollectionEntryStrings.collectionForm,
+                    style: DueCollectionEntryStyles.sectionTitle,
+                  ),
+                ),
               ],
             ),
           ),
@@ -109,7 +113,7 @@ class _CollectionForm extends StatelessWidget {
           builder: (context, constraints) {
             final stackFields = constraints.maxWidth < 520;
             final amountInput = _AmountInput(
-              label: 'Collection Amount',
+              label: 'Amount Received',
               controller: ctrl.amountCtrl,
               icon: DueCollectionEntryIcons.amount,
               autofocusColor: DueCollectionEntryColors.brandGold,
@@ -120,8 +124,7 @@ class _CollectionForm extends StatelessWidget {
               controller: ctrl.discountCtrl,
               icon: DueCollectionEntryIcons.discount,
               autofocusColor: DueCollectionEntryColors.warning,
-              textStyle: DueCollectionEntryStyles.amount.copyWith(
-                  fontSize: 18, color: DueCollectionEntryColors.warning),
+              textStyle: DueCollectionEntryStyles.amount.copyWith(fontSize: 18),
             );
             if (stackFields) {
               return Column(
@@ -142,22 +145,41 @@ class _CollectionForm extends StatelessWidget {
           },
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-                child: _QuickAmountButton(
-                    label: DueCollectionEntryStrings.fullDue,
-                    onTap: ctrl.setFullDueAmount)),
-            const SizedBox(width: 10),
-            Expanded(
-                child: _QuickAmountButton(
-                    label: DueCollectionEntryStrings.halfDue,
-                    onTap: ctrl.setHalfDueAmount)),
-            const SizedBox(width: 10),
-            Expanded(
-                child: _QuickAmountButton(
-                    label: 'Clear Disc.', onTap: ctrl.clearDiscount)),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final actions = [
+              _QuickAmountButton(
+                label: DueCollectionEntryStrings.fullDue,
+                onTap: ctrl.setFullDueAmount,
+              ),
+              _QuickAmountButton(
+                label: DueCollectionEntryStrings.halfDue,
+                onTap: ctrl.setHalfDueAmount,
+              ),
+              _QuickAmountButton(
+                label: 'Clear Discount',
+                onTap: ctrl.clearDiscount,
+              ),
+            ];
+            if (constraints.maxWidth < 440) {
+              return Column(
+                children: [
+                  for (final action in actions) ...[
+                    SizedBox(width: double.infinity, child: action),
+                    if (action != actions.last) const SizedBox(height: 8),
+                  ],
+                ],
+              );
+            }
+            return Row(
+              children: [
+                for (final action in actions) ...[
+                  Expanded(child: action),
+                  if (action != actions.last) const SizedBox(width: 10),
+                ],
+              ],
+            );
+          },
         ),
         if (settlementValidation != null) ...[
           const SizedBox(height: 10),
@@ -308,82 +330,75 @@ class _PromiseDateField extends StatelessWidget {
         ? DueCollectionEntryColors.warningBg
         : DueCollectionEntryColors.panelSoft;
     final label = required ? 'Next Promise Date Required' : 'Next Promise Date';
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 140),
-      opacity: required || selected != null ? 1 : 0.72,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(label,
-                  style: DueCollectionEntryStyles.label.copyWith(color: color)),
-              const Spacer(),
-              if (required || selected != null) ...[
-                _TinyPromiseButton(
-                    label: '7D', onTap: () => ctrl.setQuickPromiseDays(7)),
-                const SizedBox(width: 6),
-                _TinyPromiseButton(
-                    label: '15D', onTap: () => ctrl.setQuickPromiseDays(15)),
-                const SizedBox(width: 6),
-                _TinyPromiseButton(
-                    label: '30D', onTap: () => ctrl.setQuickPromiseDays(30)),
-              ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(label, style: DueCollectionEntryStyles.label),
+            ),
+            const SizedBox(width: 8),
+            if (required || selected != null) ...[
+              _TinyPromiseButton(
+                  label: '7D', onTap: () => ctrl.setQuickPromiseDays(7)),
+              const SizedBox(width: 6),
+              _TinyPromiseButton(
+                  label: '15D', onTap: () => ctrl.setQuickPromiseDays(15)),
+              const SizedBox(width: 6),
+              _TinyPromiseButton(
+                  label: '30D', onTap: () => ctrl.setQuickPromiseDays(30)),
             ],
-          ),
-          const SizedBox(height: 7),
-          InkWell(
-            onTap: () async {
-              final now = DateTime.now();
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: selected ?? now.add(const Duration(days: 7)),
-                firstDate: DateTime(now.year - 1),
-                lastDate: DateTime(now.year + 5),
-              );
-              if (picked != null) ctrl.setPromiseDate(picked);
-            },
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: DueCollectionEntryStyles.flatPanel(color: bg),
-              child: Row(
-                children: [
-                  Icon(DueCollectionEntryIcons.calendar,
-                      size: 18, color: color),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      selected == null
-                          ? (required
-                              ? 'Set follow-up for remaining balance'
-                              : 'Optional for partial follow-up')
-                          : DueCollectionEntryController.formatDate(selected),
-                      style: DueCollectionEntryStyles.rowTitle.copyWith(
-                          color: selected == null
-                              ? DueCollectionEntryColors.textMuted
-                              : DueCollectionEntryColors.textPrimary),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+          ],
+        ),
+        const SizedBox(height: 7),
+        InkWell(
+          onTap: () async {
+            final now = DateTime.now();
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: selected ?? now.add(const Duration(days: 7)),
+              firstDate: DateTime(now.year - 1),
+              lastDate: DateTime(now.year + 5),
+            );
+            if (picked != null) ctrl.setPromiseDate(picked);
+          },
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: DueCollectionEntryStyles.flatPanel(color: bg),
+            child: Row(
+              children: [
+                Icon(DueCollectionEntryIcons.calendar, size: 18, color: color),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    selected == null
+                        ? (required
+                            ? 'Set follow-up for remaining balance'
+                            : 'Optional for partial follow-up')
+                        : DueCollectionEntryController.formatDate(selected),
+                    style: DueCollectionEntryStyles.rowTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  if (selected != null)
-                    IconButton(
-                      tooltip: 'Clear',
-                      onPressed: () => ctrl.setPromiseDate(null),
-                      icon: const Icon(DueCollectionEntryIcons.clear, size: 17),
-                      color: DueCollectionEntryColors.textMuted,
-                    )
-                  else
-                    const Icon(Icons.keyboard_arrow_down_rounded,
-                        color: DueCollectionEntryColors.textMuted),
-                ],
-              ),
+                ),
+                if (selected != null)
+                  IconButton(
+                    tooltip: 'Clear',
+                    onPressed: () => ctrl.setPromiseDate(null),
+                    icon: const Icon(DueCollectionEntryIcons.clear, size: 17),
+                    color: DueCollectionEntryColors.textMuted,
+                  )
+                else
+                  const Icon(Icons.keyboard_arrow_down_rounded,
+                      color: DueCollectionEntryColors.textMuted),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

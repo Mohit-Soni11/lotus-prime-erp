@@ -46,10 +46,10 @@ class DueCollectionEmptyState extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             isLoading
-                ? 'Loading due bills'
+                ? 'Loading outstanding invoices'
                 : failed
-                    ? 'Due bills unavailable'
-                    : 'All due bills are clear',
+                    ? 'Outstanding invoices unavailable'
+                    : 'All customer balances are clear',
             style: DueCollectionEntryStyles.sectionTitle.copyWith(fontSize: 20),
             textAlign: TextAlign.center,
           ),
@@ -59,7 +59,7 @@ class DueCollectionEmptyState extends StatelessWidget {
                 ? 'Your collection desk is getting ready.'
                 : failed
                     ? errorMessage!
-                    : 'New outstanding sales bills will appear here automatically.',
+                    : 'New outstanding sales invoices will appear here automatically.',
             style: DueCollectionEntryStyles.label.copyWith(fontSize: 14),
             textAlign: TextAlign.center,
           ),

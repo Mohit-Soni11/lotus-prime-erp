@@ -106,33 +106,39 @@ class _BillSummaryBox extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _AmountChip(
-                  label: 'Bill',
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 580 ? 3 : 1;
+              const gap = 8.0;
+              final width =
+                  (constraints.maxWidth - gap * (columns - 1)) / columns;
+              final amounts = [
+                _AmountChip(
+                  label: 'Invoice Total',
                   value: bill.finalAmount,
                   color: DueCollectionEntryColors.textPrimary,
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _AmountChip(
-                  label: 'Paid',
+                _AmountChip(
+                  label: 'Amount Paid',
                   value: bill.paidAmount,
                   color: DueCollectionEntryColors.success,
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _AmountChip(
-                  label: 'Due',
+                _AmountChip(
+                  label: 'Balance Due',
                   value: bill.dueAmount,
                   color: DueCollectionEntryColors.warning,
                   emphasis: true,
                 ),
-              ),
-            ],
+              ];
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final amount in amounts)
+                    SizedBox(width: width, child: amount),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -156,7 +162,7 @@ class _AmountChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 58,
+      constraints: const BoxConstraints(minHeight: 72),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: emphasis
@@ -168,18 +174,18 @@ class _AmountChip extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(label,
-              style: DueCollectionEntryStyles.rowSub.copyWith(color: color)),
-          const SizedBox(height: 4),
+          Text(label, style: DueCollectionEntryStyles.rowSub, maxLines: 2),
+          const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
               DueCollectionEntryController.formatAmount(value),
               style: DueCollectionEntryStyles.rowTitle
-                  .copyWith(color: color, fontSize: emphasis ? 14 : 13),
+                  .copyWith(fontSize: emphasis ? 16 : 14),
               maxLines: 1,
             ),
           ),
@@ -244,8 +250,7 @@ class _ReceiptReadyBox extends StatelessWidget {
                         style: DueCollectionEntryStyles.label),
                     const SizedBox(height: 3),
                     Text(receiptNo,
-                        style: DueCollectionEntryStyles.rowTitle
-                            .copyWith(color: DueCollectionEntryColors.success),
+                        style: DueCollectionEntryStyles.rowTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
                   ],
@@ -336,8 +341,8 @@ class _ReceiptHistoryButton extends StatelessWidget {
             SizedBox(width: 5),
             Text(DueCollectionEntryStrings.viewHistory,
                 style: TextStyle(
-                    color: DueCollectionEntryColors.success,
-                    fontSize: 11,
+                    color: DueCollectionEntryColors.textPrimary,
+                    fontSize: 13,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 0)),
           ],
@@ -425,7 +430,8 @@ class _QuickAmountButtonState extends State<_QuickAmountButton> {
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          height: 38,
+          constraints: const BoxConstraints(minHeight: 42),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: _hover
@@ -437,9 +443,11 @@ class _QuickAmountButtonState extends State<_QuickAmountButton> {
                     ? DueCollectionEntryColors.brandGold
                     : DueCollectionEntryColors.bodyBorder),
           ),
-          child: Text(widget.label,
-              style: DueCollectionEntryStyles.label
-                  .copyWith(color: DueCollectionEntryColors.textPrimary)),
+          child: Text(
+            widget.label,
+            textAlign: TextAlign.center,
+            style: DueCollectionEntryStyles.label,
+          ),
         ),
       ),
     );
@@ -481,11 +489,7 @@ class _ModeChip extends StatelessWidget {
                     ? DueCollectionEntryColors.brandGold
                     : DueCollectionEntryColors.textMuted),
             const SizedBox(width: 6),
-            Text(mode.label,
-                style: DueCollectionEntryStyles.label.copyWith(
-                    color: selected
-                        ? DueCollectionEntryColors.brandGold
-                        : DueCollectionEntryColors.textSecondary)),
+            Text(mode.label, style: DueCollectionEntryStyles.label),
           ],
         ),
       ),

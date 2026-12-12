@@ -102,6 +102,27 @@ void main() {
 
     expect((await updated).moneyIn, 125);
   });
+
+  test('bank account opened today is part of opening balance', () async {
+    await db.into(db.bankAccounts).insert(
+          BankAccountsCompanion.insert(
+            accountName: 'New Bank',
+            bankName: 'Test Bank',
+            accountNumber: '100000003',
+            activeSince: drift.Value(DateTime.now()),
+            openingBalance: const drift.Value(2500),
+          ),
+        );
+    final logic = CashRegisterLogic(db: db);
+    addTearDown(logic.dispose);
+    logic.init();
+
+    final data =
+        await logic.dataStream.first.timeout(const Duration(seconds: 2));
+    expect(data.openingBalance, 2500);
+    expect(data.moneyIn, 0);
+    expect(data.closingBalance, 2500);
+  });
 }
 
 Future<void> _insert(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../logic/report/day_book/day_book_controller.dart';
 import '../../../models/finance/expense/expense_draft.dart';
+import '../../../features/business_day/domain/business_day_closing_period.dart';
 import 'day_book_balance_dialog.dart';
 import 'day_book_eod_dialog.dart';
 
@@ -31,15 +32,15 @@ abstract final class DayBookFormNavigation {
   }
 
   static Future<ExpenseDraft?> closeDay(
-    BuildContext context,
-    DayBookController controller,
-  ) =>
+          BuildContext context, DayBookController controller,
+          {BusinessDayClosingPeriod? closingPeriod}) =>
       Navigator.of(context, rootNavigator: true)
           .push<ExpenseDraft>(MaterialPageRoute(
         fullscreenDialog: true,
         builder: (_) => DayBookEodDialog(
           ctrl: controller,
           fullScreen: true,
+          closingPeriod: closingPeriod,
         ),
       ));
 }

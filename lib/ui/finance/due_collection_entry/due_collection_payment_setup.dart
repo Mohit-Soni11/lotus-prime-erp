@@ -35,7 +35,7 @@ class _PaymentSetupDialogState extends State<_PaymentSetupDialog> {
     _bankNameCtrl = TextEditingController(text: selected?.bankName ?? '');
     _accountNumberCtrl =
         TextEditingController(text: selected?.accountNumber ?? '');
-    _holderCtrl = TextEditingController();
+    _holderCtrl = TextEditingController(text: selected?.holderName ?? '');
     _ifscCtrl = TextEditingController();
     _branchCtrl = TextEditingController();
     _upiCtrl = TextEditingController(text: selected?.upiId ?? '');

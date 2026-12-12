@@ -32,6 +32,7 @@ class DueCollectionEntryScreen extends StatefulWidget {
   final String? initialCustomerName;
   final String? initialMobile;
   final String? initialBillNo;
+  final DueCollectionEntryController? controller;
 
   const DueCollectionEntryScreen({
     super.key,
@@ -40,6 +41,7 @@ class DueCollectionEntryScreen extends StatefulWidget {
     this.initialCustomerName,
     this.initialMobile,
     this.initialBillNo,
+    this.controller,
   });
 
   @override
@@ -55,7 +57,7 @@ class _DueCollectionEntryScreenState extends State<DueCollectionEntryScreen> {
   @override
   void initState() {
     super.initState();
-    _ctrl = DueCollectionEntryController();
+    _ctrl = widget.controller ?? DueCollectionEntryController();
     _ctrl.openDueProfile(
       customerId: widget.initialCustomerId,
       customerName: widget.initialCustomerName,
@@ -68,7 +70,7 @@ class _DueCollectionEntryScreenState extends State<DueCollectionEntryScreen> {
   void dispose() {
     _noticeTimer?.cancel();
     _noticeEntry?.remove();
-    _ctrl.dispose();
+    if (widget.controller == null) _ctrl.dispose();
     super.dispose();
   }
 
@@ -563,7 +565,8 @@ class _DueCollectionEntryScreenState extends State<DueCollectionEntryScreen> {
             body: SafeArea(
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final wide = constraints.maxWidth >= 980;
+                  final wide = constraints.maxWidth >= 980 &&
+                      constraints.maxHeight >= 650;
                   final empty = !_ctrl.isLoading &&
                       (_ctrl.isDataUnavailable || _ctrl.allBillCount == 0);
                   final summary = DueCollectionSummary(

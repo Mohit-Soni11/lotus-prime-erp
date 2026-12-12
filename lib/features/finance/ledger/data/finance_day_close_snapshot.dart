@@ -28,6 +28,7 @@ class FinanceDayCloseSnapshotBuilder {
 
   Future<FinanceDayCloseSnapshot> build(
     DateTime day, {
+    DateTime? coverageStart,
     required double physicalCash,
     double? physicalBank,
     bool requireVerifiedOpening = false,
@@ -37,6 +38,13 @@ class FinanceDayCloseSnapshotBuilder {
     Map<String, num>? denominationCount,
   }) async {
     final start = DateTime(day.year, day.month, day.day);
+    final end = DateTime(start.year, start.month, start.day + 1);
+    final coveredStart = coverageStart == null
+        ? start
+        : DateTime(coverageStart.year, coverageStart.month, coverageStart.day);
+    if (coveredStart.isAfter(start)) {
+      throw StateError('Closing coverage cannot start after the closing day.');
+    }
     if (denominationCount != null) {
       var counted = 0.0;
       for (final entry in denominationCount.entries) {
@@ -64,6 +72,13 @@ class FinanceDayCloseSnapshotBuilder {
     final moneyRepo = DayBookMoneyRepository(db);
     final openingCash = await moneyRepo.fetchOpeningCash(start);
     final money = await moneyRepo.fetch(start, openingCash);
+    final coveredMoney = coveredStart == start
+        ? money
+        : await moneyRepo.fetchRange(
+            coveredStart,
+            end,
+            await moneyRepo.fetchOpeningCash(coveredStart),
+          );
     final openingVerification =
         await DayBookBalanceVerificationRepository(db).fetch(start);
     final verifiedClosing = openingVerification == null
@@ -104,14 +119,14 @@ class FinanceDayCloseSnapshotBuilder {
       throw StateError('Physical owned-metal count is missing or stale.');
     }
     final custody = await DayBookCustodyRepository(db).fetch(start);
-    final documents = await DayBookDocumentRepository(db).fetch(start);
+    final documents =
+        await DayBookDocumentRepository(db).fetchRange(coveredStart, end);
     if (requireVerifiedInvoiceIssues &&
         documents.any((document) => !document.issueSnapshotAvailable)) {
       throw StateError(
           'Invoice issue values are unverified. Reconcile original invoices before closing this day.');
     }
     final bankAccounts = await db.select(db.bankAccounts).get();
-    final end = DateTime(start.year, start.month, start.day + 1);
     final accountMovements = await db.customSelect(
       '''SELECT account_id,
            SUM(CASE WHEN type = 'CREDIT' THEN amount
@@ -146,6 +161,25 @@ class FinanceDayCloseSnapshotBuilder {
     ]..sort((a, b) => (a['id'] as int).compareTo(b['id'] as int));
 
     final sourceEvidence = {
+      if (coveredStart != start)
+        'coverage': [
+          coveredStart.toIso8601String(),
+          end.toIso8601String(),
+          for (final entry in [
+            ...coveredMoney.entries
+          ]..sort((a, b) => a.transactionId.compareTo(b.transactionId)))
+            [
+              entry.transactionId,
+              entry.date.toIso8601String(),
+              entry.referenceType,
+              entry.referenceId,
+              entry.category,
+              entry.amount,
+              entry.incoming,
+              entry.paymentMode,
+              entry.accountName,
+            ],
+        ],
       if (metalVerification != null)
         'physicalMetalCount': [
           metalVerification.sourceHash,
@@ -217,11 +251,21 @@ class FinanceDayCloseSnapshotBuilder {
     final sourceHash =
         sha256.convert(utf8.encode(jsonEncode(sourceEvidence))).toString();
     final snapshot = {
-      'version': 2,
+      'version': coveredStart == start ? 2 : 3,
       'day': '${start.year.toString().padLeft(4, '0')}-'
           '${start.month.toString().padLeft(2, '0')}-'
           '${start.day.toString().padLeft(2, '0')}',
       'physicalCash': physicalCash,
+      if (coveredStart != start)
+        'coverage': {
+          'start': coveredStart.toIso8601String(),
+          'endExclusive': end.toIso8601String(),
+          'openingTotal': coveredMoney.openingTotal,
+          'moneyIn': coveredMoney.moneyIn,
+          'moneyOut': coveredMoney.moneyOut,
+          'closingTotal': coveredMoney.closingTotal,
+          'documentCount': documents.length,
+        },
       if (physicalBank != null) 'physicalBank': physicalBank,
       if (openingVerification != null)
         'verifiedOpening': {

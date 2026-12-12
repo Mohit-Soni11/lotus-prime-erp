@@ -7,7 +7,6 @@ import 'package:lotus_erp/features/finance/ledger/data/finance_day_closure_repos
 import 'package:lotus_erp/features/finance/ledger/data/finance_session_closure_repository.dart';
 import 'package:lotus_erp/repositories/reports/day_book_balance_verification_repository.dart';
 import 'package:lotus_erp/models/setting/metal_rate/metal_rate_model.dart';
-import 'business_day_activity_repository.dart';
 
 /// Records business dates opened by this installation. A counter-session close
 /// ends one signed-in session; only legacy/finalised finance-day closures lock
@@ -32,37 +31,80 @@ class BusinessDayRepository {
       day_date TEXT NOT NULL,
       opened_at INTEGER NOT NULL
     )''');
+    await FinanceSessionClosureRepository(db).sessionCount(date(now));
     await db.transaction(() async {
       final today = date(now);
       if (!await isClosed(today)) {
         await db.customStatement('''INSERT OR IGNORE INTO business_day_sessions
           (day_key, day_date, opened_at) VALUES (?, ?, ?)''',
             [key(today), today.toIso8601String(), now.millisecondsSinceEpoch]);
+        await db.customStatement('''
+          UPDATE business_day_sessions
+          SET opened_at = ?
+          WHERE day_key = ?
+            AND opened_at <= (
+              SELECT MAX(closed_at) FROM finance_session_closures
+              WHERE day_key = ?
+            )
+            AND ? > (
+              SELECT MAX(closed_at) FROM finance_session_closures
+              WHERE day_key = ?
+            )
+        ''', [
+          now.millisecondsSinceEpoch,
+          key(today),
+          key(today),
+          now.millisecondsSinceEpoch,
+          key(today),
+        ]);
       }
     });
   }
 
   Future<List<DateTime>> pendingDays(DateTime now) async {
     await _recordToday(now);
-    final rows = await db.customSelect('''
-      SELECT s.day_date FROM business_day_sessions s
-      LEFT JOIN finance_day_closures c ON c.day_key = s.day_key
-      WHERE c.day_key IS NULL ORDER BY s.day_key
-    ''').get();
     final today = date(now);
-    final activity = BusinessDayActivityRepository(db);
-    final sessionClosures = FinanceSessionClosureRepository(db);
-    final pending = <DateTime>[];
-    for (final row in rows) {
-      final day = DateTime.parse(row.read<String>('day_date'));
-      final needsHistoricalClose = day.isBefore(today) &&
-          await activity.hasActivity(day) &&
-          !await sessionClosures.hasSessionClose(day);
-      if (!day.isBefore(today) || needsHistoricalClose) {
-        pending.add(day);
+    return await isClosed(today) ? const [] : [today];
+  }
+
+  /// The first opened date since the last completed counter closing.
+  Future<DateTime> closingPeriodStart(DateTime now) async {
+    await _recordToday(now);
+    final row = await db.customSelect('''
+      SELECT MIN(s.day_date) AS first_day FROM business_day_sessions s
+      WHERE s.day_key <= ?
+        AND NOT EXISTS (
+          SELECT 1 FROM finance_session_closures c
+          WHERE c.day_key = s.day_key
+            AND c.closed_at >= s.opened_at
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM finance_day_closures c
+          WHERE c.day_key = s.day_key
+        )
+    ''', variables: [Variable.withString(key(now))]).getSingle();
+    final first = row.readNullable<String>('first_day');
+    return first == null ? date(now) : date(DateTime.parse(first));
+  }
+
+  /// A verified closing settles the open interval in one operation.
+  Future<void> completeClosingPeriod(DateTime day) async {
+    await db.transaction(() async {
+      await db.customStatement(
+        'DELETE FROM business_day_sessions WHERE day_key <= ?',
+        [key(day)],
+      );
+      final requestsTable = await db.customSelect('''
+        SELECT 1 FROM sqlite_master
+        WHERE type = 'table' AND name = 'business_day_exit_requests'
+      ''').getSingleOrNull();
+      if (requestsTable != null) {
+        await db.customStatement(
+          'DELETE FROM business_day_exit_requests WHERE day_key <= ?',
+          [key(day)],
+        );
       }
-    }
-    return pending;
+    });
   }
 
   Future<bool> isClosed(DateTime day) =>

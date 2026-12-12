@@ -5,8 +5,10 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/business_day/application/business_day_exit_service.dart';
+import 'package:lotus_erp/features/business_day/data/business_day_closing_period_repository.dart';
 import 'package:lotus_erp/features/business_day/data/business_day_repository.dart';
 import 'package:lotus_erp/features/finance/ledger/data/finance_day_closure_repository.dart';
+import 'package:lotus_erp/features/finance/ledger/data/finance_session_closure_repository.dart';
 import 'package:lotus_erp/features/notifications/data/business_day_alert_repository.dart';
 import 'package:lotus_erp/models/setting/metal_rate/metal_rate_model.dart';
 import 'package:lotus_erp/repositories/reports/day_book_balance_verification_repository.dart';
@@ -91,8 +93,7 @@ void main() {
         ['gold', 'silver']);
   });
 
-  test('temporary close and next-day startup retain unfinished business day',
-      () async {
+  test('next-day startup keeps older activity in one closing period', () async {
     await repo.activeDay(today);
     await db.into(db.cashTransactions).insert(
           CashTransactionsCompanion.insert(
@@ -106,12 +107,15 @@ void main() {
         );
     final tomorrow = DateTime(2026, 11, 21, 8);
     expect(await BusinessDayRepository(db).activeDay(tomorrow),
-        DateTime(2026, 11, 20));
+        DateTime(2026, 11, 21));
     final alerts = await BusinessDayAlertRepository(db).load(tomorrow);
-    expect(alerts.any((a) => a.key == 'business:unfinished:20261120'), isTrue);
+    expect(
+        alerts.any((a) => a.key.startsWith('business:unfinished:')), isFalse);
+    expect(await repo.closingPeriodStart(tomorrow), DateTime(2026, 11, 20));
     await verify(today);
     await close(today, closingCash: 100);
     expect(await repo.activeDay(tomorrow), DateTime(2026, 11, 21));
+    expect(await repo.closingPeriodStart(tomorrow), DateTime(2026, 11, 21));
     expect(await repo.openingVerified(tomorrow), isFalse);
   });
 
@@ -136,7 +140,7 @@ void main() {
     expect(await repo.pendingDays(closingDay), isEmpty);
   });
 
-  test('backdated business activity restores a historical closing requirement',
+  test('backdated activity is included without reopening its closing form',
       () async {
     final oldDay = DateTime(2026, 11, 21, 9);
     final today = DateTime(2026, 11, 24, 18);
@@ -154,8 +158,10 @@ void main() {
             paymentMode: const drift.Value('CASH'),
           ),
         );
-    expect(await repo.pendingDays(today),
-        [DateTime(2026, 11, 21), DateTime(2026, 11, 24)]);
+    expect(await repo.pendingDays(today), [DateTime(2026, 11, 24)]);
+    final period = await BusinessDayClosingPeriodRepository(db).load(today);
+    expect(period.start, DateTime(2026, 11, 21));
+    expect(period.money.moneyIn, 100);
   });
 
   test('day closed at 3pm remains closed when app reopens the same date',
@@ -191,7 +197,7 @@ void main() {
     expect(await BusinessDayRepository(db).closingRequested(today), isTrue);
   });
 
-  test('exit after midnight closes all opened days before terminating',
+  test('exit after midnight closes only today with older activity carried in',
       () async {
     await repo.activeDay(today);
     await db.into(db.cashTransactions).insert(
@@ -211,17 +217,133 @@ void main() {
       now: nextDay,
       openClosing: (day) async {
         closedDays.add(day);
-        await verify(day,
-            openingCash: day.day == nextDay.day ? 100 : 0);
+        final period = await BusinessDayClosingPeriodRepository(db).load(day);
+        expect(period.start, DateTime(2026, 11, 20));
+        expect(period.money.moneyIn, 100);
+        await verify(day, openingCash: day.day == nextDay.day ? 100 : 0);
         await close(day, closingCash: 100);
       },
       exitApplication: () async {
         exited = true;
       },
     );
-    expect(closedDays, [DateTime(2026, 11, 20), DateTime(2026, 11, 21)]);
+    expect(closedDays, [DateTime(2026, 11, 21)]);
     expect(exited, isTrue);
     expect(await repo.pendingDays(nextDay), isEmpty);
+  });
+
+  test('five unclosed days need one verified closing with cumulative activity',
+      () async {
+    for (final day in [20, 21, 22, 23, 24]) {
+      await repo.activeDay(DateTime(2026, 11, day, 9));
+    }
+    for (final (day, amount) in [(20, 100.0), (22, 50.0), (24, 25.0)]) {
+      await db.into(db.cashTransactions).insert(
+            CashTransactionsCompanion.insert(
+              txnId: 'PERIOD-$day',
+              txnDate: DateTime(2026, 11, day, 12),
+              type: 'INCOME',
+              category: 'GOLD_REPAIR_INCOME',
+              amount: drift.Value(amount),
+              paymentMode: const drift.Value('CASH'),
+            ),
+          );
+    }
+    final exitDay = DateTime(2026, 11, 24, 18);
+    final period = await BusinessDayClosingPeriodRepository(db).load(exitDay);
+    expect(period.start, DateTime(2026, 11, 20));
+    expect(period.calendarDays, 5);
+    expect(period.money.moneyIn, 175);
+    expect(period.money.closingCash, 175);
+
+    final openedForms = <DateTime>[];
+    var exited = false;
+    final result = await BusinessDayExitService(repo).requestExit(
+      now: exitDay,
+      openClosing: (day) async {
+        openedForms.add(day);
+        await verify(day, openingCash: 150);
+        await close(day, closingCash: 175);
+      },
+      exitApplication: () async => exited = true,
+    );
+    expect(result, isTrue);
+    expect(exited, isTrue);
+    expect(openedForms, [DateTime(2026, 11, 24)]);
+    expect(await repo.pendingDays(exitDay), isEmpty);
+  });
+
+  test('after a full year exit closes only the current date', () async {
+    final firstDay = DateTime(2025, 1, 1, 9);
+    final exitDay = DateTime(2026, 1, 1, 18);
+    await repo.activeDay(firstDay);
+    for (final (id, date, amount) in [
+      ('year-start', DateTime(2025, 1, 1, 12), 100.0),
+      ('year-middle', DateTime(2025, 7, 1, 12), 50.0),
+      ('exit-day', DateTime(2026, 1, 1, 12), 25.0),
+    ]) {
+      await db.into(db.cashTransactions).insert(
+            CashTransactionsCompanion.insert(
+              txnId: id,
+              txnDate: date,
+              type: 'INCOME',
+              category: 'GOLD_REPAIR_INCOME',
+              amount: drift.Value(amount),
+              paymentMode: const drift.Value('CASH'),
+            ),
+          );
+    }
+
+    final period = await BusinessDayClosingPeriodRepository(db).load(exitDay);
+    expect(period.start, DateTime(2025, 1, 1));
+    expect(period.end, DateTime(2026, 1, 1));
+    expect(period.calendarDays, 366);
+    expect(period.money.moneyIn, 175);
+
+    final openedForms = <DateTime>[];
+    final result = await BusinessDayExitService(repo).requestExit(
+      now: exitDay,
+      openClosing: (day) async {
+        openedForms.add(day);
+        await verify(day, openingCash: 150);
+        await close(day, closingCash: 175);
+      },
+      exitApplication: () async {},
+    );
+    expect(result, isTrue);
+    expect(openedForms, [DateTime(2026, 1, 1)]);
+    expect(await repo.pendingDays(exitDay), isEmpty);
+  });
+
+  test('a reopened session after closing starts a new coverage period',
+      () async {
+    final firstDay = DateTime(2026, 11, 20, 9);
+    await repo.activeDay(firstDay);
+    expect(
+      await FinanceSessionClosureRepository(db).closeSession(
+        firstDay,
+        closingCash: 0,
+        physicalBank: 0,
+        closedBy: 'test-owner',
+        denominationCount: const {'coins': 0},
+      ),
+      isTrue,
+    );
+    await db.customStatement('''
+      UPDATE finance_session_closures SET closed_at = ?
+      WHERE day_key = '20261120'
+    ''', [DateTime(2026, 11, 20, 12).millisecondsSinceEpoch]);
+    await repo.activeDay(DateTime(2026, 11, 20, 17));
+    final session = await db.customSelect('''
+      SELECT opened_at FROM business_day_sessions
+      WHERE day_key = '20261120'
+    ''').getSingle();
+    expect(session.read<int>('opened_at'),
+        DateTime(2026, 11, 20, 17).millisecondsSinceEpoch);
+    await repo.completeClosingPeriod(firstDay);
+    await repo.activeDay(DateTime(2026, 11, 20, 18));
+    expect(await repo.closingPeriodStart(DateTime(2026, 11, 25, 18)),
+        DateTime(2026, 11, 20));
   });
 
   test('Exit Application exits only after persisted verified closing',

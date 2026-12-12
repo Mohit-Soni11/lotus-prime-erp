@@ -39,10 +39,12 @@ import '../../constants/app_routes.dart';
 
 class CashRegisterCard extends StatefulWidget {
   final Function(String routeId) onNavigate;
+  final CashRegisterLogic? logic;
 
   const CashRegisterCard({
     super.key,
     required this.onNavigate,
+    this.logic,
   });
 
   @override
@@ -58,13 +60,10 @@ class _CashRegisterCardState extends State<CashRegisterCard>
   late final Animation<double> _entrySlide;
   late final Animation<double> _entryFade;
 
-  // Report button press
-  bool _reportPressed = false;
-
   @override
   void initState() {
     super.initState();
-    _logic = CashRegisterLogic();
+    _logic = widget.logic ?? CashRegisterLogic();
     _logic.init();
 
     _entryCtrl = AnimationController(
@@ -83,7 +82,7 @@ class _CashRegisterCardState extends State<CashRegisterCard>
 
   @override
   void dispose() {
-    _logic.dispose();
+    if (widget.logic == null) _logic.dispose();
     _entryCtrl.dispose();
     super.dispose();
   }
@@ -165,11 +164,20 @@ class _CashRegisterCardState extends State<CashRegisterCard>
         const SizedBox(height: 12),
 
         // â”€â”€ RECEIVED + PAID BLOCKS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        Row(children: [
-          Expanded(child: _buildReceivedBlock(data.moneyInStr)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildPaidBlock(data.moneyOutStr)),
-        ]),
+        LayoutBuilder(builder: (context, constraints) {
+          if (constraints.maxWidth < 400) {
+            return Column(children: [
+              _buildReceivedBlock(data.moneyInStr),
+              const SizedBox(height: 12),
+              _buildPaidBlock(data.moneyOutStr),
+            ]);
+          }
+          return Row(children: [
+            Expanded(child: _buildReceivedBlock(data.moneyInStr)),
+            const SizedBox(width: 12),
+            Expanded(child: _buildPaidBlock(data.moneyOutStr)),
+          ]);
+        }),
 
         const SizedBox(height: 16),
 
@@ -205,48 +213,39 @@ class _CashRegisterCardState extends State<CashRegisterCard>
         const SizedBox(width: 10),
 
         // Title + subtitle
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ShaderMask(
-              shaderCallback: (b) =>
-                  CashRegisterColors.goldGradient.createShader(b),
-              child: const Text('CASH & BANK',
-                  style: CashRegisterStyles.headerTitleStyle),
-            ),
-            const Text("Today's Day Book Balance",
-                style: CashRegisterStyles.headerSubStyle),
-          ],
-        ),
-
-        const Spacer(),
-
-        // âœ… REPORT BUTTON â€” future report page ke liye
-        GestureDetector(
-          onTapDown: (_) => setState(() => _reportPressed = true),
-          onTapCancel: () => setState(() => _reportPressed = false),
-          onTapUp: (_) {
-            setState(() => _reportPressed = false);
-            widget.onNavigate(AppRoutes.dayBookRoute);
-          },
-          child: AnimatedScale(
-            scale: _reportPressed ? 0.88 : 1.0,
-            duration: const Duration(milliseconds: 100),
-            child: Tooltip(
-              message: 'View Day Book Report',
-              child: Container(
-                width: CashRegisterStyles.iconBtnSize,
-                height: CashRegisterStyles.iconBtnSize,
-                decoration: CashRegisterStyles.reportBtnDecoration,
-                child: const Center(
-                  child: Icon(
-                    CashRegisterIcons.report,
-                    size: 18,
-                    color: CashRegisterColors.reportIconColor,
-                  ),
-                ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ShaderMask(
+                shaderCallback: (b) =>
+                    CashRegisterColors.goldGradient.createShader(b),
+                child: const Text('CASH & BANK',
+                    style: CashRegisterStyles.headerTitleStyle),
               ),
+              const Text("Today's Day Book Balance",
+                  style: CashRegisterStyles.headerSubStyle),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          tooltip: 'View Day Book Report',
+          onPressed: () => widget.onNavigate(AppRoutes.dayBookRoute),
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          padding: EdgeInsets.zero,
+          style: IconButton.styleFrom(
+            backgroundColor: CashRegisterColors.reportIconBg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side:
+                  const BorderSide(color: CashRegisterColors.reportIconBorder),
             ),
+          ),
+          icon: const Icon(
+            CashRegisterIcons.report,
+            size: 18,
+            color: CashRegisterColors.reportIconColor,
           ),
         ),
       ],
@@ -258,25 +257,48 @@ class _CashRegisterCardState extends State<CashRegisterCard>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: CashRegisterStyles.openingDecoration,
-      child: Row(
-        children: [
-          const Icon(CashRegisterIcons.opening,
-              size: 16, color: CashRegisterColors.openingIcon),
-          const SizedBox(width: 8),
-          const Text('Opening Balance',
-              style: CashRegisterStyles.openingLabelStyle),
-          const Spacer(),
-          Flexible(
-              child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 400),
-              child: Text(amount,
-                  key: ValueKey(amount),
-                  style: CashRegisterStyles.openingAmountStyle),
-            ),
-          )),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final amountWidget = AnimatedSwitcher(
+            duration: const Duration(milliseconds: 400),
+            child: Text(amount,
+                key: ValueKey(amount),
+                style: CashRegisterStyles.openingAmountStyle),
+          );
+          const label = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(CashRegisterIcons.opening,
+                  size: 16, color: CashRegisterColors.openingIcon),
+              SizedBox(width: 8),
+              Flexible(
+                child: Text('Opening Balance',
+                    style: CashRegisterStyles.openingLabelStyle),
+              ),
+            ],
+          );
+          if (constraints.maxWidth < 330) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                label,
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(fit: BoxFit.scaleDown, child: amountWidget),
+                ),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              const Expanded(child: label),
+              Flexible(
+                child: FittedBox(fit: BoxFit.scaleDown, child: amountWidget),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -299,15 +321,20 @@ class _CashRegisterCardState extends State<CashRegisterCard>
             ).withColor(CashRegisterColors.receivedAccent),
           ]),
           const SizedBox(height: 6),
-          FittedBox(
+          SizedBox(
+            width: double.infinity,
+            child: FittedBox(
               fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 400),
                 child: Text(amount,
                     key: ValueKey(amount),
                     style: CashRegisterStyles.blockAmountStyle
                         .copyWith(color: CashRegisterColors.receivedText)),
-              )),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -331,15 +358,20 @@ class _CashRegisterCardState extends State<CashRegisterCard>
             ).withColor(CashRegisterColors.paidAccent),
           ]),
           const SizedBox(height: 6),
-          FittedBox(
+          SizedBox(
+            width: double.infinity,
+            child: FittedBox(
               fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 400),
                 child: Text(amount,
                     key: ValueKey(amount),
                     style: CashRegisterStyles.blockAmountStyle
                         .copyWith(color: CashRegisterColors.paidText)),
-              )),
+              ),
+            ),
+          ),
         ],
       ),
     );

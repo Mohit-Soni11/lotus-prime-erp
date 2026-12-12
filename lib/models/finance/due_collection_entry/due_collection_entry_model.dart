@@ -178,6 +178,7 @@ class DueCollectionBankAccountModel {
   final int id;
   final String accountName;
   final String bankName;
+  final String? holderName;
   final String accountNumber;
   final String? upiId;
   final bool isPrimary;
@@ -186,12 +187,30 @@ class DueCollectionBankAccountModel {
     required this.id,
     required this.accountName,
     required this.bankName,
+    required this.holderName,
     required this.accountNumber,
     required this.upiId,
     required this.isPrimary,
   });
 
   bool get hasUpi => upiId != null && upiId!.trim().isNotEmpty;
+
+  String get selectionLabel {
+    final bank = bankName.trim();
+    final holder = holderName?.trim();
+    final name = holder == null || holder.isEmpty ? accountName.trim() : holder;
+    final number = accountNumber.trim();
+    final maskedNumber = number.startsWith('UPI:')
+        ? number.substring(4)
+        : number.length <= 4
+            ? number
+            : 'xxxx xxxx ${number.substring(number.length - 4)}';
+    return [
+      if (bank.isNotEmpty) bank,
+      if (name.isNotEmpty) name,
+      if (maskedNumber.isNotEmpty) maskedNumber,
+    ].join(' · ');
+  }
 
   String get label =>
       bankName.trim().isEmpty ? accountName : '$accountName - $bankName';

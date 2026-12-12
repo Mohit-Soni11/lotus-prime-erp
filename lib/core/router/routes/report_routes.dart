@@ -7,6 +7,9 @@ List<RouteBase> reportRoutes() => [
         builder: (context, state) => DayBookScreen(
           initialAction: state.uri.queryParameters['action'],
           exitAfterClose: state.uri.queryParameters['exitAfterClose'] == 'true',
+          closingPeriod: state.extra is BusinessDayClosingPeriod
+              ? state.extra as BusinessDayClosingPeriod
+              : null,
           initialDate:
               DateTime.tryParse(state.uri.queryParameters['date'] ?? ''),
           onBack: () => _goBackOr(context, RoutePaths.dashboard),

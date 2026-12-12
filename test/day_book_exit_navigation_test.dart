@@ -297,7 +297,8 @@ class _WorkflowController extends ChangeNotifier implements DayBookController {
   }
 
   @override
-  Future<bool> closeDay({required double physicalBank}) async {
+  Future<bool> closeDay(
+      {required double physicalBank, DateTime? periodStart}) async {
     _locked = physicalBank == 0;
     _lastCloseSucceeded = _locked;
     notifyListeners();

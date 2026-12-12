@@ -103,7 +103,7 @@ class AppRoutes {
     bankBookRoute: 'Bank Book',
     expenseEntryRoute: 'Expense Book',
     dueReportRoute: 'Due Report',
-    dueCollectionRoute: 'Due Collection Entry',
+    dueCollectionRoute: 'Due Collections',
     dueReceiptHistoryRoute: 'Due Receipt History',
     dayBookRoute: 'Day Book',
     salesReportRoute: 'Sales Report',

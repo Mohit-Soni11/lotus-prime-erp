@@ -380,7 +380,8 @@ class DayBookController extends ChangeNotifier {
   // CLOSE COUNTER SESSION
   // Persists immutable evidence without locking same-date source activity.
   // ==========================================================================
-  Future<bool> closeDay({required double physicalBank}) async {
+  Future<bool> closeDay(
+      {required double physicalBank, DateTime? periodStart}) async {
     _lastCloseSucceeded = false;
     closeError = null;
     final money = _summary?.moneyFlow;
@@ -414,6 +415,7 @@ class DayBookController extends ChangeNotifier {
       final actorId = await _closeAuthorization.authorizedActorId();
       final closed = await _sessionClosures.closeSession(
         _selectedDate,
+        periodStart: periodStart,
         closingCash: physicalCashAmount,
         physicalBank: physicalBank,
         closedBy: actorId,

@@ -12,12 +12,18 @@ import 'day_book_form_visuals.dart';
 import 'day_book_form_frame.dart';
 import 'day_book_recorded_metal_closing_card.dart';
 import 'day_book_closing_footer.dart';
+import '../../../features/business_day/domain/business_day_closing_period.dart';
+import 'day_book_eod_period_summary.dart';
 
 class DayBookEodDialog extends StatefulWidget {
   const DayBookEodDialog(
-      {super.key, required this.ctrl, this.fullScreen = false});
+      {super.key,
+      required this.ctrl,
+      this.fullScreen = false,
+      this.closingPeriod});
   final DayBookController ctrl;
   final bool fullScreen;
+  final BusinessDayClosingPeriod? closingPeriod;
 
   @override
   State<DayBookEodDialog> createState() => _DayBookEodDialogState();
@@ -55,7 +61,10 @@ class _DayBookEodDialogState extends State<DayBookEodDialog> {
     final actualBank = _actualBank;
     if (actualBank == null || _closing) return;
     setState(() => _closing = true);
-    final closed = await widget.ctrl.closeDay(physicalBank: actualBank);
+    final closed = await widget.ctrl.closeDay(
+      physicalBank: actualBank,
+      periodStart: widget.closingPeriod?.start,
+    );
     if (!mounted) return;
     setState(() => _closing = false);
     if (closed) {
@@ -129,6 +138,10 @@ class _DayBookEodDialogState extends State<DayBookEodDialog> {
                                 text:
                                     'Day Book balances are unavailable. Refresh before reconciling.')
                           else ...[
+                            if (widget.closingPeriod case final period?) ...[
+                              DayBookEodPeriodSummary(period: period),
+                              const SizedBox(height: 10),
+                            ],
                             EodRecordedClosingBalances(
                               date: widget.ctrl.selectedDate,
                               flow: flow,

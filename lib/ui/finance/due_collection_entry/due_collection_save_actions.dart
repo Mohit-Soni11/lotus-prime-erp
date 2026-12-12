@@ -23,16 +23,10 @@ class _SettlementPreview extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _MoneyLine(
-              label: 'Collecting Now',
-              value: collected,
-              color: DueCollectionEntryColors.success),
+          _MoneyLine(label: 'Amount Received', value: collected),
           if (discount > 0) ...[
             const SizedBox(height: 8),
-            _MoneyLine(
-                label: 'Discount / Waiver',
-                value: discount,
-                color: DueCollectionEntryColors.warning),
+            _MoneyLine(label: 'Discount / Waiver', value: discount),
           ],
           const SizedBox(height: 10),
           ClipRRect(
@@ -47,31 +41,11 @@ class _SettlementPreview extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  isClosing
-                      ? 'Bill will close after save'
-                      : 'Partial settlement',
-                  style: DueCollectionEntryStyles.label.copyWith(
-                    color: isClosing
-                        ? DueCollectionEntryColors.success
-                        : DueCollectionEntryColors.warning,
-                  ),
-                ),
-              ),
-              Text(
-                DueCollectionEntryController.formatAmount(balance),
-                style: DueCollectionEntryStyles.rowTitle.copyWith(
-                  color: isClosing
-                      ? DueCollectionEntryColors.success
-                      : DueCollectionEntryColors.warning,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+          _MoneyLine(
+            label: isClosing
+                ? 'Invoice will be settled after saving'
+                : 'Remaining Balance',
+            value: balance,
           ),
         ],
       ),
@@ -122,30 +96,41 @@ class _SaveActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _SaveActionButton(
-            ctrl: ctrl,
-            label: ctrl.isSaving
-                ? DueCollectionEntryStrings.saving
-                : DueCollectionEntryStrings.saveCollection,
-            icon: DueCollectionEntryIcons.save,
-            onTap: onSave,
-            filled: true,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _SaveActionButton(
-            ctrl: ctrl,
-            label: DueCollectionEntryStrings.saveAndPrint,
-            icon: DueCollectionEntryIcons.printReceipt,
-            onTap: onSaveAndPrint,
-            filled: false,
-          ),
-        ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final save = _SaveActionButton(
+          ctrl: ctrl,
+          label: ctrl.isSaving
+              ? DueCollectionEntryStrings.saving
+              : DueCollectionEntryStrings.saveCollection,
+          icon: DueCollectionEntryIcons.save,
+          onTap: onSave,
+          filled: true,
+        );
+        final print = _SaveActionButton(
+          ctrl: ctrl,
+          label: DueCollectionEntryStrings.saveAndPrint,
+          icon: DueCollectionEntryIcons.printReceipt,
+          onTap: onSaveAndPrint,
+          filled: false,
+        );
+        if (constraints.maxWidth < 450) {
+          return Column(
+            children: [
+              SizedBox(width: double.infinity, child: save),
+              const SizedBox(height: 8),
+              SizedBox(width: double.infinity, child: print),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: save),
+            const SizedBox(width: 10),
+            Expanded(child: print),
+          ],
+        );
+      },
     );
   }
 }
@@ -172,7 +157,8 @@ class _SaveActionButton extends StatelessWidget {
       onTap: enabled ? onTap : null,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        height: 50,
+        constraints: const BoxConstraints(minHeight: 50),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: enabled
@@ -208,21 +194,15 @@ class _SaveActionButton extends StatelessWidget {
                   child: CircularProgressIndicator(
                       strokeWidth: 2, color: Color(0xFF111827)))
             else
-              Icon(icon,
-                  size: 18,
-                  color: filled
-                      ? const Color(0xFF111827)
-                      : DueCollectionEntryColors.brandGold),
+              Icon(icon, size: 18, color: DueCollectionEntryColors.textPrimary),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
                 label,
-                style: TextStyle(
-                    color: filled
-                        ? const Color(0xFF111827)
-                        : DueCollectionEntryColors.brandGold,
+                style: const TextStyle(
+                    color: DueCollectionEntryColors.textPrimary,
                     fontWeight: FontWeight.w900,
-                    fontSize: 13,
+                    fontSize: 14,
                     letterSpacing: 0),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

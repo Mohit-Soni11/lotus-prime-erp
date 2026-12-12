@@ -15,28 +15,28 @@ class DueCollectionSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final cards = [
       _SummaryMetric(
-        'Total Due',
+        'Outstanding Balance',
         DueCollectionEntryController.formatAmount(stats.totalDue),
         DueCollectionEntryIcons.amount,
         DueCollectionEntryColors.danger,
         DueCollectionEntryColors.dangerBg,
       ),
       _SummaryMetric(
-        'Due Bills',
+        'Open Invoices',
         stats.billCount.toString(),
         DueCollectionEntryIcons.bill,
         DueCollectionEntryColors.info,
         DueCollectionEntryColors.infoBg,
       ),
       _SummaryMetric(
-        'Due Customers',
+        'Customers with Dues',
         stats.customerCount.toString(),
         DueCollectionEntryIcons.customer,
         const Color(0xFF008D70),
         DueCollectionEntryColors.successBg,
       ),
       _SummaryMetric(
-        'Overdue Amount',
+        'Overdue Balance',
         DueCollectionEntryController.formatAmount(stats.overdueDue),
         DueCollectionEntryIcons.warning,
         const Color(0xFFC87800),
@@ -88,11 +88,12 @@ class _SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 112,
+      constraints: const BoxConstraints(minHeight: 112),
       padding: const EdgeInsets.all(16),
       decoration: DueCollectionEntryStyles.panel(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
@@ -113,18 +114,20 @@ class _SummaryCard extends StatelessWidget {
                   metric.label,
                   style: DueCollectionEntryStyles.label
                       .copyWith(fontSize: 14, fontWeight: FontWeight.w800),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
                 ),
               ),
             ],
           ),
-          const Spacer(),
-          Text(
-            isLoading ? '—' : metric.value,
-            style: DueCollectionEntryStyles.amount.copyWith(fontSize: 22),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          const SizedBox(height: 14),
+          FittedBox(
+            alignment: Alignment.centerLeft,
+            fit: BoxFit.scaleDown,
+            child: Text(
+              isLoading ? '—' : metric.value,
+              style: DueCollectionEntryStyles.amount.copyWith(fontSize: 22),
+              maxLines: 1,
+            ),
           ),
         ],
       ),

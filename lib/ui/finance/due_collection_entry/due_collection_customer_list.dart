@@ -75,8 +75,7 @@ class _MessageBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: color.withValues(alpha: 0.22)),
       ),
-      child: Text(message,
-          style: DueCollectionEntryStyles.label.copyWith(color: color)),
+      child: Text(message, style: DueCollectionEntryStyles.label),
     );
   }
 }
@@ -84,22 +83,34 @@ class _MessageBox extends StatelessWidget {
 class _MoneyLine extends StatelessWidget {
   final String label;
   final double value;
-  final Color color;
 
-  const _MoneyLine(
-      {required this.label, required this.value, required this.color});
+  const _MoneyLine({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(child: Text(label, style: DueCollectionEntryStyles.label)),
-        Text(DueCollectionEntryController.formatAmount(value),
-            style: DueCollectionEntryStyles.rowTitle
-                .copyWith(color: color, fontSize: 14),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis),
-      ],
+    final amount = Text(
+      DueCollectionEntryController.formatAmount(value),
+      style: DueCollectionEntryStyles.rowTitle.copyWith(fontSize: 14),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 320) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: DueCollectionEntryStyles.label),
+              const SizedBox(height: 4),
+              amount,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: Text(label, style: DueCollectionEntryStyles.label)),
+            amount,
+          ],
+        );
+      },
     );
   }
 }
@@ -127,7 +138,7 @@ class _BillList extends StatelessWidget {
                       color: DueCollectionEntryColors.brandGold, size: 17),
                   const SizedBox(width: 8),
                   const Expanded(
-                      child: Text('Customer Due Desk',
+                      child: Text('Customer Balances',
                           style: DueCollectionEntryStyles.sectionTitle)),
                   _CountBadge(
                       count: ctrl.customers.length,
@@ -161,7 +172,9 @@ class _CountBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = count == total ? '$total customers' : '$count found';
+    final label = count == total
+        ? '$total ${total == 1 ? 'customer' : 'customers'}'
+        : '$count found';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -170,9 +183,7 @@ class _CountBadge extends StatelessWidget {
         border: Border.all(
             color: DueCollectionEntryColors.brandGold.withValues(alpha: 0.3)),
       ),
-      child: Text(label,
-          style: DueCollectionEntryStyles.label
-              .copyWith(color: DueCollectionEntryColors.brandGold)),
+      child: Text(label, style: DueCollectionEntryStyles.label),
     );
   }
 }
@@ -283,8 +294,7 @@ class _CustomerResultCard extends StatelessWidget {
                           DueCollectionEntryController.formatCompact(
                               customer.totalDue),
                           textAlign: TextAlign.right,
-                          style: DueCollectionEntryStyles.rowTitle.copyWith(
-                              color: DueCollectionEntryColors.warning),
+                          style: DueCollectionEntryStyles.rowTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -316,8 +326,7 @@ class _MiniTag extends StatelessWidget {
         borderRadius: BorderRadius.circular(30),
         border: Border.all(color: color.withValues(alpha: 0.22)),
       ),
-      child: Text(text,
-          style: DueCollectionEntryStyles.rowSub.copyWith(color: color)),
+      child: Text(text, style: DueCollectionEntryStyles.rowSub),
     );
   }
 }

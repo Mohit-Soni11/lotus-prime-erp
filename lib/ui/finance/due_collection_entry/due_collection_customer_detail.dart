@@ -9,24 +9,24 @@ class _CustomerDueDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final customer = ctrl.selectedCustomer;
     if (customer == null) return const _NoCustomerSelected();
-    return Column(
-      children: [
-        _CustomerProfileBanner(
-            customer: customer, onBack: ctrl.clearCustomerSelection),
-        const _CustomerDueBillHeader(),
-        Expanded(
-          child: ListView.builder(
-            itemCount: customer.bills.length,
-            itemBuilder: (context, index) {
-              final bill = customer.bills[index];
-              return _CustomerDueBillRow(
-                bill: bill,
-                selected: ctrl.selectedBill?.id == bill.id,
-                alternate: index.isOdd,
-                onTap: () => ctrl.selectBill(bill),
-              );
-            },
-          ),
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: _CustomerProfileBanner(
+              customer: customer, onBack: ctrl.clearCustomerSelection),
+        ),
+        const SliverToBoxAdapter(child: _CustomerDueBillHeader()),
+        SliverList.builder(
+          itemCount: customer.bills.length,
+          itemBuilder: (context, index) {
+            final bill = customer.bills[index];
+            return _CustomerDueBillRow(
+              bill: bill,
+              selected: ctrl.selectedBill?.id == bill.id,
+              alternate: index.isOdd,
+              onTap: () => ctrl.selectBill(bill),
+            );
+          },
         ),
       ],
     );
@@ -117,52 +117,53 @@ class _CustomerProfileBanner extends StatelessWidget {
                             .withValues(alpha: 0.22)),
                   ),
                   child: Text('${customer.overdueCount} overdue',
-                      style: DueCollectionEntryStyles.label.copyWith(
-                          color: DueCollectionEntryColors.danger,
-                          fontSize: 11)),
+                      style: DueCollectionEntryStyles.label
+                          .copyWith(fontSize: 14)),
                 ),
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: _CustomerMetricPill(
-                  label: 'Total Due',
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 760 ? 4 : 2;
+              const gap = 8.0;
+              final width =
+                  (constraints.maxWidth - gap * (columns - 1)) / columns;
+              final metrics = [
+                _CustomerMetricPill(
+                  label: 'Outstanding Balance',
                   value: DueCollectionEntryController.formatAmount(
                       customer.totalDue),
                   color: DueCollectionEntryColors.warning,
                   strong: true,
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _CustomerMetricPill(
-                  label: 'Due Bills',
+                _CustomerMetricPill(
+                  label: 'Open Invoices',
                   value: customer.billCount.toString(),
                   color: DueCollectionEntryColors.info,
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _CustomerMetricPill(
-                  label: 'Overdue Due',
+                _CustomerMetricPill(
+                  label: 'Overdue Balance',
                   value: DueCollectionEntryController.formatCompact(
                       customer.overdueDue),
                   color: DueCollectionEntryColors.danger,
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _CustomerMetricPill(
-                  label: 'Paid So Far',
+                _CustomerMetricPill(
+                  label: 'Amount Paid',
                   value: DueCollectionEntryController.formatCompact(
                       customer.totalPaid),
                   color: DueCollectionEntryColors.success,
                 ),
-              ),
-            ],
+              ];
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final metric in metrics)
+                    SizedBox(width: width, child: metric),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -186,7 +187,7 @@ class _CustomerMetricPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: strong ? 64 : 58,
+      constraints: const BoxConstraints(minHeight: 72),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
@@ -195,16 +196,21 @@ class _CustomerMetricPill extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(label,
-              style: DueCollectionEntryStyles.rowSub.copyWith(color: color)),
-          const SizedBox(height: 4),
-          Text(value,
+          Text(label, style: DueCollectionEntryStyles.rowSub, maxLines: 2),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
               style: DueCollectionEntryStyles.rowTitle
-                  .copyWith(color: color, fontSize: strong ? 16 : 13),
+                  .copyWith(fontSize: strong ? 16 : 14),
               maxLines: 1,
-              overflow: TextOverflow.ellipsis),
+            ),
+          ),
         ],
       ),
     );
@@ -217,16 +223,16 @@ class _CustomerDueBillHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 38,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      constraints: const BoxConstraints(minHeight: 42),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       color: DueCollectionEntryColors.tableHeader,
       child: const Row(
         children: [
           Expanded(flex: 3, child: _HeaderText('Invoice')),
-          Expanded(flex: 2, child: _HeaderText('Bill Date', center: true)),
-          Expanded(flex: 2, child: _HeaderText('Bill', center: true)),
+          Expanded(flex: 2, child: _HeaderText('Date', center: true)),
+          Expanded(flex: 2, child: _HeaderText('Total', center: true)),
           Expanded(flex: 2, child: _HeaderText('Paid', center: true)),
-          Expanded(flex: 2, child: _HeaderText('Due', center: true)),
+          Expanded(flex: 2, child: _HeaderText('Balance', center: true)),
           Expanded(flex: 2, child: _HeaderText('Promise', center: true)),
           Expanded(flex: 2, child: _HeaderText('Status', center: true)),
           SizedBox(width: 28),
@@ -247,8 +253,7 @@ class _HeaderText extends StatelessWidget {
     return Text(
       text,
       textAlign: center ? TextAlign.center : TextAlign.left,
-      style: DueCollectionEntryStyles.label
-          .copyWith(color: DueCollectionEntryColors.textPrimary, fontSize: 11),
+      style: DueCollectionEntryStyles.label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
@@ -298,9 +303,9 @@ class _CustomerDueBillRowState extends State<_CustomerDueBillRow> {
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 130),
-          height: 64,
+          constraints: const BoxConstraints(minHeight: 72),
           color: bg,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             children: [
               Expanded(flex: 3, child: _InvoiceCell(bill: bill)),
@@ -322,8 +327,7 @@ class _CustomerDueBillRowState extends State<_CustomerDueBillRow> {
                 child: Center(
                   child: Text(
                     DueCollectionEntryController.formatCompact(bill.dueAmount),
-                    style: DueCollectionEntryStyles.rowTitle
-                        .copyWith(color: DueCollectionEntryColors.warning),
+                    style: DueCollectionEntryStyles.rowTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -390,16 +394,10 @@ class _PromiseCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = bill.isOverdue
-        ? DueCollectionEntryColors.danger
-        : bill.isDueToday
-            ? DueCollectionEntryColors.warning
-            : DueCollectionEntryColors.textMuted;
     return Center(
       child: Text(
         DueCollectionEntryController.formatShortDate(bill.promiseDate),
-        style: DueCollectionEntryStyles.rowSub
-            .copyWith(color: color, fontWeight: FontWeight.w700),
+        style: DueCollectionEntryStyles.rowSub,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -428,8 +426,7 @@ class _StatusBadge extends StatelessWidget {
       ),
       child: Text(
         bill.isOverdue ? 'OVERDUE' : bill.statusLabel,
-        style:
-            DueCollectionEntryStyles.label.copyWith(color: color, fontSize: 11),
+        style: DueCollectionEntryStyles.label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

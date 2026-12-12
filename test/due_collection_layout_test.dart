@@ -51,9 +51,9 @@ void main() {
       ));
       await tester.pump(const Duration(milliseconds: 100));
       expect(tester.takeException(), isNull, reason: 'Overflow at $size');
-      expect(find.text('DUE COLLECTION ENTRY'), findsOneWidget);
-      expect(find.text('All due bills are clear'), findsOneWidget);
-      expect(find.text('Due Bills'), findsOneWidget);
+      expect(find.text('DUE COLLECTIONS'), findsOneWidget);
+      expect(find.text('All customer balances are clear'), findsOneWidget);
+      expect(find.text('Open Invoices'), findsOneWidget);
     }
   });
 }

@@ -85,7 +85,7 @@ class DueCollectionAppBar extends StatelessWidget
                 SizedBox(width: compact ? 10 : 14),
                 const Expanded(
                   child: Text(
-                    'DUE COLLECTION ENTRY',
+                    'DUE COLLECTIONS',
                     style: DueCollectionEntryStyles.appBarTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -95,7 +95,7 @@ class DueCollectionAppBar extends StatelessWidget
                   TextButton.icon(
                     onPressed: onReset,
                     icon: const Icon(DueCollectionEntryIcons.reset, size: 17),
-                    label: const Text('Reset Entry'),
+                    label: const Text('Reset Form'),
                     style: TextButton.styleFrom(
                       foregroundColor: Colors.white,
                       textStyle: const TextStyle(
@@ -107,7 +107,7 @@ class DueCollectionAppBar extends StatelessWidget
                 if (onReset != null && constraints.maxWidth < 780) ...[
                   IconButton(
                     onPressed: onReset,
-                    tooltip: 'Reset Entry',
+                    tooltip: 'Reset Form',
                     icon: const Icon(DueCollectionEntryIcons.reset,
                         color: Colors.white, size: 20),
                   ),

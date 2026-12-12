@@ -63,6 +63,7 @@ class DueCollectionEntryRepository {
               id: row.id,
               accountName: row.accountName,
               bankName: row.bankName,
+              holderName: row.holderName,
               accountNumber: row.accountNumber,
               upiId: row.upiId,
               isPrimary: row.isPrimary,

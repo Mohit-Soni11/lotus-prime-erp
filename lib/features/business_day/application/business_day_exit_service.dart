@@ -12,13 +12,15 @@ class BusinessDayExitService {
     required Future<void> Function() exitApplication,
   }) async {
     final days = await repository.pendingDays(now);
-    for (final day in days) {
+    if (days.isNotEmpty) {
+      final day = days.single;
       final closingVersion = await repository.closingVersion(day);
       await repository.requestClosing(day);
       await openClosing(day);
       // Trust newly persisted close evidence, never the UI/dialog return.
       if (await repository.closingVersion(day) <= closingVersion) return false;
       await repository.completeClosingRequest(day);
+      await repository.completeClosingPeriod(day);
     }
     await exitApplication();
     return true;

@@ -523,24 +523,17 @@ class _DailyCounterCardState extends State<DailyCounterCard>
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration:
                 DailyCounterStyles.amountPill(DailyCounterColors.dueAccent),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(DailyCounterIcons.rupee,
-                    size: 14, color: DailyCounterColors.dueAccent),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 400),
-                      child: Text(data.dueAmount,
-                          key: ValueKey(data.dueAmount),
-                          style: DailyCounterStyles.amountStyle(
-                              DailyCounterColors.dueAccent)),
-                    ),
-                  ),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 400),
+                  child: Text(data.dueAmount,
+                      key: ValueKey(data.dueAmount),
+                      style: DailyCounterStyles.amountStyle(
+                          DailyCounterColors.dueAccent)),
                 ),
-              ],
+              ),
             ),
           ),
         ],
@@ -607,24 +600,17 @@ class _DailyCounterCardState extends State<DailyCounterCard>
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration:
                 DailyCounterStyles.amountPill(DailyCounterColors.girviAccent),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(DailyCounterIcons.rupee,
-                    size: 14, color: DailyCounterColors.girviAccent),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 400),
-                      child: Text(data.girviAmount,
-                          key: ValueKey(data.girviAmount),
-                          style: DailyCounterStyles.amountStyle(
-                              DailyCounterColors.girviAccent)),
-                    ),
-                  ),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 400),
+                  child: Text(data.girviAmount,
+                      key: ValueKey(data.girviAmount),
+                      style: DailyCounterStyles.amountStyle(
+                          DailyCounterColors.girviAccent)),
                 ),
-              ],
+              ),
             ),
           ),
         ],

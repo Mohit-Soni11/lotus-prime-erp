@@ -14,7 +14,7 @@ class DueCollectionEntryStyles {
 
   static const TextStyle appBarSub = TextStyle(
     color: Color(0xFFE5E7EB),
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: FontWeight.w700,
   );
 
@@ -26,16 +26,16 @@ class DueCollectionEntryStyles {
   );
 
   static const TextStyle label = TextStyle(
-    color: DueCollectionEntryColors.textSecondary,
-    fontSize: 13,
-    fontWeight: FontWeight.w700,
+    color: DueCollectionEntryColors.textPrimary,
+    fontSize: 14,
+    fontWeight: FontWeight.w800,
     letterSpacing: 0,
   );
 
   static const TextStyle muted = TextStyle(
-    color: DueCollectionEntryColors.textMuted,
-    fontSize: 13,
-    fontWeight: FontWeight.w500,
+    color: DueCollectionEntryColors.textPrimary,
+    fontSize: 14,
+    fontWeight: FontWeight.w800,
     letterSpacing: 0,
   );
 
@@ -48,15 +48,15 @@ class DueCollectionEntryStyles {
 
   static const TextStyle rowTitle = TextStyle(
     color: DueCollectionEntryColors.textPrimary,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: FontWeight.w800,
     letterSpacing: 0,
   );
 
   static const TextStyle rowSub = TextStyle(
-    color: DueCollectionEntryColors.textMuted,
-    fontSize: 13.5,
-    fontWeight: FontWeight.w500,
+    color: DueCollectionEntryColors.textPrimary,
+    fontSize: 14,
+    fontWeight: FontWeight.w800,
     letterSpacing: 0,
   );
 

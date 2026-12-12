@@ -23,25 +23,9 @@ class _BankAccountDropdown extends StatelessWidget {
         for (final account in accounts)
           BankAccountSelectionOption(
             id: account.id,
-            label: _bankAccountLabel(account),
+            label: account.selectionLabel,
           ),
       ],
     );
   }
-}
-
-String _bankAccountLabel(DueCollectionBankAccountModel account) {
-  final bankName = account.bankName.trim();
-  final accountName = account.accountName.trim();
-  final number = account.accountNumber.trim();
-  final maskedNumber = number.startsWith('UPI:')
-      ? number.substring(4)
-      : number.length <= 4
-          ? number
-          : 'xxxx xxxx ${number.substring(number.length - 4)}';
-  return [
-    if (bankName.isNotEmpty) bankName,
-    if (accountName.isNotEmpty) accountName,
-    if (maskedNumber.isNotEmpty) maskedNumber,
-  ].join(' · ');
 }

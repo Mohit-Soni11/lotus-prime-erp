@@ -12,7 +12,6 @@ class CashRegisterStyles {
   static const double cardBorderRadius = 20.0;
   static const double blockBorderRadius = 12.0;
   static const double footerRadius = 16.0;
-  static const double iconBtnSize = 36.0;
 
   static const EdgeInsets cardPadding = EdgeInsets.all(20.0);
   static const EdgeInsets blockPadding = EdgeInsets.all(14.0);
@@ -60,11 +59,6 @@ class CashRegisterStyles {
   );
 
   // â”€â”€ REPORT BUTTON â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  static BoxDecoration get reportBtnDecoration => BoxDecoration(
-        color: CashRegisterColors.reportIconBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: CashRegisterColors.reportIconBorder),
-      );
 
   // â”€â”€ FOOTER (Net Cash) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   static BoxDecoration get footerDecoration => BoxDecoration(

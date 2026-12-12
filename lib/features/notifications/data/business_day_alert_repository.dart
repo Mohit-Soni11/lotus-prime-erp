@@ -15,18 +15,7 @@ class BusinessDayAlertRepository {
     final key = BusinessDayRepository.key(day);
     final label = DateFormat('dd MMM yyyy').format(day);
     final alerts = <OperationalAlert>[];
-    if (day.isBefore(BusinessDayRepository.date(now))) {
-      alerts.add(OperationalAlert(
-        key: 'business:unfinished:$key',
-        category: 'Day Book',
-        priority: 0,
-        title: 'Previous business day is still open',
-        description:
-            '$label · Reconcile cash and bank balances, then verify day closing.',
-        routeId: AppRoutes.dayBookRoute,
-        location: dayBookLocation(day, 'close'),
-      ));
-    } else if (await repo.closingRequested(day)) {
+    if (await repo.closingRequested(day)) {
       alerts.add(OperationalAlert(
         key: 'business:closing:$key',
         category: 'Day Book',

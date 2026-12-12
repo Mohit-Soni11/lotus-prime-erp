@@ -16,12 +16,16 @@ import 'day_book_stock_added_panel.dart';
 import 'day_book_timeline_panel.dart';
 import '../../../core/logging/app_logger.dart';
 import 'package:lotus_erp/core/feedback/app_feedback.dart';
+import 'package:lotus_erp/features/business_day/domain/business_day_closing_period.dart';
+import 'package:lotus_erp/features/business_day/data/business_day_closing_period_repository.dart';
+import 'package:lotus_erp/database/db/app_database.dart';
 
 class DayBookScreen extends StatefulWidget {
   final VoidCallback? onBack;
   final DateTime? initialDate;
   final String? initialAction;
   final bool exitAfterClose;
+  final BusinessDayClosingPeriod? closingPeriod;
 
   /// An injected controller remains owned by its caller.
   final DayBookController? controller;
@@ -32,6 +36,7 @@ class DayBookScreen extends StatefulWidget {
       this.initialDate,
       this.initialAction,
       this.exitAfterClose = false,
+      this.closingPeriod,
       this.controller});
 
   @override
@@ -44,11 +49,13 @@ class _DayBookScreenState extends State<DayBookScreen> {
   final ScrollController _mainScrollController = ScrollController();
   bool _exporting = false;
   bool _initialActionScheduled = false;
+  BusinessDayClosingPeriod? _closingPeriod;
 
   @override
   void initState() {
     super.initState();
     _ownsController = widget.controller == null;
+    _closingPeriod = widget.closingPeriod;
     _ctrl =
         widget.controller ?? DayBookController(initialDate: widget.initialDate);
     _ctrl.addListener(_handleInitialAction);
@@ -67,6 +74,7 @@ class _DayBookScreenState extends State<DayBookScreen> {
     final draft = await DayBookFormNavigation.closeDay(
       context,
       _ctrl,
+      closingPeriod: _closingPeriod,
     );
     if (!mounted) return false;
     if (draft == null) {
@@ -75,6 +83,10 @@ class _DayBookScreenState extends State<DayBookScreen> {
     await context.push(RoutePaths.financeExpense, extra: draft);
     if (!mounted) return false;
     await _ctrl.loadData(silent: true);
+    if (_closingPeriod != null) {
+      _closingPeriod = await BusinessDayClosingPeriodRepository(AppDatabase())
+          .load(_ctrl.selectedDate);
+    }
     if (!mounted || _ctrl.summary?.isDayLocked == true) {
       return _ctrl.lastCloseSucceeded || _ctrl.summary?.isDayLocked == true;
     }

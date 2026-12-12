@@ -17,6 +17,7 @@ class FinanceSessionClosureRepository {
 
   Future<bool> closeSession(
     DateTime date, {
+    DateTime? periodStart,
     required double closingCash,
     required double physicalBank,
     required String closedBy,
@@ -34,6 +35,7 @@ class FinanceSessionClosureRepository {
       await _ensureSchema();
       final snapshot = await FinanceDayCloseSnapshotBuilder(_db).build(
         date,
+        coverageStart: periodStart,
         physicalCash: closingCash,
         physicalBank: physicalBank,
         requireVerifiedInvoiceIssues: true,
