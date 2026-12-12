@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../features/finance/expense/reporting/expense_report_document.dart';
@@ -26,12 +27,12 @@ class _ExpenseReportExportButtonState extends State<ExpenseReportExportButton> {
       final path =
           await ExpenseReportExportService.save(widget.buildReport(), format);
       if (!mounted || path == null) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppNoticeMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Report saved: $path')),
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppNoticeMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not save report: $error')),
       );
     } finally {

@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -62,14 +63,14 @@ class CustomerMetalPurchaseReportCommandStrip extends StatelessWidget {
       if (!context.mounted || savedPath == null) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppNoticeMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Customer metal purchase report saved.')),
       );
     } catch (error) {
       if (!context.mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppNoticeMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Report download failed: $error')),
       );
     }

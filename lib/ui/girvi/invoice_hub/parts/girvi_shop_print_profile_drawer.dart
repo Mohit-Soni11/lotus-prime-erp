@@ -25,7 +25,7 @@ class _GirviShopPrintProfileDrawerState
     await widget.controller.saveShopPrintInformationSetup();
     if (!mounted) return;
     setState(() => _isSaving = false);
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppNoticeMessenger.of(context).showSnackBar(
       const SnackBar(
         behavior: SnackBarBehavior.floating,
         content: Text('Business print profile saved.'),
@@ -35,7 +35,7 @@ class _GirviShopPrintProfileDrawerState
   }
 
   void _showMissingFieldGuidance(ShopPrintField field) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppNoticeMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
         content: Text(

@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -80,7 +81,7 @@ class ExpenseEntryPanelState extends State<ExpenseEntryPanel> {
     if (!_formKey.currentState!.validate()) return;
     final ok = await widget.controller.saveExpense();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    AppNoticeMessenger.of(context).showSnackBar(SnackBar(
       content: Text(ok ? 'Expense saved' : 'Could not save expense'),
     ));
     if (!ok) return;

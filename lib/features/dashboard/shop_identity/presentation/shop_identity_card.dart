@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:lotus_erp/features/dashboard/shop_identity/application/shop_identity_controller.dart';
 import 'package:lotus_erp/features/dashboard/shop_identity/data/shop_identity_repository.dart';
@@ -324,7 +325,7 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
 
   void _showWebsiteError() {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppNoticeMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Website could not be opened.')),
     );
   }

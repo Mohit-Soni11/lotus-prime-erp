@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 
 import 'package:lotus_erp/features/stock/shared/application/stock_transfer_controller.dart';
@@ -139,7 +140,7 @@ class _StockTransferBodyState extends State<StockTransferBody> {
   }
 
   void _showMessage(String message, {bool danger = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppNoticeMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
         backgroundColor: danger ? InvColors.danger : InvColors.success,

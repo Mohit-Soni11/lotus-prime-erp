@@ -2194,6 +2194,18 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 80) await _ensureStockFundingSchema();
           if (from < 81) await _dropLegacyBookingTemplateColumn();
+          if (from < 82) {
+            await _addColumnIfMissing(
+              tableName: 'tax_gst_configs',
+              columnName: 'registration_state_name',
+              declaration: 'TEXT',
+            );
+            await _addColumnIfMissing(
+              tableName: 'tax_gst_configs',
+              columnName: 'registration_address',
+              declaration: 'TEXT',
+            );
+          }
           await _ensureReturnReversalSchemaInternal();
           if (from < 71) await _ensureDayBookClosedSourceGuards();
         },

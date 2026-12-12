@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -192,7 +193,7 @@ class _StockFundingFormState extends State<StockFundingForm> {
       _error = result.error;
     });
     if (!result.isSuccess) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppNoticeMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Stock payment ${result.transactionId} saved.')),
     );
     _formKey.currentState!.reset();

@@ -26,6 +26,8 @@ class TaxGstConfigs extends Table {
   TextColumn get taxpayerType =>
       text().withDefault(const Constant('Regular'))();
   TextColumn get stateCode => text().nullable()();
+  TextColumn get registrationStateName => text().nullable()();
+  TextColumn get registrationAddress => text().nullable()();
   TextColumn get gstCertificatePath => text().nullable()();
 
   // ── 2. GST SLABS (JSON Array) ─────────────────────────────────

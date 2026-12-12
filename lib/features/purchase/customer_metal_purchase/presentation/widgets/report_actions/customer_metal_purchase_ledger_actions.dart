@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -107,7 +108,7 @@ class CustomerMetalPurchaseLedgerActions {
       );
       await file.writeAsBytes(bytes, flush: true);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppNoticeMessenger.of(context).showSnackBar(
         SnackBar(content: Text('PDF downloaded to ${file.path}')),
       );
     });
@@ -401,7 +402,7 @@ class CustomerMetalPurchaseLedgerActions {
 
   static Future<void> _showMissingPhotoSnackBar(BuildContext context) async {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppNoticeMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Seller photo is not available.')),
     );
   }
@@ -414,7 +415,7 @@ class CustomerMetalPurchaseLedgerActions {
       await action();
     } catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppNoticeMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Action failed: $error')),
       );
     }

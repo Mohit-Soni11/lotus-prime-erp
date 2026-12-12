@@ -127,7 +127,7 @@ class _StockLifecycleActionSectionState
     if (reason == null || reason.trim().isEmpty || !mounted) return;
     setState(() => _isWorking = true);
     final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = AppNoticeMessenger.of(context);
     try {
       await _controller.applyAction(
         item: widget.item,
@@ -168,7 +168,7 @@ class _StockLifecycleActionSectionState
     if (reason == null || reason.trim().isEmpty || !mounted) return;
     setState(() => _isWorking = true);
     final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = AppNoticeMessenger.of(context);
     try {
       final result = await _saleRestoreController.restoreToInventory(
         item: widget.item,
@@ -400,7 +400,7 @@ class _StockDossierActions extends StatelessWidget {
               label: 'Print Card',
               icon: Icons.print_rounded,
               onTap: () async {
-                final messenger = ScaffoldMessenger.of(context);
+                final messenger = AppNoticeMessenger.of(context);
                 Navigator.of(context).pop();
                 try {
                   await _printStockCard(item);
@@ -423,7 +423,7 @@ class _StockDossierActions extends StatelessWidget {
               icon: Icons.picture_as_pdf_rounded,
               primary: true,
               onTap: () async {
-                final messenger = ScaffoldMessenger.of(context);
+                final messenger = AppNoticeMessenger.of(context);
                 Navigator.of(context).pop();
                 try {
                   await _exportStockCard(item);
@@ -698,7 +698,7 @@ Future<void> _copyStockCard(
 }
 
 void _showActionNotice(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
+  AppNoticeMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(

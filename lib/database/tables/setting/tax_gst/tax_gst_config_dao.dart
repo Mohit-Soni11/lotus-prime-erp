@@ -53,6 +53,28 @@ class TaxGstConfigDao {
     await _syncShop(gstin: gstin, legalName: legalName);
   }
 
+  /// Stores values for registration fields absent from the Shop Profile.
+  /// Profile-owned fields remain untouched and take precedence when read.
+  Future<void> saveRegistrationFallback({
+    String? gstin,
+    String? legalName,
+    String? taxpayerType,
+    String? stateCode,
+    String? stateName,
+    String? address,
+  }) async {
+    await _upsert(TaxGstConfigsCompanion(
+      id: const Value(_id),
+      gstin: Value(gstin),
+      legalName: Value(legalName),
+      taxpayerType: Value(taxpayerType ?? 'Regular'),
+      stateCode: Value(stateCode),
+      registrationStateName: Value(stateName),
+      registrationAddress: Value(address),
+      updatedAt: Value(DateTime.now()),
+    ));
+  }
+
   // ── SECTION 2: GST SLABS ONLY ─────────────────────────────────
   // Called by GstSlabsLogic.save()
   Future<void> saveSlabsOnly(String gstSlabsJson) async {

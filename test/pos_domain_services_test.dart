@@ -8,7 +8,6 @@ import 'package:lotus_erp/features/sales_pos/domain/use_cases/validate_pos_invoi
 import 'package:lotus_erp/models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 import 'package:lotus_erp/models/sales_orders/sales_pos_models/sales_pos_models.dart';
 import 'package:lotus_erp/models/setting/tax_gst/hsn_code_model.dart';
-import 'package:lotus_erp/theme/settings/tax_gst/tax_gst_strings.dart';
 
 void main() {
   group('HsnCodeModel', () {
@@ -25,12 +24,13 @@ void main() {
 
       expect(codes.first.category, 'Gold Jewellery');
       expect(codes.any((entry) => entry.category == 'Gold Jewellery'), isTrue);
-      expect(
-        codes
-            .firstWhere((entry) => entry.category == 'Making Charges')
-            .appliesTo,
-        TaxGstStrings.hsnAppliesRepairService,
-      );
+      expect(codes.first.hsnCode, '71131911');
+      expect(codes.map((entry) => entry.category), [
+        'Gold Jewellery',
+        'Silver Jewellery',
+        'Platinum Jewellery',
+        'Diamond Jewellery',
+      ]);
     });
   });
 
@@ -64,6 +64,25 @@ void main() {
   });
 
   group('PosGstClassificationResolver', () {
+    test('uses full default HSN codes when no saved classifications exist', () {
+      final silver = SaleItemModel(metal: MetalType.silver)
+        ..grossCtrl.text = '10';
+      final diamond = SaleItemModel(metal: MetalType.diamond)
+        ..grossCtrl.text = '2';
+
+      final lines = const PosGstClassificationResolver().resolve(
+        saleItems: [silver, diamond],
+        hsnCodes: const [],
+      );
+
+      expect(lines.map((line) => line.code), [
+        'HSN 71131141',
+        'HSN 71131913',
+      ]);
+      silver.dispose();
+      diamond.dispose();
+    });
+
     test('groups gold and silver jewellery under configured display HSN', () {
       final gold = SaleItemModel(metal: MetalType.gold)..grossCtrl.text = '5';
       final silver = SaleItemModel(metal: MetalType.silver)
@@ -74,13 +93,13 @@ void main() {
         hsnCodes: const [
           HsnCodeModel(
             category: 'Gold Jewellery',
-            hsnCode: '71131910',
+            hsnCode: '71131911',
             gstRate: '3%',
             displayCode: '7113',
           ),
           HsnCodeModel(
             category: 'Silver Jewellery',
-            hsnCode: '71131120',
+            hsnCode: '71131141',
             gstRate: '3%',
             displayCode: '7113',
           ),
@@ -88,10 +107,32 @@ void main() {
       );
 
       expect(lines, hasLength(1));
-      expect(lines.first.code, 'HSN 7113');
+      expect(lines.first.code, 'HSN 71131911 / 71131141');
       expect(lines.first.taxLabel, 'GST 3%');
       expect(lines.first.subtitle, 'Gold + Silver finished jewellery');
 
+      gold.dispose();
+      silver.dispose();
+    });
+
+    test('shows both configured rates for mixed metal invoices', () {
+      final gold = SaleItemModel(metal: MetalType.gold)..grossCtrl.text = '5';
+      final silver = SaleItemModel(metal: MetalType.silver)
+        ..grossCtrl.text = '10';
+
+      final lines = const PosGstClassificationResolver().resolve(
+        saleItems: [gold, silver],
+        hsnCodes: const [
+          HsnCodeModel(
+              category: 'Gold Jewellery', hsnCode: '71131911', gstRate: '4%'),
+          HsnCodeModel(
+              category: 'Silver Jewellery',
+              hsnCode: '71131141',
+              gstRate: '10%'),
+        ],
+      );
+
+      expect(lines.single.taxLabel, 'GST 4% / 10%');
       gold.dispose();
       silver.dispose();
     });
@@ -430,6 +471,144 @@ void main() {
       item.dispose();
     });
 
+    test('retail jewellery taxes making at the configured metal rate', () {
+      final item = _saleItem(
+        huid: 'HUID-001',
+        grossWeight: 10,
+        rate: 1000,
+        makingInput: 100,
+      );
+      final totals = const CalculatePosTotals()(
+        _totalsInput(
+          saleItems: [item],
+          billType: BillType.gst,
+          metalGstRates: const {MetalType.gold: 0.03},
+          makingGstRate: 0.01,
+        ),
+      );
+      final tax = totals.metalTaxBreakdowns[MetalType.gold]!;
+      expect(tax.metalTaxable, closeTo(item.totalValue, 0.01));
+      expect(tax.labourTaxable, 0);
+      expect(tax.labourTax, 0);
+      expect(totals.totalGst, 330);
+      expect(totals.finalPayableAmount, 11330);
+      item.dispose();
+    });
+
+    test('silver invoice uses 10% on metal and making together', () {
+      final item = SaleItemModel(metal: MetalType.silver)
+        ..grossCtrl.text = '20'
+        ..rateCtrl.text = '140'
+        ..makingCtrl.text = '20';
+      final totals = const CalculatePosTotals()(_totalsInput(
+        saleItems: [item],
+        billType: BillType.gst,
+        metalGstRates: const {MetalType.silver: 0.10},
+        makingGstRate: 0.03,
+      ));
+
+      expect(totals.silverMakingCharge, 400);
+      expect(totals.grossAmount, 3200);
+      expect(totals.taxableAmount, 3200);
+      expect(totals.silverGst, 320);
+      expect(totals.finalPayableAmount, 3520);
+      item.dispose();
+    });
+
+    test('gold rate changes apply to its full jewellery value', () {
+      final item = _saleItem(
+        huid: 'HUID-001',
+        grossWeight: 10,
+        rate: 1000,
+        makingInput: 100,
+      );
+      final totals = const CalculatePosTotals()(_totalsInput(
+        saleItems: [item],
+        billType: BillType.gst,
+        metalGstRates: const {MetalType.gold: 0.05},
+        makingGstRate: 0.01,
+      ));
+
+      expect(totals.grossAmount, 11000);
+      expect(totals.goldGst, 550);
+      expect(totals.finalPayableAmount, 11550);
+      item.dispose();
+    });
+
+    test('gold and silver stay consistent across configured GST rates', () {
+      for (final metal in [MetalType.gold, MetalType.silver]) {
+        for (final rate in [0.0, 0.0125, 0.0725, 0.10, 1.0]) {
+          final item = SaleItemModel(metal: metal)
+            ..grossCtrl.text = '20'
+            ..rateCtrl.text = '140'
+            ..makingCtrl.text = '20';
+          final totals = const CalculatePosTotals()(_totalsInput(
+            saleItems: [item],
+            billType: BillType.gst,
+            metalGstRates: {metal: rate},
+            makingGstRate: 0.03,
+          ));
+
+          expect(totals.grossAmount, 3200);
+          expect(totals.totalGst, closeTo(3200 * rate, 0.001));
+          expect(totals.finalPayableAmount, closeTo(3200 * (1 + rate), 0.001));
+          item.dispose();
+        }
+      }
+    });
+
+    test('inclusive silver GST uses its rate on the full sale value', () {
+      final item = SaleItemModel(metal: MetalType.silver)
+        ..grossCtrl.text = '20'
+        ..rateCtrl.text = '140'
+        ..makingCtrl.text = '20';
+      final totals = const CalculatePosTotals()(_totalsInput(
+        saleItems: [item],
+        billType: BillType.gst,
+        gstPricingMode: GstPricingMode.inclusive,
+        metalGstRates: const {MetalType.silver: 0.10},
+        makingGstRate: 0.03,
+      ));
+
+      expect(totals.grossAmount, 3200);
+      expect(totals.silverGst, 290.91);
+      expect(totals.taxableAmount, 2909.09);
+      expect(totals.finalPayableAmount, 3200);
+      item.dispose();
+    });
+
+    test('mixed gold and silver rates respect a shared discount', () {
+      final gold = _saleItem(
+        huid: 'HUID-001',
+        grossWeight: 10,
+        rate: 1000,
+        makingInput: 100,
+      );
+      final silver = SaleItemModel(metal: MetalType.silver)
+        ..grossCtrl.text = '20'
+        ..rateCtrl.text = '140'
+        ..makingCtrl.text = '20';
+      final totals = const CalculatePosTotals()(_totalsInput(
+        saleItems: [gold, silver],
+        billType: BillType.gst,
+        metalGstRates: const {
+          MetalType.gold: 0.04,
+          MetalType.silver: 0.10,
+        },
+        makingGstRate: 0.01,
+        discountInput: 10,
+      ));
+
+      expect(totals.grossAmount, 14200);
+      expect(totals.discountAmount, 1420);
+      expect(totals.goldGst, 396);
+      expect(totals.silverGst, 288);
+      expect(totals.totalGst, 684);
+      expect(totals.finalPayableAmount, 13464);
+      gold.dispose();
+      silver.dispose();
+    });
+
     test('reverse-calculates GST inclusive retail invoice totals', () {
       final item = _saleItem(
         huid: 'HUID-001',
@@ -616,8 +795,7 @@ void main() {
       item.dispose();
     });
 
-    test('wholesale tax breakdown uses configured rates and matches totals',
-        () {
+    test('wholesale jewellery uses one configured rate including making', () {
       final item = _saleItem(
         huid: 'HUID-001',
         grossWeight: 10,
@@ -635,11 +813,11 @@ void main() {
         ),
       );
       final tax = totals.metalTaxBreakdowns[MetalType.gold]!;
-      expect(tax.metalTaxable, 55002);
-      expect(tax.labourTaxable, 1000);
-      expect(tax.metalTax, 2200.08);
-      expect(tax.labourTax, 70);
-      expect(tax.metalTax + tax.labourTax, totals.goldGst);
+      expect(tax.metalTaxable, 56002);
+      expect(tax.labourTaxable, 0);
+      expect(tax.metalTax, 2240.08);
+      expect(tax.labourTax, 0);
+      expect(tax.metalTax, totals.goldGst);
       expect(totals.goldGst, totals.totalGst);
       item.dispose();
     });
@@ -750,7 +928,7 @@ PosTotalsInput _totalsInput({
     MetalType.platinum: 0.03,
     MetalType.diamond: 0.03,
   },
-  double makingGstRate = 0.05,
+  double makingGstRate = 0.03,
   DiscountType discountType = DiscountType.percentage,
   double discountInput = 0,
 }) {

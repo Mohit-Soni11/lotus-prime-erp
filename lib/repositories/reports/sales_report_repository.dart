@@ -606,9 +606,12 @@ class SalesReportRepository {
     if (hsnCodesJson == null || hsnCodesJson.trim().isEmpty) return const [];
     try {
       final decoded = jsonDecode(hsnCodesJson);
-      if (decoded is! List) return const [];
-
-      final rates = decoded
+      final entries = decoded is List
+          ? decoded
+          : decoded is Map && decoded['codes'] is List
+              ? decoded['codes'] as List
+              : const [];
+      final rates = entries
           .whereType<Map>()
           .map(
               (entry) => HsnCodeModel.fromMap(Map<String, dynamic>.from(entry)))

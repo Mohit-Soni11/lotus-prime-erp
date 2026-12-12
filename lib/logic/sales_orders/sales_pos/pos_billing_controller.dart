@@ -67,6 +67,7 @@ enum PosStockLinkIssueType {
 
 class PosBillingController extends ChangeNotifier {
   bool _isDisposed = false;
+  StreamSubscription<TaxGstConfigData?>? _taxConfigSubscription;
 
   @override
   void notifyListeners() {
@@ -153,7 +154,7 @@ class PosBillingController extends ChangeNotifier {
   bool _manualMetalSettlement = false;
 
   static const double _defaultJewelleryGstRate = 0.03;
-  static const double _defaultMakingGstRate = 0.05;
+  static const double _defaultMakingGstRate = 0.03;
   final Map<MetalType, double> _metalGstRates = {
     MetalType.gold: _defaultJewelleryGstRate,
     MetalType.silver: _defaultJewelleryGstRate,
@@ -215,7 +216,21 @@ class PosBillingController extends ChangeNotifier {
       final config = await _db.taxGstDao.fetchConfig();
       if (_isDisposed) return;
       final slabs = gstSlabListFromJson(config?.gstSlabsJson);
-      _hsnClassifications = hsnListFromJson(config?.hsnCodesJson);
+      _hsnClassifications = hsnListFromJson(config?.hsnCodesJson).map((code) {
+        for (final slab in slabs) {
+          if (slab.category.toLowerCase() == code.category.toLowerCase()) {
+            return code.copyWith(gstRate: slab.rate);
+          }
+        }
+        return code;
+      }).toList(growable: false);
+      if (_shopStateCode.isEmpty &&
+          config?.stateCode?.trim().isNotEmpty == true) {
+        _shopStateCode = config!.stateCode!.trim();
+        _shopStateName =
+            GstJurisdictionResolver.canonicalStateName(_shopStateCode);
+        _ensureDefaultPlaceOfSupply(notify: false);
+      }
       _metalGstRates[MetalType.gold] =
           _rateForCategory(slabs, const ['gold'], _defaultJewelleryGstRate);
       _metalGstRates[MetalType.silver] =
@@ -294,13 +309,14 @@ class PosBillingController extends ChangeNotifier {
     if (activeRates.length == 1) {
       return _formatRateLabel(activeRates.first);
     }
+    if (activeRates.length > 1) return 'Mixed rates';
     return _formatRateLabel(_defaultJewelleryGstRate);
   }
 
   String get halfJewelleryGstRateLabel {
     final rate = _parsePercentLabel(jewelleryGstRateLabel);
     if (rate == null) {
-      return '1.5%';
+      return 'Mixed rates';
     }
     return _formatRateLabel(rate / 2);
   }
@@ -1158,7 +1174,10 @@ class PosBillingController extends ChangeNotifier {
     if (initializeWorkspace) {
       unawaited(_initializeInvoiceNumberPreview());
       unawaited(_restoreHeldBills());
-      unawaited(_loadTaxGstConfig());
+      _taxConfigSubscription = _db.taxGstDao.watchConfig().listen(
+            (_) => unawaited(_loadTaxGstConfig()),
+            onError: (Object _) {},
+          );
     }
     discountCtrl.addListener(() {
       _discountInput = _parseSafeNumber(discountCtrl.text);
@@ -2608,6 +2627,7 @@ class PosBillingController extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    _taxConfigSubscription?.cancel();
     _descSearchTimer?.cancel(); //  Cancel any pending debounce timer.
     _huidSearchTimer?.cancel();
     clearEntirePOS(isHolding: false, refreshInvoicePreview: false);

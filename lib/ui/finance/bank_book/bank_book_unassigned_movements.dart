@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -155,13 +156,13 @@ class _BankBookUnassignedMovementsState
       await widget.controller.assignUnassignedMovement(movement, account);
       _chosenAccounts.remove(movement.id);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppNoticeMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Bank account assigned.')),
         );
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppNoticeMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Account assignment failed: $error')),
         );
       }

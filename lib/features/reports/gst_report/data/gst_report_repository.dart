@@ -293,15 +293,15 @@ class GstReportRepository {
           ..orderBy([(table) => OrderingTerm.desc(table.id)])
           ..limit(1))
         .getSingleOrNull();
-    final gstin = _firstText([taxConfig?.gstin, shop?.gstin]);
+    final gstin = _firstText([shop?.gstin, taxConfig?.gstin]);
     final configuredStateName = _firstText([
       GstJurisdictionResolver.stateNameFromText(shop?.state),
       shop?.state,
     ]);
     final stateCode = _firstText([
       _stateCodeFromGstin(gstin),
-      taxConfig?.stateCode,
       GstJurisdictionResolver.stateCodeFromText(shop?.state),
+      taxConfig?.stateCode,
     ]);
     final registeredStateName =
         GstJurisdictionResolver.canonicalStateName(stateCode);

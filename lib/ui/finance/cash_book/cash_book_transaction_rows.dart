@@ -355,7 +355,7 @@ class _TxnRowState extends State<_TxnRow> with SingleTickerProviderStateMixin {
     if (reason == null || !context.mounted) return false;
     final saved = await widget.ctrl.voidTransaction(widget.txn.id, reason);
     if (!saved && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppNoticeMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Entry could not be voided.')),
       );
     }

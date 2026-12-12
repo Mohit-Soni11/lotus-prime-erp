@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../logic/finance/expense/expense_controller.dart';
@@ -280,7 +281,7 @@ class _ExpenseRegisterPanelState extends State<ExpenseRegisterPanel> {
                     .voidExpense(item.id, reasonController.text);
                 if (!dialogContext.mounted || !mounted) return;
                 Navigator.pop(dialogContext);
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                AppNoticeMessenger.of(context).showSnackBar(SnackBar(
                   content: Text(
                       ok ? 'Expense voided' : 'Could not void this expense'),
                 ));

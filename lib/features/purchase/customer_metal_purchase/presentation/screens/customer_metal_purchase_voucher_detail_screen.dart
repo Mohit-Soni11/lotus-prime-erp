@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -337,7 +338,7 @@ class _SellerPanel extends StatelessWidget {
   ) {
     final path = voucher.sellerPhotoPath?.trim();
     if (path == null || path.isEmpty || !File(path).existsSync()) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppNoticeMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Seller photo file was not found.')),
       );
       return;

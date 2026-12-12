@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:drift/drift.dart' show Variable;
@@ -147,7 +148,7 @@ class BankBookSourceNavigation {
       }
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppNoticeMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Source record could not be opened.')),
         );
       }
@@ -156,7 +157,7 @@ class BankBookSourceNavigation {
     if (path != null && context.mounted) {
       openLocation(context, path);
     } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      AppNoticeMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('Linked source record is unavailable.'),
       ));
     }

@@ -829,6 +829,7 @@ void main() {
         PrintTemplateRegistry.lotusClassic.id,
         PrintTemplateRegistry.lotusEconomy.id,
         PrintTemplateRegistry.lotusSignature.id,
+        PrintTemplateRegistry.lotusStandard.id,
       ]) {
         final bytes = await const PosInvoicePdfBuilder().build(
           invoice: invoice,
@@ -944,6 +945,7 @@ void main() {
         PrintTemplateRegistry.lotusClassic.id,
         PrintTemplateRegistry.lotusEconomy.id,
         PrintTemplateRegistry.lotusSignature.id,
+        PrintTemplateRegistry.lotusStandard.id,
       ]) {
         final bytes = await const PosInvoicePdfBuilder().build(
           invoice: invoice,

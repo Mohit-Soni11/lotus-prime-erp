@@ -75,7 +75,7 @@ class _CustomerResponseDialogState extends State<_CustomerResponseDialog> {
   Future<void> _submit() async {
     if (_busy) return;
     if (_kind.requiresFollowUpDate && _promiseDueAt == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppNoticeMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Select $_followUpDateLabel before saving.')),
       );
       return;

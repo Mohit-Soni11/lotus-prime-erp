@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 
 import '../../../features/settings/billing_setup/shop_info/domain/shop_print_information.dart';
@@ -31,7 +32,7 @@ class _PosShopPrintProfileDrawerState extends State<PosShopPrintProfileDrawer> {
     await widget.controller.saveShopPrintInformationSetup();
     if (!mounted) return;
     setState(() => _isSaving = false);
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppNoticeMessenger.of(context).showSnackBar(
       const SnackBar(
         behavior: SnackBarBehavior.floating,
         content: Text('Business print profile saved.'),
@@ -41,7 +42,7 @@ class _PosShopPrintProfileDrawerState extends State<PosShopPrintProfileDrawer> {
   }
 
   void _showMissingFieldGuidance(ShopPrintField field) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppNoticeMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
         content: Text(

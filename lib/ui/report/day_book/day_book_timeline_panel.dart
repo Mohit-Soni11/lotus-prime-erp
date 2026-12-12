@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -167,7 +168,7 @@ class _TimelineRow extends StatelessWidget {
           .readOriginalSalePdf(entry);
       if (bytes == null) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          AppNoticeMessenger.of(context).showSnackBar(const SnackBar(
               content: Text('Original issued PDF is not archived.')));
         }
         return;
@@ -175,7 +176,7 @@ class _TimelineRow extends StatelessWidget {
       await Printing.layoutPdf(onLayout: (_) async => bytes);
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppNoticeMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Unable to open original PDF: $error')));
       }
     }

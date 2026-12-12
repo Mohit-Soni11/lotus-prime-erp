@@ -53,18 +53,8 @@ class HsnCodeModel {
       );
 
   String get billingDisplayCode {
-    final cleanDisplay = displayCode.trim();
-    if (cleanDisplay.isNotEmpty) {
-      return cleanDisplay;
-    }
     final cleanHsn = hsnCode.trim();
-    if (cleanHsn.length >= 4 && cleanHsn.startsWith('7113')) {
-      return '7113';
-    }
-    if (cleanHsn.length >= 4) {
-      return cleanHsn.substring(0, 4);
-    }
-    return cleanHsn;
+    return cleanHsn.isNotEmpty ? cleanHsn : displayCode.trim();
   }
 
   String get normalizedCategory => category.trim().toLowerCase();
@@ -135,7 +125,10 @@ class HsnCodeModel {
 }
 
 String hsnListToJson(List<HsnCodeModel> list) {
-  return jsonEncode(list.map((entry) => entry.toMap()).toList());
+  return jsonEncode({
+    'version': 2,
+    'codes': list.map((entry) => entry.toMap()).toList(),
+  });
 }
 
 List<HsnCodeModel> hsnListFromJson(String? json) {
@@ -143,11 +136,17 @@ List<HsnCodeModel> hsnListFromJson(String? json) {
     return defaultHsnCodeModels();
   }
   try {
-    final decoded = jsonDecode(json) as List<dynamic>;
-    final savedCodes = decoded
+    final decoded = jsonDecode(json);
+    final legacy = decoded is List;
+    final entries = legacy
+        ? decoded
+        : decoded is Map && decoded['codes'] is List
+            ? decoded['codes'] as List
+            : throw const FormatException('Invalid HSN configuration');
+    final savedCodes = entries
         .map((entry) => HsnCodeModel.fromMap(entry as Map<String, dynamic>))
         .toList();
-    return _mergeMissingCoreDefaults(savedCodes);
+    return _mergeMissingCoreDefaults(savedCodes, legacy: legacy);
   } catch (_) {
     return defaultHsnCodeModels();
   }
@@ -159,33 +158,46 @@ List<HsnCodeModel> defaultHsnCodeModels() {
       .toList();
 }
 
-List<HsnCodeModel> _mergeMissingCoreDefaults(List<HsnCodeModel> savedCodes) {
-  final merged = <HsnCodeModel>[];
-  final consumedSavedCategories = <String>{};
+List<HsnCodeModel> _mergeMissingCoreDefaults(List<HsnCodeModel> savedCodes,
+    {required bool legacy}) {
+  const retired = <String>{
+    'diamond/gemstones',
+    'loose diamonds',
+    'imitation jewellery',
+    'making charges',
+    'coins & bars',
+    'gold bars',
+    'jewellery job work',
+    'repair services',
+  };
+  const supersededCodes = <String>{
+    '71131910',
+    '71131120',
+    '71131990',
+  };
   final defaults = defaultHsnCodeModels();
-
+  final merged = <HsnCodeModel>[];
+  final seen = <String>{};
   for (final defaultCode in defaults) {
-    HsnCodeModel? savedMatch;
-    for (final savedCode in savedCodes) {
-      if (savedCode.normalizedCategory == defaultCode.normalizedCategory) {
-        savedMatch = savedCode;
-        break;
-      }
-    }
-    if (savedMatch == null) {
-      merged.add(defaultCode);
-    } else {
-      merged.add(savedMatch);
-      consumedSavedCategories.add(savedMatch.normalizedCategory);
-    }
+    final savedMatch = savedCodes
+        .where((entry) =>
+            entry.normalizedCategory == defaultCode.normalizedCategory)
+        .firstOrNull;
+    final isCurrentFullCode = savedMatch != null &&
+        RegExp(r'^\d{8}$').hasMatch(savedMatch.hsnCode) &&
+        !supersededCodes.contains(savedMatch.hsnCode);
+    merged.add(isCurrentFullCode
+        ? savedMatch.copyWith(displayCode: savedMatch.hsnCode, isActive: true)
+        : defaultCode);
+    seen.add(defaultCode.normalizedCategory);
   }
-
   for (final savedCode in savedCodes) {
-    if (!consumedSavedCategories.contains(savedCode.normalizedCategory)) {
-      merged.add(savedCode);
+    final name = savedCode.normalizedCategory;
+    if (name.isEmpty || (legacy && retired.contains(name)) || !seen.add(name)) {
+      continue;
     }
+    merged.add(savedCode);
   }
-
   return merged;
 }
 

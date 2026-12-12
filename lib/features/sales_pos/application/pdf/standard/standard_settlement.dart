@@ -6,6 +6,8 @@ extension _StandardSettlement on PosLotusStandardInvoicePdfLayout {
     if (suppressPaymentSettlement) return summary;
     final payments = PosInvoiceFinancialBreakdown.payments(invoice);
     final hasDue = PosInvoiceFinancialBreakdown.hasDue(invoice);
+    final duePaymentDateLabel =
+        PosInvoiceFinancialBreakdown.duePaymentDateLabel(invoice);
     final payment = _panel('PAYMENT DETAILS', [
       if (payments.isEmpty)
         _pair('Payment Received', 'None')
@@ -18,6 +20,13 @@ extension _StandardSettlement on PosLotusStandardInvoicePdfLayout {
         color: PosLotusStandardInvoicePdfLayout._line,
       ),
       _pair('Total Payment Applied', _amount(invoice.totalPaid), strong: true),
+      if (duePaymentDateLabel != null)
+        _pair(
+          duePaymentDateLabel,
+          PosLotusStandardInvoicePdfLayout._dateFormat
+              .format(invoice.lastDuePaymentAt!),
+          strong: true,
+        ),
       if (hasDue)
         _pair('Due Balance', _amount(invoice.balanceDue), strong: true),
       if (invoice.promiseDate != null && hasDue)

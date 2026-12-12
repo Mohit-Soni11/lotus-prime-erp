@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/core/documents/issued_invoice_archive.dart';
 import 'package:lotus_erp/features/invoice_center/application/invoice_center_document_service.dart';
 import 'package:lotus_erp/features/invoice_center/domain/invoice_center_models.dart';
+import 'package:lotus_erp/features/sales_pos/application/documents/issued_sales_pdf_loader.dart';
 
 void main() {
   late Directory directory;
@@ -35,7 +36,13 @@ void main() {
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('invoice-center-test-');
     archive = IssuedInvoiceArchive(directoryProvider: () async => directory);
-    documents = InvoiceCenterDocumentService(archive: archive);
+    documents = InvoiceCenterDocumentService(
+      archive: archive,
+      salesPdfLoader: IssuedSalesPdfLoader(
+        archive: archive,
+        synchronize: (_, __) async => false,
+      ),
+    );
   });
 
   tearDown(() async => directory.delete(recursive: true));
@@ -73,5 +80,30 @@ void main() {
     expect(await documents.attachOriginal(invoice, original), original);
     expect(await documents.attachOriginal(invoice, different), original);
     expect(await documents.readOriginal(invoice), original);
+  });
+
+  test('sales invoice view returns the refreshed due-payment PDF', () async {
+    final invoice = row(InvoiceCenterDocumentKind.sales, 13, 'INV-DUE');
+    final original = Uint8List.fromList('%PDF-original'.codeUnits);
+    final revised = Uint8List.fromList('%PDF-with-payment-date'.codeUnits);
+    await archive.saveIfAbsent(
+        IssuedInvoiceKind.sales, 13, 'INV-DUE', original);
+    documents = InvoiceCenterDocumentService(
+      archive: archive,
+      salesPdfLoader: IssuedSalesPdfLoader(
+        archive: archive,
+        synchronize: (_, __) async {
+          await archive.saveRevision(
+            IssuedInvoiceKind.sales,
+            13,
+            'INV-DUE',
+            revised,
+          );
+          return true;
+        },
+      ),
+    );
+
+    expect(await documents.readOriginal(invoice), revised);
   });
 }

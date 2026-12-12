@@ -532,44 +532,20 @@ class CalculatePosTotals {
       return PosMetalTaxBreakdown.zero;
     }
 
-    double ratio(double amount) => grossAmount == 0 ? 0 : amount / grossAmount;
-
-    if (input.billingMode == BillingMode.wholesale) {
-      final sectionGross = metalAmount + makingCharge;
-      final metalTaxable = metalAmount -
-          (scopedDiscount == null
-              ? discountAmount * ratio(metalAmount)
-              : sectionGross == 0
-                  ? 0
-                  : scopedDiscount * metalAmount / sectionGross);
-      final labourTaxable = makingCharge -
-          (scopedDiscount == null
-              ? discountAmount * ratio(makingCharge)
-              : sectionGross == 0
-                  ? 0
-                  : scopedDiscount * makingCharge / sectionGross);
-      return PosMetalTaxBreakdown(
-        metalTaxable: metalTaxable,
-        labourTaxable: labourTaxable,
-        metalTax: _taxAmount(
-          input,
-          metalTaxable,
-          input.metalGstRates[metal] ?? input.defaultJewelleryGstRate,
-        ),
-        labourTax: _taxAmount(input, labourTaxable, input.makingGstRate),
-      );
-    }
-
-    final retailTaxable =
-        retailAmount - (scopedDiscount ?? discountAmount * ratio(retailAmount));
+    final sectionGross = input.billingMode == BillingMode.wholesale
+        ? metalAmount + makingCharge
+        : retailAmount;
+    if (sectionGross <= 0) return PosMetalTaxBreakdown.zero;
+    final sectionDiscount = scopedDiscount ??
+        (grossAmount <= 0 ? 0 : discountAmount * sectionGross / grossAmount);
+    final jewelleryTaxable =
+        (sectionGross - sectionDiscount).clamp(0.0, sectionGross).toDouble();
+    final jewelleryRate =
+        input.metalGstRates[metal] ?? input.defaultJewelleryGstRate;
     return PosMetalTaxBreakdown(
-      metalTaxable: retailTaxable,
+      metalTaxable: jewelleryTaxable,
       labourTaxable: 0,
-      metalTax: _taxAmount(
-        input,
-        retailTaxable,
-        input.metalGstRates[metal] ?? input.defaultJewelleryGstRate,
-      ),
+      metalTax: _taxAmount(input, jewelleryTaxable, jewelleryRate),
       labourTax: 0,
     );
   }

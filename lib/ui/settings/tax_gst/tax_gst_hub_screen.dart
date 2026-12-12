@@ -1,295 +1,528 @@
-// ============================================================
-// FILE    : lib/ui/settings/tax_gst/tax_gst_hub_screen.dart
-// MODULE  : Tax & GST Configuration
-// AUTHOR  : Lotus Prime ERP
-// VERSION : 1.0.0
-// DESC    : Main screen â€” 7 expandable section cards.
-//           Owns TaxGstHubLogic. Passes section logics to sections.
-//           Uses Provider pattern via ListenableBuilder.
-// ============================================================
-
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
-import '../../../theme/settings/tax_gst/tax_gst_theme.dart';
-import '../../../logic/setting/tax_gst/tax_gst_hub_logic.dart';
-import '../../../../database/db/app_database.dart';
-import 'tax_gst_app_bar.dart';
-import 'widgets/tax_gst_sync_banner.dart';
-import 'widgets/tax_gst_section_card.dart';
-import 'sections/gst_registration_section.dart';
-import 'sections/gst_slabs_section.dart';
-import 'sections/hsn_code_section.dart';
-import 'sections/tax_preferences_section.dart';
-import 'sections/tcs_tds_section.dart';
-import 'sections/e_invoice_section.dart';
-import 'sections/bis_hallmark_section.dart';
+import 'package:lotus_erp/core/tax/gst_jurisdiction.dart';
+import 'package:lotus_erp/database/db/app_database.dart';
+import 'package:lotus_erp/features/tax_gst/domain/tax_gst_registration_details.dart';
+import 'package:lotus_erp/models/setting/tax_gst/gst_slab_model.dart';
+import 'package:lotus_erp/models/setting/tax_gst/hsn_code_model.dart';
+import 'package:lotus_erp/repositories/setting/shop_setup/shop_session_manager.dart';
+import 'package:lotus_erp/repositories/setting/shop_setup/shop_setup_repository.dart';
+import 'package:lotus_erp/theme/settings/tax_gst/tax_gst_strings.dart';
+import 'package:lotus_erp/ui/shared/lotus_module_app_bar.dart';
+
+import 'widgets/tax_gst_dashboard_panel.dart';
+import 'widgets/tax_gst_dialog_theme.dart';
+import 'widgets/tax_gst_equal_height_card_pair.dart';
+import 'widgets/tax_gst_hsn_card.dart';
+import 'widgets/tax_gst_rate_card.dart';
+import 'widgets/tax_gst_registration_card.dart';
+import 'widgets/tax_gst_usage_dropdown.dart';
 
 class TaxGstHubScreen extends StatefulWidget {
-  const TaxGstHubScreen({super.key, required this.database});
+  const TaxGstHubScreen(
+      {super.key, required this.database, this.shopSetupLoader});
   final AppDatabase database;
+  final Future<Map<String, dynamic>?> Function(String tenantId)?
+      shopSetupLoader;
 
   @override
   State<TaxGstHubScreen> createState() => _TaxGstHubScreenState();
 }
 
-class _TaxGstHubScreenState extends State<TaxGstHubScreen>
-    with TickerProviderStateMixin {
-  late final TaxGstHubLogic _logic;
-
-  // Section card metadata â€” driven entirely from theme strings & colors
-  static const List<_CardMeta> _cards = [
-    _CardMeta(
-      icon: TaxGstIcons.card01,
-      title: TaxGstStrings.card01Title,
-      subtitle: TaxGstStrings.card01Subtitle,
-      tag: TaxGstStrings.card01Tag,
-      accentColor: TaxGstColors.card01Accent,
-      accentLight: TaxGstColors.card01Light,
-    ),
-    _CardMeta(
-      icon: TaxGstIcons.card02,
-      title: TaxGstStrings.card02Title,
-      subtitle: TaxGstStrings.card02Subtitle,
-      tag: TaxGstStrings.card02Tag,
-      accentColor: TaxGstColors.card02Accent,
-      accentLight: TaxGstColors.card02Light,
-    ),
-    _CardMeta(
-      icon: TaxGstIcons.card03,
-      title: TaxGstStrings.card03Title,
-      subtitle: TaxGstStrings.card03Subtitle,
-      tag: TaxGstStrings.card03Tag,
-      accentColor: TaxGstColors.card03Accent,
-      accentLight: TaxGstColors.card03Light,
-    ),
-    _CardMeta(
-      icon: TaxGstIcons.card04,
-      title: TaxGstStrings.card04Title,
-      subtitle: TaxGstStrings.card04Subtitle,
-      tag: TaxGstStrings.card04Tag,
-      accentColor: TaxGstColors.card04Accent,
-      accentLight: TaxGstColors.card04Light,
-    ),
-    _CardMeta(
-      icon: TaxGstIcons.card05,
-      title: TaxGstStrings.card05Title,
-      subtitle: TaxGstStrings.card05Subtitle,
-      tag: TaxGstStrings.card05Tag,
-      accentColor: TaxGstColors.card05Accent,
-      accentLight: TaxGstColors.card05Light,
-    ),
-    _CardMeta(
-      icon: TaxGstIcons.card06,
-      title: TaxGstStrings.card06Title,
-      subtitle: TaxGstStrings.card06Subtitle,
-      tag: TaxGstStrings.card06Tag,
-      accentColor: TaxGstColors.card06Accent,
-      accentLight: TaxGstColors.card06Light,
-    ),
-    _CardMeta(
-      icon: TaxGstIcons.card07,
-      title: TaxGstStrings.card07Title,
-      subtitle: TaxGstStrings.card07Subtitle,
-      tag: TaxGstStrings.card07Tag,
-      accentColor: TaxGstColors.card07Accent,
-      accentLight: TaxGstColors.card07Light,
-    ),
-  ];
+class _TaxGstHubScreenState extends State<TaxGstHubScreen> {
+  TaxGstConfigData? _config;
+  TaxGstRegistrationDetails? _registration;
+  List<GstSlabModel> _rates = const [];
+  List<HsnCodeModel> _codes = const [];
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _logic = TaxGstHubLogic(widget.database);
-    _logic.initialise();
+    _load();
   }
 
-  @override
-  void dispose() {
-    _logic.dispose();
-    super.dispose();
+  Future<void> _load() async {
+    try {
+      final tenantId = await ShopSessionManager.getPermanentTenantId();
+      final payload = await (widget.shopSetupLoader ??
+          ShopSetupRepository().fetchExistingSetup)(tenantId);
+      final config = await widget.database.taxGstDao.fetchConfig();
+      if (!mounted) return;
+      setState(() {
+        _config = config;
+        _registration = TaxGstRegistrationDetails.resolve(payload, config);
+        _rates = gstSlabListFromJson(config?.gstSlabsJson);
+        _codes = hsnListFromJson(config?.hsnCodesJson);
+        _loading = false;
+        _error = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Tax & GST details could not be loaded.';
+        _loading = false;
+      });
+    }
   }
 
-  // â”€â”€ Section body builder â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  Widget _buildSectionBody(int index) {
-    return switch (index) {
-      0 => GstRegistrationSection(logic: _logic.registrationLogic),
-      1 => GstSlabsSection(logic: _logic.slabsLogic),
-      2 => HsnCodeSection(logic: _logic.hsnLogic),
-      3 => TaxPreferencesSection(logic: _logic.preferencesLogic),
-      4 => TcsTdsSection(logic: _logic.tcsTdsLogic),
-      5 => EInvoiceSection(logic: _logic.eInvoiceLogic),
-      6 => BisHallmarkSection(logic: _logic.bisLogic),
-      _ => const SizedBox.shrink(),
+  Future<void> _save(Future<void> Function() operation) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await operation();
+      await _load();
+      if (mounted) {
+        AppNoticeMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Tax & GST settings saved')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        AppNoticeMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Could not save settings. Please retry.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _editRegistration() async {
+    final current = _registration!;
+    final fields = <String, String>{
+      'registeredName': current.registeredName,
+      'gstin': current.gstin,
+      'registrationType': current.registrationType,
+      'state': current.state,
+      'stateCode': current.stateCode,
+      'address': current.address,
     };
+    final labels = <String, String>{
+      'registeredName': 'Registered Name',
+      'gstin': 'GSTIN',
+      'registrationType': 'Registration Type',
+      'state': 'State',
+      'stateCode': 'State Code',
+      'address': 'Registered Address',
+    };
+    final controllers = {
+      for (final entry in fields.entries)
+        entry.key: TextEditingController(text: entry.value)
+    };
+    final form = GlobalKey<FormState>();
+    try {
+      final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => TaxGstDialogTheme(
+                  child: AlertDialog(
+                title: const Text('GST Registration Details'),
+                content: SizedBox(
+                    width: 470,
+                    child: Form(
+                        key: form,
+                        child: SingleChildScrollView(
+                          child:
+                              Column(mainAxisSize: MainAxisSize.min, children: [
+                            for (final key in fields.keys)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: TextFormField(
+                                  controller: controllers[key],
+                                  readOnly: current.isProfileField(key),
+                                  decoration: InputDecoration(
+                                    labelText: labels[key],
+                                    border: const OutlineInputBorder(),
+                                    helperText: current.isProfileField(key)
+                                        ? 'Managed in Shop Profile'
+                                        : null,
+                                    suffixIcon: current.isProfileField(key)
+                                        ? const Icon(Icons.lock_outline)
+                                        : null,
+                                  ),
+                                  validator: (text) {
+                                    if (current.isProfileField(key)) {
+                                      return null;
+                                    }
+                                    final value = text?.trim() ?? '';
+                                    if (key == 'gstin' &&
+                                        value.isNotEmpty &&
+                                        !GstJurisdictionResolver.validateGstin(
+                                                value)
+                                            .isValidFormat) {
+                                      return 'Enter a valid GSTIN';
+                                    }
+                                    if (key == 'stateCode' &&
+                                        value.isNotEmpty &&
+                                        GstJurisdictionResolver
+                                                .canonicalStateName(value)
+                                            .isEmpty) {
+                                      return 'Enter a valid GST state code';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                              ),
+                          ]),
+                        ))),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(dialogContext, false),
+                      child: const Text('Cancel')),
+                  FilledButton(
+                      onPressed: () {
+                        if (form.currentState!.validate()) {
+                          Navigator.pop(dialogContext, true);
+                        }
+                      },
+                      child: const Text('Save Details')),
+                ],
+              )));
+      if (confirmed != true) return;
+      String? value(String key) {
+        if (!current.isProfileField(key)) return controllers[key]!.text.trim();
+        return switch (key) {
+          'registeredName' => _config?.legalName,
+          'gstin' => _config?.gstin,
+          'registrationType' => _config?.taxpayerType,
+          'state' => _config?.registrationStateName,
+          'stateCode' => _config?.stateCode,
+          'address' => _config?.registrationAddress,
+          _ => null,
+        };
+      }
+
+      await _save(() => widget.database.taxGstDao.saveRegistrationFallback(
+            legalName: value('registeredName'),
+            gstin: value('gstin')?.toUpperCase(),
+            taxpayerType: value('registrationType'),
+            stateName: value('state'),
+            stateCode: value('stateCode'),
+            address: value('address'),
+          ));
+    } finally {
+      for (final controller in controllers.values) {
+        controller.dispose();
+      }
+    }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: TaxGstColors.bodyBackground,
-      appBar: TaxGstAppBar(
-        onBackPressed: () => Navigator.maybePop(context),
-      ),
-      body: ListenableBuilder(
-        listenable: _logic,
-        builder: (context, _) {
-          // â”€â”€ Loading state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-          if (_logic.isLoading) {
-            return const _LoadingView();
-          }
-
-          // â”€â”€ Error state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-          if (_logic.loadError != null) {
-            return _ErrorView(
-              message: _logic.loadError!,
-              onRetry: _logic.initialise,
-            );
-          }
-
-          // â”€â”€ Main content â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-          return SafeArea(
-            top: false,
-            child: CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                SliverPadding(
-                  padding: TaxGstStyles.pageInsets,
-                  sliver: SliverList(
-                    delegate: SliverChildListDelegate([
-                      // Sync Banner
-                      const TaxGstSyncBanner(),
-                      const SizedBox(height: TaxGstStyles.space2XL),
-
-                      // Section label
-                      Text(
-                        TaxGstStrings.hubSectionLabel,
-                        style: TaxGstStyles.sectionLabel(context),
-                      ),
-                      const SizedBox(height: TaxGstStyles.spaceLG),
-
-                      // 7 Section Cards
-                      ..._cards.asMap().entries.map((entry) {
-                        final i = entry.key;
-                        final meta = entry.value;
-                        return Padding(
-                          padding: const EdgeInsets.only(
-                              bottom: TaxGstStyles.cardGap),
-                          child: TaxGstSectionCard(
-                            index: i,
-                            icon: meta.icon,
-                            title: meta.title,
-                            subtitle: meta.subtitle,
-                            tag: meta.tag,
-                            accentColor: meta.accentColor,
-                            accentLight: meta.accentLight,
-                            isExpanded: _logic.isExpanded(i),
-                            onTap: () => _logic.toggleCard(i),
-                            expandedChild: _buildSectionBody(i),
+  Future<void> _editRate([GstSlabModel? rate]) async {
+    final category = TextEditingController(text: rate?.category ?? '');
+    final controller = TextEditingController(
+        text: rate?.rate.replaceAll('%', '').trim() ?? '');
+    final form = GlobalKey<FormState>();
+    try {
+      final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => TaxGstDialogTheme(
+                  child: AlertDialog(
+                title: Text(rate == null ? 'Add GST Rate' : 'Edit GST Rate'),
+                content: SizedBox(
+                  width: 420,
+                  child: Form(
+                      key: form,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TextFormField(
+                            controller: category,
+                            readOnly: rate != null,
+                            autofocus: rate == null,
+                            decoration: const InputDecoration(
+                                labelText: 'Billing Item'),
+                            validator: (text) {
+                              final name = text?.trim() ?? '';
+                              if (name.isEmpty) return 'Enter an item category';
+                              if (rate == null &&
+                                  _rates.any((item) =>
+                                      item.category.toLowerCase() ==
+                                      name.toLowerCase())) {
+                                return 'This category already exists';
+                              }
+                              return null;
+                            },
                           ),
-                        );
-                      }),
-
-                      const SizedBox(height: TaxGstStyles.space3XL),
-                    ]),
-                  ),
+                          const SizedBox(height: 14),
+                          TextFormField(
+                            controller: controller,
+                            autofocus: rate != null,
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            decoration: const InputDecoration(
+                                labelText: 'GST Rate', suffixText: '%'),
+                            validator: (text) {
+                              final number =
+                                  double.tryParse(text?.trim() ?? '');
+                              return number == null ||
+                                      number < 0 ||
+                                      number > 100
+                                  ? 'Enter a rate from 0 to 100'
+                                  : null;
+                            },
+                          ),
+                        ],
+                      )),
                 ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(dialogContext, false),
+                      child: const Text('Cancel')),
+                  FilledButton(
+                      onPressed: () {
+                        if (form.currentState!.validate()) {
+                          Navigator.pop(dialogContext, true);
+                        }
+                      },
+                      child: const Text('Save Rate')),
+                ],
+              )));
+      if (confirmed != true) return;
+      final value = double.parse(controller.text.trim());
+      final number =
+          value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+      final next = [
+        for (final item in _rates)
+          item.category == rate?.category
+              ? item.copyWith(rate: '$number%')
+              : item,
+        if (rate == null)
+          GstSlabModel(category: category.text.trim(), rate: '$number%'),
+      ];
+      await _save(() =>
+          widget.database.taxGstDao.saveSlabsOnly(gstSlabListToJson(next)));
+    } finally {
+      category.dispose();
+      controller.dispose();
+    }
   }
-}
 
-// â”€â”€ Card metadata model â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-class _CardMeta {
-  const _CardMeta({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.tag,
-    required this.accentColor,
-    required this.accentLight,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String tag;
-  final Color accentColor;
-  final Color accentLight;
-}
-
-// â”€â”€ Loading State â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-class _LoadingView extends StatelessWidget {
-  const _LoadingView();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(
-            width: 40,
-            height: 40,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.5,
-              color: TaxGstColors.accentPrimary,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Loading Tax & GST configurationâ€¦',
-            style: TaxGstStyles.sectionSubtitle(context),
-          ),
+  Future<void> _deleteRate(GstSlabModel rate) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => TaxGstDialogTheme(
+          child: AlertDialog(
+        title: const Text('Remove GST rate?'),
+        content: Text('${rate.category} will be removed from billing rates.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Remove')),
         ],
-      ),
+      )),
     );
+    if (confirmed != true) return;
+    final next =
+        _rates.where((item) => item.category != rate.category).toList();
+    await _save(
+        () => widget.database.taxGstDao.saveSlabsOnly(gstSlabListToJson(next)));
   }
-}
 
-// â”€â”€ Error State â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  Future<void> _editHsn([HsnCodeModel? existing]) async {
+    final fixedCategory = existing != null &&
+        defaultHsnCodeModels().any(
+          (item) => item.category == existing.category,
+        );
+    final category = TextEditingController(text: existing?.category ?? '');
+    final code = TextEditingController(text: existing?.hsnCode ?? '');
+    final form = GlobalKey<FormState>();
+    var usage = existing?.appliesTo ?? TaxGstStrings.hsnAppliesProductSale;
+    try {
+      final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => TaxGstDialogTheme(
+                  child: StatefulBuilder(
+                builder: (context, update) => AlertDialog(
+                  title: Text(existing == null
+                      ? 'Add HSN / SAC Code'
+                      : 'Edit HSN / SAC Code'),
+                  content: SizedBox(
+                      width: 420,
+                      child: Form(
+                          key: form,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextFormField(
+                                  controller: category,
+                                  readOnly: fixedCategory,
+                                  decoration: InputDecoration(
+                                      labelText: 'Item / Service',
+                                      helperText: fixedCategory
+                                          ? 'Default category'
+                                          : null,
+                                      border: const OutlineInputBorder()),
+                                  validator: (text) =>
+                                      (text?.trim().isEmpty ?? true)
+                                          ? 'Enter a category'
+                                          : null),
+                              const SizedBox(height: 12),
+                              TextFormField(
+                                  controller: code,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                      labelText: 'HSN / SAC Code',
+                                      border: OutlineInputBorder()),
+                                  validator: (text) {
+                                    final service = usage ==
+                                        TaxGstStrings.hsnAppliesRepairService;
+                                    final length = service ? 6 : 8;
+                                    return RegExp('^\\d{$length}\$')
+                                            .hasMatch(text?.trim() ?? '')
+                                        ? null
+                                        : 'Enter the full $length digit ${service ? 'SAC' : 'HSN'} code';
+                                  }),
+                              const SizedBox(height: 12),
+                              TaxGstUsageDropdown(
+                                value: usage,
+                                onChanged: (value) =>
+                                    update(() => usage = value),
+                              ),
+                            ],
+                          ))),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(dialogContext, false),
+                        child: const Text('Cancel')),
+                    FilledButton(
+                        onPressed: () {
+                          if (form.currentState!.validate()) {
+                            Navigator.pop(dialogContext, true);
+                          }
+                        },
+                        child: const Text('Save Code')),
+                  ],
+                ),
+              )));
+      if (confirmed != true) return;
+      final name = category.text.trim();
+      if (_codes.any((item) =>
+          item.isActive &&
+          item != existing &&
+          item.category.toLowerCase() == name.toLowerCase())) {
+        if (mounted) {
+          AppNoticeMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('This category already exists')),
+          );
+        }
+        return;
+      }
+      final matchedRate = _rates
+          .where((item) => item.category.toLowerCase() == name.toLowerCase())
+          .firstOrNull;
+      final target = existing ??
+          _codes
+              .where((item) =>
+                  !item.isActive &&
+                  item.category.toLowerCase() == name.toLowerCase())
+              .firstOrNull;
+      final updated = (target ?? HsnCodeModel.empty()).copyWith(
+        category: name,
+        hsnCode: code.text.trim(),
+        appliesTo: usage,
+        gstRate: matchedRate?.rate ?? target?.gstRate ?? '3%',
+        displayCode: code.text.trim(),
+        isActive: true,
+      );
+      final next = [
+        for (final item in _codes) item == target ? updated : item,
+        if (target == null) updated
+      ];
+      await _save(
+          () => widget.database.taxGstDao.saveHsnOnly(hsnListToJson(next)));
+    } finally {
+      category.dispose();
+      code.dispose();
+    }
+  }
 
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({required this.message, required this.onRetry});
-  final String message;
-  final VoidCallback onRetry;
+  Future<void> _deleteHsn(HsnCodeModel code) async {
+    final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => TaxGstDialogTheme(
+                child: AlertDialog(
+              title: const Text('Remove classification?'),
+              content: Text(
+                  '${code.category} will no longer be available for new invoices.'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text('Cancel')),
+                TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    child: const Text('Remove')),
+              ],
+            )));
+    if (confirmed != true) return;
+    final next = [
+      for (final item in _codes)
+        item == code ? item.copyWith(isActive: false) : item
+    ];
+    await _save(
+        () => widget.database.taxGstDao.saveHsnOnly(hsnListToJson(next)));
+  }
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(TaxGstIcons.statusError,
-                size: 48,
-                color: TaxGstColors.statusDanger.withValues(alpha: 0.6)),
-            const SizedBox(height: 16),
-            Text(message,
-                style: TaxGstStyles.sectionSubtitle(context),
-                textAlign: TextAlign.center),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(TaxGstIcons.actionRefresh, size: 16),
-              label: const Text('Retry'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: TaxGstColors.accentPrimary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.circular(TaxGstStyles.radiusButton)),
-                elevation: 0,
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: TaxGstDashboardPalette.canvas,
+        appBar: LotusModuleAppBar(
+          onBack: () => Navigator.maybePop(context),
+          icon: Icons.calculate_outlined,
+          title: 'TAX & GST',
         ),
-      ),
-    );
-  }
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+                ? Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(_error!),
+                    TextButton(onPressed: _load, child: const Text('Retry')),
+                  ]))
+                : IgnorePointer(
+                    ignoring: _saving,
+                    child: LayoutBuilder(builder: (context, constraints) {
+                      final wide = constraints.maxWidth >= 1050;
+                      return SingleChildScrollView(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(children: [
+                            TaxGstRegistrationCard(
+                                details: _registration!,
+                                onEditMissing: _editRegistration),
+                            const SizedBox(height: 20),
+                            if (wide)
+                              TaxGstEqualHeightCardPair(
+                                left: TaxGstRateCard(
+                                    rates: _rates,
+                                    onAdd: () => _editRate(),
+                                    onEdit: _editRate,
+                                    onDelete: _deleteRate),
+                                right: TaxGstHsnCard(
+                                    codes: _codes,
+                                    onAdd: _editHsn,
+                                    onEdit: _editHsn,
+                                    onDelete: _deleteHsn),
+                              )
+                            else
+                              Column(children: [
+                                TaxGstRateCard(
+                                    rates: _rates,
+                                    onAdd: () => _editRate(),
+                                    onEdit: _editRate,
+                                    onDelete: _deleteRate),
+                                const SizedBox(height: 20),
+                                TaxGstHsnCard(
+                                    codes: _codes,
+                                    onAdd: _editHsn,
+                                    onEdit: _editHsn,
+                                    onDelete: _deleteHsn),
+                              ]),
+                          ]));
+                    })),
+      );
 }

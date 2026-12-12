@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -49,7 +50,7 @@ Future<Uint8List?> requestMissingIssuedPdf({
     return await attachOriginal(bytes);
   } catch (_) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      AppNoticeMessenger.of(context).showSnackBar(const SnackBar(
         content:
             Text('This PDF could not be attached. Check the file and retry.'),
       ));

@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -203,7 +204,7 @@ class _CustomerMetalCheckoutReportScreenState
     if (!mounted || savedPath == null) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppNoticeMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Checkout report downloaded: $savedPath')),
     );
   }

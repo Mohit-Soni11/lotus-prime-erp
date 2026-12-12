@@ -34817,6 +34817,18 @@ class $TaxGstConfigsTable extends TaxGstConfigs
   late final GeneratedColumn<String> stateCode = GeneratedColumn<String>(
       'state_code', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _registrationStateNameMeta =
+      const VerificationMeta('registrationStateName');
+  @override
+  late final GeneratedColumn<String> registrationStateName =
+      GeneratedColumn<String>('registration_state_name', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _registrationAddressMeta =
+      const VerificationMeta('registrationAddress');
+  @override
+  late final GeneratedColumn<String> registrationAddress =
+      GeneratedColumn<String>('registration_address', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _gstCertificatePathMeta =
       const VerificationMeta('gstCertificatePath');
   @override
@@ -35035,6 +35047,8 @@ class $TaxGstConfigsTable extends TaxGstConfigs
         gstRegisteredOn,
         taxpayerType,
         stateCode,
+        registrationStateName,
+        registrationAddress,
         gstCertificatePath,
         gstSlabsJson,
         hsnCodesJson,
@@ -35106,6 +35120,18 @@ class $TaxGstConfigsTable extends TaxGstConfigs
     if (data.containsKey('state_code')) {
       context.handle(_stateCodeMeta,
           stateCode.isAcceptableOrUnknown(data['state_code']!, _stateCodeMeta));
+    }
+    if (data.containsKey('registration_state_name')) {
+      context.handle(
+          _registrationStateNameMeta,
+          registrationStateName.isAcceptableOrUnknown(
+              data['registration_state_name']!, _registrationStateNameMeta));
+    }
+    if (data.containsKey('registration_address')) {
+      context.handle(
+          _registrationAddressMeta,
+          registrationAddress.isAcceptableOrUnknown(
+              data['registration_address']!, _registrationAddressMeta));
     }
     if (data.containsKey('gst_certificate_path')) {
       context.handle(
@@ -35284,6 +35310,11 @@ class $TaxGstConfigsTable extends TaxGstConfigs
           .read(DriftSqlType.string, data['${effectivePrefix}taxpayer_type'])!,
       stateCode: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}state_code']),
+      registrationStateName: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}registration_state_name']),
+      registrationAddress: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}registration_address']),
       gstCertificatePath: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}gst_certificate_path']),
       gstSlabsJson: attachedDatabase.typeMapping
@@ -35358,6 +35389,8 @@ class TaxGstConfigData extends DataClass
   final String? gstRegisteredOn;
   final String taxpayerType;
   final String? stateCode;
+  final String? registrationStateName;
+  final String? registrationAddress;
   final String? gstCertificatePath;
 
   /// JSON-encoded List<GstSlabModel>
@@ -35397,6 +35430,8 @@ class TaxGstConfigData extends DataClass
       this.gstRegisteredOn,
       required this.taxpayerType,
       this.stateCode,
+      this.registrationStateName,
+      this.registrationAddress,
       this.gstCertificatePath,
       this.gstSlabsJson,
       this.hsnCodesJson,
@@ -35445,6 +35480,12 @@ class TaxGstConfigData extends DataClass
     map['taxpayer_type'] = Variable<String>(taxpayerType);
     if (!nullToAbsent || stateCode != null) {
       map['state_code'] = Variable<String>(stateCode);
+    }
+    if (!nullToAbsent || registrationStateName != null) {
+      map['registration_state_name'] = Variable<String>(registrationStateName);
+    }
+    if (!nullToAbsent || registrationAddress != null) {
+      map['registration_address'] = Variable<String>(registrationAddress);
     }
     if (!nullToAbsent || gstCertificatePath != null) {
       map['gst_certificate_path'] = Variable<String>(gstCertificatePath);
@@ -35516,6 +35557,12 @@ class TaxGstConfigData extends DataClass
       stateCode: stateCode == null && nullToAbsent
           ? const Value.absent()
           : Value(stateCode),
+      registrationStateName: registrationStateName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(registrationStateName),
+      registrationAddress: registrationAddress == null && nullToAbsent
+          ? const Value.absent()
+          : Value(registrationAddress),
       gstCertificatePath: gstCertificatePath == null && nullToAbsent
           ? const Value.absent()
           : Value(gstCertificatePath),
@@ -35577,6 +35624,10 @@ class TaxGstConfigData extends DataClass
       gstRegisteredOn: serializer.fromJson<String?>(json['gstRegisteredOn']),
       taxpayerType: serializer.fromJson<String>(json['taxpayerType']),
       stateCode: serializer.fromJson<String?>(json['stateCode']),
+      registrationStateName:
+          serializer.fromJson<String?>(json['registrationStateName']),
+      registrationAddress:
+          serializer.fromJson<String?>(json['registrationAddress']),
       gstCertificatePath:
           serializer.fromJson<String?>(json['gstCertificatePath']),
       gstSlabsJson: serializer.fromJson<String?>(json['gstSlabsJson']),
@@ -35627,6 +35678,9 @@ class TaxGstConfigData extends DataClass
       'gstRegisteredOn': serializer.toJson<String?>(gstRegisteredOn),
       'taxpayerType': serializer.toJson<String>(taxpayerType),
       'stateCode': serializer.toJson<String?>(stateCode),
+      'registrationStateName':
+          serializer.toJson<String?>(registrationStateName),
+      'registrationAddress': serializer.toJson<String?>(registrationAddress),
       'gstCertificatePath': serializer.toJson<String?>(gstCertificatePath),
       'gstSlabsJson': serializer.toJson<String?>(gstSlabsJson),
       'hsnCodesJson': serializer.toJson<String?>(hsnCodesJson),
@@ -35665,6 +35719,8 @@ class TaxGstConfigData extends DataClass
           Value<String?> gstRegisteredOn = const Value.absent(),
           String? taxpayerType,
           Value<String?> stateCode = const Value.absent(),
+          Value<String?> registrationStateName = const Value.absent(),
+          Value<String?> registrationAddress = const Value.absent(),
           Value<String?> gstCertificatePath = const Value.absent(),
           Value<String?> gstSlabsJson = const Value.absent(),
           Value<String?> hsnCodesJson = const Value.absent(),
@@ -35702,6 +35758,12 @@ class TaxGstConfigData extends DataClass
             : this.gstRegisteredOn,
         taxpayerType: taxpayerType ?? this.taxpayerType,
         stateCode: stateCode.present ? stateCode.value : this.stateCode,
+        registrationStateName: registrationStateName.present
+            ? registrationStateName.value
+            : this.registrationStateName,
+        registrationAddress: registrationAddress.present
+            ? registrationAddress.value
+            : this.registrationAddress,
         gstCertificatePath: gstCertificatePath.present
             ? gstCertificatePath.value
             : this.gstCertificatePath,
@@ -35758,6 +35820,12 @@ class TaxGstConfigData extends DataClass
           ? data.taxpayerType.value
           : this.taxpayerType,
       stateCode: data.stateCode.present ? data.stateCode.value : this.stateCode,
+      registrationStateName: data.registrationStateName.present
+          ? data.registrationStateName.value
+          : this.registrationStateName,
+      registrationAddress: data.registrationAddress.present
+          ? data.registrationAddress.value
+          : this.registrationAddress,
       gstCertificatePath: data.gstCertificatePath.present
           ? data.gstCertificatePath.value
           : this.gstCertificatePath,
@@ -35841,6 +35909,8 @@ class TaxGstConfigData extends DataClass
           ..write('gstRegisteredOn: $gstRegisteredOn, ')
           ..write('taxpayerType: $taxpayerType, ')
           ..write('stateCode: $stateCode, ')
+          ..write('registrationStateName: $registrationStateName, ')
+          ..write('registrationAddress: $registrationAddress, ')
           ..write('gstCertificatePath: $gstCertificatePath, ')
           ..write('gstSlabsJson: $gstSlabsJson, ')
           ..write('hsnCodesJson: $hsnCodesJson, ')
@@ -35881,6 +35951,8 @@ class TaxGstConfigData extends DataClass
         gstRegisteredOn,
         taxpayerType,
         stateCode,
+        registrationStateName,
+        registrationAddress,
         gstCertificatePath,
         gstSlabsJson,
         hsnCodesJson,
@@ -35920,6 +35992,8 @@ class TaxGstConfigData extends DataClass
           other.gstRegisteredOn == this.gstRegisteredOn &&
           other.taxpayerType == this.taxpayerType &&
           other.stateCode == this.stateCode &&
+          other.registrationStateName == this.registrationStateName &&
+          other.registrationAddress == this.registrationAddress &&
           other.gstCertificatePath == this.gstCertificatePath &&
           other.gstSlabsJson == this.gstSlabsJson &&
           other.hsnCodesJson == this.hsnCodesJson &&
@@ -35957,6 +36031,8 @@ class TaxGstConfigsCompanion extends UpdateCompanion<TaxGstConfigData> {
   final Value<String?> gstRegisteredOn;
   final Value<String> taxpayerType;
   final Value<String?> stateCode;
+  final Value<String?> registrationStateName;
+  final Value<String?> registrationAddress;
   final Value<String?> gstCertificatePath;
   final Value<String?> gstSlabsJson;
   final Value<String?> hsnCodesJson;
@@ -35992,6 +36068,8 @@ class TaxGstConfigsCompanion extends UpdateCompanion<TaxGstConfigData> {
     this.gstRegisteredOn = const Value.absent(),
     this.taxpayerType = const Value.absent(),
     this.stateCode = const Value.absent(),
+    this.registrationStateName = const Value.absent(),
+    this.registrationAddress = const Value.absent(),
     this.gstCertificatePath = const Value.absent(),
     this.gstSlabsJson = const Value.absent(),
     this.hsnCodesJson = const Value.absent(),
@@ -36028,6 +36106,8 @@ class TaxGstConfigsCompanion extends UpdateCompanion<TaxGstConfigData> {
     this.gstRegisteredOn = const Value.absent(),
     this.taxpayerType = const Value.absent(),
     this.stateCode = const Value.absent(),
+    this.registrationStateName = const Value.absent(),
+    this.registrationAddress = const Value.absent(),
     this.gstCertificatePath = const Value.absent(),
     this.gstSlabsJson = const Value.absent(),
     this.hsnCodesJson = const Value.absent(),
@@ -36064,6 +36144,8 @@ class TaxGstConfigsCompanion extends UpdateCompanion<TaxGstConfigData> {
     Expression<String>? gstRegisteredOn,
     Expression<String>? taxpayerType,
     Expression<String>? stateCode,
+    Expression<String>? registrationStateName,
+    Expression<String>? registrationAddress,
     Expression<String>? gstCertificatePath,
     Expression<String>? gstSlabsJson,
     Expression<String>? hsnCodesJson,
@@ -36100,6 +36182,10 @@ class TaxGstConfigsCompanion extends UpdateCompanion<TaxGstConfigData> {
       if (gstRegisteredOn != null) 'gst_registered_on': gstRegisteredOn,
       if (taxpayerType != null) 'taxpayer_type': taxpayerType,
       if (stateCode != null) 'state_code': stateCode,
+      if (registrationStateName != null)
+        'registration_state_name': registrationStateName,
+      if (registrationAddress != null)
+        'registration_address': registrationAddress,
       if (gstCertificatePath != null)
         'gst_certificate_path': gstCertificatePath,
       if (gstSlabsJson != null) 'gst_slabs_json': gstSlabsJson,
@@ -36147,6 +36233,8 @@ class TaxGstConfigsCompanion extends UpdateCompanion<TaxGstConfigData> {
       Value<String?>? gstRegisteredOn,
       Value<String>? taxpayerType,
       Value<String?>? stateCode,
+      Value<String?>? registrationStateName,
+      Value<String?>? registrationAddress,
       Value<String?>? gstCertificatePath,
       Value<String?>? gstSlabsJson,
       Value<String?>? hsnCodesJson,
@@ -36182,6 +36270,9 @@ class TaxGstConfigsCompanion extends UpdateCompanion<TaxGstConfigData> {
       gstRegisteredOn: gstRegisteredOn ?? this.gstRegisteredOn,
       taxpayerType: taxpayerType ?? this.taxpayerType,
       stateCode: stateCode ?? this.stateCode,
+      registrationStateName:
+          registrationStateName ?? this.registrationStateName,
+      registrationAddress: registrationAddress ?? this.registrationAddress,
       gstCertificatePath: gstCertificatePath ?? this.gstCertificatePath,
       gstSlabsJson: gstSlabsJson ?? this.gstSlabsJson,
       hsnCodesJson: hsnCodesJson ?? this.hsnCodesJson,
@@ -36238,6 +36329,13 @@ class TaxGstConfigsCompanion extends UpdateCompanion<TaxGstConfigData> {
     }
     if (stateCode.present) {
       map['state_code'] = Variable<String>(stateCode.value);
+    }
+    if (registrationStateName.present) {
+      map['registration_state_name'] =
+          Variable<String>(registrationStateName.value);
+    }
+    if (registrationAddress.present) {
+      map['registration_address'] = Variable<String>(registrationAddress.value);
     }
     if (gstCertificatePath.present) {
       map['gst_certificate_path'] = Variable<String>(gstCertificatePath.value);
@@ -36336,6 +36434,8 @@ class TaxGstConfigsCompanion extends UpdateCompanion<TaxGstConfigData> {
           ..write('gstRegisteredOn: $gstRegisteredOn, ')
           ..write('taxpayerType: $taxpayerType, ')
           ..write('stateCode: $stateCode, ')
+          ..write('registrationStateName: $registrationStateName, ')
+          ..write('registrationAddress: $registrationAddress, ')
           ..write('gstCertificatePath: $gstCertificatePath, ')
           ..write('gstSlabsJson: $gstSlabsJson, ')
           ..write('hsnCodesJson: $hsnCodesJson, ')
@@ -56369,6 +56469,8 @@ typedef $$TaxGstConfigsTableCreateCompanionBuilder = TaxGstConfigsCompanion
   Value<String?> gstRegisteredOn,
   Value<String> taxpayerType,
   Value<String?> stateCode,
+  Value<String?> registrationStateName,
+  Value<String?> registrationAddress,
   Value<String?> gstCertificatePath,
   Value<String?> gstSlabsJson,
   Value<String?> hsnCodesJson,
@@ -56406,6 +56508,8 @@ typedef $$TaxGstConfigsTableUpdateCompanionBuilder = TaxGstConfigsCompanion
   Value<String?> gstRegisteredOn,
   Value<String> taxpayerType,
   Value<String?> stateCode,
+  Value<String?> registrationStateName,
+  Value<String?> registrationAddress,
   Value<String?> gstCertificatePath,
   Value<String?> gstSlabsJson,
   Value<String?> hsnCodesJson,
@@ -56467,6 +56571,14 @@ class $$TaxGstConfigsTableFilterComposer
 
   ColumnFilters<String> get stateCode => $composableBuilder(
       column: $table.stateCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get registrationStateName => $composableBuilder(
+      column: $table.registrationStateName,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get registrationAddress => $composableBuilder(
+      column: $table.registrationAddress,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get gstCertificatePath => $composableBuilder(
       column: $table.gstCertificatePath,
@@ -56596,6 +56708,14 @@ class $$TaxGstConfigsTableOrderingComposer
 
   ColumnOrderings<String> get stateCode => $composableBuilder(
       column: $table.stateCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get registrationStateName => $composableBuilder(
+      column: $table.registrationStateName,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get registrationAddress => $composableBuilder(
+      column: $table.registrationAddress,
+      builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<String> get gstCertificatePath => $composableBuilder(
       column: $table.gstCertificatePath,
@@ -56728,6 +56848,12 @@ class $$TaxGstConfigsTableAnnotationComposer
   GeneratedColumn<String> get stateCode =>
       $composableBuilder(column: $table.stateCode, builder: (column) => column);
 
+  GeneratedColumn<String> get registrationStateName => $composableBuilder(
+      column: $table.registrationStateName, builder: (column) => column);
+
+  GeneratedColumn<String> get registrationAddress => $composableBuilder(
+      column: $table.registrationAddress, builder: (column) => column);
+
   GeneratedColumn<String> get gstCertificatePath => $composableBuilder(
       column: $table.gstCertificatePath, builder: (column) => column);
 
@@ -56841,6 +56967,8 @@ class $$TaxGstConfigsTableTableManager extends RootTableManager<
             Value<String?> gstRegisteredOn = const Value.absent(),
             Value<String> taxpayerType = const Value.absent(),
             Value<String?> stateCode = const Value.absent(),
+            Value<String?> registrationStateName = const Value.absent(),
+            Value<String?> registrationAddress = const Value.absent(),
             Value<String?> gstCertificatePath = const Value.absent(),
             Value<String?> gstSlabsJson = const Value.absent(),
             Value<String?> hsnCodesJson = const Value.absent(),
@@ -56877,6 +57005,8 @@ class $$TaxGstConfigsTableTableManager extends RootTableManager<
             gstRegisteredOn: gstRegisteredOn,
             taxpayerType: taxpayerType,
             stateCode: stateCode,
+            registrationStateName: registrationStateName,
+            registrationAddress: registrationAddress,
             gstCertificatePath: gstCertificatePath,
             gstSlabsJson: gstSlabsJson,
             hsnCodesJson: hsnCodesJson,
@@ -56913,6 +57043,8 @@ class $$TaxGstConfigsTableTableManager extends RootTableManager<
             Value<String?> gstRegisteredOn = const Value.absent(),
             Value<String> taxpayerType = const Value.absent(),
             Value<String?> stateCode = const Value.absent(),
+            Value<String?> registrationStateName = const Value.absent(),
+            Value<String?> registrationAddress = const Value.absent(),
             Value<String?> gstCertificatePath = const Value.absent(),
             Value<String?> gstSlabsJson = const Value.absent(),
             Value<String?> hsnCodesJson = const Value.absent(),
@@ -56949,6 +57081,8 @@ class $$TaxGstConfigsTableTableManager extends RootTableManager<
             gstRegisteredOn: gstRegisteredOn,
             taxpayerType: taxpayerType,
             stateCode: stateCode,
+            registrationStateName: registrationStateName,
+            registrationAddress: registrationAddress,
             gstCertificatePath: gstCertificatePath,
             gstSlabsJson: gstSlabsJson,
             hsnCodesJson: hsnCodesJson,

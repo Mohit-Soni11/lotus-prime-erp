@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 
 import '../../../constants/app_routes.dart';
@@ -51,7 +52,7 @@ class _BankBookScreenState extends State<BankBookScreen> {
       }
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppNoticeMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Bank ledger export failed: $error')),
       );
     }

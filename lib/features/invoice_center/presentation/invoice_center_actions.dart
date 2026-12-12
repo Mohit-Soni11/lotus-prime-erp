@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -212,7 +213,7 @@ class InvoiceCenterActions extends ChangeNotifier {
 
   void _message(BuildContext context, String message) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
+    AppNoticeMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
 }

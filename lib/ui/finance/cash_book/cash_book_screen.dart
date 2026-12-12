@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 
 import '../../../constants/app_routes.dart';
@@ -47,7 +48,7 @@ class _CashBookScreenState extends State<CashBookScreen> {
       }
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      AppNoticeMessenger.of(context).showSnackBar(SnackBar(
         content: Text('Cash Book export failed: $error'),
       ));
     }

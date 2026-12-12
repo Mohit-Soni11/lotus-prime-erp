@@ -24,9 +24,8 @@ abstract final class TaxGstStrings {
   // ── Sync Banner ──────────────────────────────────────────────
   static const String syncBannerTitle = 'Linked with Shop Profile';
   static const String syncBannerBody =
-      'All changes here automatically sync with '
-      'Shop Profile → GST & Legal. '
-      'Update from either screen — single source of truth.';
+      'Shop Profile supplies registered business details. '
+      'Missing fields can be completed here.';
   static const String syncBannerTag = 'LIVE SYNC ACTIVE';
 
   // ── Card 01 — GST Registration ───────────────────────────────
@@ -42,7 +41,7 @@ abstract final class TaxGstStrings {
   static const String card02Title = 'GST Slabs & Rates';
   static const String card02Subtitle =
       'Configure applicable GST rates per jewellery category';
-  static const String card02Tag = 'Gold 3% · Making 5% · Repair 18%';
+  static const String card02Tag = 'Gold · Silver · Custom rates';
   static const String card02SectionTitle = 'GST Rate Configuration';
   static const String card02SectionSub =
       'Category-wise GST rates — auto-applied during billing';
@@ -51,7 +50,7 @@ abstract final class TaxGstStrings {
   static const String card03Title = 'HSN & GST Classification';
   static const String card03Subtitle =
       'Map HSN/SAC codes, GST rates and sale usage';
-  static const String card03Tag = '71131910 · 71131120 · 99889900';
+  static const String card03Tag = '71131911 · 71131141 · 71131921 · 71131913';
   static const String card03SectionTitle = 'HSN & GST Classification';
   static const String card03SectionSub =
       'Single source of truth for New Sales, invoices and GST reports';
@@ -124,7 +123,7 @@ abstract final class TaxGstStrings {
   static const String hintTan = 'e.g. MUMA99999A';
   static const String hintDate = 'DD / MM / YYYY';
   static const String hintState = 'e.g. Maharashtra — MH (27)';
-  static const String hintHsnCode = 'e.g. 71131910';
+  static const String hintHsnCode = 'e.g. 71131911 or 998722';
   static const String hintCategory = 'e.g. Gold Jewellery';
   static const String hintBillingDisplayCode = 'e.g. 7113';
   static const String hintEffectiveFrom = 'Optional';
@@ -209,13 +208,11 @@ abstract final class TaxGstStrings {
       'Enter GSTIN exactly as it should appear on invoices and GST records. '
       'The app keeps this field flexible so future format changes do not block billing.';
   static const String infoSlabs =
-      'As per GST Act: Gold/Silver/Diamond jewellery → 3%, '
-      'Making charges → 5%, Repair services → 18%, '
-      'Imitation jewellery → 3%. Composition scheme: flat 1% on turnover.';
+      'Gold and silver jewellery rates are applied in New Sales. '
+      'Use Add GST Rate for another category when needed.';
   static const String infoHsn =
       'New Sales reads active Product Sale classifications from this master. '
-      'Invoice lines use detailed HSN/SAC. POS summary uses the optional '
-      'group code such as 7113 for compact GST display.';
+      'Invoice lines and the POS summary show the full HSN/SAC code.';
   static const String infoTcs =
       'Section 206C(1F) of Income Tax Act: Collect 1% TCS on sale of '
       'jewellery exceeding ₹2,00,000 per transaction. '
@@ -246,8 +243,7 @@ abstract final class TaxGstStrings {
   static const String dialogEditHsnTitle = 'Edit Classification';
 
   // ── Feedback Messages ────────────────────────────────────────
-  static const String feedbackSaved =
-      'Changes saved & synced with Shop Profile';
+  static const String feedbackSaved = 'Tax & GST settings saved';
   static const String feedbackSaveError = 'Save failed. Please try again.';
   static const String feedbackValidationError =
       'Please fix the errors before saving.';
@@ -269,51 +265,30 @@ abstract final class TaxGstStrings {
   static const List<Map<String, String>> defaultHsnCodes = [
     {
       'category': 'Gold Jewellery',
-      'hsn': '71131910',
+      'hsn': '71131911',
       'rate': '3%',
-      'displayCode': '7113',
+      'displayCode': '71131911',
       'appliesTo': hsnAppliesProductSale,
     },
     {
       'category': 'Silver Jewellery',
-      'hsn': '71131120',
+      'hsn': '71131141',
       'rate': '3%',
-      'displayCode': '7113',
-      'appliesTo': hsnAppliesProductSale,
-    },
-    {
-      'category': 'Diamond/Gemstones',
-      'hsn': '71023910',
-      'rate': '3%',
-      'displayCode': '7102',
+      'displayCode': '71131141',
       'appliesTo': hsnAppliesProductSale,
     },
     {
       'category': 'Platinum Jewellery',
-      'hsn': '71131990',
+      'hsn': '71131921',
       'rate': '3%',
-      'displayCode': '7113',
+      'displayCode': '71131921',
       'appliesTo': hsnAppliesProductSale,
     },
     {
-      'category': 'Imitation Jewellery',
-      'hsn': '71171990',
+      'category': 'Diamond Jewellery',
+      'hsn': '71131913',
       'rate': '3%',
-      'displayCode': '7117',
-      'appliesTo': hsnAppliesProductSale,
-    },
-    {
-      'category': 'Making Charges',
-      'hsn': '99889900',
-      'rate': '5%',
-      'displayCode': '9988',
-      'appliesTo': hsnAppliesRepairService,
-    },
-    {
-      'category': 'Coins & Bars',
-      'hsn': '71081310',
-      'rate': '3%',
-      'displayCode': '7108',
+      'displayCode': '71131913',
       'appliesTo': hsnAppliesProductSale,
     },
   ];
@@ -322,12 +297,5 @@ abstract final class TaxGstStrings {
   static const List<Map<String, String>> defaultGstSlabs = [
     {'category': 'Gold Jewellery', 'rate': '3%'},
     {'category': 'Silver Jewellery', 'rate': '3%'},
-    {'category': 'Diamond/Gemstones', 'rate': '3%'},
-    {'category': 'Platinum Jewellery', 'rate': '3%'},
-    {'category': 'Imitation Jewellery', 'rate': '3%'},
-    {'category': 'Making Charges', 'rate': '5%'},
-    {'category': 'Coins & Bars', 'rate': '3%'},
-    {'category': 'Repair Services', 'rate': '18%'},
-    {'category': 'Other Services', 'rate': '18%'},
   ];
 }

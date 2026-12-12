@@ -968,16 +968,10 @@ class _PosRightBillingPanelState extends State<PosRightBillingPanel> {
           const SizedBox(height: 8),
           _buildSubtleRow(
               tax.metalTaxable > 0
-                  ? "Tax on Metal (${widget.ctrl.metalGstRateLabel(metal)} on Rs ${tax.metalTaxable.toStringAsFixed(2)})"
-                  : "Tax on Metal (0.00)",
+                  ? "GST on Jewellery (${widget.ctrl.metalGstRateLabel(metal)} on Rs ${tax.metalTaxable.toStringAsFixed(2)})"
+                  : "GST on Jewellery (0.00)",
               0,
               customVal: "Rs ${tax.metalTax.toStringAsFixed(2)}"),
-          _buildSubtleRow(
-              tax.labourTaxable > 0
-                  ? "Tax on Labour (${widget.ctrl.makingGstRateLabel} on Rs ${tax.labourTaxable.toStringAsFixed(2)})"
-                  : "Tax on Labour (0.00)",
-              0,
-              customVal: "Rs ${tax.labourTax.toStringAsFixed(2)}"),
           Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Divider(
@@ -1004,9 +998,7 @@ class _PosRightBillingPanelState extends State<PosRightBillingPanel> {
 
   Widget _buildGstDropdownSection() {
     bool isWholesale = widget.ctrl.billingMode == BillingMode.wholesale;
-    String gstTitle = isWholesale
-        ? "Total GST (Metal ${widget.ctrl.jewelleryGstRateLabel}, Labour ${widget.ctrl.makingGstRateLabel})"
-        : "Total GST (${widget.ctrl.jewelleryGstRateLabel})";
+    String gstTitle = "Total GST (${widget.ctrl.jewelleryGstRateLabel})";
     if (widget.ctrl.gstPricingMode == GstPricingMode.inclusive) {
       gstTitle = '$gstTitle - Included';
     }

@@ -26,7 +26,7 @@ class _GirviInvoiceDisplayDrawerState
     final saved = await widget.controller.saveInvoiceDisplaySetup();
     if (!mounted) return;
     setState(() => _isSaving = false);
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppNoticeMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
         content: Text(

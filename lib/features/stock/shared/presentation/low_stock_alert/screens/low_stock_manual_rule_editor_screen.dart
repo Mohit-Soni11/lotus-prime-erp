@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -412,7 +413,7 @@ class _LowStockManualRuleEditorScreenState
     final grade = _grade.text.trim();
     final item = _item.text.trim();
     if (grade.isEmpty && item.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppNoticeMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Set grade or item type for this rule')),
       );
       return;
@@ -421,7 +422,7 @@ class _LowStockManualRuleEditorScreenState
     final yellow = int.parse(_yellowPcs.text.trim());
     final target = int.parse(_targetPcs.text.trim());
     if (!(red <= yellow && yellow <= target)) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppNoticeMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Use Red <= Yellow <= Target')),
       );
       return;

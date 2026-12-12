@@ -71,15 +71,18 @@ class _ClassificationLine extends StatelessWidget {
               color: SalesPosColors.brandGold.withValues(alpha: 0.35),
             ),
           ),
-          child: Text(
-            line.code,
-            style: const TextStyle(
-              fontSize: SalesPosStyles.fontCaption,
-              fontWeight: FontWeight.w900,
-              color: SalesPosColors.brandGold,
-              letterSpacing: 0,
-            ),
-          ),
+          child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 150),
+              child: Text(
+                line.code,
+                softWrap: true,
+                style: const TextStyle(
+                  fontSize: SalesPosStyles.fontCaption,
+                  fontWeight: FontWeight.w900,
+                  color: SalesPosColors.brandGold,
+                  letterSpacing: 0,
+                ),
+              )),
         ),
         const SizedBox(width: 10),
         Expanded(

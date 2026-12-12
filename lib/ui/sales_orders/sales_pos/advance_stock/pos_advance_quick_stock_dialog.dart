@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../database/db/app_database.dart';
@@ -280,7 +281,7 @@ class _PosAdvanceQuickStockDialogState
     } catch (_) {
       if (mounted) {
         setState(() => _isSaving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppNoticeMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Stock could not be added. Please review details.'),
           ),

@@ -50,7 +50,9 @@ class PosGstClassificationResolver {
       lines.add(
         _buildGroupedLine(
           matches: matches,
-          fallbackCode: '7113',
+          fallbackCode: jewelleryMetals
+              .map((metal) => _defaultCodeForMetal(metal))
+              .join(' / '),
           fallbackRate: '3%',
           title: 'Jewellery Sale',
           subtitle: _metalSubtitle(jewelleryMetals),
@@ -64,10 +66,10 @@ class PosGstClassificationResolver {
       lines.add(
         _buildGroupedLine(
           matches: diamondMatch == null ? const [] : [diamondMatch],
-          fallbackCode: '7102',
+          fallbackCode: _defaultCodeForMetal(MetalType.diamond),
           fallbackRate: '3%',
-          title: 'Loose Diamond / Stone',
-          subtitle: 'Configured separately from finished jewellery',
+          title: 'Diamond Jewellery',
+          subtitle: 'Gold jewellery set with natural diamonds by default',
         ),
       );
     }
@@ -107,6 +109,9 @@ class PosGstClassificationResolver {
     return null;
   }
 
+  String _defaultCodeForMetal(MetalType metal) =>
+      _matchForMetal(defaultHsnCodeModels(), metal)?.hsnCode ?? '';
+
   PosGstClassificationLine _buildGroupedLine({
     required List<HsnCodeModel> matches,
     required String fallbackCode,
@@ -125,10 +130,11 @@ class PosGstClassificationResolver {
 
     return PosGstClassificationLine(
       code:
-          'HSN ${displayCodes.length == 1 ? displayCodes.first : fallbackCode}',
+          'HSN ${displayCodes.isEmpty ? fallbackCode : displayCodes.join(' / ')}',
       title: title,
       subtitle: subtitle,
-      taxLabel: rates.length == 1 ? 'GST ${rates.first}' : 'GST $fallbackRate',
+      taxLabel:
+          rates.isEmpty ? 'GST $fallbackRate' : 'GST ${rates.join(' / ')}',
     );
   }
 

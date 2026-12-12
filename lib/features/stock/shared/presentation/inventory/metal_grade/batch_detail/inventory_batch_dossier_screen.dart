@@ -130,7 +130,7 @@ class _InventoryBatchDossierScreenState
     await file.writeAsBytes(bytes);
 
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppNoticeMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Batch dossier saved: ${file.path}'),
         behavior: SnackBarBehavior.floating,
@@ -186,7 +186,7 @@ class _InventoryBatchDossierScreenState
         reason: reason,
       );
       if (!mounted || !context.mounted) return;
-      ScaffoldMessenger.of(context)
+      AppNoticeMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
@@ -197,7 +197,7 @@ class _InventoryBatchDossierScreenState
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted || !context.mounted) return;
-      ScaffoldMessenger.of(context)
+      AppNoticeMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(

@@ -76,9 +76,9 @@ class SettingsScreen extends StatelessWidget {
         break;
 
       case 'gst_config':
-        Navigator.push(
-          context,
+        Navigator.of(context, rootNavigator: true).push(
           PageRouteBuilder(
+            fullscreenDialog: true,
             pageBuilder: (_, animation, __) =>
                 TaxGstHubScreen(database: AppDatabase()),
             transitionsBuilder: (_, animation, __, child) => FadeTransition(

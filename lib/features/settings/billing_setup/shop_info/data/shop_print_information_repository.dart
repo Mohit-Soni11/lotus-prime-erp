@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lotus_erp/database/db/app_database.dart';
+import 'package:lotus_erp/features/tax_gst/domain/tax_gst_registration_details.dart';
 import 'package:lotus_erp/features/settings/billing_setup/shop_info/domain/shop_print_information.dart';
 import 'package:lotus_erp/repositories/setting/shop_setup/shop_session_manager.dart';
 import 'package:lotus_erp/repositories/setting/shop_setup/shop_setup_repository.dart';
@@ -39,13 +40,15 @@ class ShopPrintInformationRepository {
   Future<ShopPrintDocumentProfile> buildDocumentProfile(
     ShopPrintInformationState state,
   ) async {
-    final payload = await _shopSetupLoader(state.tenantId);
+    final payload = await _effectivePayload(
+      await _shopSetupLoader(state.tenantId),
+    );
     return ShopPrintDocumentProfile.fromState(state, payload);
   }
 
   Future<_ShopPrintLoadResult> _loadStateAndPayload() async {
     final tenantId = await ShopSessionManager.getPermanentTenantId();
-    final payload = await _shopSetupLoader(tenantId);
+    final payload = await _effectivePayload(await _shopSetupLoader(tenantId));
     final fields = ShopPrintInformationCatalog.fromPayload(payload);
     final enabledIds = await _loadEnabledFieldIds(
       tenantId: tenantId,
@@ -60,6 +63,59 @@ class ShopPrintInformationRepository {
         enabledFieldIds: enabledIds,
       ),
     );
+  }
+
+  Future<Map<String, dynamic>?> _effectivePayload(
+    Map<String, dynamic>? payload,
+  ) async {
+    bool missing(Object? value) {
+      final text = value?.toString().trim().toLowerCase() ?? '';
+      return text.isEmpty ||
+          {'nil', 'null', 'n/a', 'na', 'none', 'not provided'}.contains(text);
+    }
+
+    TaxGstConfigData? config;
+    try {
+      config = await _db.taxGstDao.fetchConfig();
+    } catch (_) {
+      return payload;
+    }
+    if (config == null) return payload;
+    final details = TaxGstRegistrationDetails.resolve(payload, config);
+    final merged = Map<String, dynamic>.from(payload ?? const {});
+    final basic = Map<String, dynamic>.from(
+        merged['basic_info'] is Map ? merged['basic_info'] as Map : const {});
+    final tax = Map<String, dynamic>.from(merged['tax_compliance'] is Map
+        ? merged['tax_compliance'] as Map
+        : const {});
+    final address = Map<String, dynamic>.from(
+        merged['address'] is Map ? merged['address'] as Map : const {});
+    for (final key in ['legal_name', 'display_name', 'brand_display_name']) {
+      if (missing(basic[key])) basic[key] = '';
+    }
+    for (final key in ['gstin', 'legal_name']) {
+      if (missing(tax[key])) tax[key] = '';
+    }
+    for (final key in ['addr1', 'addr2', 'city', 'state', 'pincode']) {
+      if (missing(address[key])) address[key] = '';
+    }
+    if (missing(basic['legal_name'])) {
+      basic['legal_name'] = details.registeredName;
+    }
+    if (missing(tax['gstin'])) {
+      tax['gstin'] = details.gstin;
+    }
+    if (missing(address['addr1']) &&
+        missing(address['addr2']) &&
+        missing(address['city']) &&
+        missing(address['state']) &&
+        missing(address['pincode'])) {
+      address['addr1'] = details.address;
+    }
+    merged['basic_info'] = basic;
+    merged['tax_compliance'] = tax;
+    merged['address'] = address;
+    return merged;
   }
 
   Future<void> save(ShopPrintInformationState state) async {

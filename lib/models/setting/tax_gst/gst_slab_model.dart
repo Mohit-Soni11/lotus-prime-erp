@@ -79,16 +79,29 @@ class GstSlabModel {
 
 // ── JSON helpers ──────────────────────────────────────────────────────────────
 
-String gstSlabListToJson(List<GstSlabModel> list) =>
-    jsonEncode(list.map((e) => e.toMap()).toList());
+String gstSlabListToJson(List<GstSlabModel> list) => jsonEncode({
+      'version': 3,
+      'rates': list.map((entry) => entry.toMap()).toList(),
+    });
 
 List<GstSlabModel> gstSlabListFromJson(String? json) {
   if (json == null || json.trim().isEmpty) return defaultGstSlabModels();
   try {
-    final decoded = jsonDecode(json) as List<dynamic>;
-    return decoded
+    final decoded = jsonDecode(json);
+    final legacy = decoded is List;
+    final removePreviousDefaults = legacy ||
+        (decoded is Map &&
+            (decoded['version'] is! num || decoded['version'] < 3));
+    final entries = legacy
+        ? decoded
+        : decoded is Map && decoded['rates'] is List
+            ? decoded['rates'] as List
+            : throw const FormatException('Invalid GST rate configuration');
+    final saved = entries
         .map((e) => GstSlabModel.fromMap(e as Map<String, dynamic>))
         .toList();
+    return _currentBillingRates(saved,
+        removePreviousDefaults: removePreviousDefaults);
   } catch (_) {
     return defaultGstSlabModels();
   }
@@ -96,3 +109,42 @@ List<GstSlabModel> gstSlabListFromJson(String? json) {
 
 List<GstSlabModel> defaultGstSlabModels() =>
     TaxGstStrings.defaultGstSlabs.map((m) => GstSlabModel.fromMap(m)).toList();
+
+List<GstSlabModel> _currentBillingRates(List<GstSlabModel> saved,
+    {required bool removePreviousDefaults}) {
+  const retired = <String>{
+    'diamond/gemstones',
+    'loose diamonds',
+    'imitation jewellery',
+    'coins & bars',
+    'gold bars',
+    'jewellery job work',
+    'other services',
+    'platinum jewellery',
+    'diamond jewellery',
+  };
+  final defaults = defaultGstSlabModels();
+  final current = <GstSlabModel>[];
+  final categories = <String>{};
+  for (final defaultRate in defaults) {
+    final name = defaultRate.category.toLowerCase();
+    final savedRate = saved
+        .where((entry) => entry.category.trim().toLowerCase() == name)
+        .firstOrNull;
+    current.add(savedRate == null
+        ? defaultRate
+        : defaultRate.copyWith(rate: savedRate.rate));
+    categories.add(name);
+  }
+  for (final entry in saved) {
+    final name = entry.category.trim().toLowerCase();
+    if (name.isEmpty ||
+        (removePreviousDefaults && retired.contains(name)) ||
+        !categories.add(name)) {
+      continue;
+    }
+    current
+        .add(GstSlabModel(category: entry.category.trim(), rate: entry.rate));
+  }
+  return current;
+}
