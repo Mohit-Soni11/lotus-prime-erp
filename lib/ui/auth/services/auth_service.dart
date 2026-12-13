@@ -55,8 +55,15 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
   DateTime? _lastOtpSentAt;
   _OtpChallenge? _otpChallenge;
   bool _otpSending = false;
+  int _otpRequestGeneration = 0;
 
   bool get isEmailRecoveryAvailable => _email?.isConfigured ?? false;
+
+  @override
+  void cancelPendingOtpRequest() {
+    _otpRequestGeneration++;
+    _otpEmail?.cancelPendingAuthorization();
+  }
 
   Future<String?> getRecoveryEmail() async {
     final record = await _accounts.read();
@@ -537,6 +544,7 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
           'Wait one minute before requesting another code.');
     }
     _otpSending = true;
+    final requestGeneration = ++_otpRequestGeneration;
     try {
       _otpChallenge = null;
       final record = await _accounts.read();
@@ -557,6 +565,10 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
       try {
         await _otpEmail.send(
             email: normalized, googleSubject: subject, code: code);
+        if (requestGeneration != _otpRequestGeneration) {
+          return const AuthResult(
+              AuthResultCode.failure, 'Email request cancelled.');
+        }
       } on OtpEmailException catch (error) {
         return AuthResult(AuthResultCode.failure, error.message);
       } catch (_) {
@@ -637,6 +649,7 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
     final recoverySalt = _hasher.newSalt();
     final nextRecoveryCode = _hasher.newRecoveryCode();
     final changedAt = DateTime.now().toUtc().toIso8601String();
+    await signOut();
     await _accounts.update({
       'password_salt': passwordSalt,
       'password_hash': await _hasher.hash(newPassword, passwordSalt),
@@ -648,7 +661,6 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
       'last_password_changed_at': changedAt,
     });
     _otpChallenge = null;
-    await signOut();
     return AuthResult(AuthResultCode.success, 'Password reset.',
         recoveryCode: nextRecoveryCode);
   }

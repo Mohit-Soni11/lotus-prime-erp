@@ -21,6 +21,19 @@ class GoogleOtpEmailGateway implements OtpEmailGateway {
 
   final GoogleDriveAuth _auth;
   final BackupHttpTransport _http;
+  int _authorizationGeneration = 0;
+
+  @override
+  void cancelPendingAuthorization() {
+    _authorizationGeneration++;
+    _auth.cancelSignIn();
+  }
+
+  void _ensureActive(int generation) {
+    if (generation != _authorizationGeneration) {
+      throw const OtpEmailException('Email request cancelled.');
+    }
+  }
 
   @override
   Future<void> send({
@@ -28,7 +41,9 @@ class GoogleOtpEmailGateway implements OtpEmailGateway {
     required String googleSubject,
     required String code,
   }) async {
+    final generation = ++_authorizationGeneration;
     await _auth.load();
+    _ensureActive(generation);
     if (!_auth.configured) {
       throw const OtpEmailException(
           'Google account connection is unavailable in this build. Use your saved recovery code or start Lotus ERP with Google integration enabled.');
@@ -36,6 +51,7 @@ class GoogleOtpEmailGateway implements OtpEmailGateway {
     if (!_auth.canSendRecoveryEmail) {
       try {
         await _auth.signIn(requestGmailSend: true);
+        _ensureActive(generation);
       } on StateError catch (error) {
         throw OtpEmailException(error.message.toString());
       } catch (_) {
@@ -44,6 +60,7 @@ class GoogleOtpEmailGateway implements OtpEmailGateway {
       }
     }
     final identity = await _auth.verifiedIdentity();
+    _ensureActive(generation);
     if (identity.subject != googleSubject ||
         identity.email.toLowerCase() != email) {
       await _auth.forgetLocalConnection();

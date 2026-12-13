@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,28 @@ import 'package:lotus_erp/features/settings/backup_restore/domain/google_drive_c
 import 'google_drive_backup_test_support.dart';
 
 void main() {
+  test('pending Google authorization can be cancelled immediately', () async {
+    final browserOpened = Completer<void>();
+    final auth = GoogleDriveAuth(
+      http: FakeBackupHttp((a, b, c, d) async => backupJsonResponse({})),
+      secrets: MemoryBackupSecrets(),
+      applicationClient:
+          const GoogleDriveClient(clientId: 'test.apps.googleusercontent.com'),
+      openBrowser: (_) async {
+        browserOpened.complete();
+        return true;
+      },
+    );
+    await auth.load();
+    final pending = auth.signIn(requestGmailSend: true);
+    await browserOpened.future;
+    auth.cancelSignIn();
+    await expectLater(
+        pending,
+        throwsA(isA<StateError>().having(
+            (error) => error.message, 'message', contains('cancelled'))));
+  });
+
   test('company and backup consent excludes sensitive Gmail permission',
       () async {
     final http = FakeBackupHttp((uri, method, headers, body) async {

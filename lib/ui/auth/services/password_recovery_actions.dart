@@ -1,6 +1,8 @@
 import 'auth_result.dart';
 
 abstract interface class PasswordRecoveryActions {
+  void cancelPendingOtpRequest();
+
   Future<AuthResult> sendPasswordResetOtp(String email);
   Future<AuthResult> verifyPasswordResetOtp({
     required String email,

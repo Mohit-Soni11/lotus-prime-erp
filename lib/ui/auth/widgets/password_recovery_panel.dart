@@ -36,6 +36,7 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
   final _otpFocus = FocusNode();
   _RecoveryStep _step = _RecoveryStep.email;
   bool _busy = false;
+  bool _leaving = false;
   bool _useRecoveryCode = false;
   bool _showPassword = false;
   bool _showConfirmation = false;
@@ -47,6 +48,9 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
 
   @override
   void dispose() {
+    if (!_leaving && _busy && _step == _RecoveryStep.email) {
+      widget.authService.cancelPendingOtpRequest();
+    }
     _timer?.cancel();
     _email.dispose();
     _otp.dispose();
@@ -55,6 +59,14 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
     _confirmation.dispose();
     _otpFocus.dispose();
     super.dispose();
+  }
+
+  void _leaveRecovery() {
+    _leaving = true;
+    if (_busy && _step == _RecoveryStep.email) {
+      widget.authService.cancelPendingOtpRequest();
+    }
+    widget.onBackToSignIn();
   }
 
   Future<void> _sendCode() async {
@@ -66,8 +78,14 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
       _busy = true;
       _error = null;
     });
-    final result = await widget.authService.sendPasswordResetOtp(_email.text);
-    if (!mounted) return;
+    AuthResult result;
+    try {
+      result = await widget.authService.sendPasswordResetOtp(_email.text);
+    } catch (_) {
+      result = const AuthResult(AuthResultCode.failure,
+          'Could not send the code. Check your connection and try again.');
+    }
+    if (!mounted || _leaving) return;
     setState(() {
       _busy = false;
       _error = result.isSuccess ? null : result.message;
@@ -94,10 +112,16 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
       _busy = true;
       _error = null;
     });
-    final result = await widget.authService.verifyPasswordResetOtp(
-      email: _email.text,
-      code: _otp.text,
-    );
+    AuthResult result;
+    try {
+      result = await widget.authService.verifyPasswordResetOtp(
+        email: _email.text,
+        code: _otp.text,
+      );
+    } catch (_) {
+      result = const AuthResult(AuthResultCode.failure,
+          'Could not verify the code. Please try again.');
+    }
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -120,15 +144,21 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
       _busy = true;
       _error = null;
     });
-    final AuthResult result = _useRecoveryCode
-        ? await widget.authService.resetPassword(
-            recoveryCode: _recoveryCode.text.trim(),
-            newPassword: _password.text,
-          )
-        : await widget.authService.resetPasswordWithOtp(
-            email: _email.text,
-            newPassword: _password.text,
-          );
+    AuthResult result;
+    try {
+      result = _useRecoveryCode
+          ? await widget.authService.resetPassword(
+              recoveryCode: _recoveryCode.text.trim(),
+              newPassword: _password.text,
+            )
+          : await widget.authService.resetPasswordWithOtp(
+              email: _email.text,
+              newPassword: _password.text,
+            );
+    } catch (_) {
+      result = const AuthResult(AuthResultCode.failure,
+          'Could not confirm the reset. Check whether your new password works before trying again.');
+    }
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -614,11 +644,20 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
                   child: CircularProgressIndicator(
                       strokeWidth: 2, color: LuxuryAuthPalette.ink))
               : Icon(icon, size: 22),
-          label: Text(_busy ? 'Please wait…' : label),
+          label: Text(_busy
+              ? switch (_step) {
+                  _RecoveryStep.email => 'Checking email access…',
+                  _RecoveryStep.otp => 'Verifying code…',
+                  _RecoveryStep.password => 'Resetting password…',
+                  _RecoveryStep.success => label,
+                }
+              : label),
           style: ElevatedButton.styleFrom(
             backgroundColor: Colors.transparent,
+            disabledBackgroundColor: Colors.transparent,
             shadowColor: Colors.transparent,
             foregroundColor: LuxuryAuthPalette.ink,
+            disabledForegroundColor: LuxuryAuthPalette.ink,
             textStyle:
                 const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
             shape:
@@ -630,9 +669,10 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
   Widget _backButton() => SizedBox(
         height: 54,
         child: OutlinedButton.icon(
-          onPressed: _busy ? null : widget.onBackToSignIn,
+          onPressed:
+              _busy && _step != _RecoveryStep.email ? null : _leaveRecovery,
           icon: const Icon(Icons.arrow_back_rounded),
-          label: const Text('Back to Sign In'),
+          label: Text(_busy ? 'Cancel and return' : 'Back to Sign In'),
           style: OutlinedButton.styleFrom(
             foregroundColor: LuxuryAuthPalette.ink,
             side: const BorderSide(color: LuxuryAuthPalette.ink, width: 1.4),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/ui/auth/services/auth_result.dart';
@@ -5,9 +7,16 @@ import 'package:lotus_erp/ui/auth/services/password_recovery_actions.dart';
 import 'package:lotus_erp/ui/auth/widgets/password_recovery_panel.dart';
 
 class _RecoveryActions implements PasswordRecoveryActions {
+  Future<AuthResult> Function(String email)? sendOverride;
+  int cancelCalls = 0;
+
   @override
-  Future<AuthResult> sendPasswordResetOtp(String email) async =>
-      const AuthResult(AuthResultCode.success, 'Code sent.');
+  void cancelPendingOtpRequest() => cancelCalls++;
+
+  @override
+  Future<AuthResult> sendPasswordResetOtp(String email) => sendOverride != null
+      ? sendOverride!(email)
+      : Future.value(const AuthResult(AuthResultCode.success, 'Code sent.'));
 
   @override
   Future<AuthResult> verifyPasswordResetOtp({
@@ -36,6 +45,61 @@ class _RecoveryActions implements PasswordRecoveryActions {
 }
 
 void main() {
+  testWidgets('pending email authorization can be cancelled from recovery',
+      (tester) async {
+    final actions = _RecoveryActions();
+    final pending = Completer<AuthResult>();
+    actions.sendOverride = (_) => pending.future;
+    var backCalls = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SizedBox(
+                width: 740,
+                height: 706,
+                child: PasswordRecoveryPanel(
+                    authService: actions,
+                    onBackToSignIn: () => backCalls++)))));
+    await tester.enterText(find.byType(TextField).first, 'owner@example.com');
+    await tester.tap(find.text('Send OTP'));
+    await tester.pump();
+    expect(find.text('Checking email access…'), findsOneWidget);
+    final cancel = find.widgetWithText(OutlinedButton, 'Cancel and return');
+    expect(tester.widget<OutlinedButton>(cancel).onPressed, isNotNull);
+    await tester.tap(cancel);
+    expect(actions.cancelCalls, 1);
+    expect(backCalls, 1);
+    pending.complete(const AuthResult(AuthResultCode.failure, 'Cancelled.'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unexpected email error restores the recovery actions',
+      (tester) async {
+    final actions = _RecoveryActions()
+      ..sendOverride = (_) async => throw StateError('network failed');
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SizedBox(
+                width: 740,
+                height: 706,
+                child: PasswordRecoveryPanel(
+                    authService: actions, onBackToSignIn: () {})))));
+    await tester.enterText(find.byType(TextField).first, 'owner@example.com');
+    await tester.tap(find.text('Send OTP'));
+    await tester.pump();
+    expect(
+        find.text(
+            'Could not send the code. Check your connection and try again.'),
+        findsOneWidget);
+    expect(find.text('Send OTP'), findsOneWidget);
+    expect(
+        tester
+            .widget<OutlinedButton>(
+                find.widgetWithText(OutlinedButton, 'Back to Sign In'))
+            .onPressed,
+        isNotNull);
+  });
+
   testWidgets('email, OTP, password and success stay in one panel',
       (tester) async {
     await tester.pumpWidget(MaterialApp(

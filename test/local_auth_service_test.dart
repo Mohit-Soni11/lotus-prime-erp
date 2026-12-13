@@ -21,6 +21,16 @@ class _MemorySessionStore implements LocalSessionStore {
   Future<void> clear() async => userId = null;
 }
 
+class _FailingClearSessionStore extends _MemorySessionStore {
+  bool failClear = false;
+
+  @override
+  Future<void> clear() async {
+    if (failClear) throw StateError('Secure storage unavailable');
+    await super.clear();
+  }
+}
+
 class _FakeEmailGateway implements EmailRecoveryGateway {
   String? lastSentTo;
   VerifiedEmailIdentity? identity;
@@ -47,6 +57,9 @@ class _FakeOtpEmailGateway implements OtpEmailGateway {
   String? lastSubject;
 
   @override
+  void cancelPendingAuthorization() {}
+
+  @override
   Future<void> send(
       {required String email,
       required String googleSubject,
@@ -63,6 +76,40 @@ void main() {
   setUpAll(() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
+  });
+
+  test('failed sign-out keeps the original password and recovery code',
+      () async {
+    final db = await openDatabase(inMemoryDatabasePath,
+        version: ShopDatabaseSchema.currentVersion,
+        onCreate: ShopDatabaseSchema.create);
+    addTearDown(db.close);
+    final accounts =
+        LocalAccountRepository(helper: ShopDatabaseHelper.forTesting(db));
+    final sessions = _FailingClearSessionStore();
+    final auth = AuthService.forTesting(accounts, sessionStore: sessions);
+    final created = await auth.registerOwner(
+        username: 'owner',
+        password: 'OriginalPass123',
+        ownerName: 'Shop Owner',
+        mobile: '9999999999');
+    sessions.failClear = true;
+    await expectLater(
+        auth.resetPassword(
+            recoveryCode: created.recoveryCode!,
+            newPassword: 'ReplacementPass123'),
+        throwsStateError);
+    sessions.failClear = false;
+    expect(
+        (await auth.loginUser(username: 'owner', password: 'OriginalPass123'))
+            .isSuccess,
+        isTrue);
+    expect(
+        (await auth.resetPassword(
+                recoveryCode: created.recoveryCode!,
+                newPassword: 'ReplacementPass123'))
+            .isSuccess,
+        isTrue);
   });
 
   test('company registration uses email login and persists setup details',

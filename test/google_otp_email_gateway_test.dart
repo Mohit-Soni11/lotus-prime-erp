@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -19,10 +20,15 @@ class _RecoveryAuth extends GoogleDriveAuth {
   bool gmailAllowed = false;
   bool authorizationCancelled = false;
   bool forgotConnection = false;
+  bool signInCancelled = false;
   int authorizationRequests = 0;
+  Completer<void>? loadGate;
 
   @override
-  Future<void> load() async {}
+  Future<void> load() async {
+    if (loadGate != null) await loadGate!.future;
+  }
+
   @override
   bool get configured => true;
   @override
@@ -46,9 +52,40 @@ class _RecoveryAuth extends GoogleDriveAuth {
     forgotConnection = true;
     gmailAllowed = false;
   }
+
+  @override
+  void cancelSignIn() => signInCancelled = true;
 }
 
 void main() {
+  test('cancellation before account loading prevents a late Google window',
+      () async {
+    final auth = _RecoveryAuth(const VerifiedGoogleIdentity(
+        email: 'owner@example.com', subject: 'google-owner'))
+      ..loadGate = Completer<void>();
+    final gateway = GoogleOtpEmailGateway(auth: auth);
+    final pending = gateway.send(
+        email: 'owner@example.com',
+        googleSubject: 'google-owner',
+        code: '123456');
+    final rejected = expectLater(
+        pending,
+        throwsA(isA<OtpEmailException>().having(
+            (error) => error.message, 'message', contains('cancelled'))));
+    gateway.cancelPendingAuthorization();
+    auth.loadGate!.complete();
+    await rejected;
+    expect(auth.authorizationRequests, 0);
+  });
+
+  test('cancelling recovery forwards to the Google authorization', () {
+    final auth = _RecoveryAuth(const VerifiedGoogleIdentity(
+        email: 'owner@example.com', subject: 'google-owner'));
+    final gateway = GoogleOtpEmailGateway(auth: auth);
+    gateway.cancelPendingAuthorization();
+    expect(auth.signInCancelled, isTrue);
+  });
+
   test('forgot password authorizes Gmail then sends to linked company email',
       () async {
     final auth = _RecoveryAuth(const VerifiedGoogleIdentity(
