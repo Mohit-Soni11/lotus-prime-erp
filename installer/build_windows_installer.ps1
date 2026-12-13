@@ -15,6 +15,7 @@ if (-not $versionMatch.Success) {
 }
 $appVersion = $versionMatch.Groups[1].Value
 $appBuild = $versionMatch.Groups[2].Value
+$installerBaseName = 'Lotus ERP installation'
 
 . (Join-Path $PSScriptRoot 'google_drive_build_config.ps1')
 $flutterBuildArguments = @('build', 'windows', '--release', '--no-pub')
@@ -97,10 +98,10 @@ try {
     }
 
     $scriptPath = Join-Path $PSScriptRoot 'lotus_erp.iss'
-    & $compiler "/DAppVersion=$appVersion" $scriptPath
+    & $compiler "/DAppVersion=$appVersion" "/DInstallerBaseName=$installerBaseName" $scriptPath
     if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed.' }
 
-    $installer = Join-Path $projectRoot "dist\Lotus-ERP-Setup-$appVersion-x64.exe"
+    $installer = Join-Path $projectRoot "dist\$installerBaseName.exe"
     if (-not (Test-Path -LiteralPath $installer)) {
         throw 'Installer output was not created.'
     }
@@ -108,7 +109,7 @@ try {
     $checksumFile = "$installer.sha256"
     Set-Content -LiteralPath $checksumFile -Value "$digest *$(Split-Path -Leaf $installer)" -Encoding Ascii
     $instructions = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'UPDATE-INSTRUCTIONS.txt') -Raw).Replace('{{VERSION}}', $appVersion)
-    Set-Content -LiteralPath (Join-Path $projectRoot "dist\Lotus-ERP-Update-$appVersion-Instructions.txt") -Value $instructions -Encoding UTF8
+    Set-Content -LiteralPath (Join-Path $projectRoot "dist\Lotus ERP installation instructions.txt") -Value $instructions -Encoding UTF8
     Write-Output "Installer: $installer"
     Write-Output "SHA256: $digest"
 } finally {

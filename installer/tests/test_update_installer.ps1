@@ -17,11 +17,14 @@ $backupRoot = Join-Path $dataParent 'Backups'
 $compiler = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'
 $scriptPath = Join-Path $projectRoot 'installer\lotus_erp.iss'
 
-function Invoke-Package([string]$Version) {
+function Invoke-Package([string]$Version, [string]$BaseName = '') {
     Set-Content -LiteralPath (Join-Path $payload 'lotus_erp.exe') -Value "fixture-$Version"
-    & $compiler '/Q' "/DAppVersion=$Version" "/DProductName=$productName" "/DProductId=$productId" "/DReleaseDir=$payload" "/DInstallerOutputDir=$output" $scriptPath
+    $arguments = @('/Q', "/DAppVersion=$Version", "/DProductName=$productName", "/DProductId=$productId", "/DReleaseDir=$payload", "/DInstallerOutputDir=$output")
+    if ($BaseName) { $arguments += "/DInstallerBaseName=$BaseName" }
+    & $compiler @arguments $scriptPath
     if ($LASTEXITCODE -ne 0) { throw 'Fixture setup compilation failed.' }
-    return (Join-Path $output "Lotus-ERP-Setup-$Version-x64.exe")
+    $fileName = if ($BaseName) { "$BaseName.exe" } else { "Lotus-ERP-Setup-$Version-x64.exe" }
+    return (Join-Path $output $fileName)
 }
 
 function Invoke-Setup([string]$File, [string]$LogName, [bool]$SpecifyDirectory, [string]$Directory = $installDir) {
@@ -56,7 +59,7 @@ try {
     Set-Content -LiteralPath (Join-Path $settingsDir 'preferences.json') -Value '{"fixture":true}'
     $dataHash = (Get-FileHash -LiteralPath (Join-Path $dataDir 'business.sqlite')).Hash
     $settingsHash = (Get-FileHash -LiteralPath (Join-Path $settingsDir 'preferences.json')).Hash
-    $newSetup = Invoke-Package '1.0.2'
+    $newSetup = Invoke-Package '1.0.2' 'Lotus ERP installation'
 
     Set-Content -LiteralPath $backupRoot -Value 'block backup directory creation'
     Assert-Condition ((Invoke-Setup $newSetup 'blocked-backup.log' $false) -ne 0) 'Setup continued after backup failure.'

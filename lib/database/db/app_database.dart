@@ -2195,6 +2195,9 @@ class AppDatabase extends _$AppDatabase {
           if (from < 80) await _ensureStockFundingSchema();
           if (from < 81) await _dropLegacyBookingTemplateColumn();
           if (from < 82) {
+            if (!await _tableExists('tax_gst_configs')) {
+              await m.createTable(taxGstConfigs);
+            }
             await _addColumnIfMissing(
               tableName: 'tax_gst_configs',
               columnName: 'registration_state_name',

@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.0.6"
+  #define AppVersion "1.0.7"
 #endif
 #ifndef ProductName
   #define ProductName "Lotus ERP"
@@ -30,7 +30,11 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
 OutputDir={#InstallerOutputDir}
+#ifdef InstallerBaseName
+OutputBaseFilename={#InstallerBaseName}
+#else
 OutputBaseFilename=Lotus-ERP-Setup-{#AppVersion}-x64
+#endif
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
