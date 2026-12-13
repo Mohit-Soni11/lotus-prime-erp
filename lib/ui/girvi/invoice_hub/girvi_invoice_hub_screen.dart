@@ -92,6 +92,10 @@ class _GirviInvoiceHubScreenState extends State<GirviInvoiceHubScreen> {
     if (mounted) setState(() => _exported = true);
   }
 
+  void _setPrintingInvoice(bool value) {
+    if (mounted) setState(() => _isPrintingInvoice = value);
+  }
+
   @override
   void dispose() {
     _controller

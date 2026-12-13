@@ -102,16 +102,16 @@ extension GirviInvoiceHubActions on _GirviInvoiceHubScreenState {
 
   Future<void> _printInvoice() async {
     if (_isPrintingInvoice) return;
-    setState(() => _isPrintingInvoice = true);
+    _setPrintingInvoice(true);
     try {
       final result = await _controller.printInvoice(context);
       if (!mounted) return;
       switch (result) {
         case LotusPdfPrintResult.printed:
-          setState(() => _isPrintingInvoice = false);
+          _setPrintingInvoice(false);
           Navigator.of(context).pop(GirviInvoiceHubResult.printed);
         case LotusPdfPrintResult.savedVirtualOutput:
-          setState(() => _isPrintingInvoice = false);
+          _setPrintingInvoice(false);
           Navigator.of(context).pop(GirviInvoiceHubResult.savedPrintOutput);
         case LotusPdfPrintResult.cancelled:
           AppFeedback.show(
@@ -132,7 +132,7 @@ extension GirviInvoiceHubActions on _GirviInvoiceHubScreenState {
       }
     } finally {
       if (mounted && _isPrintingInvoice) {
-        setState(() => _isPrintingInvoice = false);
+        _setPrintingInvoice(false);
       }
     }
   }
