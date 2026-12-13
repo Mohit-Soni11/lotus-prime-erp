@@ -19,6 +19,34 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('PosInvoiceModel', () {
+    test('prints full customer and shop addresses without country', () {
+      final invoice = _invoice(
+        saleItems: const [],
+        shopPrintFields: const [
+          ShopPrintDocumentField(
+            id: 'business_address',
+            label: 'Business Address',
+            value: 'Main Market, Patna, Bihar, 800027, India',
+            group: ShopPrintFieldGroup.address,
+          ),
+        ],
+      ).copyWith(
+        customerCity: 'East Lakshmi Nagar, Patna, Bihar, 800027, India',
+      );
+
+      expect(
+        invoice.printCustomerAddress,
+        'East Lakshmi Nagar, Patna, Bihar, 800027',
+      );
+      expect(invoice.printShopAddress, 'Main Market, Patna, Bihar, 800027');
+      expect(invoice.shopPrintHeaderLines.single,
+          'Main Market, Patna, Bihar, 800027');
+      expect(
+        PosInvoiceShopHeaderDetails.fromInvoice(invoice).lines.first.value,
+        'Main Market, Patna, Bihar, 800027',
+      );
+    });
+
     test('copyWith preserves print metadata and clears nullable fields', () {
       final item = _saleItem(
         metal: MetalType.gold,
@@ -923,6 +951,39 @@ void main() {
 
       item.dispose();
     });
+  });
+
+  test('long customer address fits every sales invoice design', () async {
+    final item = _saleItem(
+      metal: MetalType.gold,
+      description: 'Gold Ring',
+      purity: '22KT',
+      grossWeight: 1,
+      rate: 1000,
+    );
+    final invoice = _invoice(saleItems: [item]).copyWith(
+      customerCity:
+          'Shop No 12, East Lakshmi Nagar, Khemnichak Main Road, Near Temple, Patna, Bihar, 800027, India',
+    );
+    for (final templateId in [
+      PrintTemplateRegistry.lotusClassic.id,
+      PrintTemplateRegistry.lotusEconomy.id,
+      PrintTemplateRegistry.lotusSignature.id,
+      PrintTemplateRegistry.lotusStandard.id,
+    ]) {
+      final bytes = await const PosInvoicePdfBuilder().build(
+        invoice: invoice,
+        options: PosInvoicePdfBuildOptions(
+          format: PrintFormat.a4,
+          copies: 1,
+          includeDuplicateStamp: false,
+          templateId: templateId,
+          metalPrintSettings: const {},
+        ),
+      );
+      expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+    }
+    item.dispose();
   });
 
   group('PosInvoiceFinancialBreakdown', () {

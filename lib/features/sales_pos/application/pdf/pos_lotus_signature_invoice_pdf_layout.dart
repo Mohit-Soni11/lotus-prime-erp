@@ -298,7 +298,7 @@ class PosLotusSignatureInvoicePdfLayout {
       children: [
         pw.Expanded(
           child: _outlinedBox(
-            'BILL TO',
+            'CUSTOMER DETAILS',
             [
               _detailLine(
                 'customer',
@@ -312,9 +312,9 @@ class PosLotusSignatureInvoicePdfLayout {
                   'Mobile',
                   _formatPhone(invoice.customerMobile),
                 ),
-              if (invoice.customerCity.trim().isNotEmpty)
+              if (invoice.printCustomerAddress.isNotEmpty)
                 _addressDetailLine(
-                    _formatCustomerAddress(invoice.customerCity)),
+                    _formatCustomerAddress(invoice.printCustomerAddress)),
               if (invoice.shouldPrintTaxRegistrationDetails &&
                   invoice.customerGstin.trim().isNotEmpty)
                 _detailLine(
@@ -1525,8 +1525,6 @@ class PosLotusSignatureInvoicePdfLayout {
               padding: const pw.EdgeInsets.only(left: 27),
               child: pw.Text(
                 value,
-                maxLines: 4,
-                overflow: pw.TextOverflow.clip,
                 style: pw.TextStyle(
                   fontSize: 10.2,
                   fontWeight: pw.FontWeight.bold,

@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../core/formatting/invoice_address_formatter.dart';
 import '../../../features/settings/billing_setup/shop_info/domain/shop_print_information.dart';
 import '../../../models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 import '../../../models/sales_orders/sales_pos_models/sales_pos_models.dart';
@@ -201,9 +202,16 @@ class PosInvoiceModel {
       shopPrintValue('address_line'),
       shopPrintValue('city_state_pin'),
     ].where((value) => value.trim().isNotEmpty).join(', ');
-    if (address.isNotEmpty) return address;
-    return shopPrintProfileApplied ? '' : shopAddress;
+    if (address.isNotEmpty) {
+      return InvoiceAddressFormatter.withoutCountry(address);
+    }
+    return shopPrintProfileApplied
+        ? ''
+        : InvoiceAddressFormatter.withoutCountry(shopAddress);
   }
+
+  String get printCustomerAddress =>
+      InvoiceAddressFormatter.withoutCountry(customerCity);
 
   String get printShopPhone {
     final mobile = shopPrintValue('mobile_number');
@@ -233,7 +241,7 @@ class PosInvoiceModel {
 
     if (shopPrintFields.isEmpty) {
       return [
-        if (shopAddress.trim().isNotEmpty) shopAddress.trim(),
+        if (printShopAddress.isNotEmpty) printShopAddress,
         if (shopPhone.trim().isNotEmpty) 'Mobile: ${shopPhone.trim()}',
         if (shouldPrintTaxRegistrationDetails &&
             shopGstin.trim().isNotEmpty &&
@@ -260,7 +268,11 @@ class PosInvoiceModel {
 
   String shopPrintValue(String id) {
     for (final field in shopPrintFields) {
-      if (field.id == id) return field.value;
+      if (field.id == id) {
+        return field.group == ShopPrintFieldGroup.address
+            ? InvoiceAddressFormatter.withoutCountry(field.value)
+            : field.value;
+      }
     }
     return '';
   }

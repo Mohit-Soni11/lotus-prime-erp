@@ -130,7 +130,7 @@ void main() {
       IssuedInvoiceKind.sales,
       billId,
       'AJ-26-099',
-      {...metadata!, 'pdfFormatVersion': 2},
+      {...metadata!, 'pdfFormatVersion': 4},
     );
     expect(await service.synchronize(billId, 'AJ-26-099'), isTrue);
     expect(await service.synchronize(billId, 'AJ-26-099'), isFalse);
@@ -196,7 +196,7 @@ void main() {
       formatBillId,
       'AJ-26-097',
     );
-    expect(formatMetadata, containsPair('pdfFormatVersion', 3));
+    expect(formatMetadata, containsPair('pdfFormatVersion', 5));
 
     final legacyBillId = await db.into(db.bills).insert(
           BillsCompanion.insert(

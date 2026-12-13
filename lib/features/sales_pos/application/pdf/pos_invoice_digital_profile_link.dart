@@ -1,3 +1,4 @@
+import '../../../../core/formatting/invoice_address_formatter.dart';
 import '../../../../models/sales_orders/sales_pos_models/pos_invoice_model.dart';
 
 class PosInvoiceDigitalProfileLink {
@@ -40,7 +41,9 @@ class PosInvoiceDigitalProfileLink {
     addText('tagline', invoice.shopPrintValue('tagline'));
     addText(
       'address',
-      _firstPresent([invoice.printShopAddress, invoice.shopAddress]),
+      InvoiceAddressFormatter.withoutCountry(
+        _firstPresent([invoice.printShopAddress, invoice.shopAddress]),
+      ),
     );
     addText(
       'phone',

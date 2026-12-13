@@ -147,7 +147,7 @@ class PosLotusEconomyInvoicePdfLayout {
       children: [
         pw.Expanded(
           child: _box(
-            title: 'BILL TO',
+            title: 'CUSTOMER DETAILS',
             children: [
               pw.Text(
                 _fallback(invoice.customerName, 'Walk-in Customer'),
@@ -161,8 +161,8 @@ class PosLotusEconomyInvoicePdfLayout {
               pw.SizedBox(height: 4),
               if (invoice.customerMobile.trim().isNotEmpty)
                 _keyLine('Mobile', invoice.customerMobile),
-              if (invoice.customerCity.trim().isNotEmpty)
-                _keyLine('Address', invoice.customerCity),
+              if (invoice.printCustomerAddress.isNotEmpty)
+                _keyLine('Address', invoice.printCustomerAddress),
               if (isGstInvoice && invoice.customerGstin.trim().isNotEmpty)
                 _keyLine('GSTIN', invoice.customerGstin),
               if (isGstInvoice && invoice.customerStateCode.trim().isNotEmpty)

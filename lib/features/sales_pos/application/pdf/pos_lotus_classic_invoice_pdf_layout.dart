@@ -334,7 +334,6 @@ class PosLotusClassicInvoicePdfLayout {
         pw.Expanded(
           flex: 5,
           child: pw.Container(
-            height: 105,
             padding: const pw.EdgeInsets.all(13),
             decoration: pw.BoxDecoration(
               color: PdfColors.white,
@@ -356,25 +355,18 @@ class PosLotusClassicInvoicePdfLayout {
                     fontWeight: pw.FontWeight.bold,
                   ),
                 ),
-                pw.Spacer(),
-                pw.Row(
-                  children: [
-                    pw.Expanded(
-                      child: _metaPair(
-                        label: 'MOBILE',
-                        value:
-                            _fallback(invoice.customerMobile, 'Not provided'),
-                      ),
-                    ),
-                    pw.SizedBox(width: 12),
-                    pw.Expanded(
-                      child: _metaPair(
-                        label: 'ADDRESS',
-                        value: _fallback(invoice.customerCity, 'Not provided'),
-                      ),
-                    ),
-                  ],
+                pw.SizedBox(height: 9),
+                _metaPair(
+                  label: 'MOBILE',
+                  value: _fallback(invoice.customerMobile, 'Not provided'),
                 ),
+                if (invoice.printCustomerAddress.isNotEmpty) ...[
+                  pw.SizedBox(height: 6),
+                  _metaPair(
+                    label: 'ADDRESS',
+                    value: invoice.printCustomerAddress,
+                  ),
+                ],
               ],
             ),
           ),
@@ -987,8 +979,6 @@ class PosLotusClassicInvoicePdfLayout {
         pw.SizedBox(height: 2),
         pw.Text(
           value,
-          maxLines: 2,
-          overflow: pw.TextOverflow.clip,
           style: pw.TextStyle(
             color: _ink,
             fontSize: 8.5,

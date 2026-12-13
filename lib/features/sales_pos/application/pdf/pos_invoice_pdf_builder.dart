@@ -706,7 +706,7 @@ class _PosInvoicePdfDocumentBuilder {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 pw.Text(
-                  'BILL TO',
+                  'CUSTOMER DETAILS',
                   style: const pw.TextStyle(
                     fontSize: _pdfLabelSize,
                     color: _pdfTextColor,
@@ -723,6 +723,14 @@ class _PosInvoicePdfDocumentBuilder {
                 if (invoice.customerMobile.isNotEmpty)
                   pw.Text(
                     invoice.customerMobile,
+                    style: const pw.TextStyle(
+                      fontSize: _pdfBodySize,
+                      color: _pdfTextColor,
+                    ),
+                  ),
+                if (invoice.printCustomerAddress.isNotEmpty)
+                  pw.Text(
+                    invoice.printCustomerAddress,
                     style: const pw.TextStyle(
                       fontSize: _pdfBodySize,
                       color: _pdfTextColor,
@@ -1746,7 +1754,7 @@ class _PosInvoicePdfDocumentBuilder {
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
         _thermalHeader(invoice, fontSize),
-        _thermalSectionTitle('Customer', fontSize),
+        _thermalSectionTitle('Customer Details', fontSize),
         _thermalKeyValue(
           'Name',
           invoice.customerName.trim().isEmpty
@@ -1756,8 +1764,8 @@ class _PosInvoicePdfDocumentBuilder {
         ),
         if (invoice.customerMobile.trim().isNotEmpty)
           _thermalKeyValue('Mobile', invoice.customerMobile.trim(), fontSize),
-        if (invoice.customerCity.trim().isNotEmpty)
-          _thermalKeyValue('Address', invoice.customerCity.trim(), fontSize),
+        if (invoice.printCustomerAddress.isNotEmpty)
+          _thermalKeyValue('Address', invoice.printCustomerAddress, fontSize),
         if (invoice.shouldPrintTaxRegistrationDetails &&
             invoice.customerGstin.trim().isNotEmpty)
           _thermalKeyValue('GSTIN', invoice.customerGstin.trim(), fontSize),

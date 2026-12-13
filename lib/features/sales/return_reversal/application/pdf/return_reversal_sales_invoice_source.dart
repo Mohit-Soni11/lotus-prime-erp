@@ -194,7 +194,7 @@ PosInvoiceModel _posInvoiceFromPersistedBill({
     shopSignatureShape: shopProfile.signatureShape,
     customerName: bill.customerName ?? sourceDocument.customerName,
     customerMobile: bill.mobile ?? sourceDocument.mobile,
-    customerCity: bill.placeOfSupplySnapshot ?? sourceDocument.address,
+    customerCity: sourceDocument.address,
     customerPan: '',
     customerGstin: bill.customerGstinSnapshot ?? '',
     customerStateCode: bill.customerStateCodeSnapshot ?? '',

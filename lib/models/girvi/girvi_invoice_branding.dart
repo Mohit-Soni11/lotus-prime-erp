@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../core/formatting/invoice_address_formatter.dart';
 
 import '../../features/settings/billing_setup/shop_info/domain/shop_print_information.dart';
 
@@ -100,14 +101,14 @@ class GirviInvoiceBranding {
       printValue('city_state_pin').trim(),
     ].where((line) => line.isNotEmpty).toList(growable: false);
     return addressLines.isNotEmpty
-        ? addressLines.join(', ')
-        : shopAddress.trim();
+        ? InvoiceAddressFormatter.withoutCountry(addressLines.join(', '))
+        : InvoiceAddressFormatter.withoutCountry(shopAddress);
   }
 
   List<String> get printHeaderLines {
     if (printFields.isEmpty) {
       return [
-        if (shopAddress.trim().isNotEmpty) shopAddress.trim(),
+        if (printShopAddress.isNotEmpty) printShopAddress,
         if (detailLine.trim().isNotEmpty) detailLine.trim(),
       ];
     }
@@ -121,7 +122,11 @@ class GirviInvoiceBranding {
 
   String printValue(String id) {
     for (final field in printFields) {
-      if (field.id == id) return field.value;
+      if (field.id == id) {
+        return field.group == ShopPrintFieldGroup.address
+            ? InvoiceAddressFormatter.withoutCountry(field.value)
+            : field.value;
+      }
     }
     return '';
   }
@@ -132,7 +137,7 @@ class GirviInvoiceBranding {
     }
 
     final values = <String>[
-      if (shopAddress.trim().isNotEmpty) shopAddress.trim(),
+      if (printShopAddress.isNotEmpty) printShopAddress,
       if (shopMobile.trim().isNotEmpty) 'Mobile: ${shopMobile.trim()}',
       if (shopAlternateMobile.trim().isNotEmpty)
         'Alt: ${shopAlternateMobile.trim()}',
@@ -183,13 +188,13 @@ class GirviInvoiceBranding {
         basicInfo['shop_whatsapp'],
       ],
     );
-    final formattedAddress = _joinAddress([
-      address['addr1'],
-      address['addr2'],
-      address['city'],
-      address['state'],
-      address['pincode'],
-    ]);
+    final formattedAddress = InvoiceAddressFormatter.fromParts(
+      street: address['addr1']?.toString() ?? '',
+      addressLine2: address['addr2']?.toString() ?? '',
+      city: address['city']?.toString() ?? '',
+      state: address['state']?.toString() ?? '',
+      pincode: address['pincode']?.toString() ?? '',
+    );
 
     return GirviInvoiceBranding(
       shopName:
@@ -243,13 +248,6 @@ class GirviInvoiceBranding {
 
   static String _phoneDigits(String value) {
     return value.replaceAll(RegExp(r'\D'), '');
-  }
-
-  static String _joinAddress(Iterable<Object?> values) {
-    return values
-        .map((value) => value?.toString().trim() ?? '')
-        .where((value) => value.isNotEmpty)
-        .join(', ');
   }
 
   static String? _nullablePath(Object? value) {

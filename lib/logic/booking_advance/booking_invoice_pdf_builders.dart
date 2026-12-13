@@ -470,10 +470,13 @@ String? _copyLabel(int copyIndex, BookingInvoicePrintOptions options) {
 }
 
 String _customerAddress(Customer? customer) {
-  final address = [
-    customer?.addressLine1 ?? '',
-    customer?.addressLine2 ?? '',
-  ].where((value) => value.trim().isNotEmpty).join(', ');
+  final address = InvoiceAddressFormatter.fromParts(
+    street: customer?.addressLine1 ?? '',
+    addressLine2: customer?.addressLine2 ?? '',
+    city: customer?.city ?? '',
+    state: customer?.state ?? '',
+    pincode: customer?.pincode ?? '',
+  );
   return address.isEmpty ? '-' : address;
 }
 

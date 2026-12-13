@@ -338,10 +338,8 @@ pw.Widget _lotusStandardHeader(LotusPrintableDocument document) {
       isBookingDocument || document.title.toUpperCase().contains('PURCHASE');
   final logo = _loadLogoImage(document.shopProfile.logoPath);
   final name = _shopName(document);
-  final shopAddress = _shopHeaderAddress(
-    document.shopProfile.primaryAddress,
-    omitIndia: isBookingOrPurchaseDocument,
-  );
+  final shopAddress = InvoiceAddressFormatter.withoutCountry(
+      document.shopProfile.primaryAddress);
   final phones = LotusStandardHeaderPrimitives.phoneNumbers(
     document.shopProfile.valueOf('owner_mobile'),
     document.shopProfile.valueOf('help_desk_number'),
@@ -442,14 +440,6 @@ pw.Widget _lotusStandardHeader(LotusPrintableDocument document) {
       pw.Container(height: 0.8, color: PdfColors.black),
     ],
   );
-}
-
-String _shopHeaderAddress(String value, {required bool omitIndia}) {
-  final address = value.trim();
-  if (!omitIndia) return address;
-  return address
-      .replaceFirst(RegExp(r'(?:,\s*|\s+)India\s*$', caseSensitive: false), '')
-      .trim();
 }
 
 pw.Widget _lotusStandardMeta(String label, String value) => pw.Padding(

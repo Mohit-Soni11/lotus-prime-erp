@@ -164,11 +164,20 @@ extension _ReturnReversalRepositoryUtilities on ReturnReversalDriftRepository {
     return '%$escaped%';
   }
 
-  String _joinAddress(String? line1, String? line2, String? city) {
-    return [line1, line2, city]
-        .map((part) => part?.trim() ?? '')
-        .where((part) => part.isNotEmpty)
-        .join(', ');
+  String _joinAddress(
+    String? line1,
+    String? line2,
+    String? city,
+    String? state,
+    String? pincode,
+  ) {
+    return InvoiceAddressFormatter.fromParts(
+      street: line1 ?? '',
+      addressLine2: line2 ?? '',
+      city: city ?? '',
+      state: state ?? '',
+      pincode: pincode ?? '',
+    );
   }
 
   DateTime _readDateTime(drift.QueryRow row, String column) {

@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' as drift;
 
+import 'package:lotus_erp/core/formatting/invoice_address_formatter.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/sales/return_reversal/domain/models/return_reversal_operation_type.dart';
 import 'package:lotus_erp/features/sales/return_reversal/domain/models/return_reversal_process.dart';

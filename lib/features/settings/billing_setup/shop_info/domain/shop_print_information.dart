@@ -1,3 +1,5 @@
+import 'package:lotus_erp/core/formatting/invoice_address_formatter.dart';
+
 enum ShopPrintFieldGroup {
   identity,
   contact,
@@ -92,7 +94,7 @@ class ShopPrintDocumentField {
         if (id == 'legal_name') return 'Legal Name: $value';
         return '$label: $value';
       case ShopPrintFieldGroup.address:
-        return value;
+        return InvoiceAddressFormatter.withoutCountry(value);
       case ShopPrintFieldGroup.contact:
       case ShopPrintFieldGroup.statutory:
       case ShopPrintFieldGroup.social:
@@ -160,7 +162,11 @@ class ShopPrintDocumentProfile {
 
   String valueOf(String id) {
     for (final field in fields) {
-      if (field.id == id) return field.value;
+      if (field.id == id) {
+        return field.group == ShopPrintFieldGroup.address
+            ? InvoiceAddressFormatter.withoutCountry(field.value)
+            : field.value;
+      }
     }
     return '';
   }
@@ -184,10 +190,10 @@ class ShopPrintDocumentProfile {
   String get primaryAddress {
     final fullAddress = valueOf('business_address');
     if (fullAddress.isNotEmpty) return fullAddress;
-    return _join([
+    return InvoiceAddressFormatter.withoutCountry(_join([
       valueOf('address_line'),
       valueOf('city_state_pin'),
-    ]);
+    ]));
   }
 
   String get primaryPhone {
@@ -299,14 +305,13 @@ class ShopPrintInformationCatalog {
       basic['alternate_phone'],
       basic['support_phone'],
     ]);
-    final fullAddress = _join([
-      address['addr1'],
-      address['addr2'],
-      address['city'],
-      address['state'],
-      address['pincode'],
-      address['country'],
-    ]);
+    final fullAddress = InvoiceAddressFormatter.fromParts(
+      street: _value(address['addr1']),
+      addressLine2: _value(address['addr2']),
+      city: _value(address['city']),
+      state: _value(address['state']),
+      pincode: _value(address['pincode']),
+    );
     final socialQrPayload = _socialDirectoryPayload(branding);
 
     final shopName = _firstValue([
@@ -543,10 +548,6 @@ class ShopPrintInformationCatalog {
       if (text.isNotEmpty) return text;
     }
     return '';
-  }
-
-  static String _join(List<Object?> values) {
-    return values.map(_value).where((value) => value.isNotEmpty).join(', ');
   }
 
   static String _bisRegistrationValue(Map<String, dynamic> tax) {

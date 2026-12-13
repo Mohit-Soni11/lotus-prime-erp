@@ -38,7 +38,7 @@ class LotusStandardHeaderPrimitives {
   static pw.Widget infoLine(
     String icon,
     String value, {
-    int maxLines = 2,
+    int? maxLines = 2,
   }) =>
       pw.Padding(
         padding: const pw.EdgeInsets.only(top: 3),

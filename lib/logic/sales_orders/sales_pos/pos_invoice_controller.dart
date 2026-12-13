@@ -3,6 +3,7 @@ import 'dart:async';
 //  Database persistence dependencies
 import 'package:lotus_erp/database/db/app_database.dart';
 import '../../../core/documents/issued_invoice_archive.dart';
+import '../../../core/formatting/invoice_address_formatter.dart';
 import '../../../features/sales_pos/application/documents/pos_issued_document_store.dart';
 import '../../../features/print_templates/domain/print_template_registry.dart';
 import '../../../features/sales_pos/application/pdf/pos_invoice_pdf_builder.dart';
@@ -758,11 +759,19 @@ class PosInvoiceController extends ChangeNotifier {
   }
 
   String _customerAddressForInvoice() {
-    final enteredAddress = billing.cityCtrl.text.trim();
+    final enteredAddress = InvoiceAddressFormatter.withoutCountry(
+      billing.cityCtrl.text,
+    );
     final selectedCustomer = billing.selectedCustomer;
-    final selectedAddress = selectedCustomer?.formattedAddress?.trim() ??
-        selectedCustomer?.city.trim() ??
-        '';
+    final selectedAddress = selectedCustomer == null
+        ? ''
+        : InvoiceAddressFormatter.fromParts(
+            street: selectedCustomer.addressLine1,
+            addressLine2: selectedCustomer.addressLine2,
+            city: selectedCustomer.city,
+            state: selectedCustomer.state,
+            pincode: selectedCustomer.pincode,
+          );
     if (selectedAddress.isEmpty) return enteredAddress;
     if (enteredAddress.isEmpty) return selectedAddress;
 

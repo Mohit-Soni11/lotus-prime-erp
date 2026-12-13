@@ -7,6 +7,27 @@ import 'package:lotus_erp/features/sales/return_reversal/domain/models/return_re
 import 'package:lotus_erp/features/sales/return_reversal/domain/models/return_reversal_process.dart';
 
 void main() {
+  test('return invoice source includes the complete customer address',
+      () async {
+    final database = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(database.close);
+    await database.ensureReturnReversalSchema();
+    final customerId = await _insertCustomer(database);
+    await (database.update(database.customers)
+          ..where((customer) => customer.id.equals(customerId)))
+        .write(const CustomersCompanion(
+      addressLine1: drift.Value('Main Market'),
+      state: drift.Value('Gujarat'),
+      pincode: drift.Value('395003'),
+      country: drift.Value('India'),
+    ));
+    await _insertSalesInvoice(database, customerId: customerId);
+
+    final source = await ReturnReversalDriftRepository(database)
+        .findSourceDocumentByNumber('INV-RET-0001');
+    expect(source?.address, 'Main Market, Surat, Gujarat, 395003');
+  });
+
   test('return reversal schema prepares voucher and melting dependencies',
       () async {
     final database = AppDatabase.forTesting(NativeDatabase.memory());

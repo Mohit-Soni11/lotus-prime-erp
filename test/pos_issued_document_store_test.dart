@@ -35,7 +35,7 @@ void main() {
       await archive.readMetadata(IssuedInvoiceKind.sales, 21, 'AJ-26-021'),
       allOf(
         containsPair('templateId', 'lotus-classic'),
-        containsPair('pdfFormatVersion', 3),
+        containsPair('pdfFormatVersion', 5),
       ),
     );
   });

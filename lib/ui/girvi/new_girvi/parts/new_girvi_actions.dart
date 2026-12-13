@@ -431,22 +431,13 @@ extension NewGirviActions on _NewGirviScreenState {
   }
 
   String _formatInvoiceCustomerAddress(Customer customer) {
-    final parts = <String>[
-      customer.addressLine1 ?? '',
-      customer.addressLine2 ?? '',
-      customer.city ?? '',
-      customer.state ?? '',
-      customer.pincode ?? '',
-      customer.country.trim().toLowerCase() == 'india' ? '' : customer.country,
-    ];
-    final uniqueParts = <String>[];
-    for (final part in parts) {
-      final value = part.trim();
-      if (value.isNotEmpty && !uniqueParts.contains(value)) {
-        uniqueParts.add(value);
-      }
-    }
-    return uniqueParts.join(', ');
+    return InvoiceAddressFormatter.fromParts(
+      street: customer.addressLine1 ?? '',
+      addressLine2: customer.addressLine2 ?? '',
+      city: customer.city ?? '',
+      state: customer.state ?? '',
+      pincode: customer.pincode ?? '',
+    );
   }
 
   Future<void> _resetAll() async {

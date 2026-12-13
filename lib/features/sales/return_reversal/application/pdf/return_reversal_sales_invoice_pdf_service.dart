@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:pdf/pdf.dart';
 
+import 'package:lotus_erp/core/formatting/invoice_address_formatter.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/print_templates/application/global/lotus_printable_document.dart';
 import 'package:lotus_erp/features/print_templates/domain/print_template_pdf_profile.dart';

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'package:lotus_erp/core/formatting/invoice_address_formatter.dart';
 import 'package:lotus_erp/core/pdf/lotus_pdf_theme.dart';
 import 'package:lotus_erp/core/pdf/lotus_pdf_text_renderer.dart';
 import 'package:lotus_erp/features/print_templates/application/global/lotus_print_template_renderer_registry.dart';

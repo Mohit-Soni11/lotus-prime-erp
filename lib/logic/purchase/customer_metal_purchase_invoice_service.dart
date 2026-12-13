@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../../core/formatting/invoice_address_formatter.dart';
 import '../../core/pdf/lotus_pdf_theme.dart';
 import '../../core/pdf/lotus_pdf_text_renderer.dart';
 import '../../core/pdf/standard_amount_words.dart';
@@ -495,11 +496,13 @@ class CustomerMetalPurchaseInvoiceService {
             value: invoice.sellerMobile.trim(),
           ),
         if (settings.showSupplierDetails &&
-            invoice.sellerAddress.trim().isNotEmpty)
+            InvoiceAddressFormatter.withoutCountry(invoice.sellerAddress)
+                .isNotEmpty)
           LotusPrintableDetail(
             iconKey: 'location',
             label: 'Address',
-            value: invoice.sellerAddress.trim(),
+            value:
+                InvoiceAddressFormatter.withoutCountry(invoice.sellerAddress),
             multiline: true,
           ),
         if (settings.showPanNumber &&
@@ -838,7 +841,11 @@ class CustomerMetalPurchaseInvoiceService {
       if (settings.showSupplierDetails)
         _thermalKeyValue('Mobile', invoice.sellerMobile, compact: compact),
       if (settings.showSupplierDetails)
-        _thermalKeyValue('Address', invoice.sellerAddress, compact: compact),
+        _thermalKeyValue(
+          'Address',
+          InvoiceAddressFormatter.withoutCountry(invoice.sellerAddress),
+          compact: compact,
+        ),
       if (settings.showPanNumber)
         _thermalKeyValue(
           'PAN/ID',

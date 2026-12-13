@@ -11,6 +11,31 @@ import 'package:lotus_erp/features/settings/billing_setup/shop_info/domain/shop_
 import 'package:lotus_erp/repositories/girvi/girvi_invoice_branding_repository.dart';
 
 void main() {
+  test('Girvi print header omits the country from a saved address', () {
+    const branding = GirviInvoiceBranding(
+      shopName: 'Anjali Jewellers',
+      shopAddress: 'Main Market, Patna, Bihar, 800027, India',
+      shopMobile: '9000011111',
+    );
+
+    expect(branding.printShopAddress, 'Main Market, Patna, Bihar, 800027');
+    expect(
+        branding.printHeaderLines.first, 'Main Market, Patna, Bihar, 800027');
+  });
+
+  test('Girvi branding removes country embedded in Shop Profile address', () {
+    final branding = GirviInvoiceBranding.fromShopSetup(const {
+      'address': {
+        'addr1': 'India Gate Road, India',
+        'city': 'Patna',
+        'state': 'Bihar',
+        'pincode': '800027',
+      },
+    });
+
+    expect(branding.printShopAddress, 'India Gate Road, Patna, Bihar, 800027');
+  });
+
   test('approved notice branding retains the shop identity at approval', () {
     const approved = GirviInvoiceBranding(
       shopName: 'Anjali Jewellers',
@@ -65,14 +90,14 @@ void main() {
     expect(
         img
             .decodeImage(
-                GirviNoticeBrandingSnapshot.assetBytes(snapshot, 'logoBytes')!)
-            !.width,
+                GirviNoticeBrandingSnapshot.assetBytes(snapshot, 'logoBytes')!)!
+            .width,
         2);
     expect(
         img
             .decodeImage(GirviNoticeBrandingSnapshot.assetBytes(
-                snapshot, 'itemPhotoBytes')!)
-            !.width,
+                snapshot, 'itemPhotoBytes')!)!
+            .width,
         3);
     expect(GirviNoticeBrandingSnapshot.decode(snapshot)!.printShopName,
         'Anjali Jewellers');

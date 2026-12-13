@@ -117,34 +117,23 @@ extension _StandardHeader on PosLotusStandardInvoicePdfLayout {
     return pw.Column(
       children: [
         _alignedDetailRow(
-          _detailHeading('BILL TO'),
+          _detailHeading('CUSTOMER DETAILS'),
           _detailHeading('INVOICE DETAILS'),
         ),
         pw.SizedBox(height: 5),
         _alignedDetailRow(
-          pw.Padding(
-            padding: const pw.EdgeInsets.only(top: 3),
-            child: pw.Text(
-              invoice.customerName.trim().isEmpty
-                  ? 'Walk-in Customer'
-                  : invoice.customerName.trim(),
-              style: pw.TextStyle(
-                fontSize: 11,
-                fontWeight: pw.FontWeight.bold,
-                color: PdfColors.black,
-              ),
-            ),
+          _customerIdentityLine(
+            'Customer',
+            invoice.customerName.trim().isEmpty
+                ? 'Walk-in Customer'
+                : invoice.customerName,
           ),
           _invoiceDetailLine('Invoice No.', invoice.invoiceNumber),
         ),
         _alignedDetailRow(
-          invoice.customerCity.trim().isEmpty
+          invoice.customerMobile.trim().isEmpty
               ? pw.SizedBox()
-              : LotusStandardHeaderPrimitives.infoLine(
-                  'location',
-                  invoice.customerCity.trim(),
-                  maxLines: 3,
-                ),
+              : _customerIdentityLine('Mobile', invoice.customerMobile),
           _invoiceDetailLine(
             'Invoice Date',
             PosLotusStandardInvoicePdfLayout._dateFormat
@@ -152,13 +141,9 @@ extension _StandardHeader on PosLotusStandardInvoicePdfLayout {
           ),
         ),
         _alignedDetailRow(
-          invoice.customerMobile.trim().isEmpty
+          invoice.printCustomerAddress.isEmpty
               ? pw.SizedBox()
-              : LotusStandardHeaderPrimitives.infoLine(
-                  'phone',
-                  invoice.customerMobile.trim(),
-                  maxLines: 1,
-                ),
+              : _customerIdentityLine('Address', invoice.printCustomerAddress),
           _invoiceDetailLine(
             'Payment Status',
             PosInvoiceFinancialBreakdown.status(invoice).label,
@@ -208,14 +193,33 @@ extension _StandardHeader on PosLotusStandardInvoicePdfLayout {
       );
 
   pw.Widget _customerIdentityLine(String label, String value) => pw.Padding(
-        padding: const pw.EdgeInsets.only(top: 4),
-        child: pw.Text(
-          '$label: ${value.trim()}',
-          style: pw.TextStyle(
-            fontSize: 9.1,
-            fontWeight: pw.FontWeight.bold,
-            color: PdfColors.black,
-          ),
+        padding: const pw.EdgeInsets.only(top: 3, bottom: 1),
+        child: pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.SizedBox(
+              width: 86,
+              child: pw.Text(
+                label,
+                style: pw.TextStyle(
+                  fontSize: 9.1,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.black,
+                ),
+              ),
+            ),
+            pw.SizedBox(width: 8),
+            pw.Expanded(
+              child: pw.Text(
+                value.trim(),
+                style: pw.TextStyle(
+                  fontSize: 9.1,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.black,
+                ),
+              ),
+            ),
+          ],
         ),
       );
 

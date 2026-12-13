@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../core/formatting/invoice_address_formatter.dart';
 import 'girvi_interest_calculator.dart';
 import 'girvi_recovery_disposition.dart';
 
@@ -263,7 +264,7 @@ class GirviInvoiceDraft {
   }
 
   String get displayCustomerAddress {
-    final fullAddress = customerAddress.trim();
+    final fullAddress = InvoiceAddressFormatter.withoutCountry(customerAddress);
     return fullAddress.isEmpty ? '--' : fullAddress;
   }
 

@@ -166,11 +166,12 @@ LotusPrintablePanel _printableCustomerPanel(
           label: 'Mobile',
           value: sourceDocument.mobile.trim(),
         ),
-      if (sourceDocument.address.trim().isNotEmpty)
+      if (InvoiceAddressFormatter.withoutCountry(sourceDocument.address)
+          .isNotEmpty)
         LotusPrintableDetail(
           iconKey: 'location',
           label: 'Address',
-          value: sourceDocument.address.trim(),
+          value: InvoiceAddressFormatter.withoutCountry(sourceDocument.address),
           multiline: true,
         ),
     ],

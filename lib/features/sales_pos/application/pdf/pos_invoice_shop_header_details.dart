@@ -1,3 +1,4 @@
+import '../../../../core/formatting/invoice_address_formatter.dart';
 import '../../../../models/sales_orders/sales_pos_models/pos_invoice_model.dart';
 import 'pos_invoice_shop_print_blocks.dart';
 
@@ -11,11 +12,11 @@ class PosInvoiceShopHeaderDetails {
   });
 
   factory PosInvoiceShopHeaderDetails.fromInvoice(PosInvoiceModel invoice) {
-    final address = _firstPresent([
+    final address = InvoiceAddressFormatter.withoutCountry(_firstPresent([
       invoice.shopPrintValue('business_address'),
       invoice.printShopAddress,
       invoice.shopAddress,
-    ]);
+    ]));
     final mobile = _firstPresent([
       invoice.shopPrintValue('mobile_number'),
       invoice.printShopPhone,
