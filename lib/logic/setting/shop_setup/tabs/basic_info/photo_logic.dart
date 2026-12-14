@@ -11,9 +11,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart' as native_crop;
-import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import '../../../../../core/logging/app_logger.dart';
+import '../../../../../core/storage/app_temporary_files.dart';
 import '../../../../../core/storage/file_signature_validator.dart';
 import 'package:flutter/foundation.dart';
 
@@ -110,10 +110,9 @@ class PhotoUploadLogic {
     }
 
     try {
-      final tempDir = await getTemporaryDirectory();
-      // Unique naming convention for easy cleanup
-      final fileName =
-          'erp_img_crop_${DateTime.now().millisecondsSinceEpoch}.png';
+      final tempDir =
+          await AppTemporaryFiles().createSession(AppTemporaryFiles.imageEdits);
+      final fileName = 'crop_${DateTime.now().microsecondsSinceEpoch}.png';
       final tempFile = File(p.join(tempDir.path, fileName));
       await tempFile.writeAsBytes(bytes);
       return tempFile;
@@ -142,13 +141,7 @@ class PhotoUploadLogic {
     if (kIsWeb) return;
 
     try {
-      final tempDir = await getTemporaryDirectory();
-      final List<FileSystemEntity> files = tempDir.listSync();
-      for (var file in files) {
-        if (file is File && file.path.contains('erp_img_crop_')) {
-          await file.delete();
-        }
-      }
+      await AppTemporaryFiles().pruneExpired();
     } catch (e) {
       AppLogger.error("Temp Cleanup Error: $e");
     }

@@ -44,6 +44,8 @@ class BackupRuntime {
     }
   }
 
+  Future<void> releaseStartupLease() => _lease.release();
+
   Future<BackupCoordinator> coordinator() =>
       _coordinator ??= _createCoordinator();
   Future<BackupCoordinator> _createCoordinator() async {

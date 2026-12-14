@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+import '../../../../core/storage/app_temporary_files.dart';
 import '../data/backup_archive_service.dart';
 import '../data/backup_file_safety.dart';
 import '../data/backup_locations.dart';
@@ -261,11 +262,10 @@ class BackupCoordinator extends ChangeNotifier {
     await _operation('Downloading Google Drive backup', () async {
       await requireOwner();
       await _requireCompanyDrive();
-      downloaded = await drive.download(
-          record,
-          Directory(
-              '${locations.root.path}${Platform.pathSeparator}CloudCache'),
-          onProgress: _updateProgress);
+      final cache = await AppTemporaryFiles()
+          .createSession(AppTemporaryFiles.cloudDownloads);
+      downloaded =
+          await drive.download(record, cache, onProgress: _updateProgress);
     });
     return downloaded!;
   }

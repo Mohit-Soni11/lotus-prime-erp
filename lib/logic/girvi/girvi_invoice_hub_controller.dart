@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/printing/lotus_pdf_print_dispatcher.dart';
+import '../../core/storage/app_temporary_files.dart';
 import '../../features/print_templates/domain/print_template_registry.dart';
 import '../../features/settings/billing_setup/shop_info/data/shop_print_information_repository.dart';
 import '../../features/settings/billing_setup/shop_info/domain/shop_print_information.dart';
@@ -732,12 +733,7 @@ class GirviInvoiceHubController extends ChangeNotifier {
 
   Future<File> _writeTemporaryShareFile(
       String fileName, Uint8List bytes) async {
-    final directory = await Directory.systemTemp.createTemp(
-      'lotus_erp_girvi_invoice_share_',
-    );
-    final file = File('${directory.path}${Platform.pathSeparator}$fileName');
-    await file.writeAsBytes(bytes, flush: true);
-    return file;
+    return AppTemporaryFiles().writeShare(fileName, bytes);
   }
 
   String get _documentName => 'Girvi Invoice ${draft.ticketNo}';

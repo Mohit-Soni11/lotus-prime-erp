@@ -19,7 +19,7 @@ $scriptPath = Join-Path $projectRoot 'installer\lotus_erp.iss'
 
 function Invoke-Package([string]$Version, [string]$BaseName = '') {
     Set-Content -LiteralPath (Join-Path $payload 'lotus_erp.exe') -Value "fixture-$Version"
-    $arguments = @('/Q', "/DAppVersion=$Version", "/DProductName=$productName", "/DProductId=$productId", "/DReleaseDir=$payload", "/DInstallerOutputDir=$output")
+    $arguments = @('/Q', '/DInstallerUninstallTestMode=1', "/DAppVersion=$Version", "/DProductName=$productName", "/DProductId=$productId", "/DReleaseDir=$payload", "/DInstallerOutputDir=$output")
     if ($BaseName) { $arguments += "/DInstallerBaseName=$BaseName" }
     & $compiler @arguments $scriptPath
     if ($LASTEXITCODE -ne 0) { throw 'Fixture setup compilation failed.' }
@@ -100,6 +100,9 @@ try {
     if (Test-Path -LiteralPath $uninstaller) {
         $cleanup = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -WindowStyle Hidden -Wait -PassThru
         if ($cleanup.ExitCode -ne 0) { throw 'Isolated test uninstall failed.' }
+        Assert-Condition (-not (Test-Path -LiteralPath $dataDir)) 'Full uninstall left test business data.'
+        Assert-Condition (-not (Test-Path -LiteralPath $backupRoot)) 'Full uninstall left test local backups.'
+        Assert-Condition (-not (Test-Path -LiteralPath $settingsDir)) 'Full uninstall left test settings.'
     }
     Remove-TestTree $dataParent (Join-Path $env:LOCALAPPDATA $productName)
     Remove-TestTree $settingsParent (Join-Path $env:APPDATA $productName)

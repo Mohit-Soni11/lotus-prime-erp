@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'production_storage_bootstrap.dart';
+
 /// Keeps installed application data outside the replaceable program directory.
 /// Development continues to use its existing locations and cannot seed V1.
 final class AppStoragePaths {
@@ -18,9 +20,9 @@ final class AppStoragePaths {
     final basePath = localAppData != null && localAppData.isNotEmpty
         ? localAppData
         : (await getApplicationSupportDirectory()).path;
-    final directory = Directory(p.join(basePath, productionFolder, 'Data'));
-    await directory.create(recursive: true);
-    return directory;
+    return ProductionStorageBootstrap(
+      Directory(p.join(basePath, productionFolder)),
+    ).resolve();
   }
 
   static Future<Directory> documentsDirectory() => kReleaseMode

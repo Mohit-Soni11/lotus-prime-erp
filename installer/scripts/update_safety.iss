@@ -1,10 +1,46 @@
 var
   IsUpgrade: Boolean;
   VerifiedBackupPath: String;
+  DataLocationPage: TInputDirWizardPage;
 
 function DataRoot: String;
+var
+  RootFile: String;
+  RootLines: TArrayOfString;
 begin
+  RootFile := ExpandConstant('{localappdata}\{#ProductName}\storage-root.txt');
+  if FileExists(RootFile) then
+  begin
+    if not LoadStringsFromFile(RootFile, RootLines) or
+       (GetArrayLength(RootLines) <> 1) then
+      RaiseException('Cannot read the configured business-data location.');
+    Result := Trim(RootLines[0]);
+    Exit;
+  end;
+  if FileExists(ExpandConstant('{localappdata}\{#ProductName}\storage-layout.json')) then
+  begin
+    Result := '';
+    Exit;
+  end;
   Result := ExpandConstant('{localappdata}\{#ProductName}\Data');
+end;
+
+function ManagedStorageMatches(const Root: String): Boolean;
+var
+  AppDataRoot: String;
+  ExpectedId, MarkerId: TArrayOfString;
+begin
+  Result := False;
+  AppDataRoot := ExpandConstant('{localappdata}\{#ProductName}');
+  if not FileExists(AddBackslash(AppDataRoot) + 'storage-layout.json') or
+     not FileExists(AddBackslash(AppDataRoot) + 'storage-id.txt') or
+     not FileExists(AddBackslash(Root) + '.lotus-storage-id') then Exit;
+  if not LoadStringsFromFile(AddBackslash(AppDataRoot) + 'storage-id.txt', ExpectedId) or
+     not LoadStringsFromFile(AddBackslash(Root) + '.lotus-storage-id', MarkerId) then Exit;
+  if (GetArrayLength(ExpectedId) <> 1) or
+     (GetArrayLength(MarkerId) <> 1) then Exit;
+  Result := (Trim(ExpectedId[0]) <> '') and
+    (Trim(ExpectedId[0]) = Trim(MarkerId[0]));
 end;
 
 function SettingsRoot: String;
@@ -65,12 +101,38 @@ var
 begin
   Result := '';
   VerifiedBackupPath := '';
+  BackupRoot := ExpandConstant('{localappdata}\{#ProductName}\Backups');
+  if (DataRoot = '') or (ExtractFileDrive(DataRoot) = '') or
+     (CompareText(AddBackslash(ExpandFileName(DataRoot)),
+       AddBackslash(ExtractFileDrive(DataRoot) + '\')) = 0) or
+     IsWithin(BackupRoot, DataRoot) or IsWithin(DataRoot, BackupRoot) then
+  begin
+    Result := 'The configured business-data location is missing or unsafe. Open Lotus ERP once to repair its storage configuration before updating.';
+    Exit;
+  end;
+  if FileExists(ExpandConstant('{localappdata}\{#ProductName}\storage-root.txt')) and
+     not FileExists(ExpandConstant('{localappdata}\{#ProductName}\storage-layout.json')) then
+  begin
+    Result := 'Storage configuration is incomplete. Open Lotus ERP once before updating.';
+    Exit;
+  end;
+  if FileExists(ExpandConstant('{localappdata}\{#ProductName}\storage-layout.json')) and
+     not DirExists(DataRoot) then
+  begin
+    Result := 'The selected business-data drive is disconnected. Reconnect it before updating Lotus ERP.';
+    Exit;
+  end;
+  if FileExists(ExpandConstant('{localappdata}\{#ProductName}\storage-layout.json')) and
+     not ManagedStorageMatches(DataRoot) then
+  begin
+    Result := 'The selected data folder does not match this Lotus ERP installation. Update stopped to protect records.';
+    Exit;
+  end;
   if FindWindowByWindowName('{#ProductName}') <> 0 then
   begin
     Result := 'Close {#ProductName}, then click Retry. Your records must be closed before Setup creates the update backup.';
     Exit;
   end;
-  BackupRoot := ExpandConstant('{localappdata}\{#ProductName}\Backups');
   if IsWithin(ExpandConstant('{app}'), DataRoot) or
      IsWithin(DataRoot, ExpandConstant('{app}')) or
      IsWithin(ExpandConstant('{app}'), BackupRoot) or
@@ -121,6 +183,90 @@ begin
       'A verified backup of your data and settings will be created before any application files are replaced.' + #13#10 + #13#10 +
       'Close {#ProductName} before continuing.';
   end;
+  DataLocationPage := CreateInputDirPage(wpSelectDir,
+    'Business data location', 'Choose where Lotus ERP stores business data',
+    'Select a dedicated, empty folder for invoices, records, photos and shop data. You can use another connected drive.',
+    False, 'Lotus ERP Data');
+  DataLocationPage.Add('Business data folder:');
+#ifdef InstallerStorageTestRoot
+  DataLocationPage.Values[0] := '{#InstallerStorageTestRoot}';
+#else
+  DataLocationPage.Values[0] := DataRoot;
+#endif
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = DataLocationPage.ID) and
+    (IsUpgrade or DirExists(DataRoot) or
+     FileExists(ExpandConstant('{localappdata}\{#ProductName}\storage-layout.json')));
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  SelectedRoot: String;
+  Entry: TFindRec;
+begin
+  Result := True;
+  if CurPageID <> DataLocationPage.ID then Exit;
+  if Trim(DataLocationPage.Values[0]) = '' then
+  begin
+    MsgBox('Choose a business-data folder.', mbError, MB_OK);
+    Result := False;
+    Exit;
+  end;
+  SelectedRoot := ExpandFileName(Trim(DataLocationPage.Values[0]));
+  if (ExtractFileDrive(SelectedRoot) = '') or
+     (CompareText(AddBackslash(SelectedRoot),
+       AddBackslash(ExtractFileDrive(SelectedRoot) + '\')) = 0) or
+     IsWithin(SelectedRoot, ExpandConstant('{app}')) or
+     IsWithin(ExpandConstant('{app}'), SelectedRoot) or
+     IsWithin(SelectedRoot, ExpandConstant('{userappdata}')) or
+     IsWithin(ExpandConstant('{localappdata}\{#ProductName}'), SelectedRoot) or
+     IsWithin(SelectedRoot, ExpandConstant('{localappdata}\{#ProductName}\Backups')) or
+     ((GetEnv('TEMP') <> '') and IsWithin(SelectedRoot, GetEnv('TEMP'))) or
+     ((GetEnv('TMP') <> '') and IsWithin(SelectedRoot, GetEnv('TMP'))) then
+  begin
+    MsgBox('Choose a dedicated folder outside the program, settings and Windows temporary folders, not a drive root.', mbError, MB_OK);
+    Result := False;
+    Exit;
+  end;
+  if not DirExists(ExtractFileDrive(SelectedRoot) + '\') then
+  begin
+    MsgBox('Connect the selected drive before continuing.', mbError, MB_OK);
+    Result := False;
+    Exit;
+  end;
+  if DirExists(SelectedRoot) and FindFirst(AddBackslash(SelectedRoot) + '*', Entry) then
+  begin
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then
+        begin
+          MsgBox('Choose an empty folder so existing files cannot be overwritten.', mbError, MB_OK);
+          Result := False;
+          Exit;
+        end;
+      until not FindNext(Entry);
+    finally
+      FindClose(Entry);
+    end;
+  end;
+  DataLocationPage.Values[0] := SelectedRoot;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ChoiceFile: String;
+  ChoiceLines: TArrayOfString;
+begin
+  if (CurStep <> ssPostInstall) or IsUpgrade or DirExists(DataRoot) then Exit;
+  ChoiceFile := ExpandConstant('{localappdata}\{#ProductName}\storage-choice.txt');
+  SetArrayLength(ChoiceLines, 1);
+  ChoiceLines[0] := DataLocationPage.Values[0];
+  if not ForceDirectories(ExtractFilePath(ChoiceFile)) or
+     not SaveStringsToUTF8FileWithoutBOM(ChoiceFile, ChoiceLines, False) then
+    RaiseException('The business-data location could not be saved.');
 end;
 
 procedure CurPageChanged(CurPageID: Integer);

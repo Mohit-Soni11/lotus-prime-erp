@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/logging/app_logger.dart';
+import '../../core/storage/app_temporary_files.dart';
 import '../../core/printing/lotus_pdf_print_dispatcher.dart';
 import '../../features/print_templates/data/print_template_repository.dart';
 import '../../features/print_templates/domain/print_template_registry.dart';
@@ -298,12 +299,7 @@ class BookingInvoicePreviewController extends ChangeNotifier {
     final bytes = await _latestBytes();
     if (bytes == null) return false;
 
-    final tempDirectory = await Directory.systemTemp.createTemp(
-      'lotus_erp_booking_invoice_share_',
-    );
-    final file =
-        File('${tempDirectory.path}${Platform.pathSeparator}$_pdfFileName');
-    await file.writeAsBytes(bytes, flush: true);
+    final file = await AppTemporaryFiles().writeShare(_pdfFileName, bytes);
 
     final result = await SharePlus.instance.share(
       ShareParams(

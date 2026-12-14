@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/printing/lotus_pdf_print_dispatcher.dart';
 import '../../../../core/logging/app_logger.dart';
+import '../../../../core/storage/app_temporary_files.dart';
 import '../../domain/services/pos_invoice_file_naming.dart';
 import '../../../../models/sales_orders/sales_pos_models/pos_invoice_model.dart';
 
@@ -107,12 +108,7 @@ class PosInvoiceOutputService {
     String fileName,
     Uint8List bytes,
   ) async {
-    final directory = await Directory.systemTemp.createTemp(
-      'lotus_erp_invoice_share_',
-    );
-    final file = File('${directory.path}${Platform.pathSeparator}$fileName');
-    await file.writeAsBytes(bytes, flush: true);
-    return file;
+    return AppTemporaryFiles().writeShare(fileName, bytes);
   }
 
   Uri buildWhatsAppUri(PosInvoiceModel invoice) {

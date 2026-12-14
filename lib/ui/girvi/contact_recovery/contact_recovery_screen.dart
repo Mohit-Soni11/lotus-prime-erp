@@ -8,11 +8,11 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../constants/app_routes.dart';
 import '../../../core/time/date_sensitive_refresh.dart';
+import '../../../core/storage/app_temporary_files.dart';
 import '../../../core/printing/lotus_pdf_print_dispatcher.dart';
 import '../../../logic/girvi/girvi_invoice_document_store.dart';
 import '../../../logic/girvi/girvi_recovery_pdf_stamp_service.dart';

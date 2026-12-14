@@ -12,6 +12,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'config/app_config.dart';
 import 'core/logging/app_logger.dart';
 import 'core/router/app_router.dart';
+import 'core/storage/production_storage_bootstrap.dart';
+import 'core/storage/app_temporary_files.dart';
 import 'database/db/app_database.dart';
 import 'features/finance/ledger/data/finance_day_closure_repository.dart';
 import 'theme/dashboard/app/uv.dart';
@@ -46,8 +48,21 @@ Future<void> main(List<String> arguments) async {
           child: LotusERPApp(routerConfig: createAppRouter()),
         ),
       );
+      unawaited(AppTemporaryFiles().pruneExpired().catchError(
+            (Object error, StackTrace stackTrace) => AppLogger.error(
+              'Could not clean expired temporary files.',
+              error: error,
+              stackTrace: stackTrace,
+            ),
+          ));
       BackupRuntime.instance.startScheduler();
     } catch (error, stackTrace) {
+      try {
+        await BackupRuntime.instance.releaseStartupLease();
+      } catch (leaseError, leaseStackTrace) {
+        AppLogger.error('Could not release the startup lease.',
+            error: leaseError, stackTrace: leaseStackTrace);
+      }
       AppLogger.error(
         'Application bootstrap failed.',
         error: error,
@@ -56,6 +71,7 @@ Future<void> main(List<String> arguments) async {
       runApp(
         BootstrapFailureApp(
           errorMessage: _formatStartupError(error),
+          storageUnavailable: error is StorageUnavailableException,
         ),
       );
     }
@@ -85,6 +101,8 @@ Future<void> _bootstrapApplication({bool waitForPrevious = false}) async {
 
 String _formatStartupError(Object error) {
   if (error is BackupStartupException) return error.message;
+  if (error is StorageUnavailableException) return error.toString();
+  if (error is FormatException) return error.message;
   return 'Startup failed. Please review local configuration and restart the app.';
 }
 
@@ -134,10 +152,12 @@ Widget _readableTextScaleBuilder(BuildContext context, Widget? child) {
 
 class BootstrapFailureApp extends StatelessWidget {
   final String errorMessage;
+  final bool storageUnavailable;
 
   const BootstrapFailureApp({
     super.key,
     required this.errorMessage,
+    this.storageUnavailable = false,
   });
 
   @override
@@ -150,18 +170,40 @@ class BootstrapFailureApp extends StatelessWidget {
         brightness: Brightness.light,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFD4A927)),
       ),
-      home: BootstrapFailureScreen(errorMessage: errorMessage),
+      home: BootstrapFailureScreen(
+        errorMessage: errorMessage,
+        storageUnavailable: storageUnavailable,
+      ),
     );
   }
 }
 
-class BootstrapFailureScreen extends StatelessWidget {
+class BootstrapFailureScreen extends StatefulWidget {
   final String errorMessage;
+  final bool storageUnavailable;
 
   const BootstrapFailureScreen({
     super.key,
     required this.errorMessage,
+    this.storageUnavailable = false,
   });
+
+  @override
+  State<BootstrapFailureScreen> createState() => _BootstrapFailureScreenState();
+}
+
+class _BootstrapFailureScreenState extends State<BootstrapFailureScreen> {
+  bool _retrying = false;
+
+  Future<void> _retry() async {
+    if (_retrying) return;
+    setState(() => _retrying = true);
+    try {
+      await main(const []);
+    } finally {
+      if (mounted) setState(() => _retrying = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -209,7 +251,7 @@ class BootstrapFailureScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      errorMessage,
+                      widget.errorMessage,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: const Color(0xFF172435),
                             height: 1.5,
@@ -217,14 +259,24 @@ class BootstrapFailureScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      errorMessage.contains('already open')
+                      widget.errorMessage.contains('already open')
                           ? 'Switch to the Lotus ERP window that is already running.'
-                          : 'Check local database access and application settings before relaunching.',
+                          : widget.storageUnavailable
+                              ? 'Connect the same data drive, then select Retry.'
+                              : 'Check local database access and application settings before relaunching.',
                       style: const TextStyle(
                         color: Color(0xFF596575),
                         height: 1.4,
                       ),
                     ),
+                    if (widget.storageUnavailable) ...[
+                      const SizedBox(height: 20),
+                      FilledButton.icon(
+                        onPressed: _retrying ? null : _retry,
+                        icon: const Icon(Icons.refresh),
+                        label: Text(_retrying ? 'Checking drive…' : 'Retry'),
+                      ),
+                    ],
                   ],
                 ),
               ),

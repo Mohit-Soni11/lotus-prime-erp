@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.0.9"
+  #define AppVersion "1.0.10"
 #endif
 #ifndef ProductName
   #define ProductName "Lotus ERP"
@@ -60,3 +60,4 @@ Filename: "{app}\lotus_erp.exe"; Description: "Launch Lotus ERP"; Flags: nowait 
 
 [Code]
 #include "scripts\update_safety.iss"
+#include "scripts\uninstall_storage.iss"

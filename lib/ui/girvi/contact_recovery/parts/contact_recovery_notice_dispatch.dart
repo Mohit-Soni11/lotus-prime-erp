@@ -291,11 +291,8 @@ extension _NoticeDispatch on _ContactRecoveryScreenState {
         // versions. Put the same message on the clipboard before opening the
         // system share sheet, so the operator can paste it without retyping.
         await Clipboard.setData(ClipboardData(text: message));
-        final tempDirectory = await getTemporaryDirectory();
-        final attachment = File(
-          '${tempDirectory.path}${Platform.pathSeparator}$fileName',
-        );
-        await attachment.writeAsBytes(bytes, flush: true);
+        final attachment =
+            await AppTemporaryFiles().writeShare(fileName, bytes);
         final attachmentResult = await SharePlus.instance.share(
           ShareParams(
             title: 'Send Notice PDF',
