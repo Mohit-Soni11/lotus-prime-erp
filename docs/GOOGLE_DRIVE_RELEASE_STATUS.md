@@ -43,7 +43,7 @@ the previous project's status is no longer a release checklist.
 - The current OTP flow sends from the company owner's own Gmail account to
   that same verified inbox after the owner grants `gmail.send`; it is not a
   central mail service sending from the Lotus support address.
-- Version `1.0.8+9` was built into `dist/Lotus ERP installation.exe` with the
+- Version `1.0.9+10` was built into `dist/Lotus ERP installation.exe` with the
   replacement configuration and passed installer checksum and local tests.
   Previously installed builds retain their bundled configuration until updated.
 
