@@ -109,7 +109,10 @@ paths and, after a second confirmation, removes the configured business-data
 folder, local Lotus ERP backups, temporary cache, preferences and protected local tokens. A
 disconnected selected data drive blocks Full uninstall until it is reconnected.
 Silent uninstall always uses Standard. Cloud backups and exported files outside
-managed Lotus ERP folders are not deleted. A separately selected external
+managed Lotus ERP folders are not deleted. Development builds use a separate
+storage root and do not write to the production folder. Full uninstall also
+removes any legacy `DevelopmentBackups` folder inside the production root after
+showing it in the confirmation. A separately selected external
 backup destination is also preserved until app-owned files there can be
 identified individually.
 

@@ -54,6 +54,10 @@ try {
     Set-Content -LiteralPath (Join-Path $appData 'storage-root.txt') -Value $selectedData
     Set-Content -LiteralPath (Join-Path $appData 'storage-id.txt') -Value 'test-installation-id'
     Set-Content -LiteralPath (Join-Path $roamingData 'preferences.json') -Value '{"fixture":true}'
+    $developmentBackups = Join-Path $appData 'DevelopmentBackups'
+    New-Item -ItemType Directory -Path $developmentBackups -Force | Out-Null
+    New-Item -ItemType File -Path (Join-Path $developmentBackups 'application.lock') -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $developmentBackups 'old-development-backup.lotusbackup') -Value 'legacy test data'
     $unrelated = Join-Path $testRoot 'unrelated-user-file.txt'
     Set-Content -LiteralPath $unrelated -Value 'keep this'
 
@@ -67,6 +71,12 @@ try {
     $result = Start-Process -FilePath $fullSetup -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
     if ($result.ExitCode -ne 0) { throw 'Full-uninstall fixture installation failed.' }
     $fullUninstaller = Join-Path $installDir 'unins000.exe'
+    $unexpected = Join-Path $appData 'unexpected.txt'
+    Set-Content -LiteralPath $unexpected -Value 'must survive rejected uninstall'
+    $blocked = Start-Process -FilePath $fullUninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -WindowStyle Hidden -Wait -PassThru
+    if ($blocked.ExitCode -eq 0) { throw 'Full uninstall accepted an unexpected app-data file.' }
+    if (-not (Test-Path -LiteralPath (Join-Path $selectedData 'record.sqlite'))) { throw 'Rejected uninstall erased business records.' }
+    Remove-Item -LiteralPath $unexpected -Force
     Set-Content -LiteralPath (Join-Path $selectedData '.lotus-storage-id') -Value 'different-installation-id'
     $blocked = Start-Process -FilePath $fullUninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -WindowStyle Hidden -Wait -PassThru
     if ($blocked.ExitCode -eq 0) { throw 'Full uninstall accepted a different storage ID.' }
@@ -81,6 +91,7 @@ try {
     $result = Start-Process -FilePath $fullUninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -WindowStyle Hidden -Wait -PassThru
     if ($result.ExitCode -ne 0) { throw 'Full uninstall failed.' }
     if (Test-Path -LiteralPath $selectedData) { throw 'Full uninstall left selected-drive data.' }
+    if (Test-Path -LiteralPath $developmentBackups) { throw 'Full uninstall left legacy development backups.' }
     if (Test-Path -LiteralPath $cacheRoot) { throw 'Full uninstall left the temporary cache.' }
     if (Test-Path -LiteralPath $roamingData) { throw 'Full uninstall left local settings.' }
     if (-not (Test-Path -LiteralPath $unrelated)) { throw 'Full uninstall removed unrelated files.' }

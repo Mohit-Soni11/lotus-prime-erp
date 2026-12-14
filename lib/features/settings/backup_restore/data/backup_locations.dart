@@ -37,8 +37,10 @@ class BackupLocations {
         Platform.isWindows ? Platform.environment['LOCALAPPDATA'] : null;
     final base = localAppData ?? (await getApplicationSupportDirectory()).path;
     return BackupLocations(
-      root: Directory(p.join(base, AppStoragePaths.productionFolder,
-          kReleaseMode ? 'Backups' : 'DevelopmentBackups')),
+      root: Directory(kReleaseMode
+          ? p.join(base, AppStoragePaths.productionFolder, 'Backups')
+          : p.join(base, '${AppStoragePaths.productionFolder} Development',
+              'Backups')),
       legacyIssuedInvoicesPath: legacySupport == null
           ? null
           : p.join(legacySupport.path, 'lotus_erp', 'issued_invoices'),

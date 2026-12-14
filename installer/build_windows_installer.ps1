@@ -89,9 +89,9 @@ try {
     }
     $unexpectedData = Get-ChildItem -LiteralPath $releaseDir -File -Recurse |
         Where-Object {
-            $_.Extension -in @('.db', '.sqlite', '.sqlite3', '.lotusbackup', '.env', '.bak', '.log') -or
+            $_.Extension -in @('.db', '.sqlite', '.sqlite3', '.lotusbackup', '.env', '.bak', '.log', '.lock') -or
             $_.Name -eq 'google-drive.local.json' -or
-            $_.FullName -match '[\\/](?:test|DevelopmentBackups|Debug)[\\/]'
+            $_.FullName -match '[\\/](?:test|DevelopmentBackups|Lotus ERP Development|Debug)[\\/]'
         }
     if ($unexpectedData) {
         throw 'Release directory contains business data or development files. Packaging stopped.'

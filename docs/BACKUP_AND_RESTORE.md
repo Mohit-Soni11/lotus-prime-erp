@@ -191,7 +191,7 @@ Installed builds keep backup metadata and default local copies beneath:
 
 `%LOCALAPPDATA%\Lotus ERP\Backups`
 
-Development uses a separate `DevelopmentBackups` directory and its existing
+Development uses `%LOCALAPPDATA%\Lotus ERP Development\Backups` and its existing
 development database locations. A backup/restore action in one environment does
 not select the other environment's files.
 
