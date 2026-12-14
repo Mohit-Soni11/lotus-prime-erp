@@ -136,20 +136,19 @@ Testing-mode allowlists are for development and must not become a customer
 onboarding requirement.
 
 The public homepage and backup privacy-policy source is in `public_site/`.
-The reviewed pages are published at `https://lotus-erp-production.web.app/`
-and `https://lotus-erp-production.web.app/privacy.html` on Firebase Hosting's
+The reviewed pages are published at `https://lotus-erp-production-6d7c6.web.app/`
+and `https://lotus-erp-production-6d7c6.web.app/privacy.html` on Firebase Hosting's
 no-cost Spark plan. Analytics is disabled. These source files are not bundled
 with the desktop installer.
 
-The Google OAuth audience is External and its publishing status has been
-confirmed as In production. Google reports that data-access verification is
-not required for the configured non-sensitive scopes. App branding has its
-own verification status and must be checked separately before claiming that
-Google has approved the displayed application identity.
+The replacement Google OAuth audience is External and currently in Testing.
+Its declared scopes include the sensitive `gmail.send` permission used for
+password-reset OTP. Check the current publishing and verification status in
+Google Auth Platform before distributing the new installer.
 
-Website ownership has been verified in Search Console. Google's branding check
-requires waiting 24 hours after ownership verification before retrying. The
-recorded retry time and remaining checks are in `GOOGLE_DRIVE_RELEASE_STATUS.md`.
+Website ownership was verified under `lotusprimeerpcare@gmail.com` on
+14 December 2026. The remaining release checks are recorded in
+`GOOGLE_DRIVE_RELEASE_STATUS.md`.
 
 Drive access is limited to `drive.appdata`, plus basic account identity. Files
 are stored in the app's private `appDataFolder`, not the Gmail inbox or the

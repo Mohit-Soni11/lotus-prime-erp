@@ -1,76 +1,52 @@
-# Google Drive release status
+# Google services release status
 
-## Update: 29 November 2026
+Recorded 14 December 2026. This page describes the replacement Google project;
+the previous project's status is no longer a release checklist.
 
-Create Company and ordinary Drive connection now request only identity plus
-`drive.appdata`. Gmail sending is a separate, explicit option. The historical
-status below describes the earlier Drive-only OAuth setup; it does not certify
-the newer Gmail OTP scope. Public Gmail OTP needs Google's sensitive-scope
-verification, or replacement with an application-owned email service.
+## Configured
 
-Recorded on 22 November 2026. This records the observed setup state; it is not a
-claim that Google has approved branding or that every release check is complete.
+- Project: `Lotus ERP Production` (`lotus-erp-production-6d7c6`), owned by
+  `lotusprimeerpcare@gmail.com`.
+- Firebase Hosting: Spark plan, no billing account added. Homepage:
+  `https://lotus-erp-production-6d7c6.web.app/`. Privacy policy:
+  `https://lotus-erp-production-6d7c6.web.app/privacy.html`.
+- Search Console: ownership of the new Hosting URL verified under the Lotus
+  account using the meta tag in `public_site/site/index.html`. Keep the tag.
+- The public homepage and privacy policy disclose the optional Gmail send
+  permission used for owner email OTP. The corrected pages were redeployed
+  and returned HTTP 200 on 14 December 2026.
+- Firebase Authentication: Email/Password and email-link sign-in enabled.
+  The app's email-link configuration is in `config/email-recovery.json`.
+- Google Drive API and Gmail API: enabled in the replacement project on the
+  default no-cost Standard Tier.
+- OAuth: External audience, publishing status **In production**. The new
+  `Lotus ERP Windows Desktop` client ID starts with project number
+  `803900176990`. Its credentials are in the Git-ignored
+  `config/google-drive.local.json`; no account password or user token is in
+  that file.
+- Declared OAuth scopes: `drive.appdata`, `userinfo.email`, `openid`, and the
+  sensitive `gmail.send` scope for optional password-reset OTP.
 
-## Completed
+## Verification and release limits
 
-- Google Cloud project: `lotus-erp-production` (Lotus ERP Production).
-- Desktop OAuth client: Lotus ERP Windows Desktop.
-- Google Drive API: Enabled.
-- Declared scopes: `drive.appdata`, `userinfo.email` and `openid`; no sensitive
-  or restricted scopes. Google's Data access status says verification is not
-  required for this scope set.
-- OAuth audience: External. Publishing status: **In production**.
-- Application identity is in the Git-ignored
-  `config/google-drive.local.json`, supplied through Dart build configuration.
-  No customer Google account or token is built into the application.
-- VS Code profile: **Lotus ERP - Windows with Google Drive**.
-- Windows debug build with this application identity: successful.
-- Real account sign-in, account identification and private Drive backup listing:
-  verified in the development application. This did not upload business records.
-- Homepage: https://lotus-erp-production.web.app/
-- Privacy Policy: https://lotus-erp-production.web.app/privacy.html
-- Firebase Hosting: **Spark, No-cost ($0/month)**. Analytics was disabled and
-  billing was not enabled during setup.
-- Live pages and response headers: verified over HTTPS.
-- Search Console ownership for `https://lotus-erp-production.web.app/`:
-  **Ownership verified**, using the HTML-file method under the project owner.
+- Google says the app requires verification. Branding review was started on
+  14 December 2026. Google reported that homepage ownership was not yet
+  registered; Search Console ownership was verified afterward on the same
+  day. Retry the branding issue flow after Google's stated 24-hour propagation
+  period, then submit data-access verification after branding is approved.
+- Users may see an unverified-app warning and the 100-user cap applies to
+  unapproved sensitive scopes. **In production** is a publishing state, not
+  Google's approval of the brand or Gmail permission.
+- A real Google sign-in, Drive backup, and inbox delivery test have not yet
+  been completed with the replacement client. Do not describe OTP or backup
+  as end-to-end verified on the new project until those tests succeed.
+- The current OTP flow sends from the company owner's own Gmail account to
+  that same verified inbox after the owner grants `gmail.send`; it is not a
+  central mail service sending from the Lotus support address.
+- Version `1.0.8+9` was built into `dist/Lotus ERP installation.exe` with the
+  replacement configuration and passed installer checksum and local tests.
+  Previously installed builds retain their bundled configuration until updated.
 
-## Google branding recheck
-
-Google's first branding check reported that the homepage was not registered to
-the owner. Search Console ownership has now been verified. The Google issues
-panel explicitly says to wait 24 hours after verification before retrying so
-its systems can update.
-
-Ownership confirmation was recorded at **22 November 2026, 12:37:46 IST**
-(`2026-11-22T07:07:46Z`). Retry **after 23 November 2026, 12:38 IST**. This is
-the earliest recorded retry time, not a guarantee of approval at that time.
-
-1. Keep `public_site/site/google98a6b6d3fa0088ca.html` published and reachable.
-2. Open Google Auth Platform → Branding for `lotus-erp-production`.
-3. Open Information and summary → View issues.
-4. Select **I have fixed the issues**, then **Proceed** to request re-verification.
-5. Observe the result. Record any further issue accurately; do not claim that
-   branding is approved while the verification status says otherwise.
-
-The application is in production, but Google currently reports that its branding
-is not being shown to users until branding verification succeeds. Customer
-authorization still requires each customer to approve their own account access.
-Testing-mode user allowlists are no longer the onboarding mechanism.
-
-## Remaining release checks
-
-- Complete the branding recheck after Google's required wait.
-- Verify the public account-selection experience with an account that was not
-  on the development test-user list, using the intended release build.
-- Perform an explicitly authorized backup upload/download and restore rehearsal
-  on disposable data before claiming a live end-to-end recovery test. No real
-  business backup upload or restore was performed during this setup.
-- Package the next intended desktop update with the same application identity.
-  No new installer was produced during this setup; the verified build was the
-  development build. Existing installed copies need a build containing this
-  configuration and feature code.
-
-Application credentials remain private developer configuration. Account tokens
-remain in device secure storage and are not included in the public website,
-source-control changes or business backup packages.
+No old Google account or project credential is required by the replacement
+configuration. Do not delete the former project or account until a new
+installation and recovery path have been tested successfully.

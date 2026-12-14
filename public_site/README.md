@@ -6,8 +6,8 @@ the Flutter build and the existing digital customer-profile site.
 
 Published pages:
 
-- Homepage: https://lotus-erp-production.web.app/
-- Privacy Policy: https://lotus-erp-production.web.app/privacy.html
+- Homepage: https://lotus-erp-production-6d7c6.web.app/
+- Privacy Policy: https://lotus-erp-production-6d7c6.web.app/privacy.html
 
 Hosting is configured on the no-cost Spark plan with Analytics disabled.
 
@@ -15,9 +15,10 @@ Only `site/` is public. It contains no application credentials, account tokens,
 databases, customer records, analytics or sign-in scripts. Review the support
 contact and privacy text before publication.
 
-Keep `site/google98a6b6d3fa0088ca.html` when updating or redeploying. This public
-Search Console verification marker maintains the owner's website verification;
-it is not an OAuth credential. Removing it can invalidate domain ownership.
+Search Console ownership of the new Hosting domain was verified with
+`lotusprimeerpcare@gmail.com` on 14 December 2026 using the homepage meta tag.
+Keep that tag in `site/index.html` to retain ownership. The old account's
+verification file is intentionally excluded.
 
 ## Local preview
 
@@ -42,7 +43,7 @@ After the owner approves the content, hosting terms and publication, deploy with
 the Firebase CLI authenticated as the project owner:
 
 ```powershell
-npx --yes firebase-tools@15.37.0 deploy --only hosting --project lotus-erp-production --config firebase.json
+npx --yes firebase-tools@15.37.0 deploy --only hosting --project lotus-erp-production-6d7c6 --config firebase.json
 ```
 
 Do not deploy the repository root, upload the Google client configuration, or
