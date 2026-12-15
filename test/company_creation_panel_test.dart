@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/ui/auth/widgets/company_creation_panel.dart';
@@ -28,6 +30,7 @@ void main() {
               expect(email, 'owner@example.com');
               verificationCount++;
             },
+            onCancelVerification: () {},
             onEmailChanged: () {},
             onBackToSignIn: () {},
           ),
@@ -114,6 +117,7 @@ void main() {
             isLoading: false,
             onSubmit: (_) async => CompanySubmissionStatus.created,
             onVerifyEmail: (_) async {},
+            onCancelVerification: () {},
             onEmailChanged: () {},
             onBackToSignIn: () {},
           ),
@@ -127,5 +131,49 @@ void main() {
     await tester.pump();
     expect(find.widgetWithText(OutlinedButton, 'Verify Email'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cancelled Google verification returns to retry', (tester) async {
+    final pending = Completer<void>();
+    var cancellations = 0;
+    await tester.binding.setSurfaceSize(const Size(700, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 500,
+          height: 650,
+          child: CompanyCreationPanel(
+            isLoading: false,
+            onSubmit: (_) async => CompanySubmissionStatus.created,
+            onVerifyEmail: (_) => pending.future,
+            onCancelVerification: () {
+              cancellations++;
+              pending
+                  .completeError(StateError('Google sign-in was cancelled.'));
+            },
+            onEmailChanged: () {},
+            onBackToSignIn: () {},
+          ),
+        ),
+      ),
+    ));
+
+    await tester.enterText(
+        find.byType(TextFormField).at(3), 'owner@example.com');
+    await tester.pump();
+    await tester
+        .ensureVisible(find.widgetWithText(OutlinedButton, 'Verify Email'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Verify Email'));
+    await tester.pump();
+    expect(
+        find.widgetWithText(OutlinedButton, 'Cancel & Retry'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel & Retry'));
+    await tester.pumpAndSettle();
+    expect(cancellations, 1);
+    expect(find.widgetWithText(OutlinedButton, 'Verify Email'), findsOneWidget);
+    expect(
+        find.textContaining('Google sign-in was cancelled.'), findsOneWidget);
   });
 }

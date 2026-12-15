@@ -9,6 +9,7 @@ class CompanyEmailVerificationSection extends StatelessWidget {
     required this.isVerifying,
     required this.isVerified,
     required this.onVerify,
+    required this.onCancelVerification,
     this.error,
   });
 
@@ -16,6 +17,7 @@ class CompanyEmailVerificationSection extends StatelessWidget {
   final bool isVerifying;
   final bool isVerified;
   final VoidCallback onVerify;
+  final VoidCallback onCancelVerification;
   final String? error;
 
   @override
@@ -54,9 +56,11 @@ class CompanyEmailVerificationSection extends StatelessWidget {
                   Flexible(
                     child: Text(
                       error ??
-                          (isVerified
-                              ? 'Email verified and linked to Google Drive backup.'
-                              : 'Verify this email with your Google account.'),
+                          (isVerifying
+                              ? 'Complete Google sign-in in your browser. If you closed it, cancel and retry.'
+                              : isVerified
+                                  ? 'Email verified and linked to Google Drive backup.'
+                                  : 'Verify this email with your Google account.'),
                       style: TextStyle(
                         color: error != null
                             ? const Color(0xFFB42318)
@@ -70,17 +74,18 @@ class CompanyEmailVerificationSection extends StatelessWidget {
               ),
             ),
             OutlinedButton.icon(
-              onPressed: canVerify && !isVerifying ? onVerify : null,
+              onPressed: isVerifying
+                  ? onCancelVerification
+                  : canVerify
+                      ? onVerify
+                      : null,
               icon: isVerifying
-                  ? const SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const Icon(Icons.close_rounded)
                   : Icon(isVerified
                       ? Icons.refresh_rounded
                       : Icons.verified_user_outlined),
               label: Text(isVerifying
-                  ? 'Verifying...'
+                  ? 'Cancel & Retry'
                   : isVerified
                       ? 'Verify Again'
                       : 'Verify Email'),

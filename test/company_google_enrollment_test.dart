@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +40,8 @@ class _EnrollmentGoogleAuth extends GoogleDriveAuth {
   bool signInCancelled = false;
   bool connectedState = false;
   int disconnectCount = 0;
+  Completer<void>? pendingSignIn;
+  Completer<void>? signInStarted;
 
   @override
   bool get configured => true;
@@ -49,9 +52,15 @@ class _EnrollmentGoogleAuth extends GoogleDriveAuth {
   @override
   Future<void> signIn({bool requestGmailSend = false}) async {
     if (signInCancelled) throw StateError('Google sign-in was cancelled.');
+    signInStarted?.complete();
+    if (pendingSignIn != null) await pendingSignIn!.future;
     disconnected = false;
     connectedState = true;
   }
+
+  @override
+  void cancelSignIn() =>
+      pendingSignIn?.completeError(StateError('Google sign-in was cancelled.'));
 
   @override
   Future<VerifiedGoogleIdentity> verifiedIdentity() async => identity;
@@ -122,6 +131,17 @@ void main() {
     expect(await auth.hasOwnerAccount(), isFalse);
     google.signInCancelled = false;
 
+    google.pendingSignIn = Completer<void>();
+    google.signInStarted = Completer<void>();
+    final pendingVerification = enrollment.verifyEmail('owner@example.com');
+    await google.signInStarted!.future;
+    enrollment.cancelVerification();
+    await expectLater(pendingVerification, throwsStateError);
+    expect(google.disconnected, isTrue);
+    expect(await auth.hasOwnerAccount(), isFalse);
+    google.pendingSignIn = null;
+    google.signInStarted = null;
+
     await expectLater(
         enrollment.verifyEmail('owner@example.com'), throwsStateError);
     expect(google.disconnected, isTrue);
@@ -164,7 +184,7 @@ void main() {
       companyName: 'Lotus Jewellers',
     );
     expect(created.isSuccess, isTrue);
-    expect(created.recoveryCode, isNotEmpty);
+    expect(created.recoveryCode, isNull);
     expect(backup.recoveryLinked, isTrue);
     expect(google.disconnected, isFalse);
     expect((await accounts.read())?['recovery_email'], 'owner@example.com');

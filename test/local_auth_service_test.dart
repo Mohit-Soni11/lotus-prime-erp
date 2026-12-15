@@ -2,8 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/database/local_database/shop_database_helper.dart';
 import 'package:lotus_erp/database/local_database/shop_database_schema.dart';
 import 'package:lotus_erp/ui/auth/services/auth_service.dart';
+import 'package:lotus_erp/ui/auth/services/auth_result.dart';
 import 'package:lotus_erp/ui/auth/services/email_recovery_gateway.dart';
 import 'package:lotus_erp/ui/auth/services/local_account_repository.dart';
+import 'package:lotus_erp/ui/auth/services/local_password_hasher.dart';
 import 'package:lotus_erp/ui/auth/services/local_session_store.dart';
 import 'package:lotus_erp/ui/auth/services/otp_email_gateway.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -76,6 +78,135 @@ void main() {
   setUpAll(() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
+  });
+
+  test(
+      'company offline recovery requires five mobile entries with pauses and resets',
+      () async {
+    final db = await openDatabase(inMemoryDatabasePath,
+        version: ShopDatabaseSchema.currentVersion,
+        onCreate: ShopDatabaseSchema.create);
+    addTearDown(db.close);
+    final accounts =
+        LocalAccountRepository(helper: ShopDatabaseHelper.forTesting(db));
+    var now = DateTime.utc(2026, 12, 15, 12);
+    final auth = AuthService.forTesting(accounts,
+        sessionStore: _MemorySessionStore(), clock: () => now);
+    final created = await auth.registerVerifiedCompany(
+        email: 'owner@example.com',
+        password: 'InitialPass123',
+        ownerName: 'Owner',
+        mobile: '9876543210',
+        companyName: 'Shop',
+        googleSubject: 'google-subject');
+    expect(created.isSuccess, isTrue);
+    expect(created.recoveryCode, isNull);
+    expect(await auth.usesMobileOfflineRecovery(), isTrue);
+
+    Future<AuthResult> enter(String code) =>
+        auth.verifyOfflineRecoveryEntry(code);
+
+    expect((await enter('9876543210')).recoveryProgress, 1);
+    expect((await enter('9876543210')).recoveryProgress, 2);
+    final third = await enter('9876543210');
+    expect(third.recoveryProgress, 3);
+    expect(third.cooldownSeconds, 30);
+    expect((await enter('9876543210')).recoveryProgress, 3);
+    now = now.add(const Duration(seconds: 30));
+    expect((await enter('9876543210')).recoveryProgress, 4);
+    final wrongFifth = await enter('1111111111');
+    expect(wrongFifth.recoveryProgress, 0);
+    expect(wrongFifth.cooldownSeconds, 60);
+    expect((await enter('9876543210')).isSuccess, isFalse);
+    now = now.add(const Duration(minutes: 1));
+    for (var i = 1; i <= 3; i++) {
+      final attempt = await enter('9876543210');
+      expect(attempt.recoveryProgress, i);
+    }
+    now = now.add(const Duration(seconds: 30));
+    expect((await enter('9876543210')).recoveryProgress, 4);
+    final completed = await enter('9876543210');
+    expect(completed.isSuccess, isTrue);
+    final reset =
+        await auth.resetPasswordAfterOfflineRecovery('ReplacementPass123');
+    expect(reset.isSuccess, isTrue);
+    expect(reset.recoveryCode, isNull);
+    expect(
+        (await auth.loginUser(
+                username: 'owner@example.com', password: 'ReplacementPass123'))
+            .isSuccess,
+        isTrue);
+  });
+
+  test('three wrong offline entries cause a one-minute persistent lock',
+      () async {
+    final db = await openDatabase(inMemoryDatabasePath,
+        version: ShopDatabaseSchema.currentVersion,
+        onCreate: ShopDatabaseSchema.create);
+    addTearDown(db.close);
+    final accounts =
+        LocalAccountRepository(helper: ShopDatabaseHelper.forTesting(db));
+    var now = DateTime.utc(2026, 12, 15, 12);
+    final auth = AuthService.forTesting(accounts,
+        sessionStore: _MemorySessionStore(), clock: () => now);
+    await auth.registerVerifiedCompany(
+        email: 'owner@example.com',
+        password: 'InitialPass123',
+        ownerName: 'Owner',
+        mobile: '9876543210',
+        companyName: 'Shop',
+        googleSubject: 'google-subject');
+    Future<AuthResult> enter(String code) =>
+        auth.verifyOfflineRecoveryEntry(code);
+    expect((await enter('wrong')).cooldownSeconds, 0);
+    expect((await enter('wrong')).cooldownSeconds, 0);
+    expect((await enter('wrong')).cooldownSeconds, 60);
+    final reopened = AuthService.forTesting(accounts,
+        sessionStore: _MemorySessionStore(), clock: () => now);
+    expect(
+        (await reopened.verifyOfflineRecoveryEntry('9876543210'))
+            .cooldownSeconds,
+        greaterThan(0));
+    now = now.add(const Duration(minutes: 1));
+    expect((await enter('9876543210')).recoveryProgress, 1);
+  });
+
+  test('existing company account switches from old code to mobile recovery',
+      () async {
+    final db = await openDatabase(inMemoryDatabasePath,
+        version: ShopDatabaseSchema.currentVersion,
+        onCreate: ShopDatabaseSchema.create);
+    addTearDown(db.close);
+    final accounts =
+        LocalAccountRepository(helper: ShopDatabaseHelper.forTesting(db));
+    final auth =
+        AuthService.forTesting(accounts, sessionStore: _MemorySessionStore());
+    await auth.registerVerifiedCompany(
+        email: 'owner@example.com',
+        password: 'InitialPass123',
+        ownerName: 'Owner',
+        mobile: '9876543210',
+        companyName: 'Shop',
+        googleSubject: 'google-subject');
+    final hasher = LocalPasswordHasher();
+    final salt = hasher.newSalt();
+    await accounts.update({
+      'offline_recovery_mode': 'code',
+      'recovery_salt': salt,
+      'recovery_hash': await hasher.hash('OLD-RECOVERY-CODE', salt),
+    });
+    expect(await auth.usesMobileOfflineRecovery(), isTrue);
+    expect(
+        (await accounts.read())?['offline_recovery_mode'], 'mobile_sequence');
+    expect(
+        (await auth.verifyOfflineRecoveryEntry('9876543210')).recoveryProgress,
+        1);
+    expect(
+        (await auth.resetPassword(
+                recoveryCode: 'OLD-RECOVERY-CODE',
+                newPassword: 'ReplacementPass123'))
+            .isSuccess,
+        isFalse);
   });
 
   test('failed sign-out keeps the original password and recovery code',
@@ -276,6 +407,55 @@ void main() {
                 username: 'owner', password: 'recoveredPassword123'))
             .isSuccess,
         isTrue);
+  });
+
+  test('offline recovery locks for one minute after three wrong codes',
+      () async {
+    final db = await openDatabase(inMemoryDatabasePath,
+        version: ShopDatabaseSchema.currentVersion,
+        onCreate: ShopDatabaseSchema.create);
+    addTearDown(db.close);
+    final accounts =
+        LocalAccountRepository(helper: ShopDatabaseHelper.forTesting(db));
+    var now = DateTime.utc(2026, 12, 14, 12);
+    final auth = AuthService.forTesting(accounts,
+        sessionStore: _MemorySessionStore(), clock: () => now);
+    final created = await auth.registerOwner(
+        username: 'owner',
+        password: 'OriginalPass123',
+        ownerName: 'Owner',
+        mobile: '9876543210');
+
+    for (var attempt = 0; attempt < 2; attempt++) {
+      expect(
+          (await auth.resetPassword(
+                  recoveryCode: 'wrong', newPassword: 'ReplacementPass123'))
+              .message,
+          'Recovery code is incorrect.');
+    }
+    expect(
+        (await auth.resetPassword(
+                recoveryCode: 'wrong', newPassword: 'ReplacementPass123'))
+            .message,
+        contains('one minute'));
+
+    final reopened = AuthService.forTesting(accounts,
+        sessionStore: _MemorySessionStore(), clock: () => now);
+    expect(
+        (await reopened.resetPassword(
+                recoveryCode: created.recoveryCode!,
+                newPassword: 'ReplacementPass123'))
+            .isSuccess,
+        isFalse);
+    now = now.add(const Duration(minutes: 1));
+    expect(
+        (await reopened.resetPassword(
+                recoveryCode: created.recoveryCode!,
+                newPassword: 'ReplacementPass123'))
+            .isSuccess,
+        isTrue);
+    expect((await accounts.read())?['recovery_failed_attempts'], 0);
+    expect((await accounts.read())?['recovery_locked_until'], isNull);
   });
 
   test('verified email can reset only its linked local account', () async {

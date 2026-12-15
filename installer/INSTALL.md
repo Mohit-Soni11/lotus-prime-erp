@@ -12,7 +12,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build_windows_in
 The installer is written to `dist/Lotus ERP installation.exe`. Copy that
 single file to the target Windows laptop, run it, then launch Lotus ERP from
 the Start menu. At first launch, create the owner account, verify its email,
-save the one-time recovery code, and enter the shop profile and metal rates.
+and enter the shop profile and metal rates.
 Email verification and online recovery need an internet connection.
 
 The installer contains only the compiled application executable, DLLs, and
@@ -26,8 +26,9 @@ The release build includes `config/email-recovery.json` and the developer's
 Google account in **Backup & Restore** and confirm the local password once.
 That verified Google email is then used for Drive backups and password
 recovery. An existing Drive connection can be adopted with **Use for password
-recovery** in the same panel. Email recovery requires internet access; the
-offline recovery code remains available.
+recovery** in the same panel. Email recovery requires internet access. The
+offline recovery flow uses the registered mobile number for company accounts;
+older local accounts retain their original saved recovery code.
 
 The old development shop database lived under `.dart_tool`, where
 `flutter clean` could remove it. Development builds now keep that database

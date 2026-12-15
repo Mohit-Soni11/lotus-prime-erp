@@ -55,12 +55,14 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
   DateTime? _lastOtpSentAt;
   _OtpChallenge? _otpChallenge;
   bool _otpSending = false;
+  bool _offlineRecoveryVerified = false;
   int _otpRequestGeneration = 0;
 
   bool get isEmailRecoveryAvailable => _email?.isConfigured ?? false;
 
   @override
   void cancelPendingOtpRequest() {
+    _offlineRecoveryVerified = false;
     _otpRequestGeneration++;
     _otpEmail?.cancelPendingAuthorization();
   }
@@ -107,6 +109,32 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
   }
 
   Future<bool> hasOwnerAccount() async => await _accounts.read() != null;
+
+  @override
+  Future<bool> usesMobileOfflineRecovery() async =>
+      (await _offlineRecoveryAccount())?['offline_recovery_mode'] ==
+      'mobile_sequence';
+
+  Future<Map<String, Object?>?> _offlineRecoveryAccount() async {
+    final record = await _accounts.read();
+    if (record == null ||
+        record['offline_recovery_mode'] == 'mobile_sequence' ||
+        record['registration_company_name'] == null ||
+        !RegExp(r'^\d{10}$').hasMatch((record['mobile'] as String?) ?? '')) {
+      return record;
+    }
+    final salt = _hasher.newSalt();
+    await _accounts.update({
+      'offline_recovery_mode': 'mobile_sequence',
+      'recovery_salt': salt,
+      'recovery_hash': await _hasher.hash(record['mobile'] as String, salt),
+      'offline_recovery_streak': 0,
+      'offline_recovery_pause_until': null,
+      'recovery_failed_attempts': 0,
+      'recovery_locked_until': null,
+    });
+    return _accounts.read();
+  }
 
   @override
   Future<SessionCheck> validateCurrentSession() async {
@@ -237,7 +265,8 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
     try {
       final passwordSalt = _hasher.newSalt();
       final recoverySalt = _hasher.newSalt();
-      final recoveryCode = _hasher.newRecoveryCode();
+      final mobileRecovery = verifiedGoogleSubject != null;
+      final recoveryCode = mobileRecovery ? null : _hasher.newRecoveryCode();
       final now = DateTime.now().toUtc().toIso8601String();
       await _accounts.create({
         'uid': const Uuid().v4(),
@@ -248,7 +277,9 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
         'password_salt': passwordSalt,
         'password_hash': await _hasher.hash(password, passwordSalt),
         'recovery_salt': recoverySalt,
-        'recovery_hash': await _hasher.hash(recoveryCode, recoverySalt),
+        'recovery_hash': await _hasher.hash(
+            mobileRecovery ? mobile.trim() : recoveryCode!, recoverySalt),
+        'offline_recovery_mode': mobileRecovery ? 'mobile_sequence' : 'code',
         if (verifiedGoogleSubject != null) ...{
           'recovery_email': identifier.toLowerCase(),
           'recovery_google_subject': verifiedGoogleSubject,
@@ -267,6 +298,7 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
   @override
   Future<void> signOut() async {
     await _sessions.clear();
+    _offlineRecoveryVerified = false;
     _signedInUid = null;
     _changes.add(null);
   }
@@ -293,9 +325,27 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
       return const AuthResult(
           AuthResultCode.failure, 'Sign in and enter a name.');
     }
+    final record = await _offlineRecoveryAccount();
+    final mobileChanged = record?['mobile'] != mobile.trim();
+    final mobileRecovery =
+        record?['offline_recovery_mode'] == 'mobile_sequence';
+    if (mobileRecovery && !RegExp(r'^\d{10}$').hasMatch(mobile.trim())) {
+      return const AuthResult(
+          AuthResultCode.failure, 'Enter a valid 10-digit mobile number.');
+    }
+    final recoverySalt =
+        mobileChanged && mobileRecovery ? _hasher.newSalt() : null;
     await _accounts.update({
       'name': name.trim(),
       'mobile': mobile.trim(),
+      if (recoverySalt != null) ...{
+        'recovery_salt': recoverySalt,
+        'recovery_hash': await _hasher.hash(mobile.trim(), recoverySalt),
+        'offline_recovery_streak': 0,
+        'offline_recovery_pause_until': null,
+        'recovery_failed_attempts': 0,
+        'recovery_locked_until': null,
+      },
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     });
     return const AuthResult(AuthResultCode.success, 'Profile updated.');
@@ -341,16 +391,128 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
     if (passwordError != null) {
       return AuthResult(AuthResultCode.failure, passwordError);
     }
-    final record = await _accounts.read();
+    final record = await _offlineRecoveryAccount();
+    if (record?['offline_recovery_mode'] == 'mobile_sequence') {
+      return const AuthResult(AuthResultCode.failure,
+          'Use the offline recovery verification steps first.');
+    }
+    final now = _clock().toUtc();
+    final lockedUntil =
+        DateTime.tryParse(record?['recovery_locked_until'] as String? ?? '');
+    if (lockedUntil != null && lockedUntil.isAfter(now)) {
+      return const AuthResult(AuthResultCode.failure,
+          'Too many recovery attempts. Try again in one minute.');
+    }
     if (record == null ||
         !await _hasher.verify(
             recoveryCode.trim().toUpperCase(),
             record['recovery_salt'] as List<int>,
             record['recovery_hash'] as List<int>)) {
+      if (record != null) {
+        final failures = (record['recovery_failed_attempts'] as int? ?? 0) + 1;
+        await _accounts.update({
+          'recovery_failed_attempts': failures >= 3 ? 0 : failures,
+          'recovery_locked_until': failures >= 3
+              ? now.add(const Duration(minutes: 1)).toIso8601String()
+              : null,
+        });
+        if (failures >= 3) {
+          return const AuthResult(AuthResultCode.failure,
+              'Too many recovery attempts. Try again in one minute.');
+        }
+      }
       return const AuthResult(
           AuthResultCode.failure, 'Recovery code is incorrect.');
     }
     return _replacePassword(newPassword);
+  }
+
+  @override
+  Future<AuthResult> verifyOfflineRecoveryEntry(String entry) async {
+    final record = await _offlineRecoveryAccount();
+    if (record == null ||
+        record['offline_recovery_mode'] != 'mobile_sequence') {
+      return const AuthResult(
+          AuthResultCode.failure, 'Offline recovery is unavailable.');
+    }
+    return _resetPasswordWithMobileSequence(record, entry);
+  }
+
+  @override
+  Future<AuthResult> resetPasswordAfterOfflineRecovery(
+      String newPassword) async {
+    if (!_offlineRecoveryVerified || !await usesMobileOfflineRecovery()) {
+      return const AuthResult(
+          AuthResultCode.failure, 'Complete offline recovery verification.');
+    }
+    final error = PasswordPolicy.validate(newPassword);
+    if (error != null) return AuthResult(AuthResultCode.failure, error);
+    _offlineRecoveryVerified = false;
+    return _replacePassword(newPassword);
+  }
+
+  Future<AuthResult> _resetPasswordWithMobileSequence(
+      Map<String, Object?> record, String entry) async {
+    final now = _clock().toUtc();
+    final lockedUntil =
+        DateTime.tryParse(record['recovery_locked_until'] as String? ?? '');
+    if (lockedUntil != null && lockedUntil.isAfter(now)) {
+      return AuthResult(
+          AuthResultCode.failure, 'Recovery is paused. Try again shortly.',
+          cooldownSeconds: lockedUntil.difference(now).inSeconds + 1);
+    }
+    final streak = record['offline_recovery_streak'] as int? ?? 0;
+    final pauseUntil = DateTime.tryParse(
+        record['offline_recovery_pause_until'] as String? ?? '');
+    if (pauseUntil != null && pauseUntil.isAfter(now)) {
+      return AuthResult(
+          AuthResultCode.failure, 'Recovery is paused. Try again shortly.',
+          recoveryProgress: streak,
+          cooldownSeconds: pauseUntil.difference(now).inSeconds + 1);
+    }
+
+    final correct = RegExp(r'^\d{10}$').hasMatch(entry.trim()) &&
+        await _hasher.verify(entry.trim(), record['recovery_salt'] as List<int>,
+            record['recovery_hash'] as List<int>);
+    if (!correct) {
+      _offlineRecoveryVerified = false;
+      final failures = (record['recovery_failed_attempts'] as int? ?? 0) + 1;
+      final cooldown = streak >= 4 || failures >= 3;
+      await _accounts.update({
+        'offline_recovery_streak': 0,
+        'offline_recovery_pause_until': null,
+        'recovery_failed_attempts': cooldown ? 0 : failures,
+        'recovery_locked_until': cooldown
+            ? now.add(const Duration(minutes: 1)).toIso8601String()
+            : null,
+      });
+      return AuthResult(
+          AuthResultCode.failure,
+          cooldown
+              ? 'Recovery is paused. Try again in one minute.'
+              : 'Recovery code is incorrect.',
+          cooldownSeconds: cooldown ? 60 : 0);
+    }
+
+    final next = streak + 1;
+    if (next >= 5) {
+      await _accounts.update({
+        'offline_recovery_streak': 0,
+        'offline_recovery_pause_until': null,
+        'recovery_failed_attempts': 0,
+      });
+      _offlineRecoveryVerified = true;
+      return const AuthResult(
+          AuthResultCode.success, 'Offline recovery verified.');
+    }
+    final pause = next == 3 ? now.add(const Duration(seconds: 30)) : null;
+    await _accounts.update({
+      'offline_recovery_streak': next,
+      'offline_recovery_pause_until': pause?.toIso8601String(),
+      'recovery_failed_attempts': 0,
+    });
+    return AuthResult(AuthResultCode.failure, 'Recovery code is incorrect.',
+        recoveryProgress: next, cooldownSeconds: pause == null ? 0 : 30);
   }
 
   Future<AuthResult> sendRecoveryEmailEnrollment({
@@ -647,16 +809,23 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
   Future<AuthResult> _replacePassword(String newPassword) async {
     final passwordSalt = _hasher.newSalt();
     final recoverySalt = _hasher.newSalt();
-    final nextRecoveryCode = _hasher.newRecoveryCode();
+    final mobileRecovery = await usesMobileOfflineRecovery();
+    final nextRecoveryCode = mobileRecovery ? null : _hasher.newRecoveryCode();
     final changedAt = DateTime.now().toUtc().toIso8601String();
     await signOut();
     await _accounts.update({
       'password_salt': passwordSalt,
       'password_hash': await _hasher.hash(newPassword, passwordSalt),
-      'recovery_salt': recoverySalt,
-      'recovery_hash': await _hasher.hash(nextRecoveryCode, recoverySalt),
+      if (!mobileRecovery) ...{
+        'recovery_salt': recoverySalt,
+        'recovery_hash': await _hasher.hash(nextRecoveryCode!, recoverySalt),
+      },
       'failed_attempts': 0,
       'locked_until': null,
+      'recovery_failed_attempts': 0,
+      'recovery_locked_until': null,
+      'offline_recovery_streak': 0,
+      'offline_recovery_pause_until': null,
       'updated_at': changedAt,
       'last_password_changed_at': changedAt,
     });

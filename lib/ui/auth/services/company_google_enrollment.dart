@@ -14,11 +14,20 @@ class CompanyGoogleEnrollment {
   final AuthService _authService;
   final Future<BackupCoordinator> Function() _coordinator;
   VerifiedGoogleIdentity? _verifiedIdentity;
+  GoogleDriveAuth? _activeAuth;
+  bool _verificationCancelled = false;
   bool _hasPendingConnection = false;
 
   bool get hasVerifiedEmail => _verifiedIdentity != null;
 
+  void cancelVerification() {
+    _verificationCancelled = true;
+    _verifiedIdentity = null;
+    _activeAuth?.cancelSignIn();
+  }
+
   Future<void> verifyEmail(String email) async {
+    _verificationCancelled = false;
     _verifiedIdentity = null;
     if (await _authService.hasOwnerAccount()) {
       throw StateError('This installation already has a company account.');
@@ -34,9 +43,22 @@ class CompanyGoogleEnrollment {
     }
 
     try {
+      _activeAuth = google;
+      if (_verificationCancelled) {
+        throw StateError('Google sign-in was cancelled. Try again.');
+      }
       if (google.connected) await google.forgetLocalConnection();
+      if (_verificationCancelled) {
+        throw StateError('Google sign-in was cancelled. Try again.');
+      }
       await google.signIn();
+      if (_verificationCancelled) {
+        throw StateError('Google sign-in was cancelled. Try again.');
+      }
       final identity = await google.verifiedIdentity();
+      if (_verificationCancelled) {
+        throw StateError('Google sign-in was cancelled. Try again.');
+      }
       if (identity.email.trim().toLowerCase() != email.trim().toLowerCase()) {
         throw StateError('Choose $email in Google sign-in to verify it.');
       }
@@ -46,6 +68,8 @@ class CompanyGoogleEnrollment {
       await google.disconnect();
       _hasPendingConnection = false;
       rethrow;
+    } finally {
+      _activeAuth = null;
     }
   }
 

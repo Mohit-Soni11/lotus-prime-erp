@@ -160,6 +160,10 @@ void main() {
           await upgraded.rawQuery('PRAGMA table_info(local_owner_account)');
       expect(columns.map((column) => column['name']),
           contains('last_password_changed_at'));
+      expect(columns.map((column) => column['name']),
+          contains('recovery_failed_attempts'));
+      expect(columns.map((column) => column['name']),
+          contains('recovery_locked_until'));
       await upgraded.close();
     } finally {
       await directory.delete(recursive: true);

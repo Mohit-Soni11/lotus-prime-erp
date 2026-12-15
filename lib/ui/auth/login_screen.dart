@@ -182,6 +182,7 @@ class _LoginScreenState extends State<LoginScreen> {
         isLoading: _isLoading,
         onSubmit: _handleRegister,
         onVerifyEmail: _companyEnrollment.verifyEmail,
+        onCancelVerification: _companyEnrollment.cancelVerification,
         onEmailChanged: _companyEnrollment.invalidateEmail,
         onBackToSignIn: _leaveCompanyCreation,
       );
@@ -257,7 +258,9 @@ class _LoginScreenState extends State<LoginScreen> {
         _registrationChecked = true;
         _companyConnectionStatus = result.message;
       });
-      await _showRecoveryCode(result.recoveryCode!);
+      if (result.recoveryCode != null) {
+        await _showRecoveryCode(result.recoveryCode!);
+      }
       if (!mounted) return CompanySubmissionStatus.created;
       setState(() {
         _showCompanyCreation = false;

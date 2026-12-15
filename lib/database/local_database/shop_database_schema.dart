@@ -9,7 +9,7 @@ import 'package:lotus_erp/core/logging/app_logger.dart';
 class ShopDatabaseSchema {
   ShopDatabaseSchema._();
 
-  static const int currentVersion = 14;
+  static const int currentVersion = 16;
 
   static Future<void> configure(Database db) async {
     await db.execute('PRAGMA foreign_keys = ON');
@@ -196,6 +196,20 @@ class ShopDatabaseSchema {
       await _addColumnIfMissing(
           db, 'local_owner_account', 'registration_company_name', 'TEXT');
     }
+    if (oldVersion < 15) {
+      await _addColumnIfMissing(db, 'local_owner_account',
+          'recovery_failed_attempts', 'INTEGER NOT NULL DEFAULT 0');
+      await _addColumnIfMissing(
+          db, 'local_owner_account', 'recovery_locked_until', 'TEXT');
+    }
+    if (oldVersion < 16) {
+      await _addColumnIfMissing(db, 'local_owner_account',
+          'offline_recovery_mode', "TEXT NOT NULL DEFAULT 'code'");
+      await _addColumnIfMissing(db, 'local_owner_account',
+          'offline_recovery_streak', 'INTEGER NOT NULL DEFAULT 0');
+      await _addColumnIfMissing(
+          db, 'local_owner_account', 'offline_recovery_pause_until', 'TEXT');
+    }
   }
 
   static Future<void> _createBankAccountIndexes(Database db) async {
@@ -236,6 +250,11 @@ class ShopDatabaseSchema {
       registration_company_name TEXT,
       failed_attempts INTEGER NOT NULL DEFAULT 0,
       locked_until TEXT,
+      recovery_failed_attempts INTEGER NOT NULL DEFAULT 0,
+      recovery_locked_until TEXT,
+      offline_recovery_mode TEXT NOT NULL DEFAULT 'code',
+      offline_recovery_streak INTEGER NOT NULL DEFAULT 0,
+      offline_recovery_pause_until TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       last_password_changed_at TEXT

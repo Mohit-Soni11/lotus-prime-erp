@@ -13,6 +13,7 @@ class CompanyCreationPanel extends StatefulWidget {
     required this.isLoading,
     required this.onSubmit,
     required this.onVerifyEmail,
+    required this.onCancelVerification,
     required this.onEmailChanged,
     required this.onBackToSignIn,
   });
@@ -21,6 +22,7 @@ class CompanyCreationPanel extends StatefulWidget {
   final Future<CompanySubmissionStatus> Function(CompanyRegistrationInput)
       onSubmit;
   final Future<void> Function(String email) onVerifyEmail;
+  final VoidCallback onCancelVerification;
   final VoidCallback onEmailChanged;
   final VoidCallback onBackToSignIn;
 
@@ -232,6 +234,7 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
                             isVerifying: _isVerifying,
                             isVerified: _emailVerified,
                             onVerify: _verifyEmail,
+                            onCancelVerification: widget.onCancelVerification,
                             error: _verificationError,
                           ),
                         ],

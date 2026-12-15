@@ -8,7 +8,7 @@ import '../services/password_recovery_actions.dart';
 import '../services/password_policy.dart';
 import 'luxury_auth_palette.dart';
 
-enum _RecoveryStep { email, otp, password, success }
+enum _RecoveryStep { email, otp, offline, password, success }
 
 class PasswordRecoveryPanel extends StatefulWidget {
   const PasswordRecoveryPanel({
@@ -38,6 +38,10 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
   bool _busy = false;
   bool _leaving = false;
   bool _useRecoveryCode = false;
+  bool _useMobileRecovery = false;
+  int _offlineProgress = 0;
+  DateTime? _offlineCooldownUntil;
+  Timer? _offlineTimer;
   bool _showPassword = false;
   bool _showConfirmation = false;
   String? _error;
@@ -52,6 +56,7 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
       widget.authService.cancelPendingOtpRequest();
     }
     _timer?.cancel();
+    _offlineTimer?.cancel();
     _email.dispose();
     _otp.dispose();
     _recoveryCode.dispose();
@@ -63,9 +68,7 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
 
   void _leaveRecovery() {
     _leaving = true;
-    if (_busy && _step == _RecoveryStep.email) {
-      widget.authService.cancelPendingOtpRequest();
-    }
+    widget.authService.cancelPendingOtpRequest();
     widget.onBackToSignIn();
   }
 
@@ -131,12 +134,15 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
   }
 
   Future<void> _resetPassword() async {
+    if (_busy) return;
     final policyError = PasswordPolicy.validate(_password.text);
     if (policyError != null || _password.text != _confirmation.text) {
       setState(() => _error = policyError ?? 'The passwords do not match.');
       return;
     }
-    if (_useRecoveryCode && _recoveryCode.text.trim().isEmpty) {
+    if (_useRecoveryCode &&
+        !_useMobileRecovery &&
+        _recoveryCode.text.trim().isEmpty) {
       setState(() => _error = 'Enter your saved recovery code.');
       return;
     }
@@ -146,15 +152,18 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
     });
     AuthResult result;
     try {
-      result = _useRecoveryCode
-          ? await widget.authService.resetPassword(
-              recoveryCode: _recoveryCode.text.trim(),
-              newPassword: _password.text,
-            )
-          : await widget.authService.resetPasswordWithOtp(
-              email: _email.text,
-              newPassword: _password.text,
-            );
+      result = _useMobileRecovery
+          ? await widget.authService
+              .resetPasswordAfterOfflineRecovery(_password.text)
+          : _useRecoveryCode
+              ? await widget.authService.resetPassword(
+                  recoveryCode: _recoveryCode.text.trim(),
+                  newPassword: _password.text,
+                )
+              : await widget.authService.resetPasswordWithOtp(
+                  email: _email.text,
+                  newPassword: _password.text,
+                );
     } catch (_) {
       result = const AuthResult(AuthResultCode.failure,
           'Could not confirm the reset. Check whether your new password works before trying again.');
@@ -170,6 +179,61 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
         _otp.clear();
         _step = _RecoveryStep.success;
       }
+    });
+  }
+
+  Future<void> _verifyOfflineEntry() async {
+    if (_busy || _offlineCooldownSeconds > 0) return;
+    if (_recoveryCode.text.trim().isEmpty) {
+      setState(() => _error = 'Enter your recovery code.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    AuthResult result;
+    try {
+      result = await widget.authService
+          .verifyOfflineRecoveryEntry(_recoveryCode.text.trim());
+    } catch (_) {
+      result = const AuthResult(AuthResultCode.failure,
+          'Recovery could not be checked. Please try again.');
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = result.isSuccess ? null : result.message;
+      _offlineProgress = result.recoveryProgress;
+      _offlineCooldownUntil = result.cooldownSeconds > 0
+          ? DateTime.now().add(Duration(seconds: result.cooldownSeconds))
+          : null;
+      _recoveryCode.clear();
+      if (result.isSuccess) _step = _RecoveryStep.password;
+    });
+    if (_offlineCooldownSeconds > 0) {
+      _offlineTimer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  int get _offlineCooldownSeconds {
+    final until = _offlineCooldownUntil;
+    if (until == null) return 0;
+    final remaining = until.difference(DateTime.now()).inMilliseconds;
+    return remaining <= 0 ? 0 : (remaining / 1000).ceil();
+  }
+
+  Future<void> _openOfflineRecovery() async {
+    if (_busy) return;
+    final mobile = await widget.authService.usesMobileOfflineRecovery();
+    if (!mounted) return;
+    setState(() {
+      _useRecoveryCode = true;
+      _useMobileRecovery = mobile;
+      _step = mobile ? _RecoveryStep.offline : _RecoveryStep.password;
+      _error = null;
     });
   }
 
@@ -227,7 +291,7 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                   child: Text(
-                      'Step ${_step == _RecoveryStep.email ? '01' : _step == _RecoveryStep.otp ? '02' : '03'} of 03',
+                      'Step ${_step == _RecoveryStep.email ? '01' : _step == _RecoveryStep.password ? '03' : '02'} of 03',
                       style: const TextStyle(
                           color: LuxuryAuthPalette.ink,
                           fontSize: 14,
@@ -243,6 +307,7 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
             const SizedBox(height: 24),
             if (_step == _RecoveryStep.email) _emailContent(),
             if (_step == _RecoveryStep.otp) _otpContent(),
+            if (_step == _RecoveryStep.offline) _offlineContent(),
             if (_step == _RecoveryStep.password) _passwordContent(),
             if (_error != null)
               Padding(
@@ -259,17 +324,23 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
                   ? 'Send OTP'
                   : _step == _RecoveryStep.otp
                       ? 'Verify OTP'
-                      : 'Reset Password',
+                      : _step == _RecoveryStep.offline
+                          ? 'Continue'
+                          : 'Reset Password',
               _step == _RecoveryStep.email
                   ? Icons.send_rounded
                   : _step == _RecoveryStep.otp
                       ? Icons.verified_user_outlined
-                      : Icons.restart_alt_rounded,
+                      : _step == _RecoveryStep.offline
+                          ? Icons.key_rounded
+                          : Icons.restart_alt_rounded,
               _step == _RecoveryStep.email
                   ? _sendCode
                   : _step == _RecoveryStep.otp
                       ? _verifyCode
-                      : _resetPassword,
+                      : _step == _RecoveryStep.offline
+                          ? _verifyOfflineEntry
+                          : _resetPassword,
             ),
             const SizedBox(height: 15),
             _backButton(),
@@ -282,17 +353,23 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
         ? 'Forgot Password'
         : _step == _RecoveryStep.otp
             ? 'Verify OTP'
-            : 'Reset Password';
+            : _step == _RecoveryStep.offline
+                ? 'Offline Recovery'
+                : 'Reset Password';
     final subtitle = _step == _RecoveryStep.email
         ? 'Reset your account password securely.'
         : _step == _RecoveryStep.otp
             ? 'Enter the 6-digit code sent to your email.'
-            : 'Create a new password for your account.';
+            : _step == _RecoveryStep.offline
+                ? 'Confirm offline account recovery.'
+                : 'Create a new password for your account.';
     final icon = _step == _RecoveryStep.email
         ? Icons.mail_outline_rounded
         : _step == _RecoveryStep.otp
             ? Icons.shield_outlined
-            : Icons.lock_outline_rounded;
+            : _step == _RecoveryStep.offline
+                ? Icons.key_outlined
+                : Icons.lock_outline_rounded;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Container(
@@ -354,14 +431,8 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
               alignment: Alignment.centerRight,
               child: TextButton(
                   style: _linkStyle,
-                  onPressed: _busy
-                      ? null
-                      : () => setState(() {
-                            _useRecoveryCode = true;
-                            _step = _RecoveryStep.password;
-                            _error = null;
-                          }),
-                  child: const Text('Use saved recovery code instead'))),
+                  onPressed: _busy ? null : _openOfflineRecovery,
+                  child: const Text('Use offline recovery instead'))),
         ],
       );
 
@@ -460,16 +531,76 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
     ]);
   }
 
+  Widget _offlineContent() => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Offline recovery code',
+              style: TextStyle(
+                  color: LuxuryAuthPalette.ink, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 7),
+          _field(_recoveryCode, 'Enter your recovery code', Icons.key_outlined,
+              keyboardType: TextInputType.number),
+          Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                  style: _linkStyle,
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() {
+                            _useRecoveryCode = false;
+                            _useMobileRecovery = false;
+                            _step = _RecoveryStep.email;
+                            _error = null;
+                          }),
+                  child: const Text('Use email OTP instead'))),
+          const SizedBox(height: 12),
+          Semantics(
+            label: 'Offline recovery progress',
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(
+                  5,
+                  (index) => Container(
+                        width: 11,
+                        height: 11,
+                        margin: const EdgeInsets.symmetric(horizontal: 5),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: index < _offlineProgress
+                              ? const Color(0xFFB42318)
+                              : const Color(0xFFD9DEE8),
+                        ),
+                      )),
+            ),
+          ),
+          if (_offlineCooldownSeconds > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                'Try again in $_offlineCooldownSeconds seconds.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    color: Color(0xFFB42318),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700),
+              ),
+            ),
+        ],
+      );
+
   Widget _passwordContent() => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_useRecoveryCode) ...[
+          if (_useRecoveryCode && !_useMobileRecovery) ...[
             const Text('Saved recovery code',
                 style: TextStyle(
                     color: LuxuryAuthPalette.ink, fontWeight: FontWeight.w700)),
             const SizedBox(height: 7),
             _field(
-                _recoveryCode, 'Enter your recovery code', Icons.key_outlined),
+              _recoveryCode,
+              'Enter your recovery code',
+              Icons.key_outlined,
+            ),
             Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
@@ -541,43 +672,47 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
             textAlign: TextAlign.center,
             style: TextStyle(color: LuxuryAuthPalette.mutedInk, fontSize: 16)),
         const SizedBox(height: 22),
-        Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(17),
-            decoration: BoxDecoration(
-                color: const Color(0xFFE5F3E6),
-                borderRadius: BorderRadius.circular(15)),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Save your new recovery code',
+        if (_newRecoveryCode != null) ...[
+          Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(17),
+              decoration: BoxDecoration(
+                  color: const Color(0xFFE5F3E6),
+                  borderRadius: BorderRadius.circular(15)),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Save your new recovery code',
+                        style: TextStyle(
+                            color: LuxuryAuthPalette.ink,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 7),
+                    const Text(
+                        'Your previous code no longer works. Keep this code in a safe place.',
+                        style: TextStyle(
+                            color: LuxuryAuthPalette.ink, fontSize: 14)),
+                    const SizedBox(height: 9),
+                    SelectableText(_newRecoveryCode ?? '',
+                        style: const TextStyle(
+                            color: LuxuryAuthPalette.ink,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1)),
+                  ])),
+          CheckboxListTile(
+              activeColor: LuxuryAuthPalette.darkGold,
+              value: _recoveryCodeSaved,
+              onChanged: (value) =>
+                  setState(() => _recoveryCodeSaved = value ?? false),
+              title: const Text('I saved my new recovery code',
                   style: TextStyle(
                       color: LuxuryAuthPalette.ink,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800)),
-              const SizedBox(height: 7),
-              const Text(
-                  'Your previous code no longer works. Keep this code in a safe place.',
-                  style: TextStyle(color: LuxuryAuthPalette.ink, fontSize: 14)),
-              const SizedBox(height: 9),
-              SelectableText(_newRecoveryCode ?? '',
-                  style: const TextStyle(
-                      color: LuxuryAuthPalette.ink,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1)),
-            ])),
-        CheckboxListTile(
-            activeColor: LuxuryAuthPalette.darkGold,
-            value: _recoveryCodeSaved,
-            onChanged: (value) =>
-                setState(() => _recoveryCodeSaved = value ?? false),
-            title: const Text('I saved my new recovery code',
-                style: TextStyle(
-                    color: LuxuryAuthPalette.ink,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600)),
-            controlAffinity: ListTileControlAffinity.leading,
-            contentPadding: EdgeInsets.zero),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600)),
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.zero),
+        ],
         const SizedBox(height: 12),
         _primaryButton(
             'Back to Sign In', Icons.login_rounded, widget.onBackToSignIn),
@@ -634,10 +769,13 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
             gradient: LuxuryAuthPalette.goldGradient,
             borderRadius: BorderRadius.circular(16)),
         child: ElevatedButton.icon(
-          onPressed:
-              _busy || (_step == _RecoveryStep.success && !_recoveryCodeSaved)
-                  ? null
-                  : onPressed,
+          onPressed: _busy ||
+                  _offlineCooldownSeconds > 0 ||
+                  (_step == _RecoveryStep.success &&
+                      _newRecoveryCode != null &&
+                      !_recoveryCodeSaved)
+              ? null
+              : onPressed,
           icon: _busy
               ? const SizedBox.square(
                   dimension: 18,
@@ -648,6 +786,7 @@ class _PasswordRecoveryPanelState extends State<PasswordRecoveryPanel> {
               ? switch (_step) {
                   _RecoveryStep.email => 'Checking email access…',
                   _RecoveryStep.otp => 'Verifying code…',
+                  _RecoveryStep.offline => 'Checking recovery…',
                   _RecoveryStep.password => 'Resetting password…',
                   _RecoveryStep.success => label,
                 }
