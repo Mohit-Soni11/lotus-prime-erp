@@ -182,6 +182,23 @@ void main() {
         await auth.isRecoveryLinkedToGoogle(subject: 'google-subject'), isTrue);
   });
 
+  test('an unlinked legacy owner is protected against automatic takeover',
+      () async {
+    await db.execute('DROP TABLE local_owner_account');
+    await db.execute(
+        'CREATE TABLE local_owner_account (id INTEGER PRIMARY KEY, uid TEXT, recovery_email TEXT, password_hash BLOB)');
+    await db.insert('local_owner_account', {
+      'id': 1,
+      'uid': 'existing',
+      'recovery_email': email,
+      'password_hash': 'fixture'
+    });
+    await expectLater(
+        ShopDatabaseSchema.upgrade(db, 17, 18), throwsFormatException);
+    expect((await accounts.read())?['uid'], 'existing');
+    expect((await accounts.read())?['password_hash'], 'fixture');
+  });
+
   test(
       'schema 17 migration preserves local IDs and shop identity, discards old credentials',
       () async {

@@ -82,6 +82,21 @@ void main() {
     expect(session.status, AuthSessionStatus.authorized);
   });
 
+  testWidgets(
+      'active session is rechecked after five minutes and locked on revocation',
+      (tester) async {
+    final remote = _FakeGateway();
+    final active = AuthSessionController(gateway: remote)..start();
+    await active.loginUser(username: 'owner', password: 'test');
+    remote.nextCheck =
+        const SessionCheck(SessionCheckStatus.rejected, 'Revoked');
+    await tester.pump(const Duration(minutes: 5));
+    expect(active.status, AuthSessionStatus.signedOut);
+    expect(remote.signOutCount, 1);
+    active.dispose();
+    await remote.dispose();
+  });
+
   test('inactive restored account is signed out', () async {
     gateway.nextCheck = const SessionCheck(
       SessionCheckStatus.rejected,

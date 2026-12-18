@@ -71,6 +71,31 @@ void main() {
     http = _Client();
     gateway = FirebaseEmailRecoveryGateway(apiKey: 'test', client: http);
   });
+  test('verification delivery failure preserves the created Firebase identity',
+      () async {
+    http.responses.addAll([
+      {'localId': 'owner', 'idToken': 'id'},
+      {
+        'error': {'message': 'QUOTA_EXCEEDED'}
+      }
+    ]);
+    final created = await gateway.register(email, 'input');
+    expect(created, (uid: 'owner', mailSent: false));
+    expect(http.calls.first.path, '/v1/accounts:signUp');
+    expect(http.requests.last.payload,
+        {'requestType': 'VERIFY_EMAIL', 'idToken': 'id'});
+  });
+
+  test('invalid Firebase refresh token rejects session restoration', () async {
+    http.responses.add({
+      'error': {'message': 'INVALID_REFRESH_TOKEN'}
+    });
+    await expectLater(
+        gateway.refresh('revoked'),
+        throwsA(isA<CloudAuthException>()
+            .having((e) => e.rejected, 'rejected', true)));
+  });
+
   test('reset requests a browser password reset without sign-in URL', () async {
     http.responses.add({'email': email});
     await gateway.sendResetLink(email);
