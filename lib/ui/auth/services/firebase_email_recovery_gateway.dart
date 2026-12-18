@@ -2,130 +2,189 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'email_recovery_gateway.dart';
+import 'cloud_auth_gateway.dart';
 
-/// Uses Firebase only to prove ownership of an email address. Local passwords
-/// and sessions never leave this installation.
-class FirebaseEmailRecoveryGateway implements EmailRecoveryGateway {
-  FirebaseEmailRecoveryGateway({
-    required this.apiKey,
-    required this.continueUrl,
-    HttpClient? client,
-  }) : _client = client ?? HttpClient();
+/// Firebase Auth REST client. Never expose responses or request URLs in errors.
+final class FirebaseEmailRecoveryGateway implements CloudAuthGateway {
+  FirebaseEmailRecoveryGateway({required this.apiKey, HttpClient? client})
+      : _client = client ?? HttpClient();
 
   final String apiKey;
-  final Uri continueUrl;
   final HttpClient _client;
+  @override
+  bool get isConfigured => apiKey.isNotEmpty;
+
+  static const _invalid = CloudAuthException(
+      'Email or password is incorrect. Use Forgot Password if you need a new password.',
+      rejected: true);
+  static const _expired =
+      CloudAuthException('Session expired. Sign in again.', rejected: true);
+  static const _unavailable = CloudAuthException(
+      'Cannot reach Firebase. Check your internet connection and try again.');
 
   @override
-  bool get isConfigured => apiKey.isNotEmpty && continueUrl.isScheme('https');
-
-  @override
-  Future<void> sendSignInLink(String email) async {
-    if (!isConfigured) {
-      throw const EmailRecoveryException('Email recovery is not configured.');
-    }
-    await _post('sendOobCode', {
-      'requestType': 'EMAIL_SIGNIN',
+  Future<Enrollment> register(String email, String password) async {
+    final result = await _post('signUp', {
       'email': email,
-      'continueUrl': continueUrl.toString(),
-      'canHandleCodeInApp': true,
+      'password': password,
+      'returnSecureToken': true,
+    });
+    final uid = _required(result, 'localId');
+    final token = _required(result, 'idToken');
+    try {
+      await _post(
+          'sendOobCode', {'requestType': 'VERIFY_EMAIL', 'idToken': token});
+      return (uid: uid, mailSent: true);
+    } on CloudAuthException {
+      // Sign-up is already committed. Retain the UID so retrying verification
+      // never attempts to create a duplicate account.
+      return (uid: uid, mailSent: false);
+    }
+  }
+
+  @override
+  Future<CloudSession> signIn(String email, String password) async {
+    final login = await _post('signInWithPassword', {
+      'email': email,
+      'password': password,
+      'returnSecureToken': true,
+    });
+    return _lookup(_required(login, 'localId'), _required(login, 'idToken'),
+        _required(login, 'refreshToken'),
+        resendVerification: true);
+  }
+
+  @override
+  Future<CloudSession> refresh(String refreshToken) async {
+    final result = await _post('token', {
+      'grant_type': 'refresh_token',
+      'refresh_token': refreshToken,
+    });
+    return _lookup(_required(result, 'user_id'), _required(result, 'id_token'),
+        _required(result, 'refresh_token'));
+  }
+
+  Future<CloudSession> _lookup(String uid, String idToken, String refreshToken,
+      {bool resendVerification = false}) async {
+    final result = await _post('lookup', {'idToken': idToken});
+    final users = result['users'];
+    if (users is! List || users.length != 1 || users.single is! Map) {
+      throw _expired;
+    }
+    final user = users.single as Map;
+    if (user['localId'] != uid || user['disabled'] == true) throw _expired;
+    if (user['emailVerified'] != true) {
+      if (resendVerification) {
+        await _post(
+            'sendOobCode', {'requestType': 'VERIFY_EMAIL', 'idToken': idToken});
+      }
+      throw const CloudAuthException(
+          'Verify your email using the latest message from Lotus ERP, then sign in again.',
+          rejected: true);
+    }
+    return CloudSession(uid, _required(user, 'email').trim().toLowerCase(),
+        idToken, refreshToken);
+  }
+
+  @override
+  Future<void> changePassword(String idToken, String newPassword) async {
+    await _post('update', {
+      'idToken': idToken,
+      'password': newPassword,
+      'returnSecureToken': true
     });
   }
 
   @override
-  Future<VerifiedEmailIdentity> verifySignInLink(
-      String email, String link) async {
-    if (!isConfigured) {
-      throw const EmailRecoveryException('Email recovery is not configured.');
-    }
-    final code = _extractCode(link);
-    if (code == null) {
-      throw const EmailRecoveryException(
-          'Paste the complete email sign-in link.');
-    }
-    final response = await _post('signInWithEmailLink', {
-      'email': email,
-      'oobCode': code,
-    });
-    final verifiedEmail = response['email'] as String?;
-    final uid = response['localId'] as String?;
-    if (verifiedEmail == null || uid == null || uid.isEmpty) {
-      throw const EmailRecoveryException('Email link could not be verified.');
-    }
-    return VerifiedEmailIdentity(email: verifiedEmail.toLowerCase(), uid: uid);
+  Future<void> sendResetLink(String email) async {
+    await _post(
+        'sendOobCode', {'requestType': 'PASSWORD_RESET', 'email': email});
   }
 
-  static String? _extractCode(String link) {
-    final uri = Uri.tryParse(link.trim());
-    if (uri == null || !uri.isScheme('https')) return null;
-    String? find(Uri value, int depth) {
-      if (value.queryParameters['mode'] == 'signIn') {
-        final code = value.queryParameters['oobCode'];
-        if (code != null && code.isNotEmpty) return code;
-      }
-      if (depth == 0) return null;
-      for (final key in ['link', 'deep_link_id', 'continueUrl']) {
-        final nested = value.queryParameters[key];
-        if (nested == null) continue;
-        final nestedUri = Uri.tryParse(nested);
-        if (nestedUri != null && nestedUri.isScheme('https')) {
-          final result = find(nestedUri, depth - 1);
-          if (result != null) return result;
-        }
-      }
-      return null;
-    }
-
-    return find(uri, 3);
+  String _required(Map data, String key) {
+    final value = data[key];
+    if (value is! String || value.isEmpty) throw _unavailable;
+    return value;
   }
 
   Future<Map<String, dynamic>> _post(
-      String action, Map<String, Object?> payload) async {
+      String action, Map<String, Object> data) async {
+    if (!isConfigured) {
+      throw const CloudAuthException('Firebase sign-in is not configured.');
+    }
+    final refresh = action == 'token';
+    final url = Uri.https(
+        refresh
+            ? 'securetoken.googleapis.com'
+            : 'identitytoolkit.googleapis.com',
+        refresh ? '/v1/token' : '/v1/accounts:$action',
+        {'key': apiKey});
     try {
-      final uri = Uri.https('identitytoolkit.googleapis.com',
-          '/v1/accounts:$action', {'key': apiKey});
       final request =
-          await _client.postUrl(uri).timeout(const Duration(seconds: 12));
-      request.headers.contentType = ContentType.json;
-      request.write(jsonEncode(payload));
+          await _client.postUrl(url).timeout(const Duration(seconds: 12));
+      request.followRedirects = false;
+      request.headers.contentType = refresh
+          ? ContentType('application', 'x-www-form-urlencoded',
+              charset: 'utf-8')
+          : ContentType.json;
+      request.add(utf8.encode(
+          refresh ? Uri(queryParameters: data).query : jsonEncode(data)));
       final response =
           await request.close().timeout(const Duration(seconds: 20));
-      final body = await utf8.decoder.bind(response).join();
-      final parsed = jsonDecode(body) as Map<String, dynamic>;
-      if (response.statusCode != HttpStatus.ok) {
-        final code = (parsed['error'] as Map?)?['message'] as String? ?? '';
-        if (code.contains('EXPIRED_OOB_CODE') ||
-            code.contains('INVALID_OOB_CODE')) {
-          throw const EmailRecoveryException(
-              'This link has expired or was already used. Request a new one.');
-        }
-        if (code.contains('TOO_MANY_ATTEMPTS') ||
-            code.contains('QUOTA_EXCEEDED')) {
-          throw const EmailRecoveryException(
-              'Email limit reached. Try again later or use your recovery code.');
-        }
-        throw const EmailRecoveryException(
-            'Email service could not complete the request. Try again later.');
+      final body = await utf8.decoder
+          .bind(response)
+          .join()
+          .timeout(const Duration(seconds: 15));
+      final result = jsonDecode(body);
+      if (result is! Map<String, dynamic>) throw _unavailable;
+      if (response.statusCode == HttpStatus.ok) return result;
+      final error = result['error'];
+      final code =
+          error is Map ? error['message']?.toString().split(' ').first : null;
+      if (code == 'EMAIL_NOT_FOUND' &&
+          data['requestType'] == 'PASSWORD_RESET') {
+        return {};
       }
-      return parsed;
-    } on EmailRecoveryException {
-      rethrow;
-    } on SocketException {
-      throw const EmailRecoveryException(
-          'Internet connection is required for email recovery.');
-    } on TimeoutException {
-      throw const EmailRecoveryException(
-          'Email service timed out. Please retry.');
+      if (code == 'EMAIL_EXISTS') {
+        throw const CloudAuthException(
+            'This email is already registered. Use your existing company.');
+      }
+      if (code == 'TOO_MANY_ATTEMPTS_TRY_LATER' || code == 'QUOTA_EXCEEDED') {
+        throw const CloudAuthException(
+            'Too many requests. Please wait before trying again.');
+      }
+      if (code == 'WEAK_PASSWORD' ||
+          code == 'PASSWORD_DOES_NOT_MEET_REQUIREMENTS') {
+        throw const CloudAuthException(
+            'Choose a stronger password with at least 8 characters, a letter and a number.');
+      }
+      if ([
+        'INVALID_LOGIN_CREDENTIALS',
+        'INVALID_EMAIL',
+        'INVALID_PASSWORD',
+        'EMAIL_NOT_FOUND'
+      ].contains(code)) {
+        throw _invalid;
+      }
+      if ([
+        'TOKEN_EXPIRED',
+        'INVALID_ID_TOKEN',
+        'INVALID_REFRESH_TOKEN',
+        'USER_DISABLED',
+        'USER_NOT_FOUND',
+        'INVALID_GRANT',
+        'CREDENTIAL_TOO_OLD_LOGIN_AGAIN'
+      ].contains(code)) {
+        throw _expired;
+      }
+      throw const CloudAuthException(
+          'Firebase could not complete the request. Try again later.');
+    } on IOException {
+      throw _unavailable;
     } on FormatException {
-      throw const EmailRecoveryException(
-          'Invalid response from email service.');
-    } on HttpException {
-      throw const EmailRecoveryException(
-          'Email service could not complete the request. Try again later.');
-    } on HandshakeException {
-      throw const EmailRecoveryException(
-          'Secure connection to email service failed.');
+      throw _unavailable;
+    } on TimeoutException {
+      throw _unavailable;
     }
   }
 }

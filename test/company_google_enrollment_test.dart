@@ -12,20 +12,13 @@ import 'package:lotus_erp/features/settings/backup_restore/data/google_drive_bac
 import 'package:lotus_erp/ui/auth/services/auth_service.dart';
 import 'package:lotus_erp/ui/auth/services/company_google_enrollment.dart';
 import 'package:lotus_erp/ui/auth/services/local_account_repository.dart';
-import 'package:lotus_erp/ui/auth/services/local_session_store.dart';
+
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'backup_restore_test_support.dart';
 import 'google_drive_backup_test_support.dart';
 
-class _MemorySessionStore implements LocalSessionStore {
-  @override
-  Future<void> clear() async {}
-  @override
-  Future<String?> readUserId() async => null;
-  @override
-  Future<void> writeUserId(String userId) async {}
-}
+import 'cloud_auth_fixture.dart';
 
 class _EnrollmentGoogleAuth extends GoogleDriveAuth {
   _EnrollmentGoogleAuth(this.identity)
@@ -36,7 +29,6 @@ class _EnrollmentGoogleAuth extends GoogleDriveAuth {
 
   VerifiedGoogleIdentity identity;
   bool disconnected = false;
-  bool gmailSendAllowed = true;
   bool signInCancelled = false;
   bool connectedState = false;
   int disconnectCount = 0;
@@ -48,9 +40,7 @@ class _EnrollmentGoogleAuth extends GoogleDriveAuth {
   @override
   bool get connected => connectedState;
   @override
-  bool get canSendRecoveryEmail => gmailSendAllowed;
-  @override
-  Future<void> signIn({bool requestGmailSend = false}) async {
+  Future<void> signIn() async {
     if (signInCancelled) throw StateError('Google sign-in was cancelled.');
     signInStarted?.complete();
     if (pendingSignIn != null) await pendingSignIn!.future;
@@ -89,8 +79,8 @@ void main() {
     addTearDown(db.close);
     final accounts =
         LocalAccountRepository(helper: ShopDatabaseHelper.forTesting(db));
-    final auth =
-        AuthService.forTesting(accounts, sessionStore: _MemorySessionStore());
+    final auth = AuthService.withGateway(accounts,
+        sessionStore: TestSessions(), cloud: TestFirebase());
     final directory = await Directory.systemTemp.createTemp('lotus-enroll-');
     addTearDown(() => directory.delete(recursive: true));
     final fixture = BackupFixture(directory);
@@ -149,7 +139,6 @@ void main() {
 
     google.identity = const VerifiedGoogleIdentity(
         email: 'owner@example.com', subject: 'owner-google');
-    google.gmailSendAllowed = false;
     google.connectedState = true;
     final previousDisconnections = google.disconnectCount;
     await enrollment.verifyEmail('owner@example.com');
@@ -184,12 +173,11 @@ void main() {
       companyName: 'Lotus Jewellers',
     );
     expect(created.isSuccess, isTrue);
-    expect(created.recoveryCode, isNull);
+    expect(auth.currentUserId, isNull);
     expect(backup.recoveryLinked, isTrue);
     expect(google.disconnected, isFalse);
-    expect((await accounts.read())?['recovery_email'], 'owner@example.com');
+    expect((await accounts.read())?['email'], 'owner@example.com');
     expect((await accounts.read())?['recovery_google_subject'], 'owner-google');
-    expect(google.gmailSendAllowed, isFalse);
     expect(backup.settings!.googleDriveEnabled, isTrue);
     expect((await backup.store.settings()).googleDriveEnabled, isTrue);
   });

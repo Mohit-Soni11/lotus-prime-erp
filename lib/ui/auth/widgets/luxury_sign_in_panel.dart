@@ -63,7 +63,7 @@ class LuxurySignInPanel extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       const Text(
-                        'Sign in to manage billing, inventory, and daily operations.',
+                        'Sign in with your company email. Internet access is required.',
                         style: TextStyle(
                           color: LuxuryAuthPalette.mutedInk,
                           fontSize: 18,
@@ -84,9 +84,9 @@ class LuxurySignInPanel extends StatelessWidget {
                       const SizedBox(height: 32),
                       _input(
                         controller: usernameController,
-                        hint: 'Email or existing username',
+                        hint: 'Registered email address',
                         icon: Icons.person_outline_rounded,
-                        validator: AuthFieldValidator.loginIdentifier,
+                        validator: AuthFieldValidator.email,
                         autofillHints: const [AutofillHints.username],
                         textInputAction: TextInputAction.next,
                       ),

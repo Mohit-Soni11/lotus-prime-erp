@@ -4,14 +4,10 @@ enum AuthResultCode {
 }
 
 class AuthResult {
-  const AuthResult(this.code, this.message,
-      {this.recoveryCode, this.recoveryProgress = 0, this.cooldownSeconds = 0});
+  const AuthResult(this.code, this.message);
 
   final AuthResultCode code;
   final String message;
-  final String? recoveryCode;
-  final int recoveryProgress;
-  final int cooldownSeconds;
 
   bool get isSuccess => code == AuthResultCode.success;
   bool get accountCreated => code == AuthResultCode.success;

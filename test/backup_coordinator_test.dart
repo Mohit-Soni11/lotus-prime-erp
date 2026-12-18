@@ -134,23 +134,21 @@ void main() {
     expect(controller.drive.auth.email, isNull);
   });
 
-  test('refresh picks up email permission granted during password recovery',
+  test('refresh retains a linked Drive session without Gmail access',
       () async {
     recoveryLinker.linked = true;
     final secrets = controller.drive.auth.secrets as MemoryBackupSecrets;
     final tokens = jsonDecode(secrets.values['google-tokens']!) as Map;
     tokens['scope'] =
-        '${GoogleDriveAuth.driveScope} ${GoogleDriveAuth.gmailSendScope} openid email';
+        '${GoogleDriveAuth.driveScope} openid email';
     secrets.values['google-tokens'] = jsonEncode(tokens);
 
-    expect(controller.drive.auth.canSendRecoveryEmail, isFalse);
     await controller.refreshCompanyConnection();
 
     expect(controller.companyDriveConnected, isTrue);
-    expect(controller.drive.auth.canSendRecoveryEmail, isTrue);
   });
 
-  test('disconnecting Drive also clears the OTP recovery connection', () async {
+  test('disconnecting Drive clears the company Drive connection', () async {
     await controller.linkConnectedGoogleForRecovery('owner-password');
     await controller.disconnectGoogle();
     expect(recoveryLinker.linked, isFalse);

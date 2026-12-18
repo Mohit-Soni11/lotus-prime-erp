@@ -160,10 +160,10 @@ void main() {
           await upgraded.rawQuery('PRAGMA table_info(local_owner_account)');
       expect(columns.map((column) => column['name']),
           contains('last_password_changed_at'));
-      expect(columns.map((column) => column['name']),
-          contains('recovery_failed_attempts'));
-      expect(columns.map((column) => column['name']),
-          contains('recovery_locked_until'));
+      final names = columns.map((column) => column['name']);
+      expect(names, containsAll(['email','firebase_uid']));
+      expect(names, isNot(contains('password_hash')));
+      expect(names, isNot(contains('recovery_hash')));
       await upgraded.close();
     } finally {
       await directory.delete(recursive: true);

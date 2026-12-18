@@ -23,12 +23,9 @@ are stored separately and are not imported into the installed application.
 
 The release build includes `config/email-recovery.json` and the developer's
 `config/google-drive.local.json`. After signing in, the owner can connect a
-Google account in **Backup & Restore** and confirm the local password once.
-That verified Google email is then used for Drive backups and password
-recovery. An existing Drive connection can be adopted with **Use for password
-recovery** in the same panel. Email recovery requires internet access. The
-offline recovery flow uses the registered mobile number for company accounts;
-older local accounts retain their original saved recovery code.
+Google account in **Backup & Restore** after confirming the current Firebase
+password. Firebase handles sign-in and email password resets independently of
+Google Drive. Local passwords and mobile recovery are no longer supported.
 
 The old development shop database lived under `.dart_tool`, where
 `flutter clean` could remove it. Development builds now keep that database
@@ -61,7 +58,7 @@ The installer also
 bundles the required Visual C++ runtime DLLs. These locations are
 stable across releases. Installing a later version with the same AppId
 replaces application files and keeps the data directory. The owner's session
-is restored after reopening the app until **Sign out** is selected. The
+is restored only after online validation of its protected refresh token. The
 password itself is never stored as a session value.
 
 For an update, close the application with its title-bar X; a business-day close
@@ -95,7 +92,7 @@ and preserves all existing row values. The installer test uses an isolated
 product ID, synthetic records and separate data/settings directories.
 
 The protected session is tied to the Windows user. A data restore to another
-computer may require signing in again with the local username and password.
+computer requires signing in again with the registered Firebase account.
 
 Reinstalling Lotus ERP on a Windows profile that already contains production
 data will reopen that data. Setup never deletes it. To start an unrelated new

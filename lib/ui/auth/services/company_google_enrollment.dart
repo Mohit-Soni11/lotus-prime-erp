@@ -125,14 +125,12 @@ class CompanyGoogleEnrollment {
       } catch (_) {
         return AuthResult(
           AuthResultCode.success,
-          'Company created and email verified. Google Drive backup could not be enabled; turn it on in Backup & Restore.',
-          recoveryCode: result.recoveryCode,
+          '${result.message} Enable Drive in Backup & Restore.',
         );
       }
       return AuthResult(
         AuthResultCode.success,
-        'Company created and email verified. Google Drive backup is linked to this email.',
-        recoveryCode: result.recoveryCode,
+        '${result.message} Google Drive backup is linked.',
       );
     }
     return result;

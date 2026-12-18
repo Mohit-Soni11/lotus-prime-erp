@@ -19,7 +19,7 @@ void main() {
     ));
     await tester.tap(find.text('Connect'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Drive backups and password recovery'),
+    expect(find.textContaining('Google Drive for backups'),
         findsOneWidget);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();

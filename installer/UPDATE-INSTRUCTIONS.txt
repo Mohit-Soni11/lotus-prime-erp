@@ -4,6 +4,7 @@ NEW COMPUTER
 1. Open Lotus ERP installation.exe and complete setup.
 2. Launch Lotus ERP and choose Create Company to register the first owner.
    This option appears only when the Windows user has no existing owner account.
+3. Verify the email from Lotus ERP. Sign in online using that email address.
 
 EXISTING INSTALLATION
 1. Close Lotus ERP with the window's X button. Updating does not require
@@ -12,8 +13,15 @@ EXISTING INSTALLATION
 3. Click Next, then Update. Setup uses the existing installation folder.
 4. Setup first backs up and verifies existing data, attachments and settings.
    If the backup fails or Lotus ERP is still open, installation stops.
-5. Click Finish and reopen Lotus ERP. Verify your customer records, stock,
+5. Click Finish and reopen Lotus ERP. Sign in with the registered email
+   and current Firebase password. Use Forgot Password if needed.
+6. Verify your customer records, stock,
    invoices, dues and balances before continuing work.
+
+Internet is required for sign-in and session checks. The upgrade removes
+local password and offline recovery hashes from the active shop database.
+Keep old backups protected. They may still contain legacy credentials.
+If your shop never registered with Firebase, contact support before updating.
 
 BACKUP LOCATION
 %LOCALAPPDATA%\Lotus ERP\Backups\before-{{VERSION}}-...

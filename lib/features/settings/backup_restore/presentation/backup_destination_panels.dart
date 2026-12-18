@@ -10,7 +10,6 @@ class BackupDestinationPanels extends StatelessWidget {
     required this.onChooseFolder,
     required this.onOpenFolder,
     required this.onConnectGoogle,
-    required this.onEnableEmailOtp,
     required this.onLinkRecovery,
     required this.recoveryLinked,
     required this.recoveryAvailable,
@@ -23,7 +22,6 @@ class BackupDestinationPanels extends StatelessWidget {
   final VoidCallback onChooseFolder;
   final VoidCallback onOpenFolder;
   final VoidCallback onConnectGoogle;
-  final VoidCallback onEnableEmailOtp;
   final VoidCallback onLinkRecovery;
   final bool recoveryLinked;
   final bool recoveryAvailable;
@@ -146,38 +144,19 @@ class BackupDestinationPanels extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFFC62828),
                     side: const BorderSide(color: Color(0xFFE35555)))),
-          if (connected && !controller.drive.auth.canSendRecoveryEmail)
-            OutlinedButton.icon(
-                onPressed: disabled ? null : onEnableEmailOtp,
-                icon: const Icon(Icons.mark_email_read_outlined, size: 18),
-                label: const Text('Enable Email OTP')),
-          if (connected &&
-              recoveryAvailable &&
-              !recoveryLinked &&
-              controller.drive.auth.canSendRecoveryEmail)
+          if (connected && recoveryAvailable && !recoveryLinked)
             OutlinedButton.icon(
                 onPressed: disabled ? null : onLinkRecovery,
                 icon: const Icon(Icons.password_rounded, size: 18),
-                label: const Text('Use for password recovery')),
+                label: const Text('Link to this company')),
         ]),
-        if (connected &&
-            recoveryLinked &&
-            controller.drive.auth.canSendRecoveryEmail) ...[
+        if (connected && recoveryLinked) ...[
           const SizedBox(height: 10),
-          const Text('Email OTP is ready for this Google account.',
+          const Text('This Drive account is linked to your company.',
               style: TextStyle(
                   fontSize: 13,
                   color: BackupWorkspaceTheme.green,
                   fontWeight: FontWeight.w700)),
-        ],
-        if (connected && !controller.drive.auth.canSendRecoveryEmail) ...[
-          const SizedBox(height: 10),
-          const Text(
-              'Email OTP will ask for Gmail permission when requested, or you can enable it here. Public use also needs Google app verification. Drive backup works without it.',
-              style: TextStyle(
-                  fontSize: 13,
-                  color: BackupWorkspaceTheme.muted,
-                  fontWeight: FontWeight.w600)),
         ],
         if (orphanedConnection) ...[
           const SizedBox(height: 10),

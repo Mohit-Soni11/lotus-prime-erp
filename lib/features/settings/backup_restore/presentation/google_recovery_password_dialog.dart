@@ -43,7 +43,7 @@ class _GoogleRecoveryPasswordDialogState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                    'This Google account will be used for Drive backups and password recovery. Confirm your Lotus ERP password to protect account recovery.'),
+                    'Confirm your Lotus ERP password online to link your company Google Drive for backups.'),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _password,

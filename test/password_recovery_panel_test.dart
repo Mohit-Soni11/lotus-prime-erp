@@ -8,59 +8,11 @@ import 'package:lotus_erp/ui/auth/widgets/password_recovery_panel.dart';
 
 class _RecoveryActions implements PasswordRecoveryActions {
   Future<AuthResult> Function(String email)? sendOverride;
-  int cancelCalls = 0;
-  bool mobileMode = false;
-  int mobileEntries = 0;
-
   @override
-  Future<AuthResult> verifyOfflineRecoveryEntry(String entry) async {
-    mobileEntries++;
-    return mobileEntries == 5
-        ? const AuthResult(AuthResultCode.success, 'Verified.')
-        : AuthResult(AuthResultCode.failure, 'Recovery code is incorrect.',
-            recoveryProgress: mobileEntries);
-  }
-
-  @override
-  Future<AuthResult> resetPasswordAfterOfflineRecovery(
-          String newPassword) async =>
-      const AuthResult(AuthResultCode.success, 'Password reset.');
-
-  @override
-  Future<bool> usesMobileOfflineRecovery() async => mobileMode;
-
-  @override
-  void cancelPendingOtpRequest() => cancelCalls++;
-
-  @override
-  Future<AuthResult> sendPasswordResetOtp(String email) => sendOverride != null
+  Future<AuthResult> sendPasswordResetEmail(String email) => sendOverride !=
+          null
       ? sendOverride!(email)
-      : Future.value(const AuthResult(AuthResultCode.success, 'Code sent.'));
-
-  @override
-  Future<AuthResult> verifyPasswordResetOtp({
-    required String email,
-    required String code,
-  }) async =>
-      code == '123456'
-          ? const AuthResult(AuthResultCode.success, 'Verified.')
-          : const AuthResult(AuthResultCode.failure, 'Invalid code.');
-
-  @override
-  Future<AuthResult> resetPasswordWithOtp({
-    required String email,
-    required String newPassword,
-  }) async =>
-      const AuthResult(AuthResultCode.success, 'Password reset.',
-          recoveryCode: 'NEW-RECOVERY-CODE');
-
-  @override
-  Future<AuthResult> resetPassword({
-    required String recoveryCode,
-    required String newPassword,
-  }) async =>
-      const AuthResult(AuthResultCode.success, 'Password reset.',
-          recoveryCode: 'NEW-RECOVERY-CODE');
+      : Future.value(const AuthResult(AuthResultCode.success, 'Link sent.'));
 }
 
 void main() {
@@ -79,13 +31,13 @@ void main() {
                     authService: actions,
                     onBackToSignIn: () => backCalls++)))));
     await tester.enterText(find.byType(TextField).first, 'owner@example.com');
-    await tester.tap(find.text('Send OTP'));
+    await tester.tap(find.text('Send Reset Link'));
     await tester.pump();
-    expect(find.text('Checking email access…'), findsOneWidget);
+    expect(find.text('Sending recovery link…'), findsOneWidget);
     final cancel = find.widgetWithText(OutlinedButton, 'Cancel and return');
     expect(tester.widget<OutlinedButton>(cancel).onPressed, isNotNull);
     await tester.tap(cancel);
-    expect(actions.cancelCalls, 1);
+
     expect(backCalls, 1);
     pending.complete(const AuthResult(AuthResultCode.failure, 'Cancelled.'));
     await tester.pump();
@@ -104,13 +56,13 @@ void main() {
                 child: PasswordRecoveryPanel(
                     authService: actions, onBackToSignIn: () {})))));
     await tester.enterText(find.byType(TextField).first, 'owner@example.com');
-    await tester.tap(find.text('Send OTP'));
+    await tester.tap(find.text('Send Reset Link'));
     await tester.pump();
     expect(
         find.text(
-            'Could not send the code. Check your connection and try again.'),
+            'Could not send the recovery link. Check your connection and try again.'),
         findsOneWidget);
-    expect(find.text('Send OTP'), findsOneWidget);
+    expect(find.text('Send Reset Link'), findsOneWidget);
     expect(
         tester
             .widget<OutlinedButton>(
@@ -119,79 +71,42 @@ void main() {
         isNotNull);
   });
 
-  testWidgets('email, OTP, password and success stay in one panel',
+  testWidgets(
+      'browser reset gives instructions, change, resend and sign-in without pasting',
       (tester) async {
+    var backCalls = 0;
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(
             body: SizedBox(
                 width: 740,
                 height: 706,
                 child: PasswordRecoveryPanel(
-                    authService: _RecoveryActions(), onBackToSignIn: () {})))));
+                    authService: _RecoveryActions(),
+                    onBackToSignIn: () => backCalls++)))));
     expect(find.text('Forgot Password'), findsOneWidget);
+    expect(find.textContaining('offline'), findsNothing);
     await tester.enterText(find.byType(TextField).first, 'owner@example.com');
-    await tester.tap(find.text('Send OTP'));
+    await tester.tap(find.text('Send Reset Link'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Verify OTP'), findsWidgets);
-    await tester.enterText(find.byType(TextField).last, '123456');
-    await tester.tap(find.text('Verify OTP').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Reset Password'), findsWidgets);
-    await tester.enterText(find.byType(TextField).first, 'NewPassword123');
-    await tester.enterText(find.byType(TextField).last, 'NewPassword123');
-    await tester.ensureVisible(find.text('Reset Password').last);
-    await tester.tap(find.text('Reset Password').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Password Reset Successful'), findsOneWidget);
-    expect(find.text('NEW-RECOVERY-CODE'), findsOneWidget);
-    expect(tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
-        isNull);
-    await tester.tap(find.byType(CheckboxListTile));
-    await tester.pump();
-    expect(tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
-        isNotNull);
-  });
-
-  testWidgets('mobile offline recovery shows progress and no new code',
-      (tester) async {
-    final actions = _RecoveryActions()..mobileMode = true;
-    await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body: SizedBox(
-                width: 740,
-                height: 706,
-                child: PasswordRecoveryPanel(
-                    authService: actions, onBackToSignIn: () {})))));
-    await tester.tap(find.text('Use offline recovery instead'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Offline recovery code'), findsOneWidget);
-    for (var i = 1; i <= 5; i++) {
-      await tester.enterText(find.byType(TextField).first, '9876543210');
-      final next = find.widgetWithText(ElevatedButton, 'Continue');
-      tester.widget<ElevatedButton>(next).onPressed!();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      if (i < 5) {
-        expect(find.text('Recovery code is incorrect.'), findsOneWidget);
-      }
-    }
-    expect(actions.mobileEntries, 5);
-    expect(find.text('Reset Password'), findsWidgets);
-    await tester.enterText(find.byType(TextField).first, 'NewPassword123');
-    await tester.enterText(find.byType(TextField).last, 'NewPassword123');
-    tester
-        .widget<ElevatedButton>(
-            find.widgetWithText(ElevatedButton, 'Reset Password'))
-        .onPressed!();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Password Reset Successful'), findsOneWidget);
-    expect(find.text('Save your new recovery code'), findsNothing);
-    expect(tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
-        isNotNull);
+    expect(find.text('Check Your Email'), findsWidgets);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('in your browser'), findsOneWidget);
+    expect(find.textContaining('Resend in'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 61));
+    await tester.ensureVisible(find.text('Resend Link'));
+    await tester.tap(find.text('Resend Link'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Resend in'), findsOneWidget);
+    await tester.ensureVisible(find.text('Change'));
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+    expect(find.text('owner@example.com'), findsOneWidget);
+    await tester.tap(find.text('Send Reset Link'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Back to Sign In'));
+    await tester.tap(find.text('Back to Sign In'));
+    expect(backCalls, 1);
+    await tester.pumpWidget(const SizedBox());
   });
 }

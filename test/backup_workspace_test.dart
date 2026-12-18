@@ -297,7 +297,7 @@ void main() {
                 'refresh_token': 'test-refresh',
                 'expires_in': 3600,
                 'scope':
-                    '${GoogleDriveAuth.driveScope} ${GoogleDriveAuth.gmailSendScope} openid email'
+                    '${GoogleDriveAuth.driveScope} openid email'
               });
             }
             return backupJsonResponse(uri.path == '/v1/userinfo'

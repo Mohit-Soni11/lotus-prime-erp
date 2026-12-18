@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 abstract interface class LocalSessionStore {
-  Future<String?> readUserId();
-  Future<void> writeUserId(String userId);
+  Future<String?> readRefreshToken();
+  Future<void> writeRefreshToken(String token);
   Future<void> clear();
 }
 
@@ -17,11 +17,20 @@ final class SecureLocalSessionStore implements LocalSessionStore {
   String get _key => kReleaseMode ? _productionKey : _developmentKey;
 
   @override
-  Future<String?> readUserId() => _storage.read(key: _key);
+  Future<String?> readRefreshToken() async {
+    final saved = await _storage.read(key: _key);
+    if (saved == null) return null;
+    const prefix = 'firebase-v1:';
+    if (!saved.startsWith(prefix) || saved.length == prefix.length) {
+      await clear();
+      return null;
+    }
+    return saved.substring(prefix.length);
+  }
 
   @override
-  Future<void> writeUserId(String userId) =>
-      _storage.write(key: _key, value: userId);
+  Future<void> writeRefreshToken(String token) =>
+      _storage.write(key: _key, value: 'firebase-v1:$token');
 
   @override
   Future<void> clear() => _storage.delete(key: _key);

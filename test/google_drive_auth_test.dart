@@ -20,7 +20,7 @@ void main() {
       },
     );
     await auth.load();
-    final pending = auth.signIn(requestGmailSend: true);
+    final pending = auth.signIn();
     await browserOpened.future;
     auth.cancelSignIn();
     await expectLater(
@@ -54,7 +54,8 @@ void main() {
       openBrowser: (uri) async {
         final scopes = uri.queryParameters['scope']!.split(' ');
         expect(scopes, contains(GoogleDriveAuth.driveScope));
-        expect(scopes, isNot(contains(GoogleDriveAuth.gmailSendScope)));
+        expect(scopes,
+            isNot(contains('https://www.googleapis.com/auth/gmail.send')));
         final redirect = Uri.parse(uri.queryParameters['redirect_uri']!);
         final browser = HttpClient();
         try {
@@ -75,7 +76,6 @@ void main() {
     await auth.load();
     await auth.signIn();
     expect(auth.connected, isTrue);
-    expect(auth.canSendRecoveryEmail, isFalse);
   });
 
   test('debug run loads the local Google client without dart defines',
@@ -98,8 +98,7 @@ void main() {
     expect(auth.connected, isFalse);
   });
 
-  test('Desktop OAuth uses loopback, PKCE and backup plus OTP scopes',
-      () async {
+  test('Desktop OAuth uses loopback, PKCE and backup scopes only', () async {
     final secrets = MemoryBackupSecrets();
     String? expectedChallenge;
     var tokenCalls = 0;
@@ -117,8 +116,7 @@ void main() {
           'access_token': 'access',
           'refresh_token': 'refresh',
           'expires_in': 3600,
-          'scope':
-              '${GoogleDriveAuth.driveScope} ${GoogleDriveAuth.gmailSendScope} openid email'
+          'scope': '${GoogleDriveAuth.driveScope} openid email'
         });
       }
       return backupJsonResponse({
@@ -137,7 +135,7 @@ void main() {
           expect(uri.host, 'accounts.google.com');
           final query = uri.queryParameters;
           expect(query['scope'], contains(GoogleDriveAuth.driveScope));
-          expect(query['scope'], contains(GoogleDriveAuth.gmailSendScope));
+          expect(query['scope'], isNot(contains('gmail.send')));
           expect(query['code_challenge_method'], 'S256');
           expect(query['access_type'], 'offline');
           expectedChallenge = query['code_challenge'];
@@ -165,9 +163,8 @@ void main() {
           return true;
         });
     await auth.load();
-    await auth.signIn(requestGmailSend: true);
+    await auth.signIn();
     expect(auth.connected, isTrue);
-    expect(auth.canSendRecoveryEmail, isTrue);
     expect(auth.email, 'owner@example.test');
     final identity = await auth.verifiedIdentity();
     expect(identity.email, 'owner@example.test');

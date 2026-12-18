@@ -12,9 +12,9 @@ the previous project's status is no longer a release checklist.
   `https://lotus-erp-production-6d7c6.web.app/privacy.html`.
 - Search Console: ownership of the new Hosting URL verified under the Lotus
   account using the meta tag in `public_site/site/index.html`. Keep the tag.
-- The public homepage and privacy policy disclose the optional Gmail send
-  permission used for owner email OTP. The corrected pages were redeployed
-  and returned HTTP 200 on 14 December 2026.
+- The public homepage and privacy policy disclose the Google Drive backup
+  integration. Password recovery uses Firebase email links and does not need
+  Gmail send permission.
 - Firebase Authentication: Email/Password and email-link sign-in enabled.
   The app's email-link configuration is in `config/email-recovery.json`.
 - Google Drive API and Gmail API: enabled in the replacement project on the
@@ -24,8 +24,8 @@ the previous project's status is no longer a release checklist.
   `803900176990`. Its credentials are in the Git-ignored
   `config/google-drive.local.json`; no account password or user token is in
   that file.
-- Declared OAuth scopes: `drive.appdata`, `userinfo.email`, `openid`, and the
-  sensitive `gmail.send` scope for optional password-reset OTP.
+- Declared OAuth scopes for the Drive client: `drive.appdata`,
+  `userinfo.email`, and `openid`.
 
 ## Verification and release limits
 
@@ -40,9 +40,8 @@ the previous project's status is no longer a release checklist.
 - A real Google sign-in, Drive backup, and inbox delivery test have not yet
   been completed with the replacement client. Do not describe OTP or backup
   as end-to-end verified on the new project until those tests succeed.
-- The current OTP flow sends from the company owner's own Gmail account to
-  that same verified inbox after the owner grants `gmail.send`; it is not a
-  central mail service sending from the Lotus support address.
+- Password recovery no longer depends on the owner's Gmail account. Firebase
+  sends the recovery link to the registered address.
 - Version `1.0.9+10` was built into `dist/Lotus ERP installation.exe` with the
   replacement configuration and passed installer checksum and local tests.
   Previously installed builds retain their bundled configuration until updated.

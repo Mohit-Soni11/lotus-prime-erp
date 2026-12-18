@@ -16,6 +16,7 @@ class AuthSessionController extends ChangeNotifier {
 
   final AuthSessionGateway _gateway;
   StreamSubscription<String?>? _subscription;
+  Timer? _recheck;
   AuthSessionStatus _status = AuthSessionStatus.checking;
   String _message = '';
   int _generation = 0;
@@ -29,12 +30,13 @@ class AuthSessionController extends ChangeNotifier {
           _onAuthUserChanged,
           onError: (Object _) => _setStatus(
             AuthSessionStatus.unavailable,
-            'Could not open your local account. Please retry.',
+            'Could not verify the account. Check your connection and retry.',
           ),
         );
   }
 
-  Future<void> _onAuthUserChanged(String? userId) async {
+  Future<void> _onAuthUserChanged(String? userId,
+      {bool background = false}) async {
     final generation = ++_generation;
     if (_interactiveOperation) return;
     if (userId == null) {
@@ -42,7 +44,7 @@ class AuthSessionController extends ChangeNotifier {
       return;
     }
 
-    _setStatus(AuthSessionStatus.checking);
+    if (!background) _setStatus(AuthSessionStatus.checking);
     final check = await _gateway.validateCurrentSession();
     if (generation != _generation ||
         _interactiveOperation ||
@@ -161,6 +163,15 @@ class AuthSessionController extends ChangeNotifier {
   }
 
   void _setStatus(AuthSessionStatus status, [String message = '']) {
+    _recheck?.cancel();
+    if (status == AuthSessionStatus.authorized) {
+      _recheck = Timer(const Duration(minutes: 5), () {
+        if (!_interactiveOperation) {
+          unawaited(
+              _onAuthUserChanged(_gateway.currentUserId, background: true));
+        }
+      });
+    }
     if (_status == status && _message == message) return;
     _status = status;
     _message = message;
@@ -169,6 +180,8 @@ class AuthSessionController extends ChangeNotifier {
 
   @override
   void dispose() {
+    ++_generation;
+    _recheck?.cancel();
     _subscription?.cancel();
     super.dispose();
   }

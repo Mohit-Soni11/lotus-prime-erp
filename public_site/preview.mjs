@@ -16,7 +16,7 @@ createServer(async (request, response) => {
       return;
     }
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
-    const target = resolve(root, `.${pathname === '/' ? '/index.html' : pathname}`);
+    const target = resolve(root, `.${pathname.endsWith('/') ? pathname + 'index.html' : pathname}`);
     if (!target.startsWith(resolve(root) + sep)) {
       response.writeHead(403, headers).end('Forbidden');
       return;

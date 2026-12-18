@@ -70,8 +70,6 @@ class BackupCoordinator extends ChangeNotifier {
 
   Future<void> refreshCompanyConnection() async {
     if (busy) return;
-    // Forgot Password may have upgraded the Google permission in another
-    // auth instance. Reload the shared secure store before showing its state.
     await drive.auth.load();
     final linked = await recoveryLinker?.isLinked(drive.auth.subject) ?? false;
     var disconnected = false;
@@ -104,7 +102,6 @@ class BackupCoordinator extends ChangeNotifier {
 
   Future<void> connectGoogle({
     String? recoveryPassword,
-    bool requestGmailSend = false,
   }) =>
       _operation('Waiting for Google sign-in', () async {
         await requireOwner();
@@ -117,7 +114,7 @@ class BackupCoordinator extends ChangeNotifier {
         signingIn = true;
         _emit();
         try {
-          await drive.auth.signIn(requestGmailSend: requestGmailSend);
+          await drive.auth.signIn();
           if (recoveryLinker != null) {
             try {
               final identity = await drive.auth.verifiedIdentity();

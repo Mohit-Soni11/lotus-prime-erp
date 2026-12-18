@@ -102,17 +102,15 @@ This is a one-time application setup, not a task for each customer:
    Desktop application's values. This is a Dart build-configuration file,
    not Google's downloaded `installed` JSON. The local file is ignored by Git.
    Never put a user's email, password, account tokens or business data in it.
-5. For development run:
+5. Start the debug app from the project root.
 
    ```powershell
-   flutter run -d windows --dart-define-from-file=config/google-drive.local.json
+   flutter run -d windows
    ```
 
-   In VS Code, select **Lotus ERP - Windows with Google Drive** in Run and Debug,
-   then start debugging. This profile passes the local build configuration
-   automatically. Stop and relaunch after changing application client values;
-   hot reload cannot change compile-time configuration. The workspace has one
-   Windows run profile, which includes Google configuration.
+   Debug mode reads the local Drive file and `config/email-recovery.json`.
+   Both Windows profiles in VS Code also pass these files at build time.
+   Stop and relaunch after changing client settings.
 6. `installer/build_windows_installer.ps1` automatically includes that local
    configuration when it exists. Alternatively supply `-GoogleDriveConfig`
    with the path to a build-configuration JSON. Missing configuration, invalid
@@ -141,9 +139,8 @@ and `https://lotus-erp-production-6d7c6.web.app/privacy.html` on Firebase Hostin
 no-cost Spark plan. Analytics is disabled. These source files are not bundled
 with the desktop installer.
 
-The replacement Google OAuth audience is External and currently in Testing.
-Its declared scopes include the sensitive `gmail.send` permission used for
-password-reset OTP. Check the current publishing and verification status in
+Drive authorization uses email, OpenID and Drive app-data access only.
+Firebase handles password resets. Check the current publishing and verification status in
 Google Auth Platform before distributing the new installer.
 
 Website ownership was verified under `lotusprimeerpcare@gmail.com` on
@@ -178,7 +175,7 @@ Official references:
 4. Before replacement, a verified recovery backup of the current installation
    is created. File swaps are journaled. A failed or interrupted apply is rolled
    back before the application can use the databases.
-5. Sign in with the local owner credentials from the restored backup.
+5. Sign in online with the restored company's email and current Firebase password.
 
 Close other/older Lotus ERP instances before restore. Current-version processes
 share an installation lease so a second copy cannot write through a restore.

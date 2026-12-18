@@ -9,7 +9,7 @@ import 'package:lotus_erp/core/logging/app_logger.dart';
 class ShopDatabaseSchema {
   ShopDatabaseSchema._();
 
-  static const int currentVersion = 16;
+  static const int currentVersion = 18;
 
   static Future<void> configure(Database db) async {
     await db.execute('PRAGMA foreign_keys = ON');
@@ -161,7 +161,7 @@ class ShopDatabaseSchema {
         'TEXT',
       );
     }
-    if (oldVersion < 9) {
+    if (!await _tableExists(db, 'local_owner_account')) {
       await _createLocalOwnerAccount(db);
     }
     if (oldVersion < 10) {
@@ -179,37 +179,52 @@ class ShopDatabaseSchema {
       await _createBankAccountIndexes(db);
       await _createFinanceAccountLinks(db);
     }
-    if (oldVersion < 12) {
-      if (!await _tableExists(db, 'local_owner_account')) {
-        await _createLocalOwnerAccount(db);
-      }
-      await _addColumnIfMissing(
-          db, 'local_owner_account', 'recovery_email', 'TEXT');
-      await _addColumnIfMissing(
-          db, 'local_owner_account', 'recovery_email_uid', 'TEXT');
+    if (oldVersion < 18) {
+      await _migrateOwnerProfile(db);
     }
-    if (oldVersion < 13) {
-      await _addColumnIfMissing(
-          db, 'local_owner_account', 'recovery_google_subject', 'TEXT');
+  }
+
+  // sqflite runs onUpgrade in a transaction. Copy only identity/profile data.
+  static Future<void> _migrateOwnerProfile(Database db) async {
+    final columns =
+        (await db.rawQuery('PRAGMA table_info(local_owner_account)'))
+            .map((row) => row['name'])
+            .toSet();
+    if (columns.contains('firebase_uid')) return;
+    for (final column in [
+      'recovery_email',
+      'recovery_email_uid',
+      'recovery_google_subject',
+      'registration_company_name'
+    ]) {
+      await _addColumnIfMissing(db, 'local_owner_account', column, 'TEXT');
     }
-    if (oldVersion < 14) {
-      await _addColumnIfMissing(
-          db, 'local_owner_account', 'registration_company_name', 'TEXT');
+    final unlinked = await db.rawQuery("""
+      SELECT id FROM local_owner_account
+      WHERE COALESCE(TRIM(recovery_email), '') = ''
+         OR (COALESCE(TRIM(recovery_email_uid), '') = ''
+             AND COALESCE(TRIM(recovery_google_subject), '') = '')
+    """);
+    if (unlinked.isNotEmpty) {
+      throw const FormatException(
+          'This shop needs a verified Firebase email before upgrading. '
+          'The original database has been kept. Contact Lotus ERP support.');
     }
-    if (oldVersion < 15) {
-      await _addColumnIfMissing(db, 'local_owner_account',
-          'recovery_failed_attempts', 'INTEGER NOT NULL DEFAULT 0');
-      await _addColumnIfMissing(
-          db, 'local_owner_account', 'recovery_locked_until', 'TEXT');
-    }
-    if (oldVersion < 16) {
-      await _addColumnIfMissing(db, 'local_owner_account',
-          'offline_recovery_mode', "TEXT NOT NULL DEFAULT 'code'");
-      await _addColumnIfMissing(db, 'local_owner_account',
-          'offline_recovery_streak', 'INTEGER NOT NULL DEFAULT 0');
-      await _addColumnIfMissing(
-          db, 'local_owner_account', 'offline_recovery_pause_until', 'TEXT');
-    }
+    await db.rawQuery('PRAGMA secure_delete = ON');
+    await db.execute(
+        'ALTER TABLE local_owner_account RENAME TO owner_before_firebase');
+    await _createLocalOwnerAccount(db);
+    await db.execute("""
+      INSERT INTO local_owner_account
+        (id, uid, username, name, mobile, email, firebase_uid,
+         recovery_google_subject, registration_company_name, created_at,
+         updated_at, last_password_changed_at)
+      SELECT id, uid, username, name, mobile, LOWER(TRIM(recovery_email)),
+         NULLIF(TRIM(recovery_email_uid), ''), recovery_google_subject,
+         registration_company_name, created_at, updated_at, last_password_changed_at
+      FROM owner_before_firebase
+    """);
+    await db.execute('DROP TABLE owner_before_firebase');
   }
 
   static Future<void> _createBankAccountIndexes(Database db) async {
@@ -240,21 +255,10 @@ class ShopDatabaseSchema {
       username TEXT NOT NULL UNIQUE COLLATE NOCASE,
       name TEXT NOT NULL,
       mobile TEXT NOT NULL,
-      password_salt BLOB NOT NULL,
-      password_hash BLOB NOT NULL,
-      recovery_salt BLOB NOT NULL,
-      recovery_hash BLOB NOT NULL,
-      recovery_email TEXT,
-      recovery_email_uid TEXT,
+      email TEXT NOT NULL COLLATE NOCASE,
+      firebase_uid TEXT,
       recovery_google_subject TEXT,
       registration_company_name TEXT,
-      failed_attempts INTEGER NOT NULL DEFAULT 0,
-      locked_until TEXT,
-      recovery_failed_attempts INTEGER NOT NULL DEFAULT 0,
-      recovery_locked_until TEXT,
-      offline_recovery_mode TEXT NOT NULL DEFAULT 'code',
-      offline_recovery_streak INTEGER NOT NULL DEFAULT 0,
-      offline_recovery_pause_until TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       last_password_changed_at TEXT

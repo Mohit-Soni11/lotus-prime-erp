@@ -59,6 +59,13 @@ class _LoginScreenState extends State<LoginScreen> {
           _registrationCheckFailed = false;
         });
       }
+    } on FormatException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _canCreateOwner = false;
+        _registrationCheckFailed = true;
+        _companyConnectionStatus = error.message;
+      });
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -174,7 +181,11 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_showPasswordRecovery) {
       return PasswordRecoveryPanel(
         authService: _authService,
-        onBackToSignIn: () => setState(() => _showPasswordRecovery = false),
+        onBackToSignIn: () => setState(() {
+          _password.clear();
+          _isPasswordVisible = false;
+          _showPasswordRecovery = false;
+        }),
       );
     }
     if (_showCompanyCreation) {
@@ -214,6 +225,7 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _isPasswordVisible = !_isPasswordVisible);
 
   Future<void> _handleLogin() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
     final result = await _session.loginUser(
@@ -258,9 +270,6 @@ class _LoginScreenState extends State<LoginScreen> {
         _registrationChecked = true;
         _companyConnectionStatus = result.message;
       });
-      if (result.recoveryCode != null) {
-        await _showRecoveryCode(result.recoveryCode!);
-      }
       if (!mounted) return CompanySubmissionStatus.created;
       setState(() {
         _showCompanyCreation = false;
@@ -297,21 +306,4 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     }
   }
-
-  Future<void> _showRecoveryCode(String code) => showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: const Text('Save your recovery code'),
-          content: SelectableText(
-            'Keep this code in a safe place. It is shown only once and is required to reset your password offline.\n\n$code',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('I saved it'),
-            ),
-          ],
-        ),
-      );
 }

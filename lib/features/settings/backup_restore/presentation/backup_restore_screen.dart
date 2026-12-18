@@ -31,10 +31,10 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   bool _noticeError = false;
 
   Future<void> _connectGoogleForBackupAndRecovery(BackupCoordinator controller,
-      {required bool connectDrive, bool enableEmailOtp = false}) async {
+      {required bool connectDrive}) async {
     if (controller.recoveryLinker == null) {
       await _action(
-          () => controller.connectGoogle(requestGmailSend: enableEmailOtp),
+          () => controller.connectGoogle(),
           success: 'Google Drive backup connected.');
       return;
     }
@@ -46,12 +46,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     if (password == null || !mounted) return;
     await _action(
         () => connectDrive
-            ? controller.connectGoogle(
-                recoveryPassword: password, requestGmailSend: enableEmailOtp)
+            ? controller.connectGoogle(recoveryPassword: password)
             : controller.linkConnectedGoogleForRecovery(password),
-        success: enableEmailOtp
-            ? 'Google account connected for backup and email OTP.'
-            : 'Google account connected for backup.');
+        success: 'Google Drive linked to your company.');
   }
 
   void _showNotice(String? message, {bool error = false}) {
@@ -374,11 +371,6 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                           _connectGoogleForBackupAndRecovery(
                                               controller,
                                               connectDrive: true),
-                                      onEnableEmailOtp: () =>
-                                          _connectGoogleForBackupAndRecovery(
-                                              controller,
-                                              connectDrive: true,
-                                              enableEmailOtp: true),
                                       onLinkRecovery: () =>
                                           _connectGoogleForBackupAndRecovery(
                                               controller,

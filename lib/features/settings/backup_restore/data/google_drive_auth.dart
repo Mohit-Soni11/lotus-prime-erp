@@ -52,7 +52,6 @@ class GoogleDriveAuth {
   final String? localDevelopmentConfigPath;
   final Future<bool> Function(Uri) openBrowser;
   static const driveScope = 'https://www.googleapis.com/auth/drive.appdata';
-  static const gmailSendScope = 'https://www.googleapis.com/auth/gmail.send';
   static final _tokenUri = Uri.https('oauth2.googleapis.com', '/token');
   GoogleDriveClient? _client;
   Map<String, dynamic>? _tokens;
@@ -60,9 +59,6 @@ class GoogleDriveAuth {
   Completer<void>? _cancel;
   bool get configured => _client != null;
   bool get connected => configured && _tokens?['refresh_token'] is String;
-  bool get canSendRecoveryEmail =>
-      connected &&
-      (_tokens?['scope'] as String? ?? '').split(' ').contains(gmailSendScope);
   String? get email => _tokens?['email'] as String?;
   String? get subject => _tokens?['subject'] as String?;
 
@@ -133,7 +129,7 @@ class GoogleDriveAuth {
       base64UrlEncode(sha256.convert(utf8.encode(verifier)).bytes)
           .replaceAll('=', '');
 
-  Future<void> signIn({bool requestGmailSend = false}) async {
+  Future<void> signIn() async {
     if (_client == null) {
       throw StateError(
           'Google account connection is not available in this build of Lotus ERP. Local backup and restore are available.');
@@ -180,8 +176,7 @@ class GoogleDriveAuth {
         'client_id': _client!.clientId,
         'redirect_uri': redirect,
         'response_type': 'code',
-        'scope':
-            '${requestGmailSend ? '$driveScope $gmailSendScope' : driveScope} openid email',
+        'scope': '$driveScope openid email',
         'state': state,
         'code_challenge': challenge(verifier),
         'code_challenge_method': 'S256',
@@ -217,9 +212,6 @@ class GoogleDriveAuth {
           !grantedScopes.contains(driveScope)) {
         throw StateError(
             'Google Drive backup access was not granted. Connect again and approve the backup permission.');
-      }
-      if (requestGmailSend && !grantedScopes.contains(gmailSendScope)) {
-        throw StateError('Google did not grant email sending access.');
       }
       final identity =
           await _fetchVerifiedIdentity(tokens['access_token'] as String);
