@@ -1,3 +1,5 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
+
 class DueReceiptDate {
   static DateTime only(DateTime date) =>
       DateTime(date.year, date.month, date.day);
@@ -110,7 +112,7 @@ class DueReceiptModel {
   });
 
   bool get isCashLedger => ledgerSource == 'CASH';
-  bool get hasCurrentDue => currentDue > 0.5;
+  bool get hasCurrentDue => currentDue > RupeePrecision.tolerance;
   bool get isClearedNow => !hasCurrentDue;
 
   String get receiptKind => 'Due Receipt';

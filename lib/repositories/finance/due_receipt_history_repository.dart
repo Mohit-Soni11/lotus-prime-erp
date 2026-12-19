@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:drift/drift.dart';
 
 import 'package:lotus_erp/database/db/app_database.dart';
@@ -53,7 +54,7 @@ class DueReceiptHistoryRepository {
       final receipts = <DueReceiptModel>[];
 
       for (final txn in cashRows) {
-        if (txn.amount <= 0.5 ||
+        if (txn.amount <= RupeePrecision.tolerance ||
             !_hasDueMarker(txn.category, txn.description, txn.referenceId)) {
           continue;
         }
@@ -72,7 +73,7 @@ class DueReceiptHistoryRepository {
       }
 
       for (final txn in bankRows) {
-        if (txn.amount <= 0.5 ||
+        if (txn.amount <= RupeePrecision.tolerance ||
             !_hasDueMarker(txn.category, txn.description, txn.referenceId)) {
           continue;
         }

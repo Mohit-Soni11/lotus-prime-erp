@@ -164,32 +164,32 @@ class StockTransferRepository {
 
     final now = DateTime.now();
     final unitIds = units.map((unit) => unit.id).toSet().toList();
-    final freshUnits = await _loadUnitsByIds(unitIds);
-    if (freshUnits.length != unitIds.length) {
-      throw StateError('Some selected stock units are no longer available.');
-    }
-    for (final unit in freshUnits) {
-      final status = await _unitStatus(unit.id);
-      if (status.toLowerCase() != StockStatus.available.label.toLowerCase()) {
-        throw StateError('${unit.unitCode} is already $status.');
+    return _db.transaction(() async {
+      final freshUnits = await _loadUnitsByIds(unitIds);
+      if (freshUnits.length != unitIds.length) {
+        throw StateError('Some selected stock units are no longer available.');
       }
-    }
+      for (final unit in freshUnits) {
+        final status = await _unitStatus(unit.id);
+        if (status.toLowerCase() != StockStatus.available.label.toLowerCase()) {
+          throw StateError('${unit.unitCode} is already $status.');
+        }
+      }
 
-    final transferNo = await _nextTransferNo(now);
-    final totalGross = freshUnits.fold<double>(
-      0,
-      (sum, unit) => sum + unit.grossWeight,
-    );
-    final totalNet = freshUnits.fold<double>(
-      0,
-      (sum, unit) => sum + unit.netWeight,
-    );
-    final totalFine = freshUnits.fold<double>(
-      0,
-      (sum, unit) => sum + unit.fineWeight,
-    );
+      final transferNo = await _nextTransferNo(now);
+      final totalGross = freshUnits.fold<double>(
+        0,
+        (sum, unit) => sum + unit.grossWeight,
+      );
+      final totalNet = freshUnits.fold<double>(
+        0,
+        (sum, unit) => sum + unit.netWeight,
+      );
+      final totalFine = freshUnits.fold<double>(
+        0,
+        (sum, unit) => sum + unit.fineWeight,
+      );
 
-    await _db.transaction(() async {
       await _db.customStatement(
         '''
         INSERT INTO stock_transfers (
@@ -244,12 +244,11 @@ class StockTransferRepository {
         );
       }
       await _syncStockItems(freshUnits.map((unit) => unit.stockItemId).toSet());
+      return StockTransferCreated(
+        transferNo: transferNo,
+        unitCount: freshUnits.length,
+      );
     });
-
-    return StockTransferCreated(
-      transferNo: transferNo,
-      unitCount: freshUnits.length,
-    );
   }
 
   Future<void> receiveTransfer({
@@ -261,46 +260,37 @@ class StockTransferRepository {
     if (cleanReceiver.length < 2) {
       throw ArgumentError('Receiver name is required.');
     }
-    final current = await _transferById(transfer.id);
-    if (!current.isInTransit) {
-      throw StateError('Only in-transit transfers can be received.');
-    }
-    final lines = await loadTransferLines(transfer.id);
-    if (lines.isEmpty) {
-      throw StateError('Transfer has no stock lines.');
-    }
-
-    final now = DateTime.now();
     await _db.transaction(() async {
-      await _db.customStatement(
+      final current = await _transferById(transfer.id);
+      if (!current.isInTransit) {
+        throw StateError('Only in-transit transfers can be received.');
+      }
+      final lines = await loadTransferLines(transfer.id);
+      if (lines.isEmpty) {
+        throw StateError('Transfer has no stock lines.');
+      }
+
+      final now = DateTime.now();
+      final changed = await _db.customUpdate(
         '''
         UPDATE stock_transfers
         SET status = ?, received_at = ?, updated_at = ?, notes = TRIM(COALESCE(notes, '') || ?)
-        WHERE id = ?
+        WHERE id = ? AND status = ?
         ''',
-        [
-          StockTransferStatus.received,
-          now.millisecondsSinceEpoch,
-          now.millisecondsSinceEpoch,
-          '\nReceived by: $cleanReceiver',
-          transfer.id,
+        variables: [
+          drift.Variable.withString(StockTransferStatus.received),
+          drift.Variable.withInt(now.millisecondsSinceEpoch),
+          drift.Variable.withInt(now.millisecondsSinceEpoch),
+          drift.Variable.withString('\nReceived by: $cleanReceiver'),
+          drift.Variable.withInt(transfer.id),
+          drift.Variable.withString(StockTransferStatus.inTransit),
         ],
       );
+      if (changed != 1) throw StateError('Transfer already processed.');
 
       for (final line in lines) {
-        await _db.customStatement(
-          '''
-          UPDATE stock_item_units
-          SET status = ?, current_location = ?, updated_at = ?
-          WHERE id = ?
-          ''',
-          [
-            StockStatus.available.label,
-            current.toLocation,
-            now.millisecondsSinceEpoch,
-            line.stockUnitId,
-          ],
-        );
+        await _releaseTransferredUnit(
+            line.stockUnitId, current.toLocation, now);
         await _insertStatusEvent(
           stockUnitId: line.stockUnitId,
           stockItemId: line.stockItemId,
@@ -335,43 +325,35 @@ class StockTransferRepository {
     if (cleanReason.length < 3) {
       throw ArgumentError('Cancel reason is required.');
     }
-    final current = await _transferById(transfer.id);
-    if (!current.isInTransit) {
-      throw StateError('Only in-transit transfers can be cancelled.');
-    }
-    final lines = await loadTransferLines(transfer.id);
-    final now = DateTime.now();
-
     await _db.transaction(() async {
-      await _db.customStatement(
+      final current = await _transferById(transfer.id);
+      if (!current.isInTransit) {
+        throw StateError('Only in-transit transfers can be cancelled.');
+      }
+      final lines = await loadTransferLines(transfer.id);
+      if (lines.isEmpty) throw StateError('Transfer has no stock lines.');
+      final now = DateTime.now();
+
+      final changed = await _db.customUpdate(
         '''
         UPDATE stock_transfers
         SET status = ?, cancelled_at = ?, updated_at = ?, notes = TRIM(COALESCE(notes, '') || ?)
-        WHERE id = ?
+        WHERE id = ? AND status = ?
         ''',
-        [
-          StockTransferStatus.cancelled,
-          now.millisecondsSinceEpoch,
-          now.millisecondsSinceEpoch,
-          '\nCancelled: $cleanReason',
-          transfer.id,
+        variables: [
+          drift.Variable.withString(StockTransferStatus.cancelled),
+          drift.Variable.withInt(now.millisecondsSinceEpoch),
+          drift.Variable.withInt(now.millisecondsSinceEpoch),
+          drift.Variable.withString('\nCancelled: $cleanReason'),
+          drift.Variable.withInt(transfer.id),
+          drift.Variable.withString(StockTransferStatus.inTransit),
         ],
       );
+      if (changed != 1) throw StateError('Transfer already processed.');
 
       for (final line in lines) {
-        await _db.customStatement(
-          '''
-          UPDATE stock_item_units
-          SET status = ?, current_location = ?, updated_at = ?
-          WHERE id = ?
-          ''',
-          [
-            StockStatus.available.label,
-            current.fromLocation,
-            now.millisecondsSinceEpoch,
-            line.stockUnitId,
-          ],
-        );
+        await _releaseTransferredUnit(
+            line.stockUnitId, current.fromLocation, now);
         await _insertStatusEvent(
           stockUnitId: line.stockUnitId,
           stockItemId: line.stockItemId,
@@ -508,6 +490,21 @@ class StockTransferRepository {
         now.millisecondsSinceEpoch,
       ],
     );
+  }
+
+  Future<void> _releaseTransferredUnit(
+      int unitId, String location, DateTime now) async {
+    final updated = await _db.customUpdate(
+      'UPDATE stock_item_units SET status = ?, current_location = ?, updated_at = ? WHERE id = ? AND status = ?',
+      variables: [
+        drift.Variable.withString(StockStatus.available.label),
+        drift.Variable.withString(location),
+        drift.Variable.withInt(now.millisecondsSinceEpoch),
+        drift.Variable.withInt(unitId),
+        drift.Variable.withString(StockStatus.transferred.label),
+      ],
+    );
+    if (updated != 1) throw StateError('Stock unit is no longer in transit.');
   }
 
   Future<void> _moveUnitToInTransit({

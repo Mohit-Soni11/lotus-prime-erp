@@ -1229,6 +1229,8 @@ class PosBillingController extends ChangeNotifier {
 
   int? editingBillId;
   DateTime? editingBillDate;
+  double _laterReceipts = 0;
+  double get laterReceipts => _laterReceipts;
   bool isLoadingEditBill = false;
   String? editLoadError;
   bool get isEditingExistingBill => editingBillId != null;
@@ -1258,6 +1260,7 @@ class PosBillingController extends ChangeNotifier {
 
       final bill = details.bill;
       editingBillDate = bill.billDate;
+      _laterReceipts = details.laterReceipts;
       _committedInvoiceNumber = bill.billNo;
       billingMode = _billingModeFromDb(bill.billingMode);
       billType = _billTypeFromDb(bill.billType);
@@ -1396,7 +1399,8 @@ class PosBillingController extends ChangeNotifier {
     try {
       final details = await _bookingAdvanceRepo.fetchEditableBooking(orderId);
       if (_isDisposed) return false;
-      if (details == null) {
+      if (details == null ||
+          !const {'PENDING', 'READY'}.contains(details.order.status)) {
         advanceConversionError =
             'Advance order could not be loaded for conversion.';
         return false;
@@ -1451,31 +1455,12 @@ class PosBillingController extends ChangeNotifier {
     return true;
   }
 
-  Future<void> markConvertedAdvanceDeliveredIfNeeded(
-    String invoiceNumber,
-  ) async {
-    final orderId = convertedAdvanceOrderId;
-    if (orderId == null) return;
-
-    try {
-      final success = await _bookingAdvanceRepo.markConvertedToSale(
-        orderId: orderId,
-        invoiceNumber: invoiceNumber,
-      );
-      if (_isDisposed) return;
-      if (success) {
-        convertedAdvanceOrderId = null;
-        convertedAdvanceOrderNo = null;
-        _convertedAdvanceSaleItem = null;
-        advanceConversionError = null;
-      } else {
-        advanceConversionError =
-            'Invoice saved, but advance order status was not updated.';
-      }
-    } catch (_) {
-      advanceConversionError =
-          'Invoice saved, but advance order status was not updated.';
-    }
+  void finishAdvanceConversion() {
+    if (convertedAdvanceOrderId == null || _isDisposed) return;
+    convertedAdvanceOrderId = null;
+    convertedAdvanceOrderNo = null;
+    _convertedAdvanceSaleItem = null;
+    advanceConversionError = null;
     notifyListeners();
   }
 
@@ -1619,6 +1604,7 @@ class PosBillingController extends ChangeNotifier {
         upiInput: _upiInput,
         cardInput: _cardInput,
         advanceInput: _advInput,
+        laterReceipts: _laterReceipts,
         goldBhawInput: _goldBhawInput,
         silverBhawInput: _silverBhawInput,
         platinumBhawInput: _platBhawInput,
@@ -1839,8 +1825,10 @@ class PosBillingController extends ChangeNotifier {
     }
     final entered =
         _manualPaidByMetal.values.fold(0.0, (sum, value) => sum + value);
-    if ((entered - invoiceTotalPaid).abs() > _invoiceAmountTolerance) {
-      return 'Metal payments must total Rs ${invoiceTotalPaid.toStringAsFixed(2)}.';
+    // Metal allocations describe tender at issue. Later receipts are applied separately.
+    final issueTender = invoiceTotalPaid - laterReceipts;
+    if ((entered - issueTender).abs() > _invoiceAmountTolerance) {
+      return 'Metal payments must total Rs ${issueTender.toStringAsFixed(2)}.';
     }
     return null;
   }
@@ -2340,6 +2328,7 @@ class PosBillingController extends ChangeNotifier {
   final List<PosHoldBillModel> heldBills = [];
 
   bool get canHoldCurrentBill =>
+      !isConvertingAdvance &&
       !isCurrentSaleCommitted &&
       (saleItems.isNotEmpty || tradeInItems.isNotEmpty);
 
@@ -2559,6 +2548,7 @@ class PosBillingController extends ChangeNotifier {
   }) {
     editingBillId = null;
     editingBillDate = null;
+    _laterReceipts = 0;
     editLoadError = null;
     convertedAdvanceOrderId = null;
     convertedAdvanceOrderNo = null;

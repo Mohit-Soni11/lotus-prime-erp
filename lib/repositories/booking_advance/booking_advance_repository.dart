@@ -1,3 +1,5 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
+import 'package:lotus_erp/features/finance/transactions/domain/services/receipt_allocation.dart';
 // =============================================================================
 // FILE        : booking_advance_repository.dart
 // MODULE      : Sales / Booking & Advance
@@ -312,15 +314,21 @@ class BookingAdvanceRepository {
     if (lines.isEmpty) {
       throw ArgumentError.value(lines, 'lines', 'No booking lines to save.');
     }
-    final totalCents = _cents(
-      lines.fold<double>(0, (sum, line) => sum + line.advanceAmount),
-    );
-    final metalCents = _cents(
-      scrapLines.fold<double>(0, (sum, line) => sum + line.amount),
-    );
-    final cashCents = _cents(cashReceived ?? (totalCents - metalCents) / 100);
-    final upiCents = _cents(upiReceived);
-    final cardCents = _cents(cardReceived);
+    final lineCents = [
+      for (final line in lines) RupeePrecision.paise(line.advanceAmount)
+    ];
+    final totalCents = lineCents.fold<int>(0, (sum, n) => sum + n);
+    final metalCents = scrapLines.fold<int>(
+        0, (sum, line) => sum + RupeePrecision.paise(line.amount));
+    if (lines.any((line) => line.advanceAmount < 0) ||
+        scrapLines.any((line) =>
+            line.amount < 0 || (line.amount > 0 && line.netWeight <= 0.005))) {
+      throw StateError('Invalid booking advance or metal credit.');
+    }
+    final cashCents =
+        RupeePrecision.paise(cashReceived ?? (totalCents - metalCents) / 100);
+    final upiCents = RupeePrecision.paise(upiReceived);
+    final cardCents = RupeePrecision.paise(cardReceived);
     if (totalCents < 0 ||
         metalCents < 0 ||
         cashCents < 0 ||
@@ -340,13 +348,22 @@ class BookingAdvanceRepository {
             ..where((row) => row.id.equals(customerId)))
           .getSingleOrNull();
       if (customer == null) throw StateError('Booking customer was not found.');
-      final lineCents = <int>[
-        for (final line in lines) _cents(line.advanceAmount),
-      ];
-      lineCents.last += totalCents - lineCents.fold<int>(0, (a, b) => a + b);
-      final cashParts = _allocateCents(cashCents, lineCents, totalCents);
-      final upiParts = _allocateCents(upiCents, lineCents, totalCents);
-      final cardParts = _allocateCents(cardCents, lineCents, totalCents);
+      final remaining = List.of(lineCents);
+      List<int> take(int amount) {
+        final amounts = allocateReceipt(amount, remaining);
+        for (var i = 0; i < remaining.length; i++) {
+          remaining[i] -= amounts[i];
+        }
+        return amounts;
+      }
+
+      final cashParts = take(cashCents);
+      final upiParts = take(upiCents);
+      final cardParts = take(cardCents);
+      if (remaining.any((n) => n < 0) ||
+          remaining.fold<int>(0, (a, b) => a + b) != metalCents) {
+        throw StateError('Booking payments do not reconcile.');
+      }
       final posting = BookingAdvanceFinancialPosting(_db);
       final firstSequence = await getNextBookingSequence(
         shopCode: shopCode,
@@ -626,9 +643,9 @@ class BookingAdvanceRepository {
       final existing = await (_db.select(_db.orderAdvances)
             ..where((row) => row.orderId.equals(orderId)))
           .get();
-      final savedCents =
-          existing.fold<int>(0, (sum, row) => sum + _cents(row.amountPaid));
-      if (_cents(totalAdvance) != savedCents) {
+      final savedCents = existing.fold<int>(
+          0, (sum, row) => sum + RupeePrecision.paise(row.amountPaid));
+      if (RupeePrecision.paise(totalAdvance) != savedCents) {
         throw StateError(
           'Existing advance receipts cannot be changed through booking edit. Record a separate receipt or reversal.',
         );
@@ -652,39 +669,22 @@ class BookingAdvanceRepository {
     });
   }
 
-  static int _cents(double amount) {
-    if (!amount.isFinite) throw ArgumentError.value(amount, 'amount');
-    return (amount * 100).round();
-  }
-
-  static List<int> _allocateCents(
-      int amount, List<int> weights, int totalWeight) {
-    if (amount == 0) return List<int>.filled(weights.length, 0);
-    if (totalWeight <= 0) throw StateError('Cannot allocate an empty advance.');
-    final parts = List<int>.filled(weights.length, 0);
-    var allocated = 0;
-    for (var index = 0; index < weights.length - 1; index++) {
-      parts[index] = (amount * weights[index] / totalWeight).round();
-      allocated += parts[index];
-    }
-    parts.last = amount - allocated;
-    return parts;
-  }
-
   Future<bool> markConvertedToSale({
     required int orderId,
     required String invoiceNumber,
   }) async {
-    final updated = await (_db.update(_db.salesOrders)
-          ..where((tbl) => tbl.id.equals(orderId)))
-        .write(
-      SalesOrdersCompanion(
-        status: const Value('DELIVERED'),
-        notes: Value('Converted to sales invoice $invoiceNumber'),
-        updatedAt: Value(DateTime.now()),
-      ),
-    );
-    return updated > 0;
+    // Compatibility check for callers that previously closed the booking after checkout.
+    final linked = await (_db.select(_db.bills)
+          ..where((b) =>
+              b.billNo.equals(invoiceNumber) &
+              b.sourceAdvanceOrderId.equals(orderId)))
+        .getSingleOrNull();
+    if (linked == null) return false;
+    return await (_db.select(_db.salesOrders)
+              ..where(
+                  (o) => o.id.equals(orderId) & o.status.equals('DELIVERED')))
+            .getSingleOrNull() !=
+        null;
   }
 
   // ===========================================================================

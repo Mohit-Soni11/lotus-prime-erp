@@ -14,7 +14,7 @@ class _SettlementPreview extends StatelessWidget {
         (collected + discount).clamp(0.0, bill.dueAmount).toDouble();
     final balance = ctrl.balanceAfterSave;
     final progress = bill.dueAmount <= 0 ? 0.0 : settlement / bill.dueAmount;
-    final isClosing = balance <= 0.5 && settlement > 0;
+    final isClosing = balance <= RupeePrecision.tolerance && settlement > 0;
 
     return Container(
       padding: const EdgeInsets.all(12),

@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'payment_bill_item.dart';
 
 enum PaymentFilterTab { all, due, paid }
@@ -46,8 +47,9 @@ class PaymentStatusModel {
 
   List<PaymentBillItem> get filteredBills => switch (activeTab) {
         PaymentFilterTab.all => bills,
-        PaymentFilterTab.due =>
-          bills.where((bill) => bill.dueAmount > 0.5).toList(),
+        PaymentFilterTab.due => bills
+            .where((bill) => bill.dueAmount > RupeePrecision.tolerance)
+            .toList(),
         PaymentFilterTab.paid =>
           bills.where((bill) => bill.status == PaymentStatus.paid).toList(),
       };

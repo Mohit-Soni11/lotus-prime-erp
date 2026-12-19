@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -98,7 +99,7 @@ class DueCollectionEntryController extends ChangeNotifier {
     final bill = _selectedBill;
     if (bill == null) return 0;
     final extra = settlementAmount - bill.dueAmount;
-    return extra > 0.01 ? extra : 0;
+    return extra > RupeePrecision.tolerance ? extra : 0;
   }
 
   String? get settlementValidationMessage {
@@ -117,7 +118,9 @@ class DueCollectionEntryController extends ChangeNotifier {
   double get balanceAfterSave {
     final bill = _selectedBill;
     if (bill == null) return 0;
-    return (bill.dueAmount - settlementAmount).clamp(0.0, double.infinity);
+    if (!RupeePrecision.canRepresent(settlementAmount)) return bill.dueAmount;
+    return RupeePrecision.round(bill.dueAmount - settlementAmount)
+        .clamp(0.0, double.infinity);
   }
 
   bool get requiresBankAccount => _paymentMode.usesBankLedger;
@@ -125,7 +128,8 @@ class DueCollectionEntryController extends ChangeNotifier {
       !requiresBankAccount || _selectedBankAccountId != null;
   bool get needsUpiSetup => false;
   bool get needsPaymentSetup => requiresBankAccount && !hasBankAccount;
-  bool get needsPromiseDate => _selectedBill != null && balanceAfterSave > 0.5;
+  bool get needsPromiseDate =>
+      _selectedBill != null && balanceAfterSave > RupeePrecision.tolerance;
   bool get canAttemptSave {
     final bill = _selectedBill;
     return !_isSaving &&
@@ -133,7 +137,7 @@ class DueCollectionEntryController extends ChangeNotifier {
         _amount > 0 &&
         _discountAmount >= 0 &&
         settlementAmount > 0 &&
-        settlementAmount <= bill.dueAmount + 0.01 &&
+        settlementAmount <= bill.dueAmount + RupeePrecision.tolerance &&
         (!needsPromiseDate || _promiseDate != null);
   }
 
@@ -342,7 +346,7 @@ class DueCollectionEntryController extends ChangeNotifier {
         message: 'Discount cannot be negative.',
       );
     }
-    if (settlementAmount > bill.dueAmount + 0.01) {
+    if (settlementAmount > bill.dueAmount + RupeePrecision.tolerance) {
       return DueCollectionSaveResult(
         success: false,
         message:

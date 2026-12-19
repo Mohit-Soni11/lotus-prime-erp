@@ -35,6 +35,8 @@ COALESCE(NULLIF(TRIM(s.metal_type), ''), NULLIF(TRIM(u.metal_type), ''))
 class PosStockLookupRepository {
   final AppDatabase _db;
 
+  Future<void>? _schemaReady;
+
   PosStockLookupRepository({AppDatabase? db}) : _db = db ?? AppDatabase();
 
   Future<List<PosStockLookupModel>> searchByDescription({
@@ -105,9 +107,9 @@ class PosStockLookupRepository {
       return const [];
     }
 
-    final unitRows = await _availableUnitsForMetal(metal);
+    final unitRows = await _availableUnitsForMetal(metal, identifier: term);
     final matches = unitRows.where((row) {
-      final huid = row.huid.toLowerCase();
+      final huid = row.huidSearchText.toLowerCase();
       final unitCode = row.unitCode.toLowerCase();
       return huid.contains(term) || unitCode.contains(term);
     }).toList();
@@ -128,7 +130,8 @@ class PosStockLookupRepository {
       return null;
     }
 
-    final unitRows = await _availableUnitsForMetal(metal);
+    final unitRows =
+        await _availableUnitsForMetal(metal, identifier: term, exact: true);
     for (final row in unitRows) {
       final huid = row.huidSearchText.trim().toLowerCase();
       final unitCode = row.unitCode.trim().toLowerCase();
@@ -143,9 +146,20 @@ class PosStockLookupRepository {
   }
 
   Future<List<_StockUnitLookupRow>> _availableUnitsForMetal(
-    MetalType metal,
-  ) async {
-    await _ensureStockItemUnitSchema();
+    MetalType metal, {
+    String? identifier,
+    bool exact = false,
+  }) async {
+    try {
+      await (_schemaReady ??= _ensureStockItemUnitSchema());
+    } catch (_) {
+      _schemaReady = null;
+      rethrow;
+    }
+    // Resolve parent IDs first so a matching earring still includes its pair.
+    final filter = identifier == null ? '' : _identifierFilter(exact);
+    final limit = identifier == null ? 'LIMIT 300' : '';
+
     final rows = await _db.customSelect(
       '''
       SELECT
@@ -200,17 +214,33 @@ class PosStockLookupRepository {
         AND s.is_active = 1
         AND s.status = ?
         AND lower($_lookupMetalExpression) = ?
+      $filter
       ORDER BY u.created_at DESC, u.id DESC
-      LIMIT 300
+      $limit
       ''',
       variables: [
         Variable.withString(stock.StockStatus.available.label),
         Variable.withString(stock.StockStatus.available.label),
         Variable.withString(metal.displayName.toLowerCase()),
+        if (identifier != null)
+          ...List.generate(3, (_) => Variable.withString(identifier)),
       ],
     ).get();
 
     return rows.map(_StockUnitLookupRow.fromRow).toList(growable: false);
+  }
+
+  String _identifierFilter(bool exact) {
+    String matches(String column) => exact
+        ? 'TRIM($column) = ? COLLATE NOCASE'
+        : 'INSTR(LOWER($column), ?) > 0';
+    return '''
+      AND u.stock_item_id IN (
+        SELECT stock_item_id FROM stock_item_units WHERE ${matches('huid')}
+        UNION SELECT stock_item_id FROM stock_item_units WHERE ${matches('unit_code')}
+        UNION SELECT stock_item_id FROM purchase_item_huids WHERE ${matches('huid')}
+      )
+    ''';
   }
 
   Future<void> _ensureStockItemUnitSchema() async {
@@ -627,6 +657,9 @@ CREATE TABLE IF NOT EXISTS "stock_item_units" (
 ''';
 
 const List<String> _stockItemUnitsIndexSql = [
+  'CREATE INDEX IF NOT EXISTS idx_pos_unit_huid ON stock_item_units(TRIM(huid) COLLATE NOCASE)',
+  'CREATE INDEX IF NOT EXISTS idx_pos_unit_code ON stock_item_units(TRIM(unit_code) COLLATE NOCASE)',
+  'CREATE INDEX IF NOT EXISTS idx_pos_purchase_huid ON purchase_item_huids(TRIM(huid) COLLATE NOCASE)',
   'CREATE INDEX IF NOT EXISTS "idx_stock_item_units_stock_item" ON "stock_item_units" ("stock_item_id")',
   'CREATE INDEX IF NOT EXISTS "idx_stock_item_units_huid" ON "stock_item_units" ("huid")',
   'CREATE INDEX IF NOT EXISTS "idx_stock_item_units_status" ON "stock_item_units" ("status")',

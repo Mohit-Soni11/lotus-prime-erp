@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:drift/drift.dart' as drift;
 
 import 'package:lotus_erp/core/formatting/invoice_address_formatter.dart';

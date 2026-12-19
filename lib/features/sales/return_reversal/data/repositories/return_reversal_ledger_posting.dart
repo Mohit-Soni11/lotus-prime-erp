@@ -27,7 +27,8 @@ extension _ReturnReversalLedgerPosting on ReturnReversalDriftRepository {
             .write(
           BillsCompanion(
             dueAmount: drift.Value(_roundMoney(newDue)),
-            paymentStatus: drift.Value(newDue <= 0.5 ? 'PAID' : 'PARTIAL'),
+            paymentStatus: drift.Value(
+                newDue <= RupeePrecision.tolerance ? 'PAID' : 'PARTIAL'),
             status:
                 drift.Value(fullyProcessed ? 'RETURNED' : 'PARTIALLY_RETURNED'),
             updatedAt: drift.Value(now),

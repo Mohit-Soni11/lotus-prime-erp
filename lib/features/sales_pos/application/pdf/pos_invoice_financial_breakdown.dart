@@ -1,9 +1,10 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import '../../../../models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 import '../../../../models/sales_orders/sales_pos_models/pos_invoice_model.dart';
 import '../../domain/services/pos_payment_labels.dart';
 
-const double posInvoiceMoneyEpsilon = 0.005;
-const double posInvoiceDueEpsilon = 0.5;
+const double posInvoiceMoneyEpsilon = RupeePrecision.tolerance;
+const double posInvoiceDueEpsilon = RupeePrecision.tolerance;
 
 class PosInvoicePaymentEntry {
   final String label;

@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 // ==========================================
 // FILE: pos_invoice_model.dart
 // TYPE: Data Model
@@ -286,7 +287,7 @@ class PosInvoiceModel {
 
   PaymentStatus get paymentStatus {
     if (netPayable < 0) return PaymentStatus.credit;
-    if (balanceDue > 0.5) return PaymentStatus.due;
+    if (balanceDue > RupeePrecision.tolerance) return PaymentStatus.due;
     return PaymentStatus.paid;
   }
 

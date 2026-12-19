@@ -19,6 +19,7 @@ class PosTotalsInput {
     required this.upiInput,
     required this.cardInput,
     required this.advanceInput,
+    this.laterReceipts = 0,
     required this.goldBhawInput,
     required this.silverBhawInput,
     required this.platinumBhawInput,
@@ -43,6 +44,7 @@ class PosTotalsInput {
   final double upiInput;
   final double cardInput;
   final double advanceInput;
+  final double laterReceipts;
   final double goldBhawInput;
   final double silverBhawInput;
   final double platinumBhawInput;
@@ -422,14 +424,19 @@ class CalculatePosTotals {
 
     final paymentAllocation = _allocatePayments(input, finalPayableAmount);
     final totalPaid = _roundMoney(
-      input.cashInput + input.upiInput + input.cardInput + input.advanceInput,
+      input.cashInput +
+          input.upiInput +
+          input.cardInput +
+          input.advanceInput +
+          input.laterReceipts,
     );
     final excess = totalPaid - finalPayableAmount;
     final changeReturnAmount = excess > input.amountTolerance ? excess : 0.0;
     final invoiceTotalPaid = paymentAllocation.cash +
         paymentAllocation.upi +
         paymentAllocation.card +
-        paymentAllocation.advance;
+        paymentAllocation.advance +
+        input.laterReceipts;
     final balanceDue =
         _settledBalance(finalPayableAmount - totalPaid, input.amountTolerance);
     final invoiceBalanceDue = _settledBalance(

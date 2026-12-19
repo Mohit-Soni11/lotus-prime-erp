@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:flutter/material.dart';
 
 import '../../../logic/dashboard/payment_status/payment_status_logic.dart';
@@ -90,7 +91,7 @@ class PaymentInvoiceRow extends StatelessWidget {
                     _amount('Total', bill.totalAmount, Colors.white),
                     _amount('Paid', bill.paidAmount,
                         PaymentStatusColors.amountPaid),
-                    if (bill.dueAmount > 0.5)
+                    if (bill.dueAmount > RupeePrecision.tolerance)
                       _amount(
                           'DUE', bill.dueAmount, PaymentStatusColors.amountDue),
                     _statusBadge(),

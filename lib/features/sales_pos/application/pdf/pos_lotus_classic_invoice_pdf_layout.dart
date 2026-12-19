@@ -782,7 +782,7 @@ class PosLotusClassicInvoicePdfLayout {
             ),
           ],
           if (invoice.changeSettlementMethod != null &&
-              invoice.changeSettlementAmount > 0.5) ...[
+              invoice.changeSettlementAmount > posInvoiceMoneyEpsilon) ...[
             pw.SizedBox(height: 8),
             _changeSettlement(invoice),
           ],
@@ -1106,7 +1106,7 @@ class PosLotusClassicInvoicePdfLayout {
   }
 
   pw.Widget _paymentSummary(PosInvoiceModel invoice) {
-    final hasDue = invoice.balanceDue > 0.5;
+    final hasDue = invoice.balanceDue > posInvoiceMoneyEpsilon;
     if (hasDue) {
       return pw.Column(
         children: [
@@ -1129,7 +1129,7 @@ class PosLotusClassicInvoicePdfLayout {
       return _miniRow(
           'Adjusted in Final Bill', _amount(invoice.netPayable.abs()));
     }
-    if (invoice.netPayable < -0.5) {
+    if (invoice.netPayable < -posInvoiceMoneyEpsilon) {
       return _miniRow('Refund Payable', _amount(invoice.netPayable.abs()));
     }
     return _miniRow(
@@ -1339,7 +1339,7 @@ class PosLotusClassicInvoicePdfLayout {
   String _amount(double value) => PosInvoicePdfValueFormatter.rupees(value);
 
   String _signedAmount(double value) {
-    if (value < -0.5) return _amount(value.abs());
+    if (value < -posInvoiceMoneyEpsilon) return _amount(value.abs());
     return _amount(value);
   }
 
@@ -1347,12 +1347,12 @@ class PosLotusClassicInvoicePdfLayout {
       ? 'UPDATED INVOICE TOTAL'
       : _isScopedSectionExcess(invoice)
           ? 'SECTION EXCESS'
-          : invoice.netPayable < -0.5
+          : invoice.netPayable < -posInvoiceMoneyEpsilon
               ? 'REFUND PAYABLE'
               : 'NET PAYABLE';
 
   bool _isScopedSectionExcess(PosInvoiceModel invoice) =>
-      invoice.isMetalScopedCopy && invoice.netPayable < -0.5;
+      invoice.isMetalScopedCopy && invoice.netPayable < -posInvoiceMoneyEpsilon;
 
   String _paymentStatusLabel(PosInvoiceModel invoice) =>
       _isScopedSectionExcess(invoice)

@@ -1,16 +1,11 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
+
 class PosMoneyMath {
   const PosMoneyMath._();
 
-  static const double paisaTolerance = 0.005;
-  static const double _roundingEpsilon = 0.0000001;
+  static const double paisaTolerance = RupeePrecision.tolerance;
 
-  static double roundToPaisa(double value) {
-    final scaled = value * 100;
-    final adjusted =
-        scaled >= 0 ? scaled + _roundingEpsilon : scaled - _roundingEpsilon;
-    final rounded = adjusted.roundToDouble() / 100;
-    return rounded == -0.0 ? 0 : rounded;
-  }
+  static double roundToPaisa(double value) => RupeePrecision.round(value);
 
   static double settlePaisa(
     double value, {

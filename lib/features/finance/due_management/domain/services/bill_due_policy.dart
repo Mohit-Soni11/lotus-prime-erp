@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 
 enum DueVisibilitySurface {
@@ -12,8 +13,8 @@ class BillDuePolicy {
     'RETURNED',
   ];
 
-  static const double financeVisibilityTolerance = 0.5;
-  static const double customerPrecisionTolerance = 0.005;
+  static const double financeVisibilityTolerance = RupeePrecision.tolerance;
+  static const double customerPrecisionTolerance = RupeePrecision.tolerance;
 
   static final Set<String> _settledPaymentStatuses = {
     'PAID',

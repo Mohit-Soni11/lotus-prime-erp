@@ -1,3 +1,5 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
+
 class DueReportDate {
   static DateTime only(DateTime date) =>
       DateTime(date.year, date.month, date.day);
@@ -101,11 +103,13 @@ class DueBillModel {
     return days < 0 ? 0 : days;
   }
 
-  bool get isUnpaid => paidAmount <= 0.5;
-  bool get isPartial => paidAmount > 0.5 && dueAmount > 0.5;
+  bool get isUnpaid => paidAmount <= RupeePrecision.tolerance;
+  bool get isPartial =>
+      paidAmount > RupeePrecision.tolerance &&
+      dueAmount > RupeePrecision.tolerance;
 
   bool get isDueToday {
-    if (dueAmount <= 0.5) return false;
+    if (dueAmount <= RupeePrecision.tolerance) return false;
     final today = DueReportDate.only(DateTime.now());
     final dueDate = promiseDate == null
         ? DueReportDate.only(billDate)
@@ -114,7 +118,7 @@ class DueBillModel {
   }
 
   bool get isOverdue {
-    if (dueAmount <= 0.5) return false;
+    if (dueAmount <= RupeePrecision.tolerance) return false;
     final today = DueReportDate.only(DateTime.now());
     final dueDate = promiseDate == null
         ? DueReportDate.only(billDate)

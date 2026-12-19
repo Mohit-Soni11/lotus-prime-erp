@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:drift/drift.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 
@@ -198,7 +199,17 @@ class DueCollectionEntryRepository {
     required DateTime? nextPromiseDate,
     required String notes,
   }) async {
-    if (amount <= 0) {
+    if (!amount.isFinite ||
+        !discountAmount.isFinite ||
+        !RupeePrecision.canRepresent(amount) ||
+        !RupeePrecision.canRepresent(discountAmount) ||
+        (RupeePrecision.round(amount) - amount).abs() > 1e-7 ||
+        (RupeePrecision.round(discountAmount) - discountAmount).abs() > 1e-7) {
+      return const DueCollectionSaveResult(
+          success: false,
+          message: 'Enter valid amounts with at most two decimal places.');
+    }
+    if (amount <= 0 || RupeePrecision.paise(amount) == 0) {
       return const DueCollectionSaveResult(
         success: false,
         message: 'Enter collection amount.',
@@ -226,15 +237,16 @@ class DueCollectionEntryRepository {
         }
 
         final currentDue = BillDuePolicy.financeDue(bill);
-        final discount = discountAmount.clamp(0.0, currentDue).toDouble();
-        final settlement = amount + discount;
-        if (currentDue <= 0.5) {
+        final discount = RupeePrecision.round(discountAmount);
+        final settlement =
+            RupeePrecision.paise(amount) + RupeePrecision.paise(discount);
+        if (currentDue <= RupeePrecision.tolerance) {
           return const DueCollectionSaveResult(
             success: false,
             message: 'This bill is already clear.',
           );
         }
-        if (settlement > currentDue + 0.01) {
+        if (settlement > RupeePrecision.paise(currentDue)) {
           return DueCollectionSaveResult(
             success: false,
             message:
@@ -263,20 +275,19 @@ class DueCollectionEntryRepository {
           }
         }
 
-        final newDue =
-            (currentDue - settlement).clamp(0.0, double.infinity).toDouble();
-        final newPaid = bill.paidAmount + amount;
-        final newDiscount = bill.discount + discount;
-        final newFinal =
-            (newPaid + newDue).clamp(0.0, double.infinity).toDouble();
-        final newStatus = newDue <= 0.5 ? 'PAID' : 'PARTIAL';
+        final newDue = (RupeePrecision.paise(currentDue) - settlement) / 100;
+        final newPaid = RupeePrecision.round(bill.paidAmount + amount);
+        final newDiscount = RupeePrecision.round(bill.discount + discount);
+        final newFinal = RupeePrecision.round(newPaid + newDue);
+        final newStatus =
+            newDue <= RupeePrecision.tolerance ? 'PAID' : 'PARTIAL';
         final now = DateTime.now();
         final partyName = _firstText([bill.customerName, 'Walk-in Customer']);
         final narration = _buildNarration(
           bill.billNo,
           notes,
           discount,
-          newDue <= 0.5 ? null : nextPromiseDate,
+          newDue <= RupeePrecision.tolerance ? null : nextPromiseDate,
         );
 
         await (_db.update(_db.bills)..where((b) => b.id.equals(bill.id))).write(
@@ -286,7 +297,8 @@ class DueCollectionEntryRepository {
             paidAmount: Value(newPaid),
             dueAmount: Value(newDue),
             paymentStatus: Value(newStatus),
-            promiseDate: Value(newDue <= 0.5 ? null : nextPromiseDate),
+            promiseDate: Value(
+                newDue <= RupeePrecision.tolerance ? null : nextPromiseDate),
             updatedAt: Value(now),
           ),
         );
@@ -295,7 +307,7 @@ class DueCollectionEntryRepository {
           customerId: bill.customerId,
           originalPromise: bill.promiseDate,
           collectedAt: now,
-          settled: newDue <= 0.5,
+          settled: newDue <= RupeePrecision.tolerance,
         );
 
         final receiptNo = mode == DueCollectionPaymentMode.cash
@@ -317,13 +329,13 @@ class DueCollectionEntryRepository {
                 narration: narration,
               );
 
-        final discountText = discount > 0.5
+        final discountText = discount > RupeePrecision.tolerance
             ? ' Discount Rs ${discount.toStringAsFixed(2)} applied.'
             : '';
         return DueCollectionSaveResult(
           success: true,
           receiptNo: receiptNo,
-          message: newDue <= 0.5
+          message: newDue <= RupeePrecision.tolerance
               ? 'Due cleared for ${bill.billNo}. Receipt $receiptNo saved.$discountText'
               : 'Partial due collected for ${bill.billNo}. Balance Rs ${newDue.toStringAsFixed(2)}.$discountText',
         );
@@ -577,7 +589,7 @@ class DueCollectionEntryRepository {
     DateTime? nextPromiseDate,
   ) {
     final parts = <String>['Due collection against $billNo'];
-    if (discountAmount > 0.5) {
+    if (discountAmount > RupeePrecision.tolerance) {
       parts.add('Discount Rs ${discountAmount.toStringAsFixed(2)}');
     }
     if (nextPromiseDate != null) {

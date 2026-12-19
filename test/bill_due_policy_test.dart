@@ -17,7 +17,7 @@ void main() {
       expect(BillDuePolicy.authoritativeCustomerDueSnapshot(bill), 500);
     });
 
-    test('uses finance visibility tolerance for collection screens', () {
+    test('shows outstanding paise on collection screens', () {
       final bill = _bill(
         paymentStatus: 'OPEN',
         finalAmount: 1000,
@@ -26,10 +26,10 @@ void main() {
       );
 
       expect(BillDuePolicy.financeDue(bill), 0.25);
-      expect(BillDuePolicy.isVisibleFinanceDue(bill), isFalse);
+      expect(BillDuePolicy.isVisibleFinanceDue(bill), isTrue);
     });
 
-    test('keeps customer account due precision below finance tolerance', () {
+    test('keeps customer and finance balances consistent', () {
       final bill = _bill(
         paymentStatus: 'OPEN',
         finalAmount: 1000,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -133,7 +134,8 @@ class _DueCollectionEntryScreenState extends State<DueCollectionEntryScreen> {
     final mode = _ctrl.lastPaymentModeLabel ?? _ctrl.paymentMode.label;
     final promiseDate = _ctrl.lastPromiseDate;
     final receiptDate = DateTime.now();
-    final status = balance <= 0.5 ? 'Due Cleared' : 'Partial Due';
+    final status =
+        balance <= RupeePrecision.tolerance ? 'Due Cleared' : 'Partial Due';
     final pdf = pw.Document();
 
     String amount(double value) =>
@@ -444,7 +446,8 @@ class _DueCollectionEntryScreenState extends State<DueCollectionEntryScreen> {
                         pw.SizedBox(height: 8),
                         infoCell(
                           'Next Promise',
-                          promiseDate != null && balance > 0.5
+                          promiseDate != null &&
+                                  balance > RupeePrecision.tolerance
                               ? date(promiseDate)
                               : '-',
                         ),
@@ -459,7 +462,7 @@ class _DueCollectionEntryScreenState extends State<DueCollectionEntryScreen> {
                             ),
                           ),
                           child: pw.Text(
-                            'Narration: Received ${amount(received)} against invoice ${bill.billNo}${discount > 0.5 ? ' with ${amount(discount)} discount / waiver' : ''}.',
+                            'Narration: Received ${amount(received)} against invoice ${bill.billNo}${discount > RupeePrecision.tolerance ? ' with ${amount(discount)} discount / waiver' : ''}.',
                             style: const pw.TextStyle(fontSize: 9),
                           ),
                         ),
@@ -482,12 +485,12 @@ class _DueCollectionEntryScreenState extends State<DueCollectionEntryScreen> {
                         summaryLine('Previous Due', amount(bill.dueAmount)),
                         summaryLine('Received', amount(received),
                             color: PdfColors.green800),
-                        if (discount > 0.5)
+                        if (discount > RupeePrecision.tolerance)
                           summaryLine('Discount / Waiver', amount(discount),
                               color: PdfColors.amber800),
                         summaryLine('Balance Due', amount(balance),
                             total: true,
-                            color: balance <= 0.5
+                            color: balance <= RupeePrecision.tolerance
                                 ? PdfColors.green800
                                 : PdfColors.amber800),
                       ],

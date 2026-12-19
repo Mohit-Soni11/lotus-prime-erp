@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:drift/drift.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 
@@ -41,7 +42,7 @@ class DriftInvoiceCenterRepository implements InvoiceCenterRepository {
     CASE
       WHEN UPPER(TRIM(COALESCE(b.payment_status, ''))) IN
         ('PAID', 'SETTLED', 'COMPLETE', 'COMPLETED') THEN 0.0
-      WHEN b.due_amount > 0.5
+      WHEN b.due_amount > ${RupeePrecision.tolerance}
         OR UPPER(TRIM(COALESCE(b.payment_status, ''))) IN
           ('PARTIAL', 'DUE', 'UNPAID')
         THEN MAX(COALESCE(b.due_amount, 0.0), 0.0)
@@ -137,7 +138,7 @@ class DriftInvoiceCenterRepository implements InvoiceCenterRepository {
                WHEN UPPER(TRIM(b.status)) = 'RETURNED' THEN 'RETURNED'
                WHEN UPPER(TRIM(b.status)) = 'PARTIALLY_RETURNED'
                  THEN 'PARTIALLY_RETURNED'
-               WHEN $_dueExpression > 0.5 THEN 'DUE'
+               WHEN $_dueExpression > ${RupeePrecision.tolerance} THEN 'DUE'
                ELSE 'SETTLED' END AS display_status,
           COALESCE(b.final_amount, 0.0) AS total_amount,
           COALESCE(b.paid_amount, 0.0) AS paid_amount,
@@ -225,7 +226,8 @@ class DriftInvoiceCenterRepository implements InvoiceCenterRepository {
       case InvoiceCenterTab.all:
         break;
       case InvoiceCenterTab.due:
-        conditions.add("source_kind = 'sales' AND current_due > 0.5 "
+        conditions.add(
+            "source_kind = 'sales' AND current_due > ${RupeePrecision.tolerance} "
             "AND display_status IN ('DUE', 'PARTIALLY_RETURNED', 'RETURNED')");
       case InvoiceCenterTab.advance:
         conditions.add("source_kind = 'booking' AND display_status = 'ADVANCE' "
@@ -301,7 +303,7 @@ class DriftInvoiceCenterRepository implements InvoiceCenterRepository {
             FROM bills b
             WHERE UPPER(TRIM(b.status)) IN
               ('ACTIVE', 'PARTIALLY_RETURNED', 'RETURNED'))
-      WHERE current_due > 0.5
+      WHERE current_due > ${RupeePrecision.tolerance}
     ''').getSingle();
     final advance = await _db.customSelect('''
       SELECT COUNT(*) AS advance_count,

@@ -283,7 +283,7 @@ class _ReceiptReadyBox extends StatelessWidget {
               ),
             ],
           ),
-          if (discount > 0.5) ...[
+          if (discount > RupeePrecision.tolerance) ...[
             const SizedBox(height: 8),
             _ReceiptMetaLine(
               label: 'Discount Applied',

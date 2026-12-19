@@ -60,6 +60,13 @@ class PosPaymentSettlementSection extends StatelessWidget {
           const SizedBox(height: 12),
           _buildPaymentInput(
               "Customer Advance", ctrl.advCtrl, SalesPosIcons.advancePayment),
+          if (ctrl.laterReceipts > 0) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Already collected after issue: Rs ${ctrl.laterReceipts.toStringAsFixed(2)}',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ],
           if (!isEmptyCart) ...[
             const SizedBox(height: 18),
             if (ctrl.shouldShowMetalPaymentAllocation) ...[

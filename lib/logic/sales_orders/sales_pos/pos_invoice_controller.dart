@@ -749,6 +749,7 @@ class PosInvoiceController extends ChangeNotifier {
       cardBankAccountId: billing.cardBankAccountId,
       refundBankAccountId: billing.refundBankAccountId,
       advancePaid: billing.advancePaidAmount,
+      dueCollectionPaid: billing.laterReceipts,
       balanceDue: billing.invoiceBalanceDue,
       changeSettlementMethod: billing.changeReturnMethod,
       changeSettlementAmount: billing.changeReturnAmount,
@@ -865,6 +866,7 @@ class PosInvoiceController extends ChangeNotifier {
       final lockedInvoiceNumber = lockedBill?.billNo ?? inv.invoiceNumber;
       await _checkoutRepo.updateSale(
         billId: editingBillId,
+        expectedReceipts: billing.laterReceipts,
         invoice: inv,
         customerId: billing.selectedCustomer?.id,
       );
@@ -907,7 +909,7 @@ class PosInvoiceController extends ChangeNotifier {
 
     billing.markCurrentSaleCommitted(result.invoiceNumber);
     billing.updateInvoiceSequencePreview(result.invoiceSequence + 1);
-    await billing.markConvertedAdvanceDeliveredIfNeeded(result.invoiceNumber);
+    billing.finishAdvanceConversion();
 
     if (result.invoiceNumber != inv.invoiceNumber) {
       invoice = _copyInvoiceWithNumber(inv, result.invoiceNumber);

@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:flutter/material.dart';
 
 import '../../../logic/finance/due_receipt_history/due_receipt_history_controller.dart';
@@ -336,7 +337,7 @@ class _AmountBreakup extends StatelessWidget {
           _AmountRow(
             label: 'Current Due',
             value: receipt.currentDue,
-            color: receipt.currentDue > 0.5
+            color: receipt.currentDue > RupeePrecision.tolerance
                 ? DueReceiptHistoryColors.warning
                 : DueReceiptHistoryColors.success,
           ),

@@ -392,7 +392,8 @@ extension _PosInvoiceHubControls on _PosInvoicePreviewScreenState {
   }
 
   Widget _buildDueDateSection() {
-    final hasDue = (_invCtrl.invoice?.balanceDue ?? 0) > 0.5;
+    final hasDue =
+        (_invCtrl.invoice?.balanceDue ?? 0) > RupeePrecision.tolerance;
     if (!hasDue) return const SizedBox();
 
     final dueDate = _invCtrl.dueDate;

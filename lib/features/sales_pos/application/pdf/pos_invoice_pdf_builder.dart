@@ -1123,7 +1123,7 @@ class _PosInvoicePdfDocumentBuilder {
     final duePaymentDateLabel =
         PosInvoiceFinancialBreakdown.duePaymentDateLabel(invoice);
     final hasChangeSettlement = invoice.changeSettlementMethod != null &&
-        invoice.changeSettlementAmount > 0.5;
+        invoice.changeSettlementAmount > posInvoiceMoneyEpsilon;
 
     final payments = <Map<String, dynamic>>[
       if (invoice.cashPaid > 0) {'label': 'Cash', 'amount': invoice.cashPaid},
@@ -1136,7 +1136,7 @@ class _PosInvoicePdfDocumentBuilder {
         {'label': 'Due Collection', 'amount': invoice.dueCollectionPaid},
     ];
 
-    final hasDue = invoice.balanceDue > 0.5;
+    final hasDue = invoice.balanceDue > posInvoiceMoneyEpsilon;
     final isPaid = !hasDue;
 
     return pw.Container(
@@ -2015,7 +2015,7 @@ class _PosInvoicePdfDocumentBuilder {
         _thermalSectionTitle('Bill Summary', fontSize),
         _thermalKeyValue(
             'Gross Value', _thermalMoney(invoice.grossAmount), fontSize),
-        if (invoice.discountAmount > 0.5)
+        if (invoice.discountAmount > posInvoiceMoneyEpsilon)
           _thermalKeyValue(
             'Discount',
             '- ${_thermalMoney(invoice.discountAmount)}',
@@ -2042,7 +2042,7 @@ class _PosInvoicePdfDocumentBuilder {
               fontSize,
             ),
         ],
-        if (invoice.totalTradeInDeduction > 0.5)
+        if (invoice.totalTradeInDeduction > posInvoiceMoneyEpsilon)
           _thermalKeyValue(
             'Metal Adjusted',
             '- ${_thermalMoney(invoice.totalTradeInDeduction)}',
@@ -2075,17 +2075,17 @@ class _PosInvoicePdfDocumentBuilder {
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
         _thermalSectionTitle('Payment', fontSize),
-        if (invoice.cashPaid > 0.5)
+        if (invoice.cashPaid > posInvoiceMoneyEpsilon)
           _thermalKeyValue('Cash', _thermalMoney(invoice.cashPaid), fontSize),
-        if (invoice.upiPaid > 0.5)
+        if (invoice.upiPaid > posInvoiceMoneyEpsilon)
           _thermalKeyValue(
               PosPaymentLabels.upi, _thermalMoney(invoice.upiPaid), fontSize),
-        if (invoice.cardPaid > 0.5)
+        if (invoice.cardPaid > posInvoiceMoneyEpsilon)
           _thermalKeyValue('Card', _thermalMoney(invoice.cardPaid), fontSize),
-        if (invoice.advancePaid > 0.5)
+        if (invoice.advancePaid > posInvoiceMoneyEpsilon)
           _thermalKeyValue(
               'Advance', _thermalMoney(invoice.advancePaid), fontSize),
-        if (invoice.dueCollectionPaid > 0.5)
+        if (invoice.dueCollectionPaid > posInvoiceMoneyEpsilon)
           _thermalKeyValue('Due Collection',
               _thermalMoney(invoice.dueCollectionPaid), fontSize),
         if (duePaymentDateLabel != null)
@@ -2095,7 +2095,7 @@ class _PosInvoicePdfDocumentBuilder {
             fontSize,
           ),
         _thermalKeyValue('Paid', _thermalMoney(invoice.totalPaid), fontSize),
-        if (invoice.balanceDue > 0.5)
+        if (invoice.balanceDue > posInvoiceMoneyEpsilon)
           _thermalKeyValue(
             'Balance Due',
             _thermalMoney(invoice.balanceDue),
@@ -2111,7 +2111,7 @@ class _PosInvoicePdfDocumentBuilder {
             boldValue: true,
           ),
         if (invoice.changeSettlementMethod != null &&
-            invoice.changeSettlementAmount > 0.5) ...[
+            invoice.changeSettlementAmount > posInvoiceMoneyEpsilon) ...[
           _thermalKeyValue(
             'Excess',
             _thermalMoney(invoice.changeSettlementAmount),

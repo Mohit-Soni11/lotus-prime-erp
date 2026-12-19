@@ -25,23 +25,33 @@ class DayBookBillIssueSnapshotRepository {
 
   final AppDatabase db;
 
-  Future<void> capture(int billId) async {
+  Future<void> capture(int billId, {double laterReceipts = 0}) async {
+    // A collection discount reduces the current bill, not its value at issue.
+    // Recover the original tender from the edited bill and keep the issue tax.
+    const afterCollection = '''
+      issued_due = ROUND(bill_issue_snapshots.final_amount -
+          (excluded.final_amount - excluded.issued_due), 2),
+      issued_at = excluded.issued_at
+    ''';
+    const atIssue = '''
+      final_amount = excluded.final_amount,
+      taxable_amount = excluded.taxable_amount,
+      cgst_amount = excluded.cgst_amount,
+      sgst_amount = excluded.sgst_amount,
+      igst_amount = excluded.igst_amount,
+      issued_due = excluded.issued_due,
+      issued_at = excluded.issued_at
+    ''';
     await db.customStatement('''
       INSERT INTO bill_issue_snapshots
         (bill_id, final_amount, taxable_amount, cgst_amount, sgst_amount,
          igst_amount, issued_due, issued_at)
       SELECT id, final_amount, taxable_amount, cgst_amount, sgst_amount,
-             igst_amount, due_amount, bill_date
+             igst_amount, ROUND(due_amount + ?, 2), bill_date
       FROM bills WHERE id = ?
       ON CONFLICT(bill_id) DO UPDATE SET
-        final_amount = excluded.final_amount,
-        taxable_amount = excluded.taxable_amount,
-        cgst_amount = excluded.cgst_amount,
-        sgst_amount = excluded.sgst_amount,
-        igst_amount = excluded.igst_amount,
-        issued_due = excluded.issued_due,
-        issued_at = excluded.issued_at
-    ''', [billId]);
+        ${laterReceipts > 0 ? afterCollection : atIssue}
+    ''', [laterReceipts, billId]);
   }
 
   Future<Map<int, DayBookBillIssueSnapshot>> fetchForBills(
