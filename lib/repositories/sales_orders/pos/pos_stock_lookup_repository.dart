@@ -35,8 +35,6 @@ COALESCE(NULLIF(TRIM(s.metal_type), ''), NULLIF(TRIM(u.metal_type), ''))
 class PosStockLookupRepository {
   final AppDatabase _db;
 
-  Future<void>? _schemaReady;
-
   PosStockLookupRepository({AppDatabase? db}) : _db = db ?? AppDatabase();
 
   Future<List<PosStockLookupModel>> searchByDescription({
@@ -107,7 +105,9 @@ class PosStockLookupRepository {
       return const [];
     }
 
-    final unitRows = await _availableUnitsForMetal(metal, identifier: term);
+    if (limit <= 0) return const [];
+    final unitRows = await _availableUnitsForMetal(metal,
+        identifier: term, suggestionLimit: limit);
     final matches = unitRows.where((row) {
       final huid = row.huidSearchText.toLowerCase();
       final unitCode = row.unitCode.toLowerCase();
@@ -149,19 +149,18 @@ class PosStockLookupRepository {
     MetalType metal, {
     String? identifier,
     bool exact = false,
+    int? suggestionLimit,
   }) async {
-    try {
-      await (_schemaReady ??= _ensureStockItemUnitSchema());
-    } catch (_) {
-      _schemaReady = null;
-      rethrow;
-    }
     // Resolve parent IDs first so a matching earring still includes its pair.
-    final filter = identifier == null ? '' : _identifierFilter(exact);
+    final targets = identifier == null ? '' : _identifierTargets(exact);
+    final units = identifier == null
+        ? 'stock_item_units u'
+        : 'targets CROSS JOIN stock_item_units u INDEXED BY idx_stock_item_units_stock_item ON u.stock_item_id = targets.stock_item_id';
     final limit = identifier == null ? 'LIMIT 300' : '';
 
     final rows = await _db.customSelect(
       '''
+      $targets
       SELECT
         u.id AS stock_unit_id,
         u.stock_item_id AS stock_item_id,
@@ -172,7 +171,9 @@ class PosStockLookupRepository {
         u.segment AS segment,
         u.item_name AS item_name,
         u.huid AS huid,
-        COALESCE(ph.huid_list, '') AS huid_list,
+        COALESCE((SELECT GROUP_CONCAT(ph.huid, ',') FROM purchase_item_huids ph
+          WHERE ph.stock_item_id=u.stock_item_id AND (u.purchase_voucher_item_id IS NULL
+          OR ph.purchase_voucher_item_id=u.purchase_voucher_item_id)), '') AS huid_list,
         CASE
           WHEN $_stockBalanceUnitExpression THEN COALESCE(s.gross_weight, u.gross_weight)
           ELSE u.gross_weight
@@ -196,101 +197,58 @@ class PosStockLookupRepository {
         s.purity AS purity_label,
         s.category AS category,
         s.description AS description
-      FROM stock_item_units u
+      FROM $units
       INNER JOIN stock_items s ON s.id = u.stock_item_id
-      LEFT JOIN (
-        SELECT
-          purchase_voucher_item_id,
-          stock_item_id,
-          GROUP_CONCAT(huid, ',') AS huid_list
-        FROM purchase_item_huids
-        GROUP BY purchase_voucher_item_id, stock_item_id
-      ) ph ON ph.stock_item_id = u.stock_item_id
-          AND (
-            ph.purchase_voucher_item_id = u.purchase_voucher_item_id
-            OR u.purchase_voucher_item_id IS NULL
-          )
-      WHERE u.status = ?
-        AND s.is_active = 1
-        AND s.status = ?
-        AND lower($_lookupMetalExpression) = ?
-      $filter
+      WHERE u.status = ?1 AND s.is_active = 1 AND s.status = ?1
+        AND lower($_lookupMetalExpression) = ?2
       ORDER BY u.created_at DESC, u.id DESC
       $limit
       ''',
       variables: [
         Variable.withString(stock.StockStatus.available.label),
-        Variable.withString(stock.StockStatus.available.label),
         Variable.withString(metal.displayName.toLowerCase()),
-        if (identifier != null)
-          ...List.generate(3, (_) => Variable.withString(identifier)),
+        if (identifier != null) Variable.withString(identifier),
+        if (suggestionLimit != null) Variable.withInt(suggestionLimit),
       ],
     ).get();
 
     return rows.map(_StockUnitLookupRow.fromRow).toList(growable: false);
   }
 
-  String _identifierFilter(bool exact) {
-    String matches(String column) => exact
-        ? 'TRIM($column) = ? COLLATE NOCASE'
-        : 'INSTR(LOWER($column), ?) > 0';
+  // Resolve units before loading their full sibling group. Search only live
+  // pieces of the chosen metal before limiting suggestions.
+  String _identifierTargets(bool exact) {
+    if (exact) {
+      return '''
+        WITH targets AS (
+          SELECT stock_item_id FROM stock_item_units WHERE TRIM(huid) = ?3 COLLATE NOCASE
+          UNION SELECT stock_item_id FROM stock_item_units WHERE TRIM(unit_code) = ?3 COLLATE NOCASE
+          UNION SELECT stock_item_id FROM purchase_item_huids WHERE TRIM(huid) = ?3 COLLATE NOCASE
+        )
+      ''';
+    }
     return '''
-      AND u.stock_item_id IN (
-        SELECT stock_item_id FROM stock_item_units WHERE ${matches('huid')}
-        UNION SELECT stock_item_id FROM stock_item_units WHERE ${matches('unit_code')}
-        UNION SELECT stock_item_id FROM purchase_item_huids WHERE ${matches('huid')}
+      WITH hits AS (
+        SELECT id, LOWER(TRIM(huid)) AS token FROM stock_item_units
+          WHERE INSTR(LOWER(huid),?3)>0
+        UNION ALL SELECT id, LOWER(TRIM(unit_code)) FROM stock_item_units
+          WHERE INSTR(LOWER(unit_code),?3)>0
+        UNION ALL SELECT u.id, LOWER(TRIM(ph.huid))
+          FROM purchase_item_huids ph CROSS JOIN stock_item_units u
+            ON u.stock_item_id=ph.stock_item_id
+            AND (u.purchase_voucher_item_id IS NULL OR u.purchase_voucher_item_id=ph.purchase_voucher_item_id)
+          WHERE INSTR(LOWER(ph.huid),?3)>0
+      ), targets AS (
+        SELECT u.stock_item_id
+        FROM hits h JOIN stock_item_units u ON u.id=h.id
+        JOIN stock_items s ON s.id=u.stock_item_id
+        WHERE u.status=?1 AND s.status=?1 AND s.is_active=1 AND LOWER($_lookupMetalExpression)=?2
+        GROUP BY u.stock_item_id
+        ORDER BY MIN(CASE WHEN h.token=?3 THEN 0 WHEN instr(h.token,?3)=1 THEN 1 ELSE 2 END),
+          MAX(u.created_at) DESC, MAX(u.id) DESC
+        LIMIT ?4
       )
     ''';
-  }
-
-  Future<void> _ensureStockItemUnitSchema() async {
-    await _db.ensureStockInventorySchema();
-    await _db.customStatement('''
-      CREATE TABLE IF NOT EXISTS "purchase_item_huids" (
-        "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-        "purchase_voucher_id" INTEGER NOT NULL,
-        "purchase_voucher_item_id" INTEGER,
-        "stock_item_id" INTEGER,
-        "line_no" INTEGER NOT NULL,
-        "piece_no" INTEGER NOT NULL,
-        "huid" TEXT NOT NULL,
-        "created_at" INTEGER NOT NULL
-      )
-    ''');
-    await _db.customStatement(
-      'CREATE INDEX IF NOT EXISTS "idx_purchase_item_huids_huid" ON "purchase_item_huids" ("huid")',
-    );
-    await _db.customStatement(_createStockItemUnitsTableSql);
-    await _ensureTableColumns(
-      'stock_item_units',
-      const {
-        'company_name': 'TEXT',
-      },
-    );
-    for (final statement in _stockItemUnitsIndexSql) {
-      await _db.customStatement(statement);
-    }
-  }
-
-  Future<void> _ensureTableColumns(
-    String tableName,
-    Map<String, String> columns,
-  ) async {
-    final rows =
-        await _db.customSelect('PRAGMA table_info("$tableName")').get();
-    if (rows.isEmpty) {
-      return;
-    }
-
-    final existingColumns = rows.map((row) => row.read<String>('name')).toSet();
-    for (final entry in columns.entries) {
-      if (existingColumns.contains(entry.key)) {
-        continue;
-      }
-      await _db.customStatement(
-        'ALTER TABLE "$tableName" ADD COLUMN "${entry.key}" ${entry.value}',
-      );
-    }
   }
 
   String _descriptionSearchText(_StockUnitLookupRow row) {
@@ -339,12 +297,13 @@ class PosStockLookupRepository {
   }
 
   int _rankHuidMatch(_StockUnitLookupRow row, String term) {
-    final huid = row.huid.trim().toLowerCase();
+    final tokens = row.huidTokens.map((text) => text.toLowerCase());
     final unitCode = row.unitCode.trim().toLowerCase();
-    if (huid == term || unitCode == term) {
+    if (tokens.contains(term) || unitCode == term) {
       return 0;
     }
-    if (huid.startsWith(term) || unitCode.startsWith(term)) {
+    if (tokens.any((token) => token.startsWith(term)) ||
+        unitCode.startsWith(term)) {
       return 1;
     }
     return 2;
@@ -618,52 +577,3 @@ class _StockUnitLookupRow {
 
   String get huidSearchText => huidTokens.join(' ');
 }
-
-const String _createStockItemUnitsTableSql = '''
-CREATE TABLE IF NOT EXISTS "stock_item_units" (
-  "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-  "stock_item_id" INTEGER NOT NULL,
-  "purchase_voucher_id" INTEGER,
-  "purchase_voucher_item_id" INTEGER,
-  "batch_code" TEXT,
-  "unit_code" TEXT NOT NULL UNIQUE,
-  "piece_no" INTEGER NOT NULL,
-  "metal_type" TEXT NOT NULL,
-  "item_type" TEXT,
-  "company_name" TEXT,
-  "segment" TEXT,
-  "item_name" TEXT NOT NULL,
-  "huid" TEXT,
-  "gross_weight" REAL NOT NULL DEFAULT 0.0,
-  "less_weight" REAL NOT NULL DEFAULT 0.0,
-  "net_weight" REAL NOT NULL DEFAULT 0.0,
-  "purity_percent" REAL NOT NULL DEFAULT 0.0,
-  "actual_fine_weight" REAL NOT NULL DEFAULT 0.0,
-  "wastage_fine_weight" REAL NOT NULL DEFAULT 0.0,
-  "valuation_fine_weight" REAL NOT NULL DEFAULT 0.0,
-  "rate_per_gram" REAL NOT NULL DEFAULT 0.0,
-  "making_amount" REAL NOT NULL DEFAULT 0.0,
-  "unit_cost" REAL NOT NULL DEFAULT 0.0,
-  "supplier_id" INTEGER,
-  "supplier_name" TEXT,
-  "status" TEXT NOT NULL DEFAULT 'Available',
-  "created_at" INTEGER NOT NULL,
-  "updated_at" INTEGER,
-  "sold_at" INTEGER,
-  FOREIGN KEY ("stock_item_id") REFERENCES "stock_items" ("id") ON DELETE CASCADE,
-  FOREIGN KEY ("purchase_voucher_id") REFERENCES "purchase_vouchers" ("id") ON DELETE SET NULL,
-  FOREIGN KEY ("purchase_voucher_item_id") REFERENCES "purchase_voucher_items" ("id") ON DELETE SET NULL
-)
-''';
-
-const List<String> _stockItemUnitsIndexSql = [
-  'CREATE INDEX IF NOT EXISTS idx_pos_unit_huid ON stock_item_units(TRIM(huid) COLLATE NOCASE)',
-  'CREATE INDEX IF NOT EXISTS idx_pos_unit_code ON stock_item_units(TRIM(unit_code) COLLATE NOCASE)',
-  'CREATE INDEX IF NOT EXISTS idx_pos_purchase_huid ON purchase_item_huids(TRIM(huid) COLLATE NOCASE)',
-  'CREATE INDEX IF NOT EXISTS "idx_stock_item_units_stock_item" ON "stock_item_units" ("stock_item_id")',
-  'CREATE INDEX IF NOT EXISTS "idx_stock_item_units_huid" ON "stock_item_units" ("huid")',
-  'CREATE INDEX IF NOT EXISTS "idx_stock_item_units_status" ON "stock_item_units" ("status")',
-  'CREATE INDEX IF NOT EXISTS "idx_stock_item_units_item_name" ON "stock_item_units" ("item_name")',
-  'CREATE INDEX IF NOT EXISTS "idx_stock_item_units_net_weight" ON "stock_item_units" ("net_weight")',
-  'CREATE INDEX IF NOT EXISTS "idx_stock_item_units_batch" ON "stock_item_units" ("batch_code")',
-];

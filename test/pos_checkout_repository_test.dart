@@ -1480,7 +1480,7 @@ void main() {
       expect(bill.paymentStatus, 'PAID');
       expect(updatedBooking.status, 'DELIVERED');
       expect(updatedBooking.notes,
-          'Converted to sales invoice ${result.invoiceNumber}');
+          'Advance received\nConverted to sales invoice ${result.invoiceNumber}');
       expect(cashRows, hasLength(2));
       expect(
           cashRows.singleWhere((row) => row.category == 'ADVANCE').amount, 300);

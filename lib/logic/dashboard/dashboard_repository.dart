@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'customer_card/daily_customer_stats.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 import '../../models/dashboard/user_profile.dart';
 import '../../models/dashboard/search_result.dart';
@@ -72,30 +73,12 @@ class DashboardRepository {
   Future<CustomerStatsModel> fetchCustomerStats() async {
     try {
       final today = DateTime.now();
-      final startOfDay = DateTime(today.year, today.month, today.day);
-
-      // Query: Count customers created today
-      final count = await (_db.select(_db.customers)
-            ..where((tbl) => tbl.createdAt.isBiggerOrEqualValue(startOfDay)))
-          .get()
-          .then((list) => list.length);
-
-      // Logic: High Growth Rule (> 5)
-      final bool isHighGrowth = count > 5;
-      final String status = isHighGrowth ? "High Growth" : "Stable";
-
-      final String formattedTime =
-          "${today.hour.toString().padLeft(2, '0')}:${today.minute.toString().padLeft(2, '0')}";
-
-      return CustomerStatsModel(
-        count: count.toString().padLeft(2, '0'),
-        status: status,
-        isHighGrowth: isHighGrowth,
-        syncTime: formattedTime,
-      );
+      final stats = DailyCustomerStats(_db);
+      return stats.present(await stats.countOn(today).getSingle(), today);
     } catch (e) {
       AppLogger.error("Error fetching customer stats: $e");
-      return CustomerStatsModel.empty();
+      return const CustomerStatsModel(
+          count: '—', status: 'Unavailable', isHighGrowth: false, syncTime: '');
     }
   }
 
@@ -104,18 +87,19 @@ class DashboardRepository {
   // ==========================================
   Future<List<SearchResult>> searchUniversal(String query, SearchScope scope,
       {int limit = 10}) async {
-    if (query.trim().isEmpty) return [];
+    if (limit <= 0 || query.trim().isEmpty) return [];
 
-    String term = query.toLowerCase();
+    final term = query.trim().toLowerCase();
     List<SearchResult> results = [];
 
     // 1. Customer Search
-    if ([SearchScope.all, SearchScope.customer, SearchScope.mobile]
-        .contains(scope)) {
+    if (results.length < limit &&
+        [SearchScope.all, SearchScope.customer, SearchScope.mobile]
+            .contains(scope)) {
       final customers = await (_db.select(_db.customers)
             ..where(
                 (tbl) => tbl.name.contains(term) | tbl.mobile.contains(term))
-            ..limit(5))
+            ..limit((limit - results.length).clamp(1, 5)))
           .get();
 
       results.addAll(customers.map((c) => SearchResult(
@@ -126,10 +110,11 @@ class DashboardRepository {
     }
 
     // 2. Invoice Search
-    if ([SearchScope.all, SearchScope.invoice].contains(scope)) {
+    if (results.length < limit &&
+        [SearchScope.all, SearchScope.invoice].contains(scope)) {
       final bills = await (_db.select(_db.bills)
             ..where((tbl) => tbl.billNo.contains(term))
-            ..limit(5))
+            ..limit((limit - results.length).clamp(1, 5)))
           .get();
 
       results.addAll(bills.map((b) => SearchResult(
@@ -140,11 +125,12 @@ class DashboardRepository {
     }
 
     // 3. Loan Search
-    if ([SearchScope.all, SearchScope.loan].contains(scope)) {
+    if (results.length < limit &&
+        [SearchScope.all, SearchScope.loan].contains(scope)) {
       final loans = await (_db.select(_db.loans)
             ..where((tbl) =>
                 tbl.loanNo.contains(term) | tbl.itemDesc.contains(term))
-            ..limit(5))
+            ..limit((limit - results.length).clamp(1, 5)))
           .get();
 
       results.addAll(loans.map((l) => SearchResult(
@@ -154,9 +140,6 @@ class DashboardRepository {
           type: "Loan")));
     }
 
-    if (results.length > limit) {
-      return results.sublist(0, limit);
-    }
     return results;
   }
 

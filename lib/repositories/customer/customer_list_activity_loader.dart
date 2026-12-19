@@ -31,6 +31,15 @@ class CustomerListActivityLoader {
         .toList();
   }
 
+  String _scope(Map<int, _CustomerActivity> activity) => activity.length > 500
+      ? 'customer_id IS NOT NULL'
+      : 'customer_id IN (${List.filled(activity.length, "?").join(",")})';
+
+  List<Variable<int>> _bindings(Map<int, _CustomerActivity> activity) =>
+      activity.length > 500
+          ? const []
+          : activity.keys.map(Variable.withInt).toList();
+
   Future<void> _loadBills(Map<int, _CustomerActivity> activity) async {
     final rows = await _db.customSelect('''
       WITH ranked AS (
@@ -50,7 +59,7 @@ class CustomerListActivityLoader {
             PARTITION BY customer_id
             ORDER BY COALESCE(updated_at, bill_date) DESC, id DESC
           ) AS activity_rank
-        FROM bills WHERE customer_id IS NOT NULL
+        FROM bills WHERE ${_scope(activity)}
       ), totals AS (
         SELECT customer_id, SUM(posted) AS bill_count,
           SUM(CASE WHEN posted = 1 AND current_due > 0.005
@@ -66,7 +75,7 @@ class CustomerListActivityLoader {
         invoice_value, due_amount
       FROM ranked JOIN totals USING (customer_id)
       WHERE activity_rank = 1
-    ''').get();
+    ''', variables: _bindings(activity)).get();
 
     for (final row in rows) {
       final entry = activity[row.read<int>('customer_id')];
@@ -87,7 +96,7 @@ class CustomerListActivityLoader {
             : 'Invoice $billNo',
         detail: row.read<int>('posted') == 0
             ? 'Invoice cancelled'
-            : due > 0.01
+            : due > 0.005
                 ? 'Due ${_formatMoney(due)}'
                 : 'Sales bill settled',
         priority: 40,
@@ -108,7 +117,7 @@ class CustomerListActivityLoader {
             ORDER BY MAX(COALESCE(updated_at, 0),
               COALESCE(delivery_date, 0), created_at) DESC, id DESC
           ) AS activity_rank
-        FROM sales_orders
+        FROM sales_orders WHERE ${_scope(activity)}
       ), totals AS (
         SELECT customer_id, SUM(is_open) AS active_count
         FROM ranked GROUP BY customer_id
@@ -117,7 +126,7 @@ class CustomerListActivityLoader {
         purity, activity_at, is_open, active_count
       FROM ranked JOIN totals USING (customer_id)
       WHERE activity_rank = 1
-    ''').get();
+    ''', variables: _bindings(activity)).get();
 
     for (final row in rows) {
       final entry = activity[row.read<int>('customer_id')];
@@ -152,7 +161,7 @@ class CustomerListActivityLoader {
               COALESCE(release_date, 0),
               COALESCE(last_interest_paid_date, 0), start_date) DESC, id DESC
           ) AS activity_rank
-        FROM girvi_loans
+        FROM girvi_loans WHERE ${_scope(activity)}
       ), totals AS (
         SELECT customer_id, SUM(is_open) AS active_count
         FROM ranked GROUP BY customer_id
@@ -161,7 +170,7 @@ class CustomerListActivityLoader {
         activity_at, active_count
       FROM ranked JOIN totals USING (customer_id)
       WHERE activity_rank = 1
-    ''').get();
+    ''', variables: _bindings(activity)).get();
 
     for (final row in rows) {
       final entry = activity[row.read<int>('customer_id')];

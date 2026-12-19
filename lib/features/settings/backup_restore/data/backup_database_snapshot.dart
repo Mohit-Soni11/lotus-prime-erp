@@ -63,6 +63,9 @@ abstract final class BackupDatabaseSnapshot {
         'ok') {
       throw const FormatException('A database failed its integrity check.');
     }
+    if (database.select('PRAGMA foreign_key_check').isNotEmpty) {
+      throw const FormatException('A database contains broken record links.');
+    }
     final version =
         database.select('PRAGMA user_version').single.values.single as int;
     if (version < 1 || version > resource.schemaVersion!) {

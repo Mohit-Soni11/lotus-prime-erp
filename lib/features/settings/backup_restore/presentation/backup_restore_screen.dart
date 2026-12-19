@@ -9,6 +9,8 @@ import '../data/backup_archive_service.dart';
 import '../data/backup_file_safety.dart';
 import '../domain/backup_record.dart';
 import 'backup_destination_panels.dart';
+import 'backup_protection_panel.dart';
+import '../data/backup_cipher.dart';
 import 'backup_history_panel.dart';
 import 'backup_restore_source_dialog.dart';
 import 'backup_schedule_panel.dart';
@@ -33,8 +35,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   Future<void> _connectGoogleForBackupAndRecovery(BackupCoordinator controller,
       {required bool connectDrive}) async {
     if (controller.recoveryLinker == null) {
-      await _action(
-          () => controller.connectGoogle(),
+      await _action(() => controller.connectGoogle(),
           success: 'Google Drive backup connected.');
       return;
     }
@@ -128,7 +129,15 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
           (restoreSource == BackupRestoreSource.local
               ? File(record!.localPath!)
               : downloaded = await controller.download(record!));
-      preview = await controller.inspect(source);
+      String? recoveryKey;
+      try {
+        preview = await controller.inspect(source);
+      } on BackupKeyRequired {
+        if (!mounted) return;
+        recoveryKey = await requestBackupKey(context);
+        if (recoveryKey == null || !mounted) return;
+        preview = await controller.inspect(source, recoveryKey: recoveryKey);
+      }
       if (!mounted) return;
       final approved = await showDialog<bool>(
           context: context,
@@ -215,7 +224,8 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                 ],
               )));
       if (approved != true) return;
-      await controller.prepareRestore(source);
+      await controller.prepareRestore(source,
+          recoveryKey: recoveryKey, expectedId: preview.id);
       await deleteBackupEntity(preview.directory.path);
       preview = null;
       if (downloaded != null && await downloaded.exists()) {
@@ -295,6 +305,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                                   ? 'Backup saved locally and uploaded to Google Drive.'
                                                   : 'Google Drive backup created and verified.'
                                               : 'Local backup created and verified.')),
+                                  if (controller.keyProvider != null)
+                                    BackupProtectionPanel(
+                                        controller: controller, run: _action),
                                   if (controller.busy && !savingSettings) ...[
                                     const SizedBox(height: 16),
                                     LinearProgressIndicator(
@@ -368,8 +381,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                       recoveryAvailable:
                                           controller.recoveryLinker != null,
                                       onConnectGoogle: () =>
-                                          _connectGoogleForBackupAndRecovery(
-                                              controller,
+                                          _connectGoogleForBackupAndRecovery(controller,
                                               connectDrive: true),
                                       onLinkRecovery: () =>
                                           _connectGoogleForBackupAndRecovery(
@@ -378,8 +390,10 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                       onDisconnectGoogle: () =>
                                           _action(controller.disconnectGoogle),
                                       onLocalEnabled: (value) => _action(() =>
-                                          controller.saveSettings(controller.settings!.copyWith(localEnabled: value))),
-                                      onDriveEnabled: (value) => _action(() => controller.saveSettings(controller.settings!.copyWith(googleDriveEnabled: value)))),
+                                          controller.saveSettings(controller.settings!
+                                              .copyWith(localEnabled: value))),
+                                      onDriveEnabled: (value) =>
+                                          _action(() => controller.saveSettings(controller.settings!.copyWith(googleDriveEnabled: value)))),
                                   const SizedBox(height: 20),
                                   BackupSchedulePanel(
                                       schedule: controller.settings!.schedule,

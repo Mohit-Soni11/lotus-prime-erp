@@ -9,12 +9,14 @@ class CustomerListResultHeader extends StatelessWidget {
   const CustomerListResultHeader({
     super.key,
     required this.visibleCount,
+    this.hasMore = false,
     required this.filter,
     required this.sort,
     required this.searchQuery,
   });
 
   final int visibleCount;
+  final bool hasMore;
   final CustomerFilter filter;
   final CustomerSort sort;
   final String searchQuery;
@@ -23,7 +25,7 @@ class CustomerListResultHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final count = CustomerListNumberFormat.count(visibleCount);
     final details = [
-      '$count ${visibleCount == 1 ? 'customer' : 'customers'}',
+      '$count ${visibleCount == 1 ? 'customer' : 'customers'}${hasMore ? " shown" : ""}',
       if (filter != CustomerFilter.all) filter.label,
       sort.label,
     ].join(' · ');

@@ -11,7 +11,7 @@ import '../../../features/customer/category/domain/customer_category_score.dart'
 
 @immutable
 class CustomerListItemModel {
-  static const double _moneyTolerance = 0.01;
+  static const double _moneyTolerance = 0.005;
 
   final int id;
   final String name;

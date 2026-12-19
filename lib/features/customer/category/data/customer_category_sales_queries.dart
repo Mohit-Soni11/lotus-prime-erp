@@ -1,7 +1,8 @@
 part of 'customer_category_repository.dart';
 
 extension _CustomerCategorySalesQueries on CustomerCategoryRepository {
-  Future<void> _loadVisits(Map<int, _FactsBuilder> facts, int since) async {
+  Future<void> _loadVisits(Map<int, _FactsBuilder> facts, int since,
+      {bool directory = false}) async {
     final localOffset = DateTime.now().timeZoneOffset.inSeconds;
     final singleId = facts.length == 1 ? facts.keys.single : null;
     final rows = await _db.customSelect('''
@@ -19,7 +20,7 @@ extension _CustomerCategorySalesQueries on CustomerCategoryRepository {
         SELECT customer_id, date(created_at / 1000 + ?, 'unixepoch')
           FROM purchase_vouchers WHERE source_type = 'CUSTOMER'
             AND voucher_no NOT LIKE 'MELT-%' AND created_at >= ?
-      ) WHERE visit_day IS NOT NULL
+      ) WHERE visit_day IS NOT NULL AND customer_id IS NOT NULL
         ${singleId == null ? '' : 'AND customer_id = ?'}
       GROUP BY customer_id
     ''', variables: [
@@ -34,7 +35,9 @@ extension _CustomerCategorySalesQueries on CustomerCategoryRepository {
       if (singleId != null) Variable.withInt(singleId),
     ]).get();
     for (final row in rows) {
-      facts[row.read<int>('customer_id')]?.visits = row.read<int>('visits');
+      final id = row.read<int>('customer_id');
+      if (directory) facts[id] = _FactsBuilder();
+      facts[id]?.visits = row.read<int>('visits');
     }
   }
 

@@ -407,6 +407,18 @@ class BookingAdvanceRepository {
                   paymentDate: Value(paymentDate),
                 ),
               );
+          await _db.customStatement('''
+            INSERT INTO booking_receipt_splits
+              (receipt_id, booking_no, cash_paise, upi_paise, card_paise, metal_paise)
+            VALUES (?, ?, ?, ?, ?, ?)
+          ''', [
+            receiptId,
+            orderNos.isEmpty ? orderNo : orderNos.first,
+            cashParts[index],
+            upiParts[index],
+            cardParts[index],
+            remaining[index]
+          ]);
           await posting.post(
             receiptId: receiptId,
             orderNo: orderNo,
@@ -461,7 +473,9 @@ class BookingAdvanceRepository {
     final customer = await (_db.select(_db.customers)
           ..where((table) => table.id.equals(customerId)))
         .getSingleOrNull();
-    final total = validLines.fold<double>(0, (sum, line) => sum + line.amount);
+    final total = validLines.fold<int>(
+            0, (sum, line) => sum + RupeePrecision.paise(line.amount)) /
+        100;
     final purchaseRepository = PurchaseEntryRepository(db: _db);
     final sequence = await purchaseRepository.getNextSequence(
       voucherPrefix: shopCode,
@@ -516,7 +530,7 @@ class BookingAdvanceRepository {
               purity: line.purity,
               fineWeight: line.fineWeight,
               rate: line.rate,
-              lineAmount: line.amount,
+              lineAmount: RupeePrecision.round(line.amount),
               subCategory: 'Booking Advance Metal',
             ),
         ],

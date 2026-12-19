@@ -53,6 +53,19 @@ class CustomerCategoryRepository {
     final ids = customerIds.toSet();
     if (ids.isEmpty) return const {};
     final facts = {for (final id in ids) id: _FactsBuilder()};
+    return _calculate(facts, directory: false);
+  }
+
+  /// No visit history means a standard baseline. Avoid building thousands of
+  /// empty score records just to compute the three directory filters.
+  Future<Map<int, CustomerCategoryScore>> directoryScores() =>
+      _calculate({}, directory: true);
+
+  static final baseline = _engine.evaluate(const CustomerCategoryFacts());
+
+  Future<Map<int, CustomerCategoryScore>> _calculate(
+      Map<int, _FactsBuilder> facts,
+      {required bool directory}) async {
     final since = DateTime.now()
             .subtract(
                 const Duration(days: CustomerCategoryPolicy.reviewWindowDays))
@@ -60,13 +73,22 @@ class CustomerCategoryRepository {
         1000;
     await _db.ensureReturnReversalSchema();
     await CustomerDueEvidenceStore(_db).ensureSchema();
-    await _db.customStatement(
-      'CREATE INDEX IF NOT EXISTS idx_bill_items_stock_unit '
-      'ON bill_items(linked_stock_unit_id)',
-    );
 
+    await _loadVisits(facts, since, directory: directory);
+    final result = <int, CustomerCategoryScore>{};
+    if (directory) {
+      final initial = <int, CustomerCategoryScore>{};
+      facts.removeWhere((id, fact) {
+        if (fact.visits >= CustomerCategoryPolicy.minimumVisitsToClassify) {
+          return false;
+        }
+        result[id] = initial.putIfAbsent(
+            fact.visits, () => _engine.evaluate(fact.build()));
+        return true;
+      });
+      if (facts.isEmpty) return result;
+    }
     await Future.wait<void>([
-      _loadVisits(facts, since),
       _loadSales(facts, since),
       _loadMetalDiscounts(facts, since),
       _loadGirvi(facts, since),
@@ -78,6 +100,7 @@ class CustomerCategoryRepository {
     ]);
 
     return {
+      ...result,
       for (final entry in facts.entries)
         entry.key: _engine.evaluate(entry.value.build()),
     };

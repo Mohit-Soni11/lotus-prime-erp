@@ -11,6 +11,8 @@ import '../../models/customer/customer_enums/customer_list_enums.dart';
 import '../../models/customer/customer_list/customer_list_ui_model.dart';
 import 'package:lotus_erp/core/logging/app_logger.dart';
 import 'customer_list_activity_loader.dart';
+import 'customer_directory.dart';
+export 'customer_directory.dart' show CustomerDirectory;
 import '../../features/customer/category/data/customer_category_repository.dart';
 
 class CustomerListRepository {
@@ -29,11 +31,23 @@ class CustomerListRepository {
             _db.girviLoans,
             _db.billItems,
             _db.girviPayments,
+            _db.orderAdvances,
+            _db.stockMovements,
           },
         )
         .watch()
         .skip(1)
         .map((_) {});
+  }
+
+  Future<CustomerDirectory> openDirectory() async {
+    final row = await _db
+        .customSelect('SELECT COUNT(*) AS n FROM customers')
+        .getSingle();
+    if (row.read<int>('n') <= CustomerDirectory.pageSize) {
+      return CustomerDirectory.local(await getAllCustomers());
+    }
+    return CustomerDirectory.open(_db);
   }
 
   Future<List<CustomerListItemModel>> getAllCustomers({
@@ -45,7 +59,6 @@ class CustomerListRepository {
       final categoryRepository = CustomerCategoryRepository(_db);
       final scores = await categoryRepository
           .scoresFor(rows.map((customer) => customer.id));
-      await categoryRepository.persistCategories(scores);
       final models = await CustomerListActivityLoader(_db).load(rows, scores);
       return filterAndSort(models, filter: filter, sort: sort);
     } catch (error, stackTrace) {
@@ -63,65 +76,6 @@ class CustomerListRepository {
     CustomerFilter filter = CustomerFilter.all,
     CustomerSort sort = CustomerSort.newest,
   }) {
-    final filtered = _applyFilter(customers, filter);
-    _sortCustomers(filtered, sort);
-    return filtered;
-  }
-
-  List<CustomerListItemModel> _applyFilter(
-    List<CustomerListItemModel> customers,
-    CustomerFilter filter,
-  ) {
-    switch (filter) {
-      case CustomerFilter.alert:
-        return customers
-            .where((customer) => customer.type == CustomerType.alert)
-            .toList();
-      case CustomerFilter.standard:
-        return customers
-            .where((customer) => customer.type == CustomerType.standard)
-            .toList();
-      case CustomerFilter.elite:
-        return customers
-            .where((customer) => customer.type == CustomerType.elite)
-            .toList();
-      case CustomerFilter.today:
-        return customers
-            .where((customer) => customer.hasActivityToday)
-            .toList();
-      case CustomerFilter.all:
-        return List<CustomerListItemModel>.from(customers);
-    }
-  }
-
-  void _sortCustomers(
-    List<CustomerListItemModel> customers,
-    CustomerSort sort,
-  ) {
-    switch (sort) {
-      case CustomerSort.nameAsc:
-        customers.sort((a, b) => a.name.compareTo(b.name));
-        break;
-      case CustomerSort.nameDesc:
-        customers.sort((a, b) => b.name.compareTo(a.name));
-        break;
-      case CustomerSort.newest:
-        customers.sort(
-          (a, b) => b.lastActivityAt.compareTo(a.lastActivityAt),
-        );
-        break;
-      case CustomerSort.oldest:
-        customers.sort(
-          (a, b) => a.lastActivityAt.compareTo(b.lastActivityAt),
-        );
-        break;
-      case CustomerSort.mostBills:
-        customers.sort((a, b) {
-          final billSort = b.billCount.compareTo(a.billCount);
-          if (billSort != 0) return billSort;
-          return b.lastActivityAt.compareTo(a.lastActivityAt);
-        });
-        break;
-    }
+    return CustomerDirectory.selectLocal(customers, filter: filter, sort: sort);
   }
 }

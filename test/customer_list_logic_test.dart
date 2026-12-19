@@ -399,6 +399,10 @@ class _QueuedRepository extends CustomerListRepository {
   _QueuedRepository(this._responses);
 
   @override
+  Future<CustomerDirectory> openDirectory() async =>
+      CustomerDirectory.local(await getAllCustomers());
+
+  @override
   Stream<void> watchChanges() => _changes.stream;
 
   void notifyChange() => _changes.add(null);

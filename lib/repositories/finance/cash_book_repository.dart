@@ -8,6 +8,7 @@
 // =============================================================================
 
 import 'package:drift/drift.dart';
+import 'package:lotus_erp/core/domain/money.dart';
 import 'package:intl/intl.dart';
 
 import 'package:lotus_erp/database/db/app_database.dart';
@@ -147,7 +148,7 @@ class CashBookRepository {
   }) async {
     try {
       final rows = await _db.customSelect(
-        '''SELECT type, category, SUM(amount) AS total, COUNT(*) AS entry_count,
+        '''SELECT type, category, SUM(CAST(ROUND(amount*100) AS INTEGER))/100.0 AS total, COUNT(*) AS entry_count,
                   SUM(CASE WHEN custom_label IS NOT NULL THEN 1 ELSE 0 END)
                     AS custom_label_count
            FROM cash_transactions
@@ -159,8 +160,8 @@ class CashBookRepository {
       ).get();
 
       final prior = await _db.customSelect(
-        '''SELECT COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount
-            WHEN type = 'EXPENSE' THEN -amount ELSE 0 END), 0) AS movement
+        '''SELECT COALESCE(SUM(CASE WHEN type = 'INCOME' THEN CAST(ROUND(amount*100) AS INTEGER)
+            WHEN type = 'EXPENSE' THEN -CAST(ROUND(amount*100) AS INTEGER) ELSE 0 END), 0) / 100.0 AS movement
            FROM cash_transactions
            WHERE is_voided = 0 AND payment_mode = 'CASH' AND txn_date < ?''',
         variables: [Variable.withDateTime(from)],
@@ -169,8 +170,8 @@ class CashBookRepository {
 
       final shop =
           await (_db.select(_db.shopProfiles)..limit(1)).getSingleOrNull();
-      final openingBalance =
-          (shop?.openingCashBalance ?? 0.0) + prior.read<double>('movement');
+      final openingBalance = Money.sum(
+          [shop?.openingCashBalance ?? 0.0, prior.read<double>('movement')]);
 
       double totalIncome = 0.0;
       double totalExpense = 0.0;
@@ -188,18 +189,19 @@ class CashBookRepository {
         final count = row.read<int>('entry_count');
         customLabelCounts[category] = row.read<int>('custom_label_count');
         if (type == CashTransactionType.income.dbValue) {
-          totalIncome += amount;
+          totalIncome = Money.sum([totalIncome, amount]);
           incomeCount += count;
           incomeByCategory[category] = amount;
         } else if (type == CashTransactionType.expense.dbValue) {
-          totalExpense += amount;
+          totalExpense = Money.sum([totalExpense, amount]);
           expenseCount += count;
           expenseByCategory[category] = amount;
         }
       }
 
-      final closingBalance = openingBalance + totalIncome - totalExpense;
-      final netFlow = totalIncome - totalExpense;
+      final closingBalance =
+          Money.sum([openingBalance, totalIncome, -totalExpense]);
+      final netFlow = Money.sum([totalIncome, -totalExpense]);
 
       final incomeBreakdown = _buildBreakdown(incomeByCategory,
           CashTransactionType.income, totalIncome, customLabelCounts);

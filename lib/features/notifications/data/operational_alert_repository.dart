@@ -1,3 +1,5 @@
+import 'package:drift/drift.dart';
+import 'package:lotus_erp/models/girvi/girvi_interest_calculator.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 import 'business_day_alert_repository.dart';
 import '../domain/stock_group_alert_policy.dart';
@@ -28,10 +30,19 @@ class OperationalAlertRepository {
       .map((_) {});
 
   Future<List<OperationalAlert>> load(DateTime now) async {
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    final deliveryEnd = DateTime(now.year, now.month, now.day + 4);
+    final today = DateTime(now.year, now.month, now.day);
+    // Include the whole anniversary month. The policy handles short months
+    // and loans whose maturity is derived from the duration.
+    final cycleEnd = DateTime(
+        now.year, now.month - GirviInterestCalculator.compoundCycleMonths + 1);
     final results = await (
-      LowStockAlertRepository(db).loadDashboard(),
+      LowStockAlertRepository(db).loadItemTypeCards(),
       (db.select(db.salesOrders)
-            ..where((t) => t.status.isIn(const ['PENDING', 'READY'])))
+            ..where((t) =>
+                t.status.isIn(const ['PENDING', 'READY']) &
+                t.deliveryDate.isSmallerThanValue(deliveryEnd)))
           .get(),
       (db.select(db.bills)
             ..where((t) => t.status.isIn(const [
@@ -39,14 +50,20 @@ class OperationalAlertRepository {
                   'PARTIALLY_RETURNED',
                   'RETURNED',
                 ]))
-            ..where((t) => t.promiseDate.isNotNull()))
+            ..where((t) => t.promiseDate.isSmallerThanValue(tomorrow)))
           .get(),
       (db.select(db.girviLoans)
-            ..where((t) => t.status.isIn(const [
+            ..where((t) =>
+                t.status.isIn(const [
                   'ACTIVE',
                   'OVERDUE',
                   'PARTIAL_RELEASE',
-                ])))
+                ]) &
+                (t.startDate.isSmallerThanValue(cycleEnd) |
+                    t.maturityDate.isSmallerThanValue(today) |
+                    (t.maturityDate.isNull() &
+                        t.durationMonths.isBiggerThanValue(0) &
+                        t.startDate.isSmallerThanValue(today)))))
           .get(),
     ).wait;
     final (stock, orders, bills, loans) = results;
@@ -54,17 +71,23 @@ class OperationalAlertRepository {
       ...orders.map((order) => order.customerId),
       ...loans.map((loan) => loan.customerId),
     };
-    final customers = customerIds.isEmpty
-        ? <Customer>[]
-        : await (db.select(db.customers)..where((t) => t.id.isIn(customerIds)))
-            .get();
-    final names = {
-      for (final customer in customers) customer.id: customer.name
-    };
+    final ids = customerIds.toList();
+    final names = <int, String>{};
+    final table = db.customers;
+    for (var i = 0; i < ids.length; i += 500) {
+      final rows = await (db.selectOnly(table)
+            ..addColumns([table.id, table.name])
+            ..where(
+                table.id.isIn(ids.sublist(i, (i + 500).clamp(0, ids.length)))))
+          .get();
+      for (final row in rows) {
+        names[row.read(table.id)!] = row.read(table.name)!;
+      }
+    }
 
     final alerts = <OperationalAlert>[
       ...await BusinessDayAlertRepository(db).load(now),
-      ...StockGroupAlertPolicy.build(stock.itemTypeCards),
+      ...StockGroupAlertPolicy.build(stock),
       for (final order in orders)
         if (OperationalAlertPolicy.order(
                 order, names[order.customerId] ?? 'Customer', now)

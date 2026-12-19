@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../../config/app_config.dart';
 import '../domain/backup_record.dart';
 import 'backup_file_safety.dart';
+import 'backup_cipher.dart';
 import 'backup_locations.dart';
 import 'backup_store.dart';
 import 'backup_media_inventory.dart';
@@ -14,7 +15,8 @@ import 'backup_issued_document_inventory.dart';
 export 'backup_archive_validator.dart' show VerifiedBackup;
 
 class BackupArchiveService {
-  const BackupArchiveService(this.locations);
+  const BackupArchiveService(this.locations, {this.key});
+  final String? key;
   final BackupLocations locations;
   static const maxFiles = BackupArchiveValidator.maxFiles;
   static const maxBytes = BackupArchiveValidator.maxBytes;
@@ -30,6 +32,7 @@ class BackupArchiveService {
         'Lotus-ERP-${at.toIso8601String().replaceAll(':', '-')}-$id.lotusbackup';
     final output = File(p.join(folder, name));
     final pending = File('${output.path}.pending');
+    final zip = key == null ? pending : File('${workspace.path}.zip');
     await workspace.create(recursive: true);
     try {
       await BackupDatabaseSnapshot.capture(locations, workspace);
@@ -85,7 +88,7 @@ class BackupArchiveService {
       await writeBackupJson(
           File(p.join(workspace.path, 'manifest.json')), manifest);
       await output.parent.create(recursive: true);
-      final outputStream = OutputFileStream(pending.path);
+      final outputStream = OutputFileStream(zip.path);
       final encoder = ZipFileEncoder();
       try {
         encoder.createWithStream(outputStream);
@@ -96,6 +99,7 @@ class BackupArchiveService {
         await outputStream.close();
       }
       // Read the completed archive back before publishing it as a usable backup.
+      if (key != null) await BackupCipher.encrypt(zip, pending, key!);
       final checked = await verify(pending);
       await deleteBackupEntity(checked.directory.path);
       await pending.rename(output.path);
@@ -111,9 +115,23 @@ class BackupArchiveService {
     } finally {
       await deleteBackupEntity(workspace.path);
       if (await pending.exists()) await pending.delete();
+      if (key != null && await zip.exists()) await zip.delete();
     }
   }
 
-  Future<VerifiedBackup> verify(File file) =>
-      BackupArchiveValidator(locations).verify(file);
+  Future<VerifiedBackup> verify(File file) async {
+    final validator = BackupArchiveValidator(locations);
+    if (!await file.exists() || !await BackupCipher.protected(file)) {
+      return validator.verify(file);
+    }
+    await locations.work.create(recursive: true);
+    final zip =
+        File(p.join(locations.work.path, 'open-${const Uuid().v4()}.zip'));
+    try {
+      await BackupCipher.decrypt(file, zip, key);
+      return await validator.verify(zip);
+    } finally {
+      if (await zip.exists()) await zip.delete();
+    }
+  }
 }

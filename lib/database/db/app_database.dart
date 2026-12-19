@@ -48,6 +48,8 @@ import '../tables/setting/metal_rate/metal_rate_ledger_tables.dart';
 import 'migrations/girvi_retired_notice_cleanup.dart';
 import 'migrations/sales_metal_settlement_schema.dart';
 import 'migrations/database_migration_backup.dart';
+import 'migrations/ledger_guards.dart';
+import 'migrations/directory_indexes.dart';
 import 'migrations/day_book_closed_source_guards.dart';
 import 'migrations/purchase_origin_migration.dart';
 
@@ -306,10 +308,57 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
-  Future<void> _removeRetiredWorkshopSchema() async {
-    await customStatement('DROP TABLE IF EXISTS "karigar_receipts"');
-    await customStatement('DROP TABLE IF EXISTS "karigar_issues"');
-    await customStatement('DROP TABLE IF EXISTS "karigar_masters"');
+  Future<void> _archiveLegacyTable(String name) async {
+    if (await _tableExists(name)) {
+      await customStatement('ALTER TABLE "$name" RENAME TO "legacy_v83_$name"');
+    }
+  }
+
+  Future<void> _ensureDirectoryIndexes() async {
+    final installed = (await customSelect(
+                "SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%'")
+            .get())
+        .map((row) => row.read<String>('name'))
+        .toSet();
+    for (final entry in directoryIndexes.entries) {
+      if (installed.contains(entry.key)) continue;
+      final (table, columns) = entry.value;
+      if ((await _tableColumns(table)).containsAll(columns.split(','))) {
+        await customStatement(
+            'CREATE INDEX IF NOT EXISTS ${entry.key} ON $table($columns)');
+      }
+    }
+  }
+
+  Future<void> _installLedgerGuards() async {
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS booking_receipt_splits(
+        receipt_id INTEGER PRIMARY KEY REFERENCES order_advances(id) ON DELETE CASCADE,
+        booking_no TEXT NOT NULL,
+        cash_paise INTEGER NOT NULL CHECK(cash_paise >= 0),
+        upi_paise INTEGER NOT NULL CHECK(upi_paise >= 0),
+        card_paise INTEGER NOT NULL CHECK(card_paise >= 0),
+        metal_paise INTEGER NOT NULL CHECK(metal_paise >= 0)
+      )
+    ''');
+    if (await _tableExists('bills') &&
+        (await _tableColumns('bills')).contains('source_advance_order_id')) {
+      for (final sql in bookingGuards) {
+        await customStatement(sql);
+      }
+    }
+    if (await _tableExists('stock_movements') &&
+        (await _tableColumns('stock_movements')).containsAll([
+          'source_type',
+          'source_id',
+          'source_number',
+          'movement_type',
+          'id'
+        ])) {
+      for (final sql in transferGuards) {
+        await customStatement(sql);
+      }
+    }
   }
 
   Future<void> ensureGstFilingWorkflowSchema() async {
@@ -1209,8 +1258,12 @@ class AppDatabase extends _$AppDatabase {
           await _ensureDayBookPuritySnapshotSchema();
           await _ensureDayBookClosedSourceGuards();
           await _ensureStockFundingSchema();
+          await _installLedgerGuards();
         },
         onUpgrade: (Migrator m, int from, int to) async {
+          if (from > to) {
+            throw StateError('Update Lotus ERP before opening this database.');
+          }
           AppLogger.info('Migrating database from v$from to v$to');
 
           if (from < 2) {
@@ -2048,6 +2101,13 @@ class AppDatabase extends _$AppDatabase {
                 'v61 approved Girvi notice branding snapshot applied.');
           }
           if (from < 62 && await _tableExists('girvi_notice_actions')) {
+            for (final name
+                in retiredGirviNoticeCleanupSql.map((e) => e.table).toSet()) {
+              if (await _tableExists(name)) {
+                await customStatement(
+                    'CREATE TABLE IF NOT EXISTS "legacy_v62_$name" AS SELECT * FROM "$name"');
+              }
+            }
             for (final cleanup in retiredGirviNoticeCleanupSql) {
               if (await _tableExists(cleanup.table)) {
                 await customStatement(cleanup.statement);
@@ -2055,13 +2115,7 @@ class AppDatabase extends _$AppDatabase {
             }
             AppLogger.info('v62 retired staged Girvi notices removed.');
           }
-          if (from < 63) {
-            await _upgradeGirviCustomerResponseWorkflow();
-            AppLogger.info('v63 Girvi customer response workflow simplified.');
-          }
-          if (from < 64) {
-            await _removeRetiredWorkshopSchema();
-          }
+          // The v83 migration archives retired records before cleanup.
           if (from < 65) {
             await m.createTable(metalRateProfiles);
             await m.createTable(metalRateRevisions);
@@ -2157,8 +2211,8 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 68) await ensureSalesMetalSettlementSchema();
           if (from < 69) {
-            await customStatement('DROP TABLE IF EXISTS "delivery_items"');
-            await customStatement('DROP TABLE IF EXISTS "delivery_orders"');
+            await _archiveLegacyTable('delivery_items');
+            await _archiveLegacyTable('delivery_orders');
           }
           if (from < 70) await _ensureFinanceDayClosureSchema();
           if (from < 71) await _ensureDayBookPuritySnapshotSchema();
@@ -2211,6 +2265,19 @@ class AppDatabase extends _$AppDatabase {
           }
           await _ensureReturnReversalSchemaInternal();
           if (from < 71) await _ensureDayBookClosedSourceGuards();
+          if (from < 83) {
+            await transaction(() async {
+              for (final name in [
+                'karigar_receipts',
+                'karigar_issues',
+                'karigar_masters'
+              ]) {
+                await _archiveLegacyTable(name);
+              }
+              await _upgradeGirviCustomerResponseWorkflow();
+              await _installLedgerGuards();
+            });
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -2224,7 +2291,6 @@ class AppDatabase extends _$AppDatabase {
           await _ensureGirviPaymentReceiptIndex();
           await ensureGirviNoticeActionSchema();
           await ensureGirviCustomerResponseSchema();
-          await _upgradeGirviCustomerResponseWorkflow();
           await ensureGirviNoticeDocumentSchema();
           await _ensureGirviCollateralRecoverySchema();
           await ensureGirviInterestPeriodSnapshotSchema();
@@ -2236,7 +2302,6 @@ class AppDatabase extends _$AppDatabase {
           await _ensureReturnReversalSchemaInternal();
           await _ensureStockFundingSchema();
           await ensureSalesGstPricingSchema();
-          await _removeRetiredWorkshopSchema();
 
           await customStatement('''
             CREATE TABLE IF NOT EXISTS "bank_accounts" (
@@ -2272,6 +2337,7 @@ class AppDatabase extends _$AppDatabase {
           await _ensurePurchaseItemHuidSchema();
           await _ensureBillingSetupSchemaOnce();
           await _migrateLegacySalesBillingPrintPreferences();
+          await _ensureDirectoryIndexes();
 
           if (EnvConfig.enableVerboseLogs) {
             AppLogger.debug('Database bootstrap safety net complete.');
@@ -2345,6 +2411,14 @@ class AppDatabase extends _$AppDatabase {
   /// Only responses used by the current formal notice workflow are retained.
   Future<void> _upgradeGirviCustomerResponseWorkflow() async {
     if (!await _tableExists('girvi_customer_responses')) return;
+    final oldFields = await _tableColumns('girvi_customer_responses');
+    final preserveAll = oldFields.contains('promised_amount') ||
+        oldFields.contains('proof_reference');
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS legacy_v83_girvi_responses AS
+      SELECT * FROM girvi_customer_responses
+      WHERE ${preserveAll ? '1' : "response_kind NOT IN ('WILL_VISIT','EXTENSION_REQUEST','RECOVERY_REQUEST')"}
+    ''');
     await customStatement('''
       UPDATE "girvi_customer_responses"
       SET "response_kind" = 'EXTENSION_REQUEST'
@@ -3412,6 +3486,8 @@ CREATE TABLE IF NOT EXISTS "stock_item_units" (
 ''';
 
 const List<String> _stockItemUnitsIndexSql = [
+  'CREATE INDEX IF NOT EXISTS idx_pos_unit_huid ON stock_item_units(TRIM(huid) COLLATE NOCASE)',
+  'CREATE INDEX IF NOT EXISTS idx_pos_unit_code ON stock_item_units(TRIM(unit_code) COLLATE NOCASE)',
   'CREATE INDEX IF NOT EXISTS "idx_stock_item_units_stock_item" ON "stock_item_units" ("stock_item_id")',
   'CREATE INDEX IF NOT EXISTS "idx_stock_item_units_purchase_line" ON "stock_item_units" ("purchase_voucher_item_id")',
   'CREATE INDEX IF NOT EXISTS "idx_stock_item_units_huid" ON "stock_item_units" ("huid")',
@@ -3436,6 +3512,8 @@ CREATE TABLE IF NOT EXISTS "purchase_item_huids" (
 ''';
 
 const List<String> _purchaseItemHuidIndexSql = [
+  'CREATE INDEX IF NOT EXISTS idx_pos_purchase_huid ON purchase_item_huids(TRIM(huid) COLLATE NOCASE)',
+  'CREATE INDEX IF NOT EXISTS idx_pos_links_by_stock ON purchase_item_huids(stock_item_id,purchase_voucher_item_id,huid)',
   'CREATE INDEX IF NOT EXISTS "idx_purchase_item_huids_huid" ON "purchase_item_huids" ("huid")',
   'CREATE INDEX IF NOT EXISTS "idx_purchase_item_huids_voucher" ON "purchase_item_huids" ("purchase_voucher_id")',
   'CREATE INDEX IF NOT EXISTS "idx_purchase_item_huids_stock_item" ON "purchase_item_huids" ("stock_item_id")',

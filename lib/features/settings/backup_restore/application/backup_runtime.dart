@@ -12,6 +12,7 @@ import '../data/google_drive_auth.dart';
 import '../data/google_drive_backup_service.dart';
 import 'backup_application_lease.dart';
 import 'backup_coordinator.dart';
+import 'backup_key_store.dart';
 import 'google_connection_lifecycle.dart';
 import 'google_recovery_linker.dart';
 
@@ -19,6 +20,7 @@ class BackupRuntime {
   BackupRuntime._();
   static final instance = BackupRuntime._();
   final _lease = BackupApplicationLease();
+  final _keys = BackupKeyStore();
   BackupLocations? _locations;
   Future<BackupCoordinator>? _coordinator;
   Timer? _timer;
@@ -33,7 +35,13 @@ class BackupRuntime {
     final recovering = await restore.journal.exists();
     var applied = false;
     try {
-      applied = await restore.applyPending();
+      final pending = await restore.pending.exists();
+      final service = pending && !recovering
+          ? BackupRestoreService(_locations!, SharedBusinessPreferences(),
+              key: await _keys.load(),
+              clearSession: const SecureLocalSessionStore().clear)
+          : restore;
+      applied = await service.applyPending();
     } catch (_) {
       throw const BackupStartupException(
           'Restore could not finish. Close Lotus ERP and reopen it to retry recovery. Your recovery files have been kept.');
@@ -55,6 +63,7 @@ class BackupRuntime {
     final coordinator = BackupCoordinator(
         locations: paths,
         store: BackupStore(paths),
+        keyProvider: _keys.load,
         preferences: preferences,
         drive: GoogleDriveBackupService(
             auth: GoogleDriveAuth(

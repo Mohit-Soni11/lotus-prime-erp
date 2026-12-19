@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'package:lotus_erp/core/domain/money.dart';
 
 class DayBookMoneyEntry {
   const DayBookMoneyEntry({
@@ -67,23 +68,22 @@ class DayBookMoneyFlow {
 
   /// Opening balances of accounts activated after the period's first day.
   final Map<DateTime, double> bankOpeningAdditionsByDay;
-  double get bankOpeningAdditions => bankOpeningAdditionsByDay.values
-      .fold(0, (double total, value) => total + value);
+  double get bankOpeningAdditions =>
+      Money.sum(bankOpeningAdditionsByDay.values);
   final List<DayBookMoneyEntry> entries;
 
-  double _sum(bool Function(DayBookMoneyEntry) include) => entries
-      .where(include)
-      .fold(0, (double total, entry) => total + entry.amount);
+  double _sum(bool Function(DayBookMoneyEntry) include) =>
+      Money.sum(entries.where(include).map((entry) => entry.amount));
 
   double get cashIn => _sum((entry) => entry.isCash && entry.incoming);
   double get cashOut => _sum((entry) => entry.isCash && !entry.incoming);
   double get bankIn => _sum((entry) => !entry.isCash && entry.incoming);
   double get bankOut => _sum((entry) => !entry.isCash && !entry.incoming);
-  double get closingCash => openingCash + cashIn - cashOut;
+  double get closingCash => Money.sum([openingCash, cashIn, -cashOut]);
   double get closingBank =>
-      openingBank + bankOpeningAdditions + bankIn - bankOut;
-  double get openingTotal => openingCash + openingBank;
-  double get closingTotal => closingCash + closingBank;
+      Money.sum([openingBank, bankOpeningAdditions, bankIn, -bankOut]);
+  double get openingTotal => Money.sum([openingCash, openingBank]);
+  double get closingTotal => Money.sum([closingCash, closingBank]);
 
   double get moneyIn =>
       _sum((entry) => entry.incoming && !entry.isInternalTransfer);
@@ -135,7 +135,7 @@ class DayBookMoneyFlow {
         continue;
       }
       final key = keyOf(entry);
-      values[key] = (values[key] ?? 0) + entry.amount;
+      values[key] = Money.sum([values[key] ?? 0, entry.amount]);
     }
     return UnmodifiableMapView(values);
   }

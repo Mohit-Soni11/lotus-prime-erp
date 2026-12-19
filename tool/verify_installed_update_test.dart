@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:lotus_erp/features/finance/ledger/data/ledger_reconciliation.dart';
 import 'package:crypto/crypto.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,18 +16,29 @@ void main() {
   test('installed data remains intact after opening with the update', () async {
     final local = Platform.environment['LOCALAPPDATA'];
     if (local == null) throw StateError('Windows LOCALAPPDATA is required.');
-    final sourceRoot = p.join(local, 'Lotus ERP', 'Data');
-    final snapshotRoot = Directory(p.join(
-        local,
-        'Lotus ERP',
-        'Backups',
-        'verification',
-        DateTime.now().toUtc().microsecondsSinceEpoch.toString()));
+    final base = p.join(local, 'Lotus ERP');
+    final pointer = File(p.join(base, 'storage-root.txt'));
+    final sourceRoot = await pointer.exists()
+        ? (await pointer.readAsString()).trim()
+        : p.join(base, 'Data');
+    final overrides = {
+      'lotus_erp_pro.sqlite': Platform.environment['LOTUS_VERIFY_BUSINESS'],
+      'erp_master_db.db': Platform.environment['LOTUS_VERIFY_SHOP'],
+    };
+    final disposable = overrides.values.every((p) => p != null && p.isNotEmpty);
+    if (!disposable && overrides.values.any((p) => p != null)) {
+      throw StateError('Supply both test paths.');
+    }
+    final snapshotRoot = disposable
+        ? await Directory.systemTemp.createTemp('lotus-verify-')
+        : Directory(p.join(local, 'Lotus ERP', 'Backups', 'verification',
+            DateTime.now().toUtc().microsecondsSinceEpoch.toString()));
     await snapshotRoot.create(recursive: true);
+    if (disposable) addTearDown(() => snapshotRoot.delete(recursive: true));
     sqfliteFfiInit();
     final results = <Map<String, Object>>[];
     for (final name in ['lotus_erp_pro.sqlite', 'erp_master_db.db']) {
-      final original = File(p.join(sourceRoot, name));
+      final original = File(overrides[name] ?? p.join(sourceRoot, name));
       if (!await original.exists()) {
         throw StateError('Installed database missing: $name');
       }
@@ -91,10 +103,20 @@ void main() {
         afterDb.dispose();
       }
     }
+    final review = LedgerReconciliation.review(
+        p.join(snapshotRoot.path, 'lotus_erp_pro.sqlite'),
+        p.join(snapshotRoot.path, 'erp_master_db.db'));
+    results.add({
+      'recordCounts': review.records,
+      'reviewCounts': review.findings.map((k, v) => MapEntry(k, v.length))
+    });
+    stdout.writeln(jsonEncode(results));
     await File(p.join(snapshotRoot.path, 'compatibility-report.json'))
         .writeAsString(const JsonEncoder.withIndent('  ').convert(results));
     // Only a backup location is printed; no account or transaction data.
-    stdout.writeln('Verified database copies: ${snapshotRoot.path}');
+    if (!disposable) {
+      stdout.writeln('Verified database copies: ${snapshotRoot.path}');
+    }
   }, skip: !const bool.fromEnvironment('LOTUS_VERIFY_INSTALLED_COPY'));
 }
 

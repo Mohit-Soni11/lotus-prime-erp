@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:lotus_erp/features/finance/ledger/data/reconciliation_queries.dart';
 
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
@@ -72,6 +73,7 @@ void main() {
         .fold<double>(0, (t, e) => t + e.amount);
     expect(before.paidAmount, 1000);
     expect(ledger, 1000);
+    expect(await db.customSelect(invoiceChecks).get(), isEmpty);
     expect(after.paidAmount, ledger,
         reason: 'The later receipt must survive an edit.');
     expect(after.dueAmount, 0);
@@ -100,6 +102,7 @@ void main() {
     await save(draft.laterReceipts);
     final bill = (await db.select(db.bills).get()).single;
     expect(bill.paidAmount, 920);
+    expect(await db.customSelect(invoiceChecks).get(), isEmpty);
     expect(bill.dueAmount, 80);
     expect(bill.paymentStatus, 'PARTIAL');
     final snapshot = await db
@@ -132,6 +135,7 @@ void main() {
         ));
     final bill = await db.select(db.bills).getSingle();
     expect(bill.paidAmount, 990);
+    expect(await db.customSelect(invoiceChecks).get(), isEmpty);
     expect(bill.dueAmount, 0);
     final issue = await db
         .customSelect(
@@ -140,6 +144,26 @@ void main() {
     expect(issue.read<double>('final_amount'), 1000);
     expect(issue.read<double>('taxable_amount'), 1000);
     expect(issue.read<double>('issued_due'), 200);
+  });
+
+  test(
+      'audit flags a historically paid bill with an outstanding balance and missing receipt',
+      () async {
+    await db.into(db.bills).insert(BillsCompanion.insert(
+        billNo: 'PAST-1',
+        finalAmount: const drift.Value(1000),
+        paidAmount: const drift.Value(999.60),
+        cashPaid: const drift.Value(999.60),
+        dueAmount: const drift.Value(0.40),
+        paymentStatus: const drift.Value('PAID')));
+    final rows = await db.customSelect(invoiceChecks).get();
+    expect(
+        rows.map((row) => row.data['issue']),
+        unorderedEquals([
+          'Invoice payment mismatch',
+          'Balance or payment status mismatch'
+        ]));
+    expect((await db.select(db.bills).getSingle()).dueAmount, 0.4);
   });
 
   test('balance remaining after payment', () async {
@@ -182,6 +206,15 @@ void main() {
     final bills = await db.select(db.bills).get();
     expect(bills.length, 1,
         reason: 'The same advance funded two bills. First state was $state.');
+    expect(await db.customSelect(bookingChecks).get(), isEmpty);
+    await expectLater(
+        db.customStatement(
+            "INSERT INTO bills(bill_no,source_advance_order_id,bill_date,created_at) VALUES ('RETRY', ?, 1,1)",
+            [
+              order.orderIds.single
+            ]),
+        throwsA(
+            predicate((e) => e.toString().contains('Booking already linked'))));
     expect(state, 'DELIVERED',
         reason: 'Checkout must close the source booking atomically.');
   });
@@ -224,6 +257,10 @@ void main() {
     expect(cash, closeTo(0.03, 0.0001));
     expect(upi, closeTo(499.97, 0.0001));
     expect(cash + upi, closeTo(500, 0.0001));
+    expect(await db.customSelect(bookingChecks).get(), isEmpty);
+    await db.customStatement(
+        'UPDATE cash_transactions SET amount=amount+0.01 WHERE id=(SELECT MIN(id) FROM cash_transactions)');
+    expect(await db.customSelect(bookingChecks).get(), hasLength(1));
   });
 
   Future<void> addUnit(int i) async {
@@ -281,6 +318,15 @@ void main() {
         variables: [drift.Variable.withString(created.transferNo)]).get();
     expect(events.map((e) => e.read<String>('movement_type')),
         ['TRANSFER_OUT', 'TRANSFER_IN']);
+    expect(await db.customSelect(transferChecks).get(), isEmpty);
+    await expectLater(
+        db.customStatement(
+            "UPDATE stock_movements SET movement_type='TRANSFER_IN' WHERE movement_type='TRANSFER_OUT'"),
+        throwsA(predicate((e) =>
+            e.toString().contains('Transfer movement already recorded'))));
+    await db.customStatement(
+        "UPDATE stock_movements SET net_weight_delta=net_weight_delta+0.001 WHERE movement_type='TRANSFER_IN'");
+    expect(await db.customSelect(transferChecks).get(), hasLength(1));
   });
 
   test('exact HUID stays searchable when new units arrive', () async {

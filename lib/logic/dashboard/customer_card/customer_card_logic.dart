@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:drift/drift.dart';
+import 'daily_customer_stats.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 import '../../../models/dashboard/customer_stats_model.dart';
 import '../../../core/logging/app_logger.dart';
@@ -16,6 +16,7 @@ class CustomerCardLogic {
 
   StreamSubscription? _dbSubscription;
   Timer? _retryTimer;
+  Timer? _midnight;
   bool _disposed = false;
 
   void init() {
@@ -28,35 +29,13 @@ class CustomerCardLogic {
     _dbSubscription?.cancel();
     try {
       final now = DateTime.now();
-      final todayStart = DateTime(now.year, now.month, now.day);
-
-      // Count only rows created today.
-      final countExpr = _db.customers.id.count();
-
-      final query = _db.selectOnly(_db.customers)
-        ..addColumns([countExpr])
-        ..where(_db.customers.createdAt.isBiggerOrEqualValue(todayStart));
-
-      // Live watcher.
-      _dbSubscription = query.watch().listen((List<TypedResult> results) {
-        if (_controller.isClosed) return;
-
-        if (results.isNotEmpty) {
-          final count = results.first.read(countExpr) ?? 0;
-
-          // Logic: > 5 customers in a day is considered "High Growth"
-          final bool isHighGrowth = count > 5;
-          final String status = isHighGrowth ? "High Growth" : "Stable";
-
-          _controller.add(CustomerStatsModel(
-            count: count.toString().padLeft(2, '0'), // 01, 05 format
-            status: status,
-            isHighGrowth: isHighGrowth,
-            syncTime: "${now.hour}:${now.minute}",
-          ));
-        } else {
-          _controller.add(CustomerStatsModel.empty());
-        }
+      _midnight?.cancel();
+      _midnight = Timer(
+          DateTime(now.year, now.month, now.day + 1).difference(now),
+          _startLiveMonitoring);
+      final stats = DailyCustomerStats(_db);
+      _dbSubscription = stats.countOn(now).watchSingle().listen((count) {
+        if (!_disposed) _controller.add(stats.present(count, DateTime.now()));
       }, onError: (e) {
         AppLogger.error("CustomerLogic Error: $e");
         if (!_controller.isClosed) {
@@ -90,6 +69,7 @@ class CustomerCardLogic {
 
   void dispose() {
     _disposed = true;
+    _midnight?.cancel();
     _retryTimer?.cancel();
     _dbSubscription?.cancel();
     _controller.close();

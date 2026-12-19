@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lotus_erp/ui/shared/directory_paging.dart';
 import 'package:lotus_erp/features/stock/shared/application/supplier_list_logic.dart';
 import 'package:lotus_erp/theme/stock/supplier/supplier_list/supplier_list_theme.dart';
 import 'package:lotus_erp/ui/shared/system_status_badge.dart';
@@ -26,6 +27,11 @@ class SupplierListScreen extends StatefulWidget {
 class _SupplierListScreenState extends State<SupplierListScreen>
     with WidgetsBindingObserver {
   late final SupplierListLogic _logic;
+  late final _scrollCtrl = DirectoryScrollController(
+    canLoad: () =>
+        _logic.hasMore && !_logic.busy && _logic.errorMessage == null,
+    onLoad: _logic.loadMore,
+  );
   final TextEditingController _search = TextEditingController();
 
   @override
@@ -46,6 +52,7 @@ class _SupplierListScreenState extends State<SupplierListScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _logic.dispose();
+    _scrollCtrl.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -70,6 +77,7 @@ class _SupplierListScreenState extends State<SupplierListScreen>
         body: ListenableBuilder(
           listenable: _logic,
           builder: (context, _) => CustomScrollView(
+            controller: _scrollCtrl,
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               SliverToBoxAdapter(child: _header()),
@@ -80,6 +88,12 @@ class _SupplierListScreenState extends State<SupplierListScreen>
               if (_logic.state != SupplierListState.loading)
                 SliverToBoxAdapter(child: _resultHeader()),
               _body(),
+              if (_logic.hasMore && _logic.state == SupplierListState.loaded)
+                DirectoryPageFooter(
+                    label: 'suppliers',
+                    busy: _logic.busy,
+                    failed: _logic.errorMessage != null,
+                    onLoad: _logic.loadMore),
             ],
           ),
         ),
@@ -199,7 +213,7 @@ class _SupplierListScreenState extends State<SupplierListScreen>
         );
       case SupplierListState.loaded:
         return SliverPadding(
-          padding: const EdgeInsets.fromLTRB(22, 0, 22, 100),
+          padding: EdgeInsets.fromLTRB(22, 0, 22, _logic.hasMore ? 16 : 100),
           sliver: SliverList.builder(
             itemCount: _logic.suppliers.length,
             itemBuilder: (context, index) {

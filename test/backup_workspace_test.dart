@@ -25,6 +25,7 @@ Future<(BackupFixture, BackupCoordinator)> _controller({
   GoogleDriveClient applicationClient = const GoogleDriveClient(clientId: ''),
   Future<bool> Function(Uri)? openBrowser,
   FakeBackupHttp? transport,
+  Future<String> Function()? keyProvider,
 }) async {
   final fixture =
       BackupFixture(await Directory.systemTemp.createTemp('lotus-backup-ui-'));
@@ -32,6 +33,7 @@ Future<(BackupFixture, BackupCoordinator)> _controller({
   final http = transport ??
       FakeBackupHttp((a, b, c, d) async => backupJsonResponse({'files': []}));
   final controller = BackupCoordinator(
+      keyProvider: keyProvider,
       locations: fixture.locations,
       store: BackupStore(fixture.locations),
       preferences: fixture.preferences,
@@ -56,6 +58,30 @@ Future<void> _pump(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('owner can access backup protection at narrow window widths',
+      (tester) async {
+    late (BackupFixture, BackupCoordinator) data;
+    await tester.runAsync(() async {
+      data = await _controller(keyProvider: () async => 'TEST_KEY');
+    });
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() async {
+      data.$2.dispose();
+      await tester.runAsync(() => data.$1.directory.delete(recursive: true));
+      await tester.binding.setSurfaceSize(null);
+    });
+    await tester.pumpWidget(MaterialApp(
+        home: BackupRestoreScreen(controller: data.$2, onBack: () {})));
+    await _pump(tester);
+    expect(find.text('Check records'), findsOneWidget);
+    expect(find.text('TEST_KEY'), findsNothing);
+    await tester.ensureVisible(find.text('View recovery key'));
+    await tester.tap(find.text('View recovery key'));
+    await _pump(tester);
+    expect(find.text('TEST_KEY'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('recovery keeps every destination in one labelled list',
       (tester) async {
     final records = [
@@ -296,8 +322,7 @@ void main() {
                 'access_token': 'test-access',
                 'refresh_token': 'test-refresh',
                 'expires_in': 3600,
-                'scope':
-                    '${GoogleDriveAuth.driveScope} openid email'
+                'scope': '${GoogleDriveAuth.driveScope} openid email'
               });
             }
             return backupJsonResponse(uri.path == '/v1/userinfo'

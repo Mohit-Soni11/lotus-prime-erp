@@ -11,6 +11,7 @@ import '../data/backup_store.dart';
 import '../data/google_drive_backup_service.dart';
 import '../domain/backup_record.dart';
 import 'backup_isolate_jobs.dart';
+import '../../../finance/ledger/data/ledger_reconciliation.dart';
 import 'google_recovery_linker.dart';
 
 class BackupCoordinator extends ChangeNotifier {
@@ -21,7 +22,15 @@ class BackupCoordinator extends ChangeNotifier {
       required this.drive,
       required this.restore,
       required this.requireOwner,
-      this.recoveryLinker});
+      this.recoveryLinker,
+      this.keyProvider});
+  final Future<String> Function()? keyProvider;
+
+  Future<String> revealRecoveryKey() async {
+    await requireOwner();
+    return keyProvider!();
+  }
+
   final BackupLocations locations;
   final BackupStore store;
   final BusinessPreferences preferences;
@@ -168,6 +177,21 @@ class BackupCoordinator extends ChangeNotifier {
         cloudRecords = await drive.list();
       });
 
+  Future<LedgerReview> reviewLedger() async {
+    late LedgerReview result;
+    await _operation('Checking invoices, ledger and stock', () async {
+      await requireOwner();
+      final business =
+          locations.resources.singleWhere((r) => r.id == 'business').path;
+      final shop = locations.resources.singleWhere((r) => r.id == 'shop').path;
+      result = await _runReview(business, shop);
+    });
+    return result;
+  }
+
+  static Future<LedgerReview> _runReview(String business, String shop) =>
+      Isolate.run(() => LedgerReconciliation.review(business, shop));
+
   Future<void> backupNow() =>
       _operation('Creating a verified local backup', () async {
         await requireOwner();
@@ -181,8 +205,10 @@ class BackupCoordinator extends ChangeNotifier {
         if (destination.googleDriveEnabled) await _requireCompanyDrive();
         final folder = destination.localFolder;
         final values = await preferences.read();
-        var record = await Isolate.run(
-            CreateLocalBackupJob(locations, folder, values).call);
+        var record = await Isolate.run(CreateLocalBackupJob(
+                locations, folder, values,
+                key: await keyProvider?.call())
+            .call);
         record = record.withLocalPreference(destination.localEnabled);
         await store.put(record);
         settings = destination.copyWith(
@@ -267,21 +293,27 @@ class BackupCoordinator extends ChangeNotifier {
     return downloaded!;
   }
 
-  Future<VerifiedBackup> inspect(File file) async {
+  Future<VerifiedBackup> inspect(File file, {String? recoveryKey}) async {
     VerifiedBackup? verified;
     await _operation('Checking backup integrity', () async {
       await requireOwner();
-      verified =
-          await Isolate.run(VerifyLocalBackupJob(locations, file.path).call);
+      verified = await Isolate.run(VerifyLocalBackupJob(locations, file.path,
+              key: recoveryKey ?? await keyProvider?.call())
+          .call);
     });
     return verified!;
   }
 
-  Future<void> prepareRestore(File file) =>
+  Future<void> prepareRestore(File file,
+          {String? recoveryKey, String? expectedId}) =>
       _operation('Preparing safe restore', () async {
         await requireOwner();
         // Staging is filesystem-only; platform preferences are applied at boot.
-        await Isolate.run(PrepareLocalRestoreJob(locations, file.path).call);
+        await Isolate.run(PrepareLocalRestoreJob(locations, file.path,
+                key: await keyProvider?.call(),
+                recoveryKey: recoveryKey,
+                expectedId: expectedId)
+            .call);
         restorePending = true;
       });
 

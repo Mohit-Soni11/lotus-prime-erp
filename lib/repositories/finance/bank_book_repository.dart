@@ -18,6 +18,7 @@
 // =============================================================================
 
 import 'package:drift/drift.dart';
+import 'package:lotus_erp/core/domain/money.dart';
 import 'package:intl/intl.dart';
 
 import 'package:lotus_erp/database/db/app_database.dart';
@@ -126,8 +127,8 @@ class BankBookRepository {
   }) async {
     final row = await _db.customSelect(
       '''SELECT
-           COALESCE(SUM(CASE WHEN t.type = 'CREDIT' THEN t.amount ELSE 0 END), 0) AS credits,
-           COALESCE(SUM(CASE WHEN t.type = 'DEBIT' THEN t.amount ELSE 0 END), 0) AS debits,
+           COALESCE(SUM(CASE WHEN t.type = 'CREDIT' THEN CAST(ROUND(t.amount*100) AS INTEGER) ELSE 0 END), 0)/100.0 AS credits,
+           COALESCE(SUM(CASE WHEN t.type = 'DEBIT' THEN CAST(ROUND(t.amount*100) AS INTEGER) ELSE 0 END), 0)/100.0 AS debits,
            COUNT(CASE WHEN t.is_reconciled = 0 THEN 1 END) AS unreconciled
          FROM bank_transactions t
          JOIN bank_accounts a ON a.id = t.account_id
@@ -149,8 +150,8 @@ class BankBookRepository {
   }) async {
     final rows = await _db.customSelect(
       '''SELECT t.account_id AS account_id,
-           COALESCE(SUM(CASE WHEN t.type = 'CREDIT' THEN t.amount ELSE 0 END), 0) AS credits,
-           COALESCE(SUM(CASE WHEN t.type = 'DEBIT' THEN t.amount ELSE 0 END), 0) AS debits
+           COALESCE(SUM(CASE WHEN t.type = 'CREDIT' THEN CAST(ROUND(t.amount*100) AS INTEGER) ELSE 0 END), 0)/100.0 AS credits,
+           COALESCE(SUM(CASE WHEN t.type = 'DEBIT' THEN CAST(ROUND(t.amount*100) AS INTEGER) ELSE 0 END), 0)/100.0 AS debits
          FROM bank_transactions t
          JOIN bank_accounts a ON a.id = t.account_id
          WHERE a.is_active = 1 AND t.is_voided = 0
@@ -189,8 +190,8 @@ class BankBookRepository {
 
   Future<double> unassignedBalanceAt(DateTime exclusiveEnd) async {
     final row = await _db.customSelect(
-      '''SELECT COALESCE(SUM(CASE type WHEN 'CREDIT' THEN amount
-                 WHEN 'DEBIT' THEN -amount ELSE 0 END), 0) AS balance
+      '''SELECT COALESCE(SUM(CASE type WHEN 'CREDIT' THEN CAST(ROUND(amount*100) AS INTEGER)
+                 WHEN 'DEBIT' THEN -CAST(ROUND(amount*100) AS INTEGER) ELSE 0 END), 0) / 100.0 AS balance
          FROM bank_transactions
          WHERE account_id IS NULL AND is_voided = 0 AND txn_date < ?''',
       variables: [Variable.withDateTime(exclusiveEnd)],
@@ -214,7 +215,7 @@ class BankBookRepository {
       for (var i = 0; i < accounts.length; i++) accounts[i].id: summaries[i],
     };
     double sum(double Function(BankBookSummaryModel) value) =>
-        summaries.fold(0, (total, item) => total + value(item));
+        Money.sum(summaries.map(value));
     int count(int Function(BankBookSummaryModel) value) =>
         summaries.fold(0, (total, item) => total + value(item));
     List<BankCategoryBreakdownItem> combine(
@@ -253,12 +254,13 @@ class BankBookRepository {
         openingAdjustment: adjustment,
         totalCredit: credits,
         totalDebit: debits,
-        closingBalance: opening + adjustment + credits - debits,
-        netFlow: credits - debits,
+        closingBalance: Money.sum([opening, adjustment, credits, -debits]),
+        netFlow: Money.sum([credits, -debits]),
         openingBalanceStr: _fmt(opening),
         totalCreditStr: _fmt(credits),
         totalDebitStr: _fmt(debits),
-        closingBalanceStr: _fmt(opening + adjustment + credits - debits),
+        closingBalanceStr:
+            _fmt(Money.sum([opening, adjustment, credits, -debits])),
         netFlowStr: _fmt((credits - debits).abs()),
         creditBreakdown: combine((item) => item.creditBreakdown,
             BankTransactionType.credit, credits),
@@ -296,7 +298,8 @@ class BankBookRepository {
       final movements = await _accountMovements();
       return rows.map((row) {
         final movement = movements[row.id] ?? 0.0;
-        return _rowToAccountModel(row, row.openingBalance + movement);
+        return _rowToAccountModel(
+            row, Money.sum([row.openingBalance, movement]));
       }).toList(growable: false);
     } catch (e) {
       AppLogger.debug('❌ BankBookRepository.fetchAccounts: $e');
@@ -496,16 +499,17 @@ class BankBookRepository {
       final activeDate = DateTime(account.activeSince.year,
           account.activeSince.month, account.activeSince.day);
       final prior = await _db.customSelect(
-        '''SELECT COALESCE(SUM(CASE WHEN type = 'CREDIT' THEN amount
-               WHEN type = 'DEBIT' THEN -amount ELSE 0 END), 0) AS movement
+        '''SELECT COALESCE(SUM(CASE WHEN type = 'CREDIT' THEN CAST(ROUND(amount*100) AS INTEGER)
+               WHEN type = 'DEBIT' THEN -CAST(ROUND(amount*100) AS INTEGER) ELSE 0 END), 0) / 100.0 AS movement
            FROM bank_transactions
            WHERE account_id = ? AND is_voided = 0 AND txn_date < ?''',
         variables: [Variable.withInt(accountId), Variable.withDateTime(from)],
         readsFrom: {_db.bankTransactions},
       ).getSingle();
-      final openingBalance =
-          (activeDate.isAfter(from) ? 0.0 : account.openingBalance) +
-              prior.read<double>('movement');
+      final openingBalance = Money.sum([
+        activeDate.isAfter(from) ? 0.0 : account.openingBalance,
+        prior.read<double>('movement')
+      ]);
       final openingAdjustment =
           activeDate.isAfter(from) && !activeDate.isAfter(to)
               ? account.openingBalance
@@ -539,17 +543,17 @@ class BankBookRepository {
 
       for (final row in rows) {
         if (row.type == BankTransactionType.credit.dbValue) {
-          totalCredit += row.amount;
+          totalCredit = Money.sum([totalCredit, row.amount]);
           creditCount++;
           creditByCategory[row.category] =
-              (creditByCategory[row.category] ?? 0) + row.amount;
+              Money.sum([creditByCategory[row.category] ?? 0, row.amount]);
           creditCountByCategory[row.category] =
               (creditCountByCategory[row.category] ?? 0) + 1;
         } else {
-          totalDebit += row.amount;
+          totalDebit = Money.sum([totalDebit, row.amount]);
           debitCount++;
           debitByCategory[row.category] =
-              (debitByCategory[row.category] ?? 0) + row.amount;
+              Money.sum([debitByCategory[row.category] ?? 0, row.amount]);
           debitCountByCategory[row.category] =
               (debitCountByCategory[row.category] ?? 0) + 1;
         }
@@ -568,14 +572,14 @@ class BankBookRepository {
           if (status == ChequeStatus.bounced.dbValue) totalBounced++;
           if (status != ChequeStatus.cleared.dbValue &&
               status != ChequeStatus.bounced.dbValue) {
-            pendingAmount += row.amount;
+            pendingAmount = Money.sum([pendingAmount, row.amount]);
           }
         }
       }
 
-      final closingBalance =
-          openingBalance + openingAdjustment + totalCredit - totalDebit;
-      final netFlow = totalCredit - totalDebit;
+      final closingBalance = Money.sum(
+          [openingBalance, openingAdjustment, totalCredit, -totalDebit]);
+      final netFlow = Money.sum([totalCredit, -totalDebit]);
       final pendingCheques = totalIssued - totalCleared - totalBounced;
 
       final creditBreakdown = _buildBreakdown(creditByCategory,
@@ -879,8 +883,8 @@ class BankBookRepository {
   Future<Map<int, double>> _accountMovements() async {
     final rows = await _db.customSelect(
       '''SELECT account_id,
-                COALESCE(SUM(CASE type WHEN 'CREDIT' THEN amount
-                                       WHEN 'DEBIT' THEN -amount ELSE 0 END), 0)
+                COALESCE(SUM(CASE type WHEN 'CREDIT' THEN CAST(ROUND(amount*100) AS INTEGER)
+                                       WHEN 'DEBIT' THEN -CAST(ROUND(amount*100) AS INTEGER) ELSE 0 END), 0) / 100.0
                   AS movement
          FROM bank_transactions
          WHERE is_voided = 0 AND account_id IS NOT NULL

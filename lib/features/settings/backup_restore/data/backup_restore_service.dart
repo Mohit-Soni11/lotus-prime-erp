@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 import 'backup_archive_service.dart';
+import 'backup_cipher.dart';
 import 'backup_file_safety.dart';
 import 'backup_locations.dart';
 import 'backup_reference_relocator.dart';
@@ -14,9 +15,11 @@ import 'backup_store.dart';
 class BackupRestoreService {
   BackupRestoreService(this.locations, this.preferences,
       {required this.clearSession,
+      this.key,
       Future<void> Function(String)? cleanupDelete})
       : cleanupDelete = cleanupDelete ?? deleteBackupEntity;
   final BackupLocations locations;
+  final String? key;
   final BusinessPreferences preferences;
   final Future<void> Function() clearSession;
   final Future<void> Function(String) cleanupDelete;
@@ -30,7 +33,8 @@ class BackupRestoreService {
   File get _originalPreferences => File(p.join(
       locations.root.path, 'RestorePending', 'original-preferences.json'));
 
-  Future<void> prepare(File source) async {
+  Future<void> prepare(File source,
+      {String? recoveryKey, String? expectedId}) async {
     if (await pending.exists() || await journal.exists()) {
       throw StateError('A restore is already waiting for restart.');
     }
@@ -38,9 +42,28 @@ class BackupRestoreService {
     await _package.parent.create(recursive: true);
     final temporary = File('${_package.path}.pending');
     try {
-      await source.copy(temporary.path);
-      final verified = await BackupArchiveService(locations).verify(temporary);
+      final encrypted = await BackupCipher.protected(source);
+      if (key == null ||
+          (encrypted && (recoveryKey == null || recoveryKey == key))) {
+        await source.copy(temporary.path);
+      } else {
+        // Bind a portable or legacy package to the current vault for restart.
+        final plain = File(
+            p.join(_package.parent.path, 'restore-${const Uuid().v4()}.zip'));
+        try {
+          if (encrypted) await BackupCipher.decrypt(source, plain, recoveryKey);
+          await BackupCipher.encrypt(
+              encrypted ? plain : source, temporary, key!);
+        } finally {
+          if (await plain.exists()) await plain.delete();
+        }
+      }
+      final verified =
+          await BackupArchiveService(locations, key: key).verify(temporary);
       await deleteBackupEntity(verified.directory.path);
+      if (expectedId != null && verified.id != expectedId) {
+        throw StateError('Backup changed after preview. Select it again.');
+      }
       await temporary.rename(_package.path);
       await writeBackupJson(pending,
           {'id': const Uuid().v4(), 'sha256': await backupFileHash(_package)});
@@ -77,11 +100,11 @@ class BackupRestoreService {
       if (await backupFileHash(_package) != request['sha256']) {
         throw StateError('The staged backup changed before restart.');
       }
-      backup = await BackupArchiveService(locations).verify(_package);
+      backup = await BackupArchiveService(locations, key: key).verify(_package);
       final originalPreferences = await preferences.read();
       await writeBackupJson(_originalPreferences, originalPreferences);
       // This recovery package is completed and verified before any replacement.
-      await BackupArchiveService(locations)
+      await BackupArchiveService(locations, key: key)
           .create(locations.recovery.path, originalPreferences);
       final relocator = BackupReferenceRelocator(
           locations,

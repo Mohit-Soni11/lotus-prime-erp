@@ -1,3 +1,5 @@
+import 'dart:io';
+import '../db/migrations/database_migration_backup.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -34,6 +36,7 @@ class ShopDatabaseHelper {
     final databaseDirectory = await AppStoragePaths.shopDatabaseDirectory();
     final path = join(databaseDirectory.path, filePath);
 
+    await DatabaseMigrationBackup.createIfNeeded(File(path), _dbVersion);
     return openDatabase(
       path,
       version: _dbVersion,

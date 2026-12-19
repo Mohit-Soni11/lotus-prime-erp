@@ -13,7 +13,11 @@ class DatabaseMigrationBackup {
     File? pending;
     try {
       final sourceVersion = _version(source);
-      if (sourceVersion >= targetVersion) return null;
+      if (sourceVersion > targetVersion) {
+        throw StateError(
+            'This database requires a newer version of Lotus ERP.');
+      }
+      if (sourceVersion == targetVersion) return null;
       _verify(source);
 
       final suffix = DateTime.now().toUtc().microsecondsSinceEpoch;
@@ -30,6 +34,10 @@ class DatabaseMigrationBackup {
       final verifyCopy = sqlite3.open(pending.path, mode: OpenMode.readOnly);
       try {
         _verify(verifyCopy);
+        if (verifyCopy.select('PRAGMA foreign_key_check').isNotEmpty) {
+          throw StateError(
+              'Related records are missing. Review the database before upgrading.');
+        }
         if (_version(verifyCopy) != sourceVersion) {
           throw StateError('Migration backup schema version does not match.');
         }

@@ -14,13 +14,19 @@ class NotificationCenterController {
   List<NotificationItem> _items = const [];
   StreamSubscription<void>? _changes;
   Timer? _clock;
+  Timer? _pending;
   String? _role;
   int _generation = 0;
 
   Future<void> start(String role) {
     _role = role.trim().toLowerCase();
-    _changes ??= OperationalAlertRepository(db).watchChanges().listen(
-      (_) => refresh(),
+    _changes ??= OperationalAlertRepository(db).watchChanges().skip(1).listen(
+      (_) {
+        _pending ??= Timer(const Duration(milliseconds: 100), () {
+          _pending = null;
+          refresh();
+        });
+      },
       onError: (Object error) {
         if (!_controller.isClosed) _controller.addError(error);
       },
@@ -99,6 +105,7 @@ class NotificationCenterController {
     _generation++;
     _changes?.cancel();
     _clock?.cancel();
+    _pending?.cancel();
     _controller.close();
   }
 }

@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.0.20"
+  #define AppVersion "1.0.21"
 #endif
 #ifndef ProductName
   #define ProductName "Lotus ERP"

@@ -35,7 +35,7 @@ class SalesPaymentGuard {
 
     final claimed = await db.customUpdate(
       '''
-      UPDATE sales_orders SET status = 'DELIVERED', notes = ?, updated_at = ?
+      UPDATE sales_orders SET status = 'DELIVERED', notes = CASE WHEN COALESCE(notes,'') = '' THEN '' ELSE notes || char(10) END || ?, updated_at = ?
       WHERE id = ? AND status IN ('PENDING','READY')
         AND NOT EXISTS (SELECT 1 FROM bills WHERE source_advance_order_id = ?)
         AND NOT EXISTS (SELECT 1 FROM return_vouchers
@@ -60,7 +60,7 @@ class SalesPaymentGuard {
   Future<double> laterReceipts(String billNumber) async {
     final prefix = '$billNumber#DUE#';
     final row = await db.customSelect('''
-      SELECT COALESCE(SUM(amount), 0.0) AS paid FROM (
+      SELECT COALESCE(SUM(CAST(ROUND(amount * 100) AS INTEGER)), 0) AS paid FROM (
         SELECT amount FROM cash_transactions
           WHERE reference_type = 'BILL' AND category = 'DUE_COLLECTION'
           AND is_voided = 0 AND instr(reference_id, ?) = 1
@@ -73,6 +73,6 @@ class SalesPaymentGuard {
       Variable.withString(prefix),
       Variable.withString(prefix)
     ]).getSingle();
-    return RupeePrecision.round(row.read<double>('paid'));
+    return row.read<int>('paid') / 100;
   }
 }

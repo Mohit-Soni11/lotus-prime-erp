@@ -20,6 +20,56 @@ void main() {
     await db.close();
   });
 
+  test(
+      'purchase HUID outranks prefixes and still resolves both available earrings',
+      () async {
+    final parent = await _insertLookupStock(db,
+        sku: 'PAIR',
+        itemName: 'Earring',
+        purityLabel: '22KT',
+        grossWeight: 4,
+        huid: 'FIRST1',
+        quantity: 2);
+    await db.customStatement("""
+      INSERT INTO stock_item_units(stock_item_id,unit_code,piece_no,metal_type,item_type,item_name,huid,gross_weight,net_weight,purity_percent,status,created_at)
+      SELECT stock_item_id,'PAIR-U002',2,metal_type,item_type,item_name,'SECOND',2,2,91.67,status,created_at
+      FROM stock_item_units WHERE stock_item_id=?
+    """, [parent]);
+    await db.customStatement("""
+      INSERT INTO purchase_vouchers(id,voucher_no,sequence_no,source_type,party_name,created_at)
+      VALUES(1,'P-1',1,'SUPPLIER','Fixture',1)
+    """);
+    await db.customStatement("""
+      INSERT INTO purchase_item_huids(purchase_voucher_id,stock_item_id,line_no,piece_no,huid,created_at)
+      VALUES(1,?,1,1,'LINK01',1)
+    """, [parent]);
+    await _insertLookupStock(db,
+        sku: 'PREFIX',
+        itemName: 'Ring',
+        purityLabel: '22KT',
+        grossWeight: 2,
+        huid: 'LINK01X');
+    final exact = await repository.findExactByHuid(
+        query: ' link01 ', metal: MetalType.gold);
+    expect(exact!.huids, unorderedEquals(['FIRST1', 'SECOND', 'LINK01']));
+    final suggestions = await repository.searchByHuid(
+        query: 'link01', metal: MetalType.gold, limit: 1);
+    expect(suggestions.single.huids, unorderedEquals(exact.huids));
+    await db.customStatement(
+        "UPDATE stock_item_units SET status='Sold' WHERE stock_item_id=?",
+        [parent]);
+    expect(
+        await repository.findExactByHuid(
+            query: 'LINK01', metal: MetalType.gold),
+        isNull);
+    expect(
+        (await repository.searchByHuid(
+                query: 'link01', metal: MetalType.gold, limit: 1))
+            .single
+            .sku,
+        'PREFIX-U001');
+  });
+
   test('description search starts from item name and ignores selected purity',
       () async {
     await _insertLookupStock(

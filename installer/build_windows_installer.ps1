@@ -15,6 +15,12 @@ if (-not $versionMatch.Success) {
 }
 $appVersion = $versionMatch.Groups[1].Value
 $appBuild = $versionMatch.Groups[2].Value
+# Reject stale metadata before changing any previous build output.
+$appConfig = Get-Content -LiteralPath (Join-Path $projectRoot 'lib\config\app_config.dart') -Raw
+if (-not $appConfig.Contains(('appVersion = "{0}"' -f $appVersion)) -or
+    -not $appConfig.Contains(('buildNumber = "{0}"' -f $appBuild))) {
+    throw 'AppConfig and backup metadata must match the pubspec release.'
+}
 $installerBaseName = 'Lotus ERP installation'
 
 . (Join-Path $PSScriptRoot 'google_drive_build_config.ps1')

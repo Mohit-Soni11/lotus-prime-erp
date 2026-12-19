@@ -36,7 +36,26 @@ rebased to the destination installation during restore.
 
 SQLite snapshots include committed WAL data. Brief write locks cover database
 snapshot creation; compression and verification run outside the UI isolate.
-Backup packages contain business data and are not password-encrypted archives.
+From 1.0.21 the app encrypts new local, scheduled, Drive and pre-restore
+recovery packages. In Backup & Restore, choose **View recovery key** and
+save the displayed key separately before relying on any backup. Keep the
+original key for older files when changing Windows profiles or computers.
+The owner login password cannot regenerate a lost recovery key. The app
+keeps the device key in secure storage. A key entered for a portable restore
+does not replace the destination key.
+
+The LOTUSENC1 envelope uses a random 256-bit key, a per-file HKDF-SHA256
+salt, AES-256-GCM and authenticated 1 MiB chunks. Restore verifies the
+encrypted contents and then checks the ZIP, manifest and both databases.
+Older plain archives can still be restored. Existing files, including
+previously queued uploads, retain their original protection. The working
+directory, OS data folder, pre-upgrade database snapshots and installer
+safety copies require protected storage separately.
+
+Use **Check records** for read-only SQLite and foreign key checks plus
+invoice, tender, booking and stock reconciliation. A legacy advance with
+a short cash or bank posting may include metal. Check the original voucher
+before taking any action. No correction is posted automatically.
 Google authorization, active login sessions and the backup destination
 configuration are not exported in the package.
 

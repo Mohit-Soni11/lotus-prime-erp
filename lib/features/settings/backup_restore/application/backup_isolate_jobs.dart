@@ -32,38 +32,49 @@ class BackupJobLocations {
 }
 
 class CreateLocalBackupJob {
-  CreateLocalBackupJob(BackupLocations locations, this.folder, this.preferences)
+  CreateLocalBackupJob(BackupLocations locations, this.folder, this.preferences,
+      {this.key})
       : locations = BackupJobLocations(locations);
 
   final BackupJobLocations locations;
   final String folder;
+  final String? key;
   final Map<String, Object> preferences;
 
   Future<BackupRecord> call() =>
-      BackupArchiveService(locations.materialize()).create(folder, preferences);
+      BackupArchiveService(locations.materialize(), key: key)
+          .create(folder, preferences);
 }
 
 class VerifyLocalBackupJob {
-  VerifyLocalBackupJob(BackupLocations locations, this.filePath)
+  VerifyLocalBackupJob(BackupLocations locations, this.filePath, {this.key})
       : locations = BackupJobLocations(locations);
 
   final BackupJobLocations locations;
   final String filePath;
+  final String? key;
 
   Future<VerifiedBackup> call() =>
-      BackupArchiveService(locations.materialize()).verify(File(filePath));
+      BackupArchiveService(locations.materialize(), key: key)
+          .verify(File(filePath));
 }
 
 class PrepareLocalRestoreJob {
-  PrepareLocalRestoreJob(BackupLocations locations, this.filePath)
+  PrepareLocalRestoreJob(BackupLocations locations, this.filePath,
+      {this.key, this.recoveryKey, this.expectedId})
       : locations = BackupJobLocations(locations);
 
   final BackupJobLocations locations;
   final String filePath;
+  final String? key;
 
+  final String? recoveryKey;
+  final String? expectedId;
   Future<void> call() => BackupRestoreService(
         locations.materialize(),
         SharedBusinessPreferences(),
         clearSession: () async {},
-      ).prepare(File(filePath));
+        key: key,
+      ).prepare(File(filePath),
+          recoveryKey: recoveryKey, expectedId: expectedId);
 }

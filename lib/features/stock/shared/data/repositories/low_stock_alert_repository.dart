@@ -15,6 +15,12 @@ class LowStockAlertRepository {
     await _db.ensureLowStockAlertSchema();
   }
 
+  Future<List<LowStockStockCard>> loadItemTypeCards() async {
+    await ensureSchema();
+    final (rules, groups) = await (_loadRules(), _loadStockGroups()).wait;
+    return _buildItemTypeCards(rules: rules, groups: groups);
+  }
+
   Future<LowStockAlertDashboard> loadDashboard() async {
     await ensureSchema();
     final rules = await _loadRules();

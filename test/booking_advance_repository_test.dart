@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lotus_erp/features/finance/ledger/data/reconciliation_queries.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/print_templates/domain/print_template_registry.dart';
 import 'package:lotus_erp/features/settings/billing_setup/shop_info/domain/shop_print_information.dart';
@@ -218,6 +219,7 @@ void main() {
     expect(bookingMetal.grossWeight, closeTo(5, 0.001));
     expect(bookingMetal.fineWeight, closeTo(4.58, 0.001));
     expect(bookingMetal.amount, closeTo(27480, 0.001));
+    expect(await database.customSelect(bookingChecks).get(), isEmpty);
     expect(bookingMetal.resolvedPaymentStatus, 'PAID');
     expect(summary.entryCount, 1);
     expect(summary.directPurchaseCount, 1);

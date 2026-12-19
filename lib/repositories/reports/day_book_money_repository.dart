@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:lotus_erp/core/domain/money.dart';
 
 import '../../database/db/app_database.dart';
 import '../../models/reports/day_book/day_book_money_flow.dart';
@@ -18,14 +19,15 @@ class DayBookMoneyRepository {
   Future<double> fetchOpeningCash(DateTime date) async {
     final profile = await _db.select(_db.shopProfiles).getSingleOrNull();
     final prior = await _db.customSelect(
-      '''SELECT COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount
-          WHEN type = 'EXPENSE' THEN -amount ELSE 0 END), 0) AS movement
+      '''SELECT COALESCE(SUM(CASE WHEN type = 'INCOME' THEN CAST(ROUND(amount*100) AS INTEGER)
+          WHEN type = 'EXPENSE' THEN -CAST(ROUND(amount*100) AS INTEGER) ELSE 0 END), 0) / 100.0 AS movement
          FROM cash_transactions
          WHERE is_voided = 0 AND payment_mode = 'CASH' AND txn_date < ?''',
       variables: [Variable.withDateTime(date)],
       readsFrom: {_db.cashTransactions},
     ).getSingle();
-    return (profile?.openingCashBalance ?? 0) + prior.read<double>('movement');
+    return Money.sum(
+        [profile?.openingCashBalance ?? 0, prior.read<double>('movement')]);
   }
 
   Future<DayBookMoneyFlow> fetch(DateTime date, double openingCash) async {
@@ -45,20 +47,23 @@ class DayBookMoneyRepository {
         .where((account) => !DateTime(account.activeSince.year,
                 account.activeSince.month, account.activeSince.day)
             .isAfter(start))
-        .fold(0.0, (double total, account) => total + account.openingBalance);
+        .fold(
+            0.0,
+            (double total, account) =>
+                Money.sum([total, account.openingBalance]));
     final bankOpeningAdditions = <DateTime, double>{};
     for (final account in accounts) {
       final activeDate = DateTime(account.activeSince.year,
           account.activeSince.month, account.activeSince.day);
       if (activeDate.isAfter(start) && activeDate.isBefore(end)) {
-        bankOpeningAdditions[activeDate] =
-            (bankOpeningAdditions[activeDate] ?? 0) + account.openingBalance;
+        bankOpeningAdditions[activeDate] = Money.sum(
+            [bankOpeningAdditions[activeDate] ?? 0, account.openingBalance]);
       }
     }
 
     final priorBankMovement = await _db.customSelect(
-      '''SELECT COALESCE(SUM(CASE WHEN type = 'CREDIT' THEN amount
-                 WHEN type = 'DEBIT' THEN -amount ELSE 0 END), 0) AS movement
+      '''SELECT COALESCE(SUM(CASE WHEN type = 'CREDIT' THEN CAST(ROUND(amount*100) AS INTEGER)
+                 WHEN type = 'DEBIT' THEN -CAST(ROUND(amount*100) AS INTEGER) ELSE 0 END), 0) / 100.0 AS movement
          FROM bank_transactions
          WHERE is_voided = 0 AND txn_date < ?''',
       variables: [Variable.withDateTime(start)],
@@ -124,7 +129,8 @@ class DayBookMoneyRepository {
 
     return DayBookMoneyFlow(
       openingCash: openingCash,
-      openingBank: openingAccounts + priorBankMovement.read<double>('movement'),
+      openingBank: Money.sum(
+          [openingAccounts, priorBankMovement.read<double>('movement')]),
       entries: entries,
       bankAccountCount: accounts.length,
       bankOpeningAdditionsByDay: bankOpeningAdditions,

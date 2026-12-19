@@ -20,43 +20,73 @@ class SupplierRepository {
 
   // ── READ ────────────────────────────────────────────────────────────────
 
+  static const pageSize = 40;
+
+  Future<int> activeCount() async {
+    final table = _db.suppliers;
+    final count = table.id.count();
+    final row = await (_db.selectOnly(table)
+          ..addColumns([count])
+          ..where(table.status.equals(SupplierStatus.active.label)))
+        .getSingle();
+    return row.read(count) ?? 0;
+  }
+
+  /// The last business name and id form a stable cursor even for duplicate names.
+  Future<List<SupplierListItemModel>> page({
+    String query = '',
+    SupplierFilter filter = SupplierFilter.all,
+    SupplierListItemModel? after,
+    int limit = pageSize,
+  }) async {
+    if (limit == 0) return const [];
+    final term = query.trim().toLowerCase();
+    final rows = await _db.customSelect('''
+      SELECT id,business_name,contact_person_name,mobile,gst_number,supplier_type,status,created_at
+      FROM suppliers WHERE status=?
+      ${filter == SupplierFilter.all ? '' : 'AND supplier_type=?'}
+      ${after == null ? '' : 'AND (business_name,id) > (?,?)'}
+      ${term.isEmpty ? '' : """
+        AND (instr(lower(business_name),?)>0 OR instr(mobile,?)>0
+          OR instr(lower(contact_person_name),?)>0 OR instr(lower(gst_number),?)>0)
+      """}
+      ORDER BY business_name,id LIMIT ?
+    ''', variables: [
+      drift.Variable.withString(SupplierStatus.active.label),
+      if (filter != SupplierFilter.all) drift.Variable.withString(filter.label),
+      if (after != null) ...[
+        drift.Variable.withString(after.businessName),
+        drift.Variable.withInt(after.id)
+      ],
+      if (term.isNotEmpty)
+        for (var i = 0; i < 4; i++) drift.Variable.withString(term),
+      drift.Variable.withInt(limit),
+    ], readsFrom: {
+      _db.suppliers
+    }).get();
+    return [
+      for (final row in rows)
+        SupplierListItemModel(
+            id: row.read<int>('id'),
+            businessName: row.read<String>('business_name'),
+            contactPersonName: row.readNullable<String>('contact_person_name'),
+            mobile: row.read<String>('mobile'),
+            gstNumber: row.readNullable<String>('gst_number'),
+            supplierType:
+                SupplierType.fromLabel(row.read<String>('supplier_type')),
+            status: SupplierStatus.fromLabel(row.read<String>('status')),
+            createdAt: row.read<DateTime>('created_at'))
+    ];
+  }
+
   /// All active suppliers ordered by business name
-  Future<List<SupplierListItemModel>> getAllSuppliers() async {
-    final rows = await (_db.select(_db.suppliers)
-          ..where((s) => s.status.equals(SupplierStatus.active.label))
-          ..orderBy([(s) => drift.OrderingTerm.asc(s.businessName)]))
-        .get();
-    return rows.map(_toListItem).toList();
-  }
+  Future<List<SupplierListItemModel>> getAllSuppliers() => page(limit: -1);
 
-  /// Search by name or mobile
-  Future<List<SupplierListItemModel>> searchSuppliers(String query) async {
-    if (query.trim().isEmpty) return getAllSuppliers();
-    final q = query.trim().toLowerCase();
-    final rows = await (_db.select(_db.suppliers)
-          ..where(
-            (s) =>
-                s.businessName.lower().contains(q) |
-                s.mobile.contains(q) |
-                s.contactPersonName.lower().contains(q),
-          )
-          ..orderBy([(s) => drift.OrderingTerm.asc(s.businessName)]))
-        .get();
-    return rows.map(_toListItem).toList();
-  }
+  Future<List<SupplierListItemModel>> searchSuppliers(String query) =>
+      page(query: query, limit: -1);
 
-  /// Filter by supplier type
-  Future<List<SupplierListItemModel>> getByType(SupplierType type) async {
-    final rows = await (_db.select(_db.suppliers)
-          ..where(
-            (s) =>
-                s.supplierType.equals(type.label) &
-                s.status.equals(SupplierStatus.active.label),
-          )
-          ..orderBy([(s) => drift.OrderingTerm.asc(s.businessName)]))
-        .get();
-    return rows.map(_toListItem).toList();
-  }
+  Future<List<SupplierListItemModel>> getByType(SupplierType type) =>
+      page(filter: SupplierFilter.values.byName(type.name), limit: -1);
 
   /// Full supplier record for profile / edit
   Future<SupplierModel?> getById(int id) async {
@@ -150,11 +180,15 @@ class SupplierRepository {
     final normalized = mobile.trim();
     if (normalized.isEmpty) return false;
 
-    final rows = await (_db.select(
-      _db.suppliers,
-    )..where((s) => s.mobile.equals(normalized)))
-        .get();
-    return rows.any((row) => row.id != excludeSupplierId);
+    final table = _db.suppliers;
+    final query = _db.selectOnly(table)
+      ..addColumns([table.id])
+      ..where(table.mobile.equals(normalized))
+      ..limit(1);
+    if (excludeSupplierId != null) {
+      query.where(table.id.equals(excludeSupplierId).not());
+    }
+    return await query.getSingleOrNull() != null;
   }
 
   Future<bool> deactivateSupplier(int id) async {
@@ -164,17 +198,6 @@ class SupplierRepository {
   }
 
   // ── HELPERS ─────────────────────────────────────────────────────────────
-
-  SupplierListItemModel _toListItem(Supplier row) => SupplierListItemModel(
-        id: row.id,
-        businessName: row.businessName,
-        contactPersonName: row.contactPersonName,
-        mobile: row.mobile,
-        gstNumber: row.gstNumber,
-        supplierType: SupplierType.fromLabel(row.supplierType),
-        status: SupplierStatus.fromLabel(row.status),
-        createdAt: row.createdAt,
-      );
 
   SupplierModel _toModel(Supplier row) => SupplierModel(
         id: row.id,

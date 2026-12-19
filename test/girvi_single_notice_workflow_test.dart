@@ -737,7 +737,7 @@ void main() {
     }
   });
 
-  test('retired response kinds are removed when an existing database opens',
+  test('v83 preserves legacy replies and normal reopening never purges records',
       () async {
     final directory =
         await Directory.systemTemp.createTemp('response_workflow_upgrade_');
@@ -760,6 +760,7 @@ void main() {
       await insert('HOLD_REQUEST', DateTime(2026, 11, 1));
       await insert('HOLD_REQUEST', null);
       await insert('NO_RESPONSE', null);
+      await migrationDb.customStatement('PRAGMA user_version = 82');
       await migrationDb.close();
       migrationDb = AppDatabase.forTesting(NativeDatabase(file));
 
@@ -769,6 +770,16 @@ void main() {
       expect(saved.single.responseKind,
           GirviCustomerResponseKind.extensionRequest.dbValue);
       expect(saved.single.promiseDueAt, DateTime(2026, 11, 1));
+      expect(
+          await migrationDb
+              .customSelect('SELECT * FROM legacy_v83_girvi_responses')
+              .get(),
+          hasLength(3));
+      await insert('OTHER_REPLY', null);
+      await migrationDb.close();
+      migrationDb = AppDatabase.forTesting(NativeDatabase(file));
+      expect(await migrationDb.select(migrationDb.girviCustomerResponses).get(),
+          hasLength(2));
     } finally {
       await migrationDb.close();
       await directory.delete(recursive: true);

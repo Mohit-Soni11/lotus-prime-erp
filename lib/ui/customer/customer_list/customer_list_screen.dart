@@ -7,6 +7,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:lotus_erp/ui/shared/directory_paging.dart';
 
 import '../../../logic/customer/customer_list_logic.dart';
 import '../../../models/customer/customer_enums/customer_list_enums.dart';
@@ -38,8 +39,12 @@ class CustomerListScreen extends StatefulWidget {
 class _CustomerListScreenState extends State<CustomerListScreen>
     with WidgetsBindingObserver {
   late final CustomerListLogic _logic;
+  late final _scrollCtrl = DirectoryScrollController(
+    canLoad: () =>
+        _logic.hasMore && !_logic.busy && _logic.errorMessage == null,
+    onLoad: _logic.loadMore,
+  );
   final TextEditingController _searchCtrl = TextEditingController();
-  final ScrollController _scrollCtrl = ScrollController();
 
   @override
   void initState() {
@@ -104,12 +109,19 @@ class _CustomerListScreenState extends State<CustomerListScreen>
                   SliverToBoxAdapter(
                     child: CustomerListResultHeader(
                       visibleCount: _logic.customers.length,
+                      hasMore: _logic.hasMore,
                       filter: _logic.activeFilter,
                       sort: _logic.activeSort,
                       searchQuery: _logic.searchQuery,
                     ),
                   ),
                 _buildBodySliver(),
+                if (_logic.hasMore && _logic.state == CustomerListState.loaded)
+                  DirectoryPageFooter(
+                      label: 'customers',
+                      busy: _logic.busy,
+                      failed: _logic.errorMessage != null,
+                      onLoad: _logic.loadMore),
               ],
             );
           },
@@ -161,7 +173,7 @@ class _CustomerListScreenState extends State<CustomerListScreen>
         );
       case CustomerListState.loaded:
         return SliverPadding(
-          padding: const EdgeInsets.fromLTRB(22, 0, 22, 100),
+          padding: EdgeInsets.fromLTRB(22, 0, 22, _logic.hasMore ? 16 : 100),
           sliver: SliverList.builder(
             itemCount: _logic.customers.length,
             itemBuilder: (context, index) {
