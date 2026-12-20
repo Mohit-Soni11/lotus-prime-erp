@@ -1,3 +1,4 @@
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../../theme/girvi/girvi_theme.dart';
@@ -13,7 +14,7 @@ class ContactRecoveryAppBar extends StatelessWidget
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(70);
+  Size get preferredSize => const Size.fromHeight(LotusLayout.header);
 
   @override
   Widget build(BuildContext context) {

@@ -1,3 +1,4 @@
+import 'package:lotus_erp/theme/workspace_motion.dart';
 import 'package:flutter/material.dart';
 
 import '../../../logic/setting/metal_rate/metal_rate_controller.dart';
@@ -33,16 +34,11 @@ class _MetalRateHubScreenState extends State<MetalRateHubScreen> {
 
   void _openMetal(MetalRateMetal metal) {
     Navigator.of(context, rootNavigator: true).push(
-      PageRouteBuilder(
+      WorkspaceMotion.route(
         pageBuilder: (_, animation, __) => MetalRateDetailScreen(
           metal: metal,
           controller: _controller,
         ),
-        transitionsBuilder: (_, animation, __, child) => FadeTransition(
-          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-          child: child,
-        ),
-        transitionDuration: const Duration(milliseconds: 240),
       ),
     );
   }

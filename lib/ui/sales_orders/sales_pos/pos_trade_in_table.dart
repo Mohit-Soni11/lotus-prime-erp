@@ -7,6 +7,7 @@
 // ==========================================
 
 import 'package:flutter/material.dart';
+import 'pos_table_viewport.dart';
 
 import '../../../theme/sales/sales_pos_theme/sales_pos_theme.dart';
 import '../../../models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
@@ -29,36 +30,32 @@ class PosTradeInTable extends StatelessWidget {
           final isWholesale = ctrl.billingMode == BillingMode.wholesale;
 
           return Container(
-            decoration: BoxDecoration(
-              color: SalesPosColors.tradeInTableBg,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: SalesPosColors.bodyBorder, width: 1.5),
-              boxShadow: const [
-                BoxShadow(
-                    color: SalesPosColors.shadowLight,
-                    blurRadius: 10,
-                    offset: Offset(0, 4)),
-              ],
-            ),
+            decoration: SalesPosStyles.panel(SalesPosColors.exchangeOutline),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildHeader(isWholesale),
-                _buildColumnRow(isWholesale),
-                ctrl.tradeInItems.isEmpty
-                    ? _buildEmptyState(isWholesale)
-                    : ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: ctrl.tradeInItems.length,
-                        itemBuilder: (context, index) {
-                          return PosTradeInRow(
-                            index: index,
-                            item: ctrl.tradeInItems[index],
-                            ctrl: ctrl,
-                          );
-                        },
-                      ),
+                if (ctrl.tradeInItems.isEmpty) ...[
+                  _buildColumnRow(isWholesale),
+                  _buildEmptyState(isWholesale)
+                ] else
+                  PosTableViewport(
+                      minWidth: 1030,
+                      child: Column(children: [
+                        _buildColumnRow(isWholesale),
+                        ListView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: ctrl.tradeInItems.length,
+                          itemBuilder: (context, index) {
+                            return PosTradeInRow(
+                              index: index,
+                              item: ctrl.tradeInItems[index],
+                              ctrl: ctrl,
+                            );
+                          },
+                        ),
+                      ])),
                 _buildBottomSummary(isWholesale),
               ],
             ),
@@ -69,11 +66,11 @@ class PosTradeInTable extends StatelessWidget {
   Widget _buildHeader(bool isWholesale) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: SalesPosColors.danger.withValues(alpha: 0.04),
-        border: const Border(
+      decoration: const BoxDecoration(
+        color: Color(0xFFFFEBE1),
+        border: Border(
             bottom: BorderSide(color: SalesPosColors.bodyBorder, width: 1.5)),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -91,7 +88,8 @@ class PosTradeInTable extends StatelessWidget {
                 color: SalesPosColors.danger, size: 22),
           ),
           const SizedBox(width: 14),
-          Column(
+          Expanded(
+              child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -110,8 +108,8 @@ class PosTradeInTable extends StatelessWidget {
                 style: SalesPosStyles.subTitleMuted,
               ),
             ],
-          ),
-          const Spacer(),
+          )),
+          const SizedBox(width: 8),
           if (!isWholesale) ...[
             _buildHeaderSettlementMode(
               icon: Icons.swap_horiz_rounded,
@@ -230,7 +228,7 @@ class PosTradeInTable extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _h("S.NO", flex: 1, center: true),
+          _h("#", flex: 1, center: true),
           const SizedBox(width: 6),
           _h("METAL", flex: 3),
           const SizedBox(width: 6),
@@ -254,7 +252,11 @@ class PosTradeInTable extends StatelessWidget {
             _h("VALUE", flex: 3, right: true),
             const SizedBox(width: 6),
           ],
-          _h("ACT", flex: 1, center: true),
+          const Expanded(
+              child: Tooltip(
+                  message: 'Actions',
+                  child: Icon(Icons.more_horiz_rounded,
+                      size: 19, color: SalesPosColors.textDark))),
         ],
       ),
     );

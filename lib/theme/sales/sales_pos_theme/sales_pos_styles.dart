@@ -12,6 +12,26 @@ import 'sales_pos_colors.dart';
 
 class SalesPosStyles {
   SalesPosStyles._();
+  static BoxDecoration panel(Color outline,
+          {Color surface = SalesPosColors.bodyPanelBg, double radius = 16}) =>
+      BoxDecoration(
+          gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.alphaBlend(outline.withValues(alpha: .065), surface),
+                surface
+              ],
+              stops: const [
+                0,
+                .65
+              ]),
+          border: Border.all(color: outline, width: 1.5),
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x0F352812), offset: Offset(0, 3), blurRadius: 8)
+          ]);
 
   static const double fontCaption = 12;
   static const double fontLabel = 13;

@@ -114,7 +114,7 @@ extension _PosSaleItemRowCharges on _PosSaleItemRowState {
                 style: const TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: SalesPosStyles.fontLabel,
-                    color: SalesPosColors.brandGold),
+                    color: SalesPosColors.goldInk),
               ),
             ),
           ),

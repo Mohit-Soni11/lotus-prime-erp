@@ -6,6 +6,7 @@
 //               Stock DB se dynamically banata hai jo bhi purity stock mein hai.
 // =============================================================================
 
+import 'package:lotus_erp/theme/workspace_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -36,16 +37,11 @@ class MetalCostingPurityScreen extends StatelessWidget {
   void _navigate(BuildContext context, PuritySummary ps) {
     Navigator.push(
       context,
-      PageRouteBuilder(
+      WorkspaceMotion.route(
         pageBuilder: (_, animation, __) => MetalCostingItemScreen(
           metalMeta: metalMeta,
           puritySummary: ps,
         ),
-        transitionsBuilder: (_, animation, __, child) => FadeTransition(
-          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-          child: child,
-        ),
-        transitionDuration: const Duration(milliseconds: 260),
       ),
     );
   }

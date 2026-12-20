@@ -131,22 +131,15 @@ class _HoverAnimatedButtonState extends State<_HoverAnimatedButton> {
             duration: const Duration(milliseconds: 250),
             curve: Curves.easeOut,
             height: 42,
-            width: 158,
+            width: 158 *
+                (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1, 1.5),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
               gradient: widget.isPrimary
                   ? LinearGradient(
-                      colors: [
-                        _isHovered
-                            ? SalesPosColors.goldGradientStart
-                            : SalesPosColors.brandGold,
-                        _isHovered
-                            ? SalesPosColors.brandGold
-                            : SalesPosColors.goldHoverDark,
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    )
+                      colors: _isHovered
+                          ? const [Color(0xFF0B7260), Color(0xFF096353)]
+                          : const [Color(0xFF106B5D), Color(0xFF0B5248)])
                   : null,
               color: widget.isPrimary
                   ? null
@@ -164,9 +157,9 @@ class _HoverAnimatedButtonState extends State<_HoverAnimatedButton> {
               boxShadow: [
                 if (widget.isPrimary)
                   BoxShadow(
-                    color: SalesPosColors.brandGold
-                        .withValues(alpha: _isHovered ? 0.6 : 0.4),
-                    blurRadius: _isHovered ? 16 : 10,
+                    color: SalesPosColors.customerOutline
+                        .withValues(alpha: _isHovered ? .23 : .12),
+                    blurRadius: 6,
                     offset: const Offset(0, 4),
                   )
                 else if (_isHovered)

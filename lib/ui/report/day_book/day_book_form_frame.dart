@@ -1,3 +1,4 @@
+import 'package:lotus_erp/ui/shared/lotus_module_app_bar.dart';
 import 'package:flutter/material.dart';
 import '../../../theme/reports/day_book/day_book_theme.dart';
 
@@ -21,17 +22,8 @@ class DayBookFormFrame extends StatelessWidget {
     if (fullScreen) {
       return Scaffold(
         backgroundColor: DayBookColors.bodyBg,
-        appBar: AppBar(
-          backgroundColor: DayBookColors.shellPanel,
-          foregroundColor: Colors.white,
-          leading: IconButton(
-              tooltip: 'Back',
-              onPressed: onBack,
-              icon: const Icon(Icons.arrow_back_rounded)),
-          title: Text(title,
-              style:
-                  const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
-        ),
+        appBar: LotusModuleAppBar(
+            onBack: onBack, icon: Icons.menu_book_rounded, title: title),
         body: SafeArea(
             child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),

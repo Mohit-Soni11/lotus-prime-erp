@@ -38,8 +38,8 @@ class PosBillingActionBar extends StatelessWidget {
     final actionColor = !hasItems
         ? SalesPosColors.bodyTextMuted
         : actionNeedsReview
-            ? SalesPosColors.warning
-            : SalesPosColors.success;
+            ? SalesPosColors.warningInk
+            : SalesPosColors.successInk;
     final actionIcon = !hasItems
         ? SalesPosIcons.addItemToCart
         : actionNeedsReview
@@ -88,12 +88,12 @@ class PosBillingActionBar extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                flex: 1,
+                flex: 4,
                 child: _buildParkBillAction(),
               ),
               const SizedBox(width: 14),
               Expanded(
-                flex: 2,
+                flex: 7,
                 child: SizedBox(
                   height: 54,
                   child: ElevatedButton.icon(
@@ -103,15 +103,18 @@ class PosBillingActionBar extends StatelessWidget {
                         : onGenerateInvoicePressed,
 
                     icon: Icon(actionIcon, color: Colors.white, size: 20),
-                    label: Text(
-                      actionLabel,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: SalesPosStyles.fontBody,
-                          letterSpacing: 0),
-                    ),
+                    label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          actionLabel,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: SalesPosStyles.fontBody,
+                              letterSpacing: 0),
+                        )),
                     style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                       backgroundColor: actionColor,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
@@ -139,7 +142,7 @@ class PosBillingActionBar extends StatelessWidget {
                 ? 'Not available'
                 : 'Add items';
     final accent =
-        canPark ? SalesPosColors.warning : SalesPosColors.bodyTextMuted;
+        canPark ? const Color(0xFF804604) : SalesPosColors.bodyTextMuted;
 
     return SizedBox(
       height: 54,
@@ -151,7 +154,7 @@ class PosBillingActionBar extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
             decoration: BoxDecoration(
               color: canPark
                   ? SalesPosColors.warning.withValues(alpha: 0.10)
@@ -180,7 +183,7 @@ class PosBillingActionBar extends StatelessWidget {
                     color: accent,
                   ),
                 ),
-                const SizedBox(width: 9),
+                const SizedBox(width: 5),
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -191,10 +194,7 @@ class PosBillingActionBar extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: canPark
-                              ? SalesPosColors.warning
-                              : SalesPosColors.bodyTextMain
-                                  .withValues(alpha: 0.60),
+                          color: accent,
                           fontSize: SalesPosStyles.fontCaption,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 0,

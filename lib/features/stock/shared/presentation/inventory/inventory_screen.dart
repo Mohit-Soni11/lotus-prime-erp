@@ -1,3 +1,6 @@
+import 'package:lotus_erp/theme/workspace_motion.dart';
+import 'package:lotus_erp/ui/shared/lotus_module_app_bar.dart';
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -174,27 +177,11 @@ class _InventoryScreenState extends State<InventoryScreen>
 
   void _openMetalLedger(StockCategory metal, {String? initialBatchCode}) {
     Navigator.of(context).push(
-      PageRouteBuilder<void>(
+      WorkspaceMotion.route<void>(
         pageBuilder: (_, animation, __) => _InventoryMetalGradeScreen(
           metal: metal,
           initialBatchCode: initialBatchCode,
         ),
-        transitionsBuilder: (_, animation, __, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-          );
-          return FadeTransition(
-            opacity: curved,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.025, 0),
-                end: Offset.zero,
-              ).animate(curved),
-              child: child,
-            ),
-          );
-        },
       ),
     );
   }

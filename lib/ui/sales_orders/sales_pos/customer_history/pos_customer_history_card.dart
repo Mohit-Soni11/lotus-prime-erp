@@ -78,8 +78,8 @@ class PosCustomerHistoryCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: hasDue
-              ? SalesPosColors.danger.withValues(alpha: 0.38)
-              : SalesPosColors.brandGold.withValues(alpha: 0.25),
+              ? SalesPosColors.danger.withValues(alpha: .8)
+              : SalesPosColors.customerOutline,
           width: 1.2,
         ),
         boxShadow: [
@@ -180,7 +180,7 @@ class _HistoryShell extends StatelessWidget {
         color: SalesPosColors.customerCardBg,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: SalesPosColors.brandGold.withValues(alpha: 0.24),
+          color: SalesPosColors.customerOutline,
           width: 1.2,
         ),
       ),
@@ -205,7 +205,7 @@ class _HistoryHeader extends StatelessWidget {
             color: SalesPosColors.brandGold.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: SalesPosColors.brandGold.withValues(alpha: 0.25),
+              color: SalesPosColors.customerOutline,
             ),
           ),
           child: const Icon(

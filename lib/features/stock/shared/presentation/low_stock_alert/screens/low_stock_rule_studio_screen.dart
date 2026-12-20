@@ -1,3 +1,4 @@
+import 'package:lotus_erp/theme/workspace_motion.dart';
 import 'package:flutter/material.dart';
 
 import 'package:lotus_erp/features/stock/shared/application/low_stock_alert_controller.dart';
@@ -84,26 +85,12 @@ class _LowStockRuleStudioScreenState extends State<LowStockRuleStudioScreen> {
   void _openEditor({LowStockStockCard? autoCard, LowStockAlertRule? rule}) {
     Navigator.of(context)
         .push(
-      PageRouteBuilder<void>(
+      WorkspaceMotion.route<void>(
         pageBuilder: (_, animation, __) => LowStockManualRuleEditorScreen(
           controller: widget.controller,
           autoCard: autoCard,
           rule: rule,
         ),
-        transitionsBuilder: (_, animation, __, child) {
-          final curved =
-              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
-          return FadeTransition(
-            opacity: curved,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.025, 0),
-                end: Offset.zero,
-              ).animate(curved),
-              child: child,
-            ),
-          );
-        },
       ),
     )
         .then((_) {

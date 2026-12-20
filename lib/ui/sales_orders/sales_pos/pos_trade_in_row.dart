@@ -67,7 +67,7 @@ class _PosTradeInRowState extends State<PosTradeInRow> {
   Color _metalColor(MetalType metal) {
     switch (metal) {
       case MetalType.gold:
-        return SalesPosColors.brandGold;
+        return SalesPosColors.goldInk;
       case MetalType.silver:
         return SalesPosColors.brandSilver;
       case MetalType.platinum:

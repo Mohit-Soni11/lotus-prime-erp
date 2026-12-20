@@ -127,8 +127,7 @@ class _PosMasterSaleScreenState extends State<PosMasterSaleScreen> {
               ? 'Edit Sales Invoice'
               : widget.convertAdvanceId != null
                   ? 'Convert Advance to Sale'
-                  : "${_ctrl.shopName} - POS TERMINAL",
-          // Removed userName, userRole, and userInitials from here
+                  : 'New Sales',
           onBack: widget.onBack ?? () => Navigator.maybePop(context),
         ),
 
@@ -174,85 +173,74 @@ class _PosMasterSaleScreenState extends State<PosMasterSaleScreen> {
       );
     }
 
+    return PosWorkspace(ctrl: _ctrl);
+  }
+}
+
+class PosWorkspace extends StatelessWidget {
+  const PosWorkspace({super.key, required this.ctrl});
+  final PosBillingController ctrl;
+  @override
+  Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 12.0),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ==========================================
-            // LEFT COLUMN (70%) - SMART SCROLL ZONE
-            // ==========================================
-            Expanded(
-              flex: 70,
-              child: SingleChildScrollView(
-                controller: _ctrl.tableScrollCtrl,
-                physics: const BouncingScrollPhysics(),
-                child: Column(
+        child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: LayoutBuilder(builder: (context, box) {
+              final scale = (MediaQuery.textScalerOf(context).scale(14) / 14)
+                  .clamp(1.0, 1.5);
+              final entry = Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    //  HEADER COMPONENT ROW
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final bool sideBySide = constraints.maxWidth > 720;
-                        if (sideBySide) {
-                          return IntrinsicHeight(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                PosTopControlBar(ctrl: _ctrl),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: PosInvoiceStatusBar(ctrl: _ctrl),
-                                ),
-                              ],
-                            ),
-                          );
-                        }
-                        // Responsive fallback for smaller screens
-                        return Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            PosTopControlBar(ctrl: _ctrl),
-                            const SizedBox(height: 12),
-                            PosInvoiceStatusBar(ctrl: _ctrl),
-                          ],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 14),
-
-                    //  CUSTOMER INFO
-                    PosCustomerDetailsPanel(ctrl: _ctrl),
+                    IntrinsicHeight(
+                        child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                          Expanded(
+                              flex: 55, child: PosTopControlBar(ctrl: ctrl)),
+                          const SizedBox(width: 16),
+                          Expanded(
+                              flex: 45, child: PosInvoiceStatusBar(ctrl: ctrl)),
+                        ])),
                     const SizedBox(height: 16),
-
-                    //  MAIN CART TABLE
-                    PosSaleItemsTable(ctrl: _ctrl),
+                    PosCustomerDetailsPanel(ctrl: ctrl),
                     const SizedBox(height: 16),
-
-                    //  OLD GOLD / EXCHANGE TABLE
-                    PosTradeInTable(ctrl: _ctrl),
-
-                    // Extra bottom padding for scroll comfort
-                    const SizedBox(height: 40),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(width: 18),
-
-            // ==========================================
-            // Right billing column
-            // ==========================================
-            Expanded(
-              flex: 30,
-              child: PosRightBillingPanel(ctrl: _ctrl),
-            ),
-          ],
-        ),
-      ),
-    );
+                    PosSaleItemsTable(ctrl: ctrl),
+                    const SizedBox(height: 16),
+                    PosTradeInTable(ctrl: ctrl),
+                    const SizedBox(height: 18),
+                  ]);
+              final billing = PosRightBillingPanel(ctrl: ctrl);
+              // Put settlement below the invoice if the two panels no longer fit.
+              if (box.maxWidth < 1210 * scale) {
+                final minEntry = 828 * scale;
+                return SingleChildScrollView(
+                    controller: ctrl.tableScrollCtrl,
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (box.maxWidth >= minEntry)
+                            entry
+                          else
+                            SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: SizedBox(width: minEntry, child: entry)),
+                          SizedBox(
+                              height: box.maxHeight.clamp(690.0, 1060.0),
+                              child: billing),
+                        ]));
+              }
+              return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                        child: SingleChildScrollView(
+                            controller: ctrl.tableScrollCtrl, child: entry)),
+                    const SizedBox(width: 16),
+                    SizedBox(
+                        width: (box.maxWidth * .30)
+                            .clamp(366 * scale, 560 * scale),
+                        child: billing),
+                  ]);
+            })));
   }
 }

@@ -1,3 +1,4 @@
+import 'package:lotus_erp/theme/workspace_motion.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -253,7 +254,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
 
   void _openMetalLedger(String metalType) {
     Navigator.of(context).push(
-      PageRouteBuilder<void>(
+      WorkspaceMotion.route<void>(
         pageBuilder: (_, animation, __) => SalesReportMetalDetailScreen(
           metalType: metalType,
           initialFilter: _controller.filter.copyWith(
@@ -263,22 +264,6 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
             query: '',
           ),
         ),
-        transitionsBuilder: (_, animation, __, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-          );
-          return FadeTransition(
-            opacity: curved,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.025, 0),
-                end: Offset.zero,
-              ).animate(curved),
-              child: child,
-            ),
-          );
-        },
       ),
     );
   }

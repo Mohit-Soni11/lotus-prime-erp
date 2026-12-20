@@ -1,32 +1,5 @@
 part of 'gst_report_app_bar.dart';
 
-class _HeaderTitleBlock extends StatelessWidget {
-  const _HeaderTitleBlock();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          GstReportStrings.moduleTitle,
-          style: GstReportStyles.appBarTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        const SizedBox(height: 3),
-        Text(
-          GstReportStrings.moduleSubtitle,
-          style: GstReportStyles.appBarSubtitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
-    );
-  }
-}
-
 class _HeaderIconButton extends StatelessWidget {
   const _HeaderIconButton({
     required this.icon,
@@ -233,96 +206,6 @@ class _ExportMenuRow extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SystemOnlineBadge extends StatelessWidget {
-  const _SystemOnlineBadge({required this.controller});
-
-  final AnimationController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: GstReportColors.onlineGreen.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(
-          color: GstReportColors.onlineGreen.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 14,
-            height: 14,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                _StatusWave(controller: controller, delay: 0),
-                _StatusWave(controller: controller, delay: 0.5),
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: const BoxDecoration(
-                    color: GstReportColors.onlineGreen,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: GstReportColors.onlineGreen,
-                        blurRadius: 6,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            GstReportStrings.systemOnline,
-            style: GstReportStyles.onlineBadge,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusWave extends StatelessWidget {
-  const _StatusWave({required this.controller, required this.delay});
-
-  final AnimationController controller;
-  final double delay;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (_, __) {
-        final value = (controller.value + delay) % 1.0;
-        return Opacity(
-          opacity: 1 - value,
-          child: Transform.scale(
-            scale: 1 + (value * 1.5),
-            child: Container(
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: GstReportColors.onlineGreen.withValues(alpha: 0.5),
-                  width: 1.5,
-                ),
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

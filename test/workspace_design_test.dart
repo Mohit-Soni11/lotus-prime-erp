@@ -128,8 +128,10 @@ void main() {
     await tester.tap(find.byTooltip('Collapse sidebar'));
     await tester.pumpAndSettle();
     expect(tester.getSize(items.first).width, greaterThan(expandedWidth));
-    expect(tester.getRect(items.last).right,
-        closeTo(tester.getRect(items.at(2)).right, 0.01));
+    expect(tester.getRect(items.last).left,
+        closeTo(tester.getRect(items.first).left, 0.01));
+    expect(tester.getSize(items.last).width,
+        closeTo(tester.getSize(items.first).width, 0.01));
     await tester.tap(find.byTooltip('Sales'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Invoice Center'));

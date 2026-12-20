@@ -1,3 +1,4 @@
+import 'package:lotus_erp/theme/workspace_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:lotus_erp/features/stock/shared/domain/models/stock_item/stock_enums.dart';
 import 'package:lotus_erp/theme/stock/add_stock/add_stock_theme.dart';
@@ -46,33 +47,12 @@ class _AddStockHubScreenState extends State<AddStockHubScreen>
   void _navigate(StockCategory metal) {
     Navigator.push(
       context,
-      PageRouteBuilder(
+      WorkspaceMotion.route(
         pageBuilder: (_, animation, __) => metal == StockCategory.silver
             ? const SilverStockScreen()
             : metal == StockCategory.gold
                 ? const GoldStockScreen()
                 : AddStockScreen(metal: metal),
-        transitionsBuilder: (_, animation, __, child) {
-          return FadeTransition(
-            opacity: CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeOutQuart,
-            ),
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.04, 0),
-                end: Offset.zero,
-              ).animate(
-                CurvedAnimation(
-                  parent: animation,
-                  curve: Curves.easeOutQuart,
-                ),
-              ),
-              child: child,
-            ),
-          );
-        },
-        transitionDuration: const Duration(milliseconds: 300),
       ),
     );
   }

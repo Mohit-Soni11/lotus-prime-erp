@@ -29,7 +29,19 @@ void main() {
               route.parentNavigatorKey == router.configuration.navigatorKey,
           isTrue);
     }
+    for (final route in routes.where((r) =>
+        (r.builder != null || r.pageBuilder != null) &&
+        r.path != RoutePaths.login &&
+        r.path != RoutePaths.authCheck)) {
+      expect(route.pageBuilder, isNotNull, reason: route.path);
+    }
     final shell = router.configuration.routes.whereType<ShellRoute>().single;
+    expect(
+        shell.routes
+            .whereType<GoRoute>()
+            .where((r) => r.builder != null || r.pageBuilder != null)
+            .map((r) => r.path),
+        unorderedEquals([RoutePaths.dashboard, RoutePaths.settings]));
     expect(
         shell.routes
             .whereType<GoRoute>()

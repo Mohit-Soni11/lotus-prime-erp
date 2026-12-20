@@ -1,3 +1,4 @@
+import 'workspace_motion.dart';
 import 'package:flutter/material.dart';
 import 'lotus_tokens.dart';
 
@@ -30,6 +31,14 @@ abstract final class LotusTheme {
     );
     final base = ThemeData(
       useMaterial3: true,
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.windows: WorkspaceMotion(),
+        TargetPlatform.linux: WorkspaceMotion(),
+        TargetPlatform.macOS: WorkspaceMotion(),
+        TargetPlatform.android: ZoomPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: ZoomPageTransitionsBuilder(),
+      }),
       colorScheme: scheme,
       fontFamily: 'Segoe UI',
       fontFamilyFallback: const ['Roboto', 'Nirmala UI', 'sans-serif'],

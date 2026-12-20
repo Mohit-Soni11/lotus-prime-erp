@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 class BookingAdvanceIcons {
   BookingAdvanceIcons._();
 
-  static const IconData backArrow = Icons.arrow_back_ios_new_rounded;
+  static const IconData backArrow = Icons.arrow_back_rounded;
   static const IconData close = Icons.close_rounded;
 
   static const IconData moduleIcon = Icons.bookmark_added_rounded;

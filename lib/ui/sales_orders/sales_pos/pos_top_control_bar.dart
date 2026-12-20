@@ -33,150 +33,135 @@ class PosTopControlBar extends StatelessWidget {
         final Color statusColor =
             isGstOn ? SalesPosColors.success : SalesPosColors.textDark;
 
-        return Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-            decoration: BoxDecoration(
-              color: SalesPosColors.bodyPanelBg,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: SalesPosColors.bodyBorder),
-              boxShadow: const [
-                BoxShadow(
-                    color: SalesPosColors.shadowLight,
-                    blurRadius: 8,
-                    offset: Offset(0, 2)),
-                BoxShadow(
-                    color: SalesPosColors.shadowDark,
-                    blurRadius: 20,
-                    offset: Offset(0, 6)),
-              ],
-            ),
-            child: IntrinsicWidth(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        return Container(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+          decoration: SalesPosStyles.panel(SalesPosColors.goldOutline),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              //
+              // HEADING ROW
+              //
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  //
-                  // HEADING ROW
-                  //
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      // LEFT PART: Lines and Titles
-                      Expanded(
-                        child: Row(
+                  // LEFT PART: Lines and Titles
+                  Expanded(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Column(
                           mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _accentLine(20, 1.0),
-                                const SizedBox(height: 3),
-                                _accentLine(13, 0.45),
-                                const SizedBox(height: 3),
-                                _accentLine(7, 0.18),
-                              ],
-                            ),
-                            const SizedBox(width: 12),
-                            Flexible(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    "INVOICE PREFERENCES",
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: SalesPosStyles.highVisHeader,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  AnimatedDefaultTextStyle(
-                                    duration: const Duration(milliseconds: 260),
-                                    style: TextStyle(
-                                      fontSize: SalesPosStyles.fontCaption,
-                                      fontWeight: FontWeight.bold,
-                                      color: statusColor,
-                                    ),
-                                    child: Text(
-                                      "${isRetail ? 'B2C Retail' : 'B2B Registered'}    ${SalesInvoiceTaxPolicy.title(ctrl.billType)}",
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            _accentLine(20, 1.0),
+                            const SizedBox(height: 3),
+                            _accentLine(13, 0.45),
+                            const SizedBox(height: 3),
+                            _accentLine(7, 0.18),
                           ],
                         ),
-                      ),
-
-                      const SizedBox(width: 12),
-
-                      // RIGHT PART: Status pill (Badge)
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 260),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: statusColor.withValues(alpha: 0.07),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: statusColor.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 260),
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: statusColor,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            AnimatedDefaultTextStyle(
-                              duration: const Duration(milliseconds: 260),
-                              style: TextStyle(
-                                fontSize: SalesPosStyles.fontCaption,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 0,
-                                color: statusColor,
-                              ),
-                              child: Text(
-                                SalesInvoiceTaxPolicy.statusLabel(
-                                    ctrl.billType),
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                "INVOICE PREFERENCES",
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
+                                style: SalesPosStyles.highVisHeader,
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 4),
+                              AnimatedDefaultTextStyle(
+                                duration: const Duration(milliseconds: 260),
+                                style: TextStyle(
+                                  fontFamily: 'Segoe UI',
+                                  fontSize: SalesPosStyles.fontCaption,
+                                  fontWeight: FontWeight.bold,
+                                  color: statusColor,
+                                ),
+                                child: Text(
+                                  "${isRetail ? 'B2C Retail' : 'B2B Registered'}    ${SalesInvoiceTaxPolicy.title(ctrl.billType)}",
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(width: 12),
+
+                  // RIGHT PART: Status pill (Badge)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 260),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.07),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: statusColor.withValues(alpha: 0.35),
                       ),
-                    ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 260),
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: statusColor,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        AnimatedDefaultTextStyle(
+                          duration: const Duration(milliseconds: 260),
+                          style: TextStyle(
+                            fontFamily: 'Segoe UI',
+                            fontSize: SalesPosStyles.fontCaption,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0,
+                            color: statusColor,
+                          ),
+                          child: Text(
+                            SalesInvoiceTaxPolicy.statusLabel(ctrl.billType),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                ],
+              ),
 
-                  //  Divider
-                  Container(
-                    height: 1,
-                    width: double.infinity,
-                    margin: const EdgeInsets.symmetric(vertical: 16),
-                    color: SalesPosColors.bodyBorder,
-                  ),
+              //  Divider
+              Container(
+                height: 1,
+                width: double.infinity,
+                margin: const EdgeInsets.symmetric(vertical: 16),
+                color: SalesPosColors.bodyBorder,
+              ),
 
-                  //
-                  // CONTROLS ROW
-                  //
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // --- MODE SEGMENT (B2C / B2B) ---
-                      Container(
+              //
+              // CONTROLS ROW
+              //
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Expanded(
+                      flex: 4,
+                      child: Container(
                         height: 52,
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
@@ -208,15 +193,14 @@ class PosTopControlBar extends StatelessWidget {
                             ),
                           ],
                         ),
-                      ),
-
-                      const SizedBox(width: 16),
-                      PosInvoiceTaxModeSegment(controller: ctrl),
-                    ],
-                  ),
+                      )),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      flex: 6,
+                      child: PosInvoiceTaxModeSegment(controller: ctrl)),
                 ],
               ),
-            ),
+            ],
           ),
         );
       },
@@ -237,8 +221,7 @@ class PosTopControlBar extends StatelessWidget {
     required bool isActive,
     required VoidCallback onTap,
   }) {
-    return SizedBox(
-      width: 125,
+    return Expanded(
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(7),

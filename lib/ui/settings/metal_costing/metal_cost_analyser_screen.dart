@@ -1,3 +1,4 @@
+import 'package:lotus_erp/ui/shared/lotus_module_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lotus_erp/features/settings/metal_cost_analyser/data/metal_cost_overview_repository.dart';
@@ -26,15 +27,10 @@ class _MetalCostAnalyserScreenState extends State<MetalCostAnalyserScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F3EA),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF111827),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          onPressed: widget.onBack ?? () => Navigator.maybePop(context),
-          icon: const Icon(Icons.arrow_back_rounded),
-        ),
-        title: const Text('Metal Cost Analyser'),
+      appBar: LotusModuleAppBar(
+        onBack: widget.onBack ?? () => Navigator.maybePop(context),
+        icon: Icons.analytics_rounded,
+        title: 'Metal Cost Analyser',
         actions: [
           IconButton(
             onPressed: () => setState(() => _future = _repository.load()),

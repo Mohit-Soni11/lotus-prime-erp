@@ -1,3 +1,4 @@
+import 'package:lotus_erp/theme/workspace_motion.dart';
 import 'package:flutter/material.dart';
 
 import '../../application/gst_report_controller.dart';
@@ -112,29 +113,13 @@ class _GstReportHubScreenState extends State<GstReportHubScreen> {
 
   Future<void> _openSegmentWorkspace(GstFilingSegment segment) async {
     await Navigator.of(context).push(
-      PageRouteBuilder<void>(
+      WorkspaceMotion.route<void>(
         pageBuilder: (_, animation, __) => GstReportScreen(
           segment: segment,
           initialPeriod: _controller.period,
           initialTab: GstReportTab.dashboard,
           onBack: () => Navigator.of(context).pop(),
         ),
-        transitionsBuilder: (_, animation, __, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-          );
-          return FadeTransition(
-            opacity: curved,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.025, 0),
-                end: Offset.zero,
-              ).animate(curved),
-              child: child,
-            ),
-          );
-        },
       ),
     );
     if (!mounted) return;

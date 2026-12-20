@@ -1,7 +1,8 @@
 part of '../app_router.dart';
 
 List<RouteBase> inventoryRoutes() => [
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.stockInventory,
         builder: (context, state) => InventoryScreen(
           onBack: () => _goBackOr(context, RoutePaths.dashboard),
@@ -9,19 +10,22 @@ List<RouteBase> inventoryRoutes() => [
           initialBatchCode: state.uri.queryParameters['batch'],
         ),
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.stockSummary,
         builder: (context, state) => StockSummaryScreen(
           onBack: () => _goBackOr(context, RoutePaths.dashboard),
         ),
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.stockActivity,
         builder: (context, state) => StockActivityScreen(
           onBack: () => _goBackOr(context, RoutePaths.dashboard),
         ),
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.stockSearch,
         builder: (context, state) => StockSearchScreen(
           onBack: () => _goBackOr(context, RoutePaths.dashboard),
@@ -31,7 +35,8 @@ List<RouteBase> inventoryRoutes() => [
         path: RoutePaths.stockValuation,
         redirect: (context, state) => RoutePaths.settingsMetalCostAnalyser,
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.stockTransfer,
         builder: (context, state) => StockTransferScreen(
           onBack: () => _goBackOr(context, RoutePaths.dashboard),

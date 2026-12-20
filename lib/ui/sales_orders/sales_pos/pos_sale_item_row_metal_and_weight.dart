@@ -38,8 +38,10 @@ extension _PosSaleItemRowMetalAndWeight on _PosSaleItemRowState {
           value: widget.item.metal,
           isExpanded: true,
           icon: Icon(SalesPosIcons.dropdownArrow, color: metalColor, size: 22),
-          style: SalesPosStyles.inputText
-              .copyWith(color: metalColor, fontSize: SalesPosStyles.fontBody),
+          style: SalesPosStyles.inputText.copyWith(
+              fontFamily: 'Segoe UI',
+              color: metalColor,
+              fontSize: SalesPosStyles.fontBody),
           dropdownColor: SalesPosColors.bodyPanelBg,
           items: MetalType.values
               .map((type) => DropdownMenuItem<MetalType>(
@@ -78,7 +80,7 @@ extension _PosSaleItemRowMetalAndWeight on _PosSaleItemRowState {
             hintText: '1',
             suffixIcon: PosInvoiceUnitEditor(
               item: widget.item,
-              color: SalesPosColors.brandGold,
+              color: SalesPosColors.goldInk,
             ),
             suffixIconConstraints:
                 const BoxConstraints(minWidth: 42, maxWidth: 48),
@@ -137,7 +139,7 @@ extension _PosSaleItemRowMetalAndWeight on _PosSaleItemRowState {
                 style: const TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: SalesPosStyles.fontLabel,
-                    color: SalesPosColors.brandGold),
+                    color: SalesPosColors.goldInk),
               ),
             ),
           ),

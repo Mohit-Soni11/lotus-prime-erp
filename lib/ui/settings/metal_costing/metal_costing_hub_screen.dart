@@ -6,6 +6,7 @@
 //               Stock DB se dynamically purity count + profit show karta hai.
 // =============================================================================
 
+import 'package:lotus_erp/theme/workspace_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -101,17 +102,12 @@ class _MetalCostingHubScreenState extends State<MetalCostingHubScreen> {
   void _navigate(BuildContext context, _MetalMeta meta, MetalSummary? summary) {
     Navigator.push(
       context,
-      PageRouteBuilder(
+      WorkspaceMotion.route(
         pageBuilder: (_, animation, __) => MetalCostingPurityScreen(
           metalMeta: meta,
           summary: summary,
           controller: _ctrl,
         ),
-        transitionsBuilder: (_, animation, __, child) => FadeTransition(
-          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-          child: child,
-        ),
-        transitionDuration: const Duration(milliseconds: 260),
       ),
     );
   }
@@ -119,15 +115,10 @@ class _MetalCostingHubScreenState extends State<MetalCostingHubScreen> {
   void _openCostAudit(BuildContext context) {
     Navigator.push(
       context,
-      PageRouteBuilder(
+      WorkspaceMotion.route(
         pageBuilder: (_, animation, __) => MetalCostAnalyserScreen(
           onBack: () => Navigator.maybePop(context),
         ),
-        transitionsBuilder: (_, animation, __, child) => FadeTransition(
-          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-          child: child,
-        ),
-        transitionDuration: const Duration(milliseconds: 260),
       ),
     );
   }

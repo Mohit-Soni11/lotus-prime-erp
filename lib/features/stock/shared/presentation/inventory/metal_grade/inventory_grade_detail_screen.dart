@@ -250,29 +250,13 @@ class _InventoryGradeDetailScreenState
 
     if (!mounted) return;
     final cleaned = await Navigator.of(context).push<bool>(
-      PageRouteBuilder<bool>(
+      WorkspaceMotion.route<bool>(
         pageBuilder: (_, animation, __) => _InventoryBatchDossierScreen(
           reconciliation: _grades.reconciliation,
           metal: widget.metal,
           grade: widget.grade,
           batch: dossierBatch,
         ),
-        transitionsBuilder: (_, animation, __, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-          );
-          return FadeTransition(
-            opacity: curved,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.025, 0),
-                end: Offset.zero,
-              ).animate(curved),
-              child: child,
-            ),
-          );
-        },
       ),
     );
     if (cleaned == true && mounted) {

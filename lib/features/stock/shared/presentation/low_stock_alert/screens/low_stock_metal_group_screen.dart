@@ -1,3 +1,4 @@
+import 'package:lotus_erp/theme/workspace_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -80,27 +81,11 @@ class LowStockMetalGroupScreen extends StatelessWidget {
 
   void _openGroupDetail(BuildContext context, LowStockStockCard groupCard) {
     Navigator.of(context).push(
-      PageRouteBuilder<void>(
+      WorkspaceMotion.route<void>(
         pageBuilder: (_, animation, __) => LowStockGroupDetailScreen(
           controller: controller,
           groupCard: groupCard,
         ),
-        transitionsBuilder: (_, animation, __, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-          );
-          return FadeTransition(
-            opacity: curved,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.025, 0),
-                end: Offset.zero,
-              ).animate(curved),
-              child: child,
-            ),
-          );
-        },
       ),
     );
   }

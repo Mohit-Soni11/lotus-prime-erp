@@ -1,7 +1,8 @@
 part of '../app_router.dart';
 
 List<RouteBase> supplierSalesRoutes() => [
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.supplierList,
         builder: (context, state) => SupplierListScreen(
           onBack: () => _goBackOr(context, RoutePaths.dashboard),
@@ -10,14 +11,16 @@ List<RouteBase> supplierSalesRoutes() => [
               context.go(RoutePaths.supplierProfileFor(supplierId)),
         ),
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.supplierAdd,
         builder: (context, state) => AddSupplierScreen(
           onBack: () => _goBackOr(context, RoutePaths.dashboard),
           onSaved: () => context.go(RoutePaths.supplierList),
         ),
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.supplierProfile,
         builder: (context, state) {
           final id = int.parse(state.pathParameters['id']!);
@@ -32,7 +35,8 @@ List<RouteBase> supplierSalesRoutes() => [
           );
         },
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.salesReturnExchange,
         builder: (context, state) {
           final returnCustomerId = int.tryParse(
@@ -48,7 +52,8 @@ List<RouteBase> supplierSalesRoutes() => [
           );
         },
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.purchaseEntry,
         builder: (context, state) => PurchaseEntryScreen(
           onBack: () => _goBackOr(context, RoutePaths.dashboard),

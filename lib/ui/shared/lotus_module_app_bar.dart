@@ -11,10 +11,12 @@ class LotusModuleAppBar extends StatelessWidget implements PreferredSizeWidget {
       this.status = SystemStatus.online,
       this.backLabel = 'Back',
       this.backIcon = Icons.arrow_back_rounded,
+      this.onTitleTap,
       this.actions = const []});
   final VoidCallback? onBack;
   final IconData icon;
   final String title;
+  final VoidCallback? onTitleTap;
   final String backLabel;
   final IconData backIcon;
   final SystemStatus status;
@@ -32,8 +34,20 @@ class LotusModuleAppBar extends StatelessWidget implements PreferredSizeWidget {
             child: LayoutBuilder(builder: (context, box) {
               final width = box.maxWidth;
               final compact = width < LotusLayout.narrow;
-              final showMark = width >= 430 + actions.length * 48;
-              final showStatus = width >= 650 + actions.length * 48;
+              final remaining = width - actions.length * 48;
+              final showStatus = remaining >= 540 &&
+                  MediaQuery.textScalerOf(context).scale(12) < 19;
+              final small = remaining < 340;
+              final titleText = Tooltip(
+                  message: title,
+                  child: Text(title,
+                      style: LotusType.section.copyWith(
+                          fontFamily: 'Segoe UI',
+                          fontSize: compact ? 15 : 19,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: .25),
+                      maxLines: compact ? 2 : 1,
+                      overflow: TextOverflow.ellipsis));
               return Container(
                 height: preferredSize.height,
                 padding:
@@ -53,26 +67,48 @@ class LotusModuleAppBar extends StatelessWidget implements PreferredSizeWidget {
                           shape: const RoundedRectangleBorder(
                               borderRadius: LotusLayout.radius,
                               side: BorderSide(color: LotusColors.outline)))),
-                  SizedBox(width: compact ? 10 : 20),
-                  if (showMark) ...[
-                    Icon(icon, color: LotusColors.gold, size: 23),
-                    const SizedBox(width: 12)
+                  SizedBox(
+                      width: small
+                          ? 6
+                          : compact
+                              ? 12
+                              : 18),
+                  if (remaining >= 205) ...[
+                    Container(
+                        width: small ? 30 : 38,
+                        height: small ? 30 : 38,
+                        decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                                colors: [
+                                  LotusColors.goldLight,
+                                  LotusColors.gold
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight),
+                            borderRadius: BorderRadius.circular(11)),
+                        child: Icon(icon,
+                            color: LotusColors.canvas, size: small ? 18 : 22)),
+                    SizedBox(width: small ? 6 : 12),
                   ],
                   Expanded(
-                      child: Semantics(
-                          header: true,
-                          child: Tooltip(
-                              message: title,
-                              child: Text(title,
-                                  style: LotusType.section.copyWith(
-                                      fontSize: compact ? 15 : 17,
-                                      letterSpacing: 0.25),
-                                  maxLines: compact ? 2 : 1,
-                                  overflow: TextOverflow.ellipsis)))),
-                  const SizedBox(width: 8),
-                  ...actions,
-                  if (actions.isEmpty || width > 400)
-                    SystemStatusBadge(status: status, showLabel: showStatus),
+                      child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Semantics(
+                              header: true,
+                              child: onTitleTap == null
+                                  ? titleText
+                                  : InkWell(
+                                      onTap: onTitleTap, child: titleText)))),
+                  const SizedBox(width: 6),
+                  SystemStatusBadge(status: status, showLabel: showStatus),
+                  if (actions.isNotEmpty) ...[
+                    SizedBox(width: small ? 2 : 10),
+                    IconTheme(
+                        data: const IconThemeData(
+                            color: LotusColors.heading, size: 21),
+                        child: Row(
+                            mainAxisSize: MainAxisSize.min, children: actions)),
+                  ],
                 ]),
               );
             })));

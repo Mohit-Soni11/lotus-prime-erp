@@ -1,7 +1,8 @@
 part of '../app_router.dart';
 
 List<RouteBase> customerRoutes() => [
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.customerList,
         builder: (context, state) => CustomerListScreen(
           onBack: () => _goBackOr(context, RoutePaths.dashboard),
@@ -10,7 +11,8 @@ List<RouteBase> customerRoutes() => [
               context.go(RoutePaths.customerProfileFor(customerId)),
         ),
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.customerAdd,
         builder: (context, state) => AddCustomerScreen(
           onBack: () => _goBackOr(context, RoutePaths.customerList),

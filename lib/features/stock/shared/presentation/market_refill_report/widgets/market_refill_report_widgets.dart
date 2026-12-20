@@ -1,6 +1,6 @@
 part of '../market_refill_report_screen.dart';
 
-class _MarketRefillAppBar extends StatefulWidget
+class _MarketRefillAppBar extends StatelessWidget
     implements PreferredSizeWidget {
   final VoidCallback onBack;
   final VoidCallback onRefresh;
@@ -9,84 +9,20 @@ class _MarketRefillAppBar extends StatefulWidget
     required this.onBack,
     required this.onRefresh,
   });
-
   @override
-  Size get preferredSize => const Size.fromHeight(70);
-
+  Size get preferredSize => const Size.fromHeight(LotusLayout.header);
   @override
-  State<_MarketRefillAppBar> createState() => _MarketRefillAppBarState();
-}
-
-class _MarketRefillAppBarState extends State<_MarketRefillAppBar>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulse = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      height: 70,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      decoration: const BoxDecoration(
-        color: InvColors.shellPanelBg,
-        border: Border(
-          bottom: BorderSide(color: InvColors.shellBorder, width: 1),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x26000000),
-            blurRadius: 16,
-            offset: Offset(0, 4),
-          ),
+  Widget build(BuildContext context) => LotusModuleAppBar(
+        onBack: onBack,
+        icon: Icons.storefront_rounded,
+        title: 'MARKET PURCHASE LIST',
+        actions: [
+          IconButton(
+              tooltip: 'Refresh',
+              onPressed: onRefresh,
+              icon: const Icon(Icons.refresh_rounded, color: Colors.white))
         ],
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Row(
-          children: [
-            _RefillShellButton(
-              icon: Icons.arrow_back_rounded,
-              onTap: widget.onBack,
-            ),
-            const SizedBox(width: 18),
-            const _RefillDivider(),
-            const SizedBox(width: 18),
-            const _RefillAppIcon(),
-            const SizedBox(width: 14),
-            Text(
-              'MARKET PURCHASE LIST',
-              style: InvStyles.shellTitle.copyWith(
-                fontSize: 18,
-                letterSpacing: 1.1,
-              ),
-            ),
-            const Spacer(),
-            _RefillShellButton(
-              icon: Icons.refresh_rounded,
-              onTap: widget.onRefresh,
-            ),
-            const SizedBox(width: 14),
-            _RefillOnlineBadge(pulse: _pulse),
-          ],
-        ),
-      ),
-    );
-  }
+      );
 }
 
 class _MarketRefillHero extends StatelessWidget {

@@ -1,3 +1,4 @@
+import '../../../theme/workspace_motion.dart';
 import '../../../theme/dashboard/dashboard_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -47,14 +48,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       widget.onNavigate(item.id);
       return;
     }
-    final duration = LotusLayout.transition(context, milliseconds: 220);
+    final duration = LotusLayout.transition(context,
+        milliseconds: WorkspaceMotion.duration.inMilliseconds);
     Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
       fullscreenDialog: item.id != AppRoutes.billingSetupRoute,
       pageBuilder: (_, animation, __) => screen,
-      transitionsBuilder: (_, animation, __, child) => FadeTransition(
-        opacity: animation.drive(CurveTween(curve: Curves.easeOut)),
-        child: child,
-      ),
+      transitionsBuilder: WorkspaceMotion.build,
       transitionDuration: duration,
       reverseTransitionDuration: duration,
     ));
@@ -182,7 +181,7 @@ class _CategorySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final columns =
-            ((box.maxWidth + gap) / (280 + gap)).floor().clamp(1, items.length);
+            ((box.maxWidth + gap) / (280 + gap)).floor().clamp(1, 3);
         return Padding(
             padding: EdgeInsets.only(bottom: gap + 10),
             child: Column(children: [
@@ -207,11 +206,12 @@ class _CategorySection extends StatelessWidget {
                     child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                      for (int j = 0;
-                          j < columns && start + j < items.length;
-                          j++) ...[
+                      for (int j = 0; j < columns; j++) ...[
                         if (j > 0) SizedBox(width: gap),
-                        Expanded(child: _card(items[start + j])),
+                        Expanded(
+                            child: start + j < items.length
+                                ? _card(items[start + j])
+                                : const SizedBox.shrink()),
                       ]
                     ])),
               ],

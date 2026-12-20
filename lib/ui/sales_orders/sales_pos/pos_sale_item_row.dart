@@ -142,7 +142,7 @@ class _PosSaleItemRowState extends State<PosSaleItemRow> {
   Color _metalColor(MetalType metal) {
     switch (metal) {
       case MetalType.gold:
-        return SalesPosColors.brandGold;
+        return SalesPosColors.goldInk;
       case MetalType.silver:
         return SalesPosColors.brandSilver;
       case MetalType.platinum:
@@ -199,7 +199,7 @@ class _PosSaleItemRowState extends State<PosSaleItemRow> {
 
                   //  Description with autocomplete suggestions
                   Expanded(
-                    flex: 4,
+                    flex: isWholesale ? 3 : 4,
                     child: _DescriptionWithSuggestions(
                       item: widget.item,
                       ctrl: widget.ctrl,
@@ -243,7 +243,7 @@ class _PosSaleItemRowState extends State<PosSaleItemRow> {
                   const SizedBox(width: 6),
 
                   Expanded(
-                    flex: 2,
+                    flex: isWholesale ? 3 : 2,
                     child: isWholesale
                         ? _buildLessField()
                         : PosAtomicTextField(

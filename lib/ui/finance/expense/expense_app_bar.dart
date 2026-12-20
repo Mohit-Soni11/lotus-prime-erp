@@ -1,3 +1,4 @@
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../../theme/finance/expense/expense_theme.dart';
@@ -9,7 +10,7 @@ class ExpenseAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onBack;
 
   @override
-  Size get preferredSize => const Size.fromHeight(70);
+  Size get preferredSize => const Size.fromHeight(LotusLayout.header);
 
   @override
   Widget build(BuildContext context) => LotusModuleAppBar(

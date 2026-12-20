@@ -49,28 +49,12 @@ class _GradeGrid extends StatelessWidget {
                   tone: tone,
                   onBatchTap: (batch) => _openBatch(context, batch),
                   onTap: () => Navigator.of(context).push(
-                    PageRouteBuilder<void>(
+                    WorkspaceMotion.route<void>(
                       pageBuilder: (_, animation, __) => _GradeDetailScreen(
                         metalLabel: metalLabel,
                         grade: grade,
                         batches: batchesForGrade(grade.gradeLabel),
                       ),
-                      transitionsBuilder: (_, animation, __, child) {
-                        final curved = CurvedAnimation(
-                          parent: animation,
-                          curve: Curves.easeOutCubic,
-                        );
-                        return FadeTransition(
-                          opacity: curved,
-                          child: SlideTransition(
-                            position: Tween<Offset>(
-                              begin: const Offset(0.025, 0),
-                              end: Offset.zero,
-                            ).animate(curved),
-                            child: child,
-                          ),
-                        );
-                      },
                     ),
                   ),
                 ),
@@ -96,28 +80,12 @@ class _GradeGrid extends StatelessWidget {
     List<BatchValuationRow> batches,
   ) {
     Navigator.of(context).push(
-      PageRouteBuilder<void>(
+      WorkspaceMotion.route<void>(
         pageBuilder: (_, animation, __) => _GradeDetailScreen(
           metalLabel: metalLabel,
           grade: grade,
           batches: batches,
         ),
-        transitionsBuilder: (_, animation, __, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-          );
-          return FadeTransition(
-            opacity: curved,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.025, 0),
-                end: Offset.zero,
-              ).animate(curved),
-              child: child,
-            ),
-          );
-        },
       ),
     );
   }

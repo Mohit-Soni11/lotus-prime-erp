@@ -26,7 +26,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.text(SalesReportStrings.moduleTitle), findsOneWidget);
-    expect(find.text(SalesReportStrings.moduleSubtitle), findsOneWidget);
+    expect(find.text(SalesReportStrings.moduleSubtitle), findsNothing);
     expect(find.text(SalesReportStrings.systemOnline), findsOneWidget);
     expect(find.byIcon(SalesReportIcons.back), findsOneWidget);
     expect(find.byIcon(SalesReportIcons.module), findsOneWidget);

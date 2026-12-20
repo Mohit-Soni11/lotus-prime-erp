@@ -53,16 +53,24 @@ class SalesPosColors {
   // 🌟 EYE-COMFORT THEME (LIGHT BODY)
   // ==========================================
 
-  static const Color bodyBg = LotusColors.parchment;
+  static const Color bodyBg = Color(0xFFF7F3E9);
+  static const Color invoiceOutline = Color(0xFF5582B8);
+  static const Color goldInk = LotusColors.goldInk;
+  static const Color warningInk = Color(0xFF914800);
+  static const Color successInk = Color(0xFF006449);
+  static const Color goldOutline = Color(0xFFBB8635);
+  static const Color customerOutline = Color(0xFF448D80);
+  static const Color exchangeOutline = Color(0xFFBF735A);
+  static const Color billingOutline = Color(0xFF53748F);
   static const Color bodyPanelBg = Color(0xFFFFFFFF);
-  static const Color bodyBorder = LotusColors.rule;
+  static const Color bodyBorder = Color(0xFFC8BCA5);
 
   // 🚀 NEW: Extracted Form Field Colors
   static const Color formInputBg =
       Color(0xFFFAFAFA); // Extracted from Input TextFields
 
-  static const Color bodyTextMain = Color(0xFF1E293B);
-  static const Color bodyTextMuted = Color(0xFF475569);
+  static const Color bodyTextMain = LotusColors.documentInk;
+  static const Color bodyTextMuted = LotusColors.documentInk;
 
   // --- ROLE COLORS ---
   static const Color roleOwner = brandGold;

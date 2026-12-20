@@ -3,24 +3,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../constants/app_routes.dart';
 
-/// Keeps the dashboard mounted while opening full-screen pledge workspaces.
+/// Keep the sidebar and the originating dashboard or settings page mounted
+/// while full-window workspaces animate above them.
 abstract final class WorkspaceNavigation {
-  static const _stackedPaths = {
-    RoutePaths.girviNew,
-    RoutePaths.girviInterest,
-    RoutePaths.girviList,
-    RoutePaths.girviNotice,
-    RoutePaths.customerDefaulters,
-    RoutePaths.financeBankBook,
-    RoutePaths.financeCashLedger,
-  };
-
   static void open(BuildContext context, String location) {
     final path = Uri.parse(location).path;
-    if (_stackedPaths.contains(path)) {
-      context.push(location);
-    } else {
+    if (path == RoutePaths.dashboard || path == RoutePaths.settings) {
       context.go(location);
+    } else {
+      context.push<void>(location);
     }
   }
 

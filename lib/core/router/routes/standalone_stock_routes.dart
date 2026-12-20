@@ -1,10 +1,11 @@
 part of '../app_router.dart';
 
 List<RouteBase> standaloneStockRoutes() => [
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.stockAdd,
         builder: (context, _) => AddStockHubScreen(
-          onBack: () => context.go(RoutePaths.dashboard),
+          onBack: () => _goBackOr(context, RoutePaths.dashboard),
         ),
       ),
     ];

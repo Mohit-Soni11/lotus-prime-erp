@@ -138,23 +138,9 @@ class _PosRightBillingPanelState extends State<PosRightBillingPanel> {
       listenable: widget.ctrl,
       builder: (context, _) {
         return Container(
-          decoration: BoxDecoration(
-            color: SalesPosColors.billingRightPanelBg,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: SalesPosColors.bodyBorder, width: 1.5),
-            boxShadow: const [
-              BoxShadow(
-                  color: SalesPosColors.shadowLight,
-                  blurRadius: 8,
-                  offset: Offset(0, 2)),
-              BoxShadow(
-                  color: SalesPosColors.shadowDark,
-                  blurRadius: 24,
-                  offset: Offset(0, 8)),
-            ],
-          ),
+          decoration: SalesPosStyles.panel(SalesPosColors.billingOutline),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(14),
             child: Column(
               children: [
                 Expanded(

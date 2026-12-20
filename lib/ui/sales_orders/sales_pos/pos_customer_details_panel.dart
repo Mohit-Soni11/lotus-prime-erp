@@ -146,28 +146,7 @@ class _PosCustomerDetailsPanelState extends State<PosCustomerDetailsPanel>
           children: [
             Container(
               padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: SalesPosColors.customerCardBg,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: SalesPosColors.brandGold.withValues(alpha: 0.12),
-                    blurRadius: 20,
-                    spreadRadius: 2,
-                    offset: const Offset(0, 4),
-                  ),
-                  const BoxShadow(
-                    color: SalesPosColors.shadowDark,
-                    blurRadius: 10,
-                    spreadRadius: 0,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-                border: Border.all(
-                  color: SalesPosColors.brandGold.withValues(alpha: 0.3),
-                  width: 1.5,
-                ),
-              ),
+              decoration: SalesPosStyles.panel(SalesPosColors.customerOutline),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -179,27 +158,13 @@ class _PosCustomerDetailsPanelState extends State<PosCustomerDetailsPanel>
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [
-                              SalesPosColors.goldGradientStart,
-                              SalesPosColors.brandGold,
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: [
-                            BoxShadow(
-                              color: SalesPosColors.brandGold
-                                  .withValues(alpha: 0.4),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
+                            color: const Color(0xFFD9F2E9),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                                color: SalesPosColors.customerOutline)),
                         child: const Icon(
                           SalesPosIcons.profile,
-                          color: Colors.white,
+                          color: Color(0xFF075F50),
                           size: 20,
                         ),
                       ),
@@ -254,96 +219,93 @@ class _PosCustomerDetailsPanelState extends State<PosCustomerDetailsPanel>
 
                   const SizedBox(height: 16),
 
-                  // --- FIELDS + BUTTONS ---
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      //  MOBILE FIELD  -  apna LayerLink
-                      Expanded(
-                        flex: 2,
-                        child: CompositedTransformTarget(
-                          link: _mobileSuggestionLink,
-                          child: _buildInput(
-                            label: "MOBILE",
-                            hint: "10-digit",
-                            controller: widget.ctrl.mobileCtrl,
-                            isNumber: true,
-                            icon: SalesPosIcons.mobilePhone,
-                          ),
-                        ),
+                  LayoutBuilder(builder: (context, box) {
+                    final mobile = CompositedTransformTarget(
+                      link: _mobileSuggestionLink,
+                      child: _buildInput(
+                        label: "MOBILE",
+                        hint: "10-digit",
+                        controller: widget.ctrl.mobileCtrl,
+                        isNumber: true,
+                        icon: SalesPosIcons.mobilePhone,
                       ),
-                      const SizedBox(width: 12),
-
-                      //  NAME FIELD  -  apna LayerLink
-                      Expanded(
-                        flex: 3,
-                        child: CompositedTransformTarget(
-                          link: _nameSuggestionLink,
-                          child: _buildInput(
-                            label: "CUSTOMER NAME",
-                            hint: "Enter full name",
-                            controller: widget.ctrl.nameCtrl,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r"[a-zA-Z ]"),
-                              ),
-                            ],
-                            textCapitalization: TextCapitalization.words,
-                            icon: SalesPosIcons.customerName,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-
-                      if (requiresGstDetails) ...[
-                        Expanded(
-                          flex: 3,
-                          child: _buildInput(
-                            label: "CUSTOMER GSTIN",
-                            hint: "15-character GSTIN",
-                            controller: widget.ctrl.gstCtrl,
-                            isCaps: true,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r"[a-zA-Z0-9]"),
-                              ),
-                              LengthLimitingTextInputFormatter(15),
-                            ],
-                            icon: Icons.badge_rounded,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                      ],
-
-                      Expanded(
-                        flex: requiresGstDetails ? 4 : 5,
-                        child: _buildInput(
-                          label: "ADDRESS",
-                          hint: "Customer address",
-                          controller: widget.ctrl.cityCtrl,
-                          icon: SalesPosIcons.cityLocation,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-
-                      //  BUTTONS
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _HoverAnimatedButton(
-                            title: "Create Customer",
-                            icon: SalesPosIcons.newCustomerAdd,
-                            isPrimary: true,
-                            onTap: _openCreateCustomerFlow,
+                    );
+                    final name = CompositedTransformTarget(
+                      link: _nameSuggestionLink,
+                      child: _buildInput(
+                        label: "CUSTOMER NAME",
+                        hint: "Enter full name",
+                        controller: widget.ctrl.nameCtrl,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r"[a-zA-Z ]"),
                           ),
                         ],
+                        textCapitalization: TextCapitalization.words,
+                        icon: SalesPosIcons.customerName,
                       ),
-                    ],
-                  ),
+                    );
+                    final address = _buildInput(
+                      label: "ADDRESS",
+                      hint: "Customer address",
+                      controller: widget.ctrl.cityCtrl,
+                      icon: SalesPosIcons.cityLocation,
+                    );
+                    final gst = _buildInput(
+                      label: "CUSTOMER GSTIN",
+                      hint: "15-character GSTIN",
+                      controller: widget.ctrl.gstCtrl,
+                      isCaps: true,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r"[a-zA-Z0-9]"),
+                        ),
+                        LengthLimitingTextInputFormatter(15),
+                      ],
+                      icon: Icons.badge_rounded,
+                    );
+                    final create = _HoverAnimatedButton(
+                        title: "Create Customer",
+                        icon: SalesPosIcons.newCustomerAdd,
+                        isPrimary: true,
+                        onTap: _openCreateCustomerFlow);
+                    final scale =
+                        MediaQuery.textScalerOf(context).scale(14) / 14;
+                    const gap = SizedBox(width: 12);
+                    if (requiresGstDetails && box.maxWidth < 1080 * scale) {
+                      return Column(children: [
+                        Row(children: [
+                          Expanded(flex: 2, child: mobile),
+                          gap,
+                          Expanded(flex: 3, child: name),
+                          gap,
+                          Expanded(flex: 3, child: gst)
+                        ]),
+                        const SizedBox(height: 12),
+                        Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [Expanded(child: address), gap, create])
+                      ]);
+                    }
+                    return Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          SizedBox(width: 162 * scale, child: mobile),
+                          gap,
+                          Expanded(child: name),
+                          gap,
+                          if (requiresGstDetails) ...[
+                            SizedBox(width: 222 * scale, child: gst),
+                            gap
+                          ],
+                          Expanded(child: address),
+                          gap,
+                          create
+                        ]);
+                  }),
                 ],
               ),
             ),
-
             //  Customer history card displayed after customer selection.
             if (widget.ctrl.selectedCustomer != null) ...[
               const SizedBox(height: 10),

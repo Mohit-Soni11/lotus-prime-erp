@@ -30,11 +30,15 @@ class SettingsCard extends StatelessWidget {
         children: [
           Text(item.title, style: DashboardPalette.section),
           const SizedBox(height: 6),
-          Text(item.subtitle,
-              style: DashboardPalette.body.copyWith(height: 1.42)),
+          ConstrainedBox(
+              constraints: BoxConstraints(
+                  minHeight: MediaQuery.textScalerOf(context)
+                          .scale(DashboardPalette.body.fontSize!) *
+                      1.42 *
+                      2),
+              child: Text(item.subtitle,
+                  style: DashboardPalette.body.copyWith(height: 1.42))),
         ]);
-    final horizontal = item.category == SettingsCategory.system &&
-        MediaQuery.sizeOf(context).width >= 720;
     return WorkspaceCardMotion(
         accent: accent,
         child: Material(
@@ -60,22 +64,14 @@ class SettingsCard extends StatelessWidget {
               focusColor: accent.withValues(alpha: .14),
               child: Padding(
                   padding: EdgeInsets.all(roomy ? 26 : 20),
-                  child: horizontal
-                      ? Row(children: [
-                          icon,
-                          const SizedBox(width: 18),
-                          Expanded(child: description),
-                          const SizedBox(width: 10),
-                          tail
-                        ])
-                      : Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                              Row(children: [icon, const Spacer(), tail]),
-                              SizedBox(height: roomy ? 26 : 16),
-                              description,
-                            ])),
+                  child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [icon, const Spacer(), tail]),
+                        SizedBox(height: roomy ? 26 : 16),
+                        description,
+                      ])),
             ),
           ),
         ));

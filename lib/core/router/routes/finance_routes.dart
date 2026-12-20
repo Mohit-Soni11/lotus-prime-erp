@@ -1,7 +1,8 @@
 part of '../app_router.dart';
 
 List<RouteBase> financeRoutes() => [
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.financeCashBook,
         builder: (context, state) => AccountBookScreen(
           onBack: () => _goBackOr(context, RoutePaths.dashboard),
@@ -12,7 +13,8 @@ List<RouteBase> financeRoutes() => [
         rootNavigatorKey: _rootNavigatorKey,
         builder: (_, __) => const CashBookScreen(),
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.financeBankLedger,
         builder: (context, state) => BankBookScreen(
           title: 'Bank Ledger',
@@ -38,13 +40,15 @@ List<RouteBase> financeRoutes() => [
               state.extra is ExpenseDraft ? state.extra as ExpenseDraft : null,
         ),
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.financeDueReport,
         builder: (context, state) => DueReportScreen(
           onBack: () => _goBackOr(context, RoutePaths.dashboard),
         ),
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.financeDueCollection,
         builder: (context, state) {
           final initialCustomerId = int.tryParse(
@@ -68,7 +72,8 @@ List<RouteBase> financeRoutes() => [
           );
         },
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.financeDueReceipts,
         builder: (context, state) => DueReceiptHistoryScreen(
           onBack: () => _goBackOr(context, RoutePaths.dashboard),

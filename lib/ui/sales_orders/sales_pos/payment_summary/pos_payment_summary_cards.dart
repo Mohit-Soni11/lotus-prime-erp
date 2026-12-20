@@ -17,7 +17,7 @@ class PosAmountPayableCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isRefundPayable = amount < 0;
     final accent =
-        isRefundPayable ? SalesPosColors.success : SalesPosColors.brandGold;
+        isRefundPayable ? const Color(0xFF05634B) : const Color(0xFF804604);
     final label = isRefundPayable ? 'REFUND PAYABLE' : 'AMOUNT PAYABLE';
 
     return AnimatedContainer(
@@ -25,15 +25,17 @@ class PosAmountPayableCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.10),
-        border: Border.all(color: accent.withValues(alpha: 0.50), width: 2.0),
+        color:
+            isRefundPayable ? const Color(0xFFE4F5EE) : const Color(0xFFFFEBC0),
+        border: Border.all(color: accent.withValues(alpha: 0.72), width: 1.5),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Column(
+          Expanded(
+              child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
@@ -46,12 +48,15 @@ class PosAmountPayableCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                '${isRefundPayable ? '- ' : ''}Rs ${amount.abs().toStringAsFixed(2)}',
-                style: SalesPosStyles.grandTotalText.copyWith(color: accent),
-              ),
+              FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${isRefundPayable ? '- ' : ''}Rs ${amount.abs().toStringAsFixed(2)}',
+                    style:
+                        SalesPosStyles.grandTotalText.copyWith(color: accent),
+                  )),
             ],
-          ),
+          )),
         ],
       ),
     );
@@ -149,19 +154,19 @@ class PosPaymentStatusCard extends StatelessWidget {
   }) {
     if (hasIncompleteDraft) {
       return const _PaymentTone(
-        SalesPosColors.warning,
+        SalesPosColors.warningInk,
         SalesPosIcons.dueWarning,
       );
     }
     if (isSettled || hasSettledReturn) {
       return const _PaymentTone(
-        SalesPosColors.success,
+        SalesPosColors.successInk,
         SalesPosIcons.settledVerified,
       );
     }
     if (isReturn) {
       return const _PaymentTone(
-        SalesPosColors.warning,
+        SalesPosColors.warningInk,
         SalesPosIcons.returnChange,
       );
     }
@@ -211,12 +216,12 @@ class PosPaymentBreakdownCard extends StatelessWidget {
     final balanceLabel =
         balanceDue < -0.005 ? 'Change / Credit' : 'Balance Due';
     final balanceColor = hasIncompleteDraft
-        ? SalesPosColors.warning
+        ? SalesPosColors.warningInk
         : balanceDue > 0.005
             ? SalesPosColors.danger
             : balanceDue < -0.005
-                ? SalesPosColors.warning
-                : SalesPosColors.success;
+                ? SalesPosColors.warningInk
+                : SalesPosColors.successInk;
 
     return Container(
       width: double.infinity,
@@ -237,7 +242,7 @@ class PosPaymentBreakdownCard extends StatelessWidget {
           _BreakdownRow(
             label: 'Amount Received',
             value: _amount(amountReceived),
-            valueColor: SalesPosColors.success,
+            valueColor: SalesPosColors.successInk,
           ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 10),

@@ -4,7 +4,7 @@ class GirviIcons {
   GirviIcons._();
 
   static const IconData moduleIcon = Icons.lock_outline_rounded;
-  static const IconData backArrow = Icons.arrow_back_ios_new_rounded;
+  static const IconData backArrow = Icons.arrow_back_rounded;
 
   static const IconData customer = Icons.person_rounded;
   static const IconData itemDetails = Icons.diamond_outlined;

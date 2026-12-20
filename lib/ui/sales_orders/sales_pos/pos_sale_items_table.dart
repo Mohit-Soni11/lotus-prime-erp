@@ -7,6 +7,7 @@
 // ==========================================
 
 import 'package:flutter/material.dart';
+import 'pos_table_viewport.dart';
 import 'package:flutter/services.dart';
 
 import '../../../theme/sales/sales_pos_theme/sales_pos_theme.dart';
@@ -37,37 +38,32 @@ class PosSaleItemsTable extends StatelessWidget {
           listenable: ctrl,
           builder: (context, _) {
             return Container(
-              decoration: BoxDecoration(
-                color: SalesPosColors.itemsTableBg,
-                borderRadius: BorderRadius.circular(16),
-                border:
-                    Border.all(color: SalesPosColors.bodyBorder, width: 1.5),
-                boxShadow: const [
-                  BoxShadow(
-                      color: SalesPosColors.shadowLight,
-                      blurRadius: 10,
-                      offset: Offset(0, 4)),
-                ],
-              ),
+              decoration: SalesPosStyles.panel(SalesPosColors.goldOutline),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildHeader(),
-                  _buildColumnRow(),
-                  ctrl.saleItems.isEmpty
-                      ? _buildEmptyState()
-                      : ListView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: ctrl.saleItems.length,
-                          itemBuilder: (_, i) => PosSaleItemRow(
-                            // ObjectKey prevents state mix-up when rows deleted
-                            key: ObjectKey(ctrl.saleItems[i]),
-                            index: i,
-                            item: ctrl.saleItems[i],
-                            ctrl: ctrl,
+                  if (ctrl.saleItems.isEmpty) ...[
+                    _buildColumnRow(),
+                    _buildEmptyState()
+                  ] else
+                    PosTableViewport(
+                        minWidth: 1260,
+                        child: Column(children: [
+                          _buildColumnRow(),
+                          ListView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: ctrl.saleItems.length,
+                            itemBuilder: (_, i) => PosSaleItemRow(
+                              // ObjectKey prevents state mix-up when rows deleted
+                              key: ObjectKey(ctrl.saleItems[i]),
+                              index: i,
+                              item: ctrl.saleItems[i],
+                              ctrl: ctrl,
+                            ),
                           ),
-                        ),
+                        ])),
                   _buildBottomBar(),
                 ],
               ),
@@ -80,11 +76,11 @@ class PosSaleItemsTable extends StatelessWidget {
 
   Widget _buildHeader() {
     return Container(
-      decoration: BoxDecoration(
-        color: SalesPosColors.brandGold.withValues(alpha: 0.06),
-        border: const Border(
+      decoration: const BoxDecoration(
+        color: Color(0xFFFFF0CC),
+        border: Border(
             bottom: BorderSide(color: SalesPosColors.bodyBorder, width: 1.5)),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -102,7 +98,7 @@ class PosSaleItemsTable extends StatelessWidget {
               ),
               child: const Center(
                 child: Icon(SalesPosIcons.invoiceItemsHeader,
-                    color: SalesPosColors.brandGold, size: 22),
+                    color: Color(0xFF815509), size: 22),
               ),
             ),
             const SizedBox(width: 14),
@@ -170,11 +166,11 @@ class PosSaleItemsTable extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          _h("S.NO", flex: 1, center: true),
+          _h("#", flex: 1, center: true),
           const SizedBox(width: 6),
           _h("METAL", flex: 3),
           const SizedBox(width: 6),
-          _h("ITEM DESCRIPTION", flex: 4),
+          _h("ITEM DESCRIPTION", flex: isWholesale ? 3 : 4),
           const SizedBox(width: 6),
           _h("QTY", flex: 2, center: true),
           const SizedBox(width: 6),
@@ -186,7 +182,7 @@ class PosSaleItemsTable extends StatelessWidget {
           ],
           _h("GR. WT", flex: 2),
           const SizedBox(width: 6),
-          _h("LESS", flex: 2),
+          _h("LESS", flex: isWholesale ? 3 : 2),
           const SizedBox(width: 6),
           _h("NET WT", flex: 2, center: true),
           const SizedBox(width: 6),
@@ -207,7 +203,11 @@ class PosSaleItemsTable extends StatelessWidget {
             _h("TOTAL", flex: 3, right: true),
             const SizedBox(width: 6),
           ],
-          _h("ACT", flex: 1, center: true),
+          const Expanded(
+              child: Tooltip(
+                  message: 'Actions',
+                  child: Icon(Icons.more_horiz_rounded,
+                      size: 19, color: SalesPosColors.textDark))),
         ],
       ),
     );
@@ -243,7 +243,7 @@ class PosSaleItemsTable extends StatelessWidget {
                     Border.all(color: SalesPosColors.bodyBorder, width: 2.0),
               ),
               child: const Icon(SalesPosIcons.barcodeScanner,
-                  color: SalesPosColors.brandGold, size: 36),
+                  color: Color(0xFF815509), size: 36),
             ),
             const SizedBox(height: 18),
             const Text(

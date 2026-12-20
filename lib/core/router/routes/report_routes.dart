@@ -15,23 +15,27 @@ List<RouteBase> reportRoutes() => [
           onBack: () => _goBackOr(context, RoutePaths.dashboard),
         ),
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.reportSales,
         builder: (context, state) => SalesReportScreen(
           onBack: () => _goBackOr(context, RoutePaths.dashboard),
         ),
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.reportPurchase,
         builder: (context, state) => const CustomerMetalPurchaseLedgerScreen(
           title: 'Metal Purchase Report',
         ),
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.customerMetalCheckoutReport,
         builder: (context, state) => const CustomerMetalCheckoutReportScreen(),
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.customerMetalPurchaseVoucher,
         builder: (context, state) {
           final voucherId = int.tryParse(
@@ -49,13 +53,15 @@ List<RouteBase> reportRoutes() => [
           );
         },
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.reportGst,
         builder: (context, state) => GstReportHubScreen(
           onBack: () => _goBackOr(context, RoutePaths.dashboard),
         ),
       ),
-      GoRoute(
+      workspaceRoute(
+        rootNavigatorKey: _rootNavigatorKey,
         path: RoutePaths.billingSetup,
         builder: (context, state) => const BillingSetupWorkspaceScreen(),
       ),
