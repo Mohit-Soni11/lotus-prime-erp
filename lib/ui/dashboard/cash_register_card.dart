@@ -1,3 +1,5 @@
+import '../shared/workspace_card_motion.dart';
+import '../../theme/lotus_tokens.dart';
 import 'package:lotus_erp/theme/dashboard/dashboard_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
@@ -80,24 +82,44 @@ class _CashRegisterCardState extends State<CashRegisterCard> {
           ),
         ),
         const SizedBox(height: 16),
-        _buildOpeningBalance(data.openingBalanceStr),
+        WorkspaceCardMotion(
+            radius: LotusLayout.radius,
+            accent: DashboardPalette.gold,
+            child: _buildOpeningBalance(data.openingBalanceStr)),
         const SizedBox(height: 12),
         LayoutBuilder(builder: (context, constraints) {
           if (constraints.maxWidth < 400) {
             return Column(children: [
-              _buildReceivedBlock(data.moneyInStr),
+              WorkspaceCardMotion(
+                  radius: LotusLayout.radius,
+                  accent: DashboardPalette.teal,
+                  child: _buildReceivedBlock(data.moneyInStr)),
               const SizedBox(height: 12),
-              _buildPaidBlock(data.moneyOutStr),
+              WorkspaceCardMotion(
+                  radius: LotusLayout.radius,
+                  accent: DashboardPalette.coral,
+                  child: _buildPaidBlock(data.moneyOutStr)),
             ]);
           }
           return Row(children: [
-            Expanded(child: _buildReceivedBlock(data.moneyInStr)),
+            Expanded(
+                child: WorkspaceCardMotion(
+                    radius: LotusLayout.radius,
+                    accent: DashboardPalette.teal,
+                    child: _buildReceivedBlock(data.moneyInStr))),
             const SizedBox(width: 12),
-            Expanded(child: _buildPaidBlock(data.moneyOutStr)),
+            Expanded(
+                child: WorkspaceCardMotion(
+                    radius: LotusLayout.radius,
+                    accent: DashboardPalette.coral,
+                    child: _buildPaidBlock(data.moneyOutStr))),
           ]);
         }),
         const SizedBox(height: 16),
-        _buildNetCashFooter(data.closingBalanceStr),
+        WorkspaceCardMotion(
+            radius: LotusLayout.radius,
+            accent: DashboardPalette.gold,
+            child: _buildNetCashFooter(data.closingBalanceStr)),
       ],
     );
   }
@@ -170,7 +192,7 @@ class _CashRegisterCardState extends State<CashRegisterCard> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final amountWidget = AnimatedSwitcher(
-            duration: const Duration(milliseconds: 400),
+            duration: LotusLayout.transition(context, milliseconds: 400),
             child: Text(amount,
                 key: ValueKey(amount),
                 style: CashRegisterStyles.openingAmountStyle),
@@ -224,10 +246,11 @@ class _CashRegisterCardState extends State<CashRegisterCard> {
             const Icon(CashRegisterIcons.received,
                 size: 14, color: CashRegisterColors.receivedAccent),
             const SizedBox(width: 5),
-            const Text(
+            Flexible(
+                child: const Text(
               'Money In',
               style: CashRegisterStyles.blockLabelStyle,
-            ).withColor(CashRegisterColors.receivedAccent),
+            ).withColor(CashRegisterColors.receivedAccent)),
           ]),
           const SizedBox(height: 6),
           SizedBox(
@@ -236,7 +259,7 @@ class _CashRegisterCardState extends State<CashRegisterCard> {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 400),
+                duration: LotusLayout.transition(context, milliseconds: 400),
                 child: Text(amount,
                     key: ValueKey(amount),
                     style: CashRegisterStyles.blockAmountStyle
@@ -260,10 +283,11 @@ class _CashRegisterCardState extends State<CashRegisterCard> {
             const Icon(CashRegisterIcons.paid,
                 size: 14, color: CashRegisterColors.paidAccent),
             const SizedBox(width: 5),
-            const Text(
+            Flexible(
+                child: const Text(
               'Money Out',
               style: CashRegisterStyles.blockLabelStyle,
-            ).withColor(CashRegisterColors.paidAccent),
+            ).withColor(CashRegisterColors.paidAccent)),
           ]),
           const SizedBox(height: 6),
           SizedBox(
@@ -272,7 +296,7 @@ class _CashRegisterCardState extends State<CashRegisterCard> {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 400),
+                duration: LotusLayout.transition(context, milliseconds: 400),
                 child: Text(amount,
                     key: ValueKey(amount),
                     style: CashRegisterStyles.blockAmountStyle
@@ -302,7 +326,7 @@ class _CashRegisterCardState extends State<CashRegisterCard> {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 350),
+                  duration: LotusLayout.transition(context, milliseconds: 350),
                   child: Text(amount,
                       key: ValueKey(amount),
                       style: CashRegisterStyles.footerAmountStyle),

@@ -214,8 +214,10 @@ void main() {
 
     expect(find.text('PENDING'), findsNothing);
     expect(find.text('₹1,600.00'), findsOneWidget);
-    expect(find.byKey(const ValueKey('payment-invoice-$paidId')), findsOneWidget);
-    expect(find.byKey(const ValueKey('payment-invoice-$dueId')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('payment-invoice-$paidId')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('payment-invoice-$dueId')), findsOneWidget);
     expect(find.textContaining('DUE'), findsWidgets);
 
     await tester.tap(find.byKey(const ValueKey('payment-collected-flip')));
@@ -226,7 +228,8 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('payment-tab-due')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('payment-invoice-$dueId')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('payment-invoice-$dueId')), findsOneWidget);
     expect(find.byKey(const ValueKey('payment-invoice-$paidId')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('open-customer-$dueId')));
     expect(customers.single, customerId);
@@ -235,11 +238,91 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('payment-tab-paid')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('payment-invoice-$paidId')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('payment-invoice-$paidId')), findsOneWidget);
     expect(find.byKey(const ValueKey('payment-invoice-$dueId')), findsNothing);
     expect(find.text('DUE'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+  testWidgets(
+      'payment pages stay bounded, navigate every bill and reset on filters',
+      (tester) async {
+    final snapshot = PaymentStatusModel(
+        summary: const PaymentSummary(
+            totalBills: 13,
+            cashCollected: 2000,
+            bankCollected: 3000,
+            bankByMode: {'UPI': 3000}),
+        bills: List.generate(
+            13,
+            (i) => PaymentBillItem(
+                billId: i + 1,
+                billNo: 'INV-${i + 1}',
+                customerName: 'Customer ${i + 1}',
+                customerInitials: 'C',
+                customerId: i + 30,
+                mobile: '',
+                totalAmount: 10000,
+                paidAmount: i.isEven ? 10000 : 4000,
+                dueAmount: i.isEven ? 0 : 6000,
+                billDate: day,
+                status:
+                    i.isEven ? PaymentStatus.paid : PaymentStatus.partial)));
+    await tester.binding.setSurfaceSize(const Size(1366, 960));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repo = _StaticPaymentStatusRepository(db, snapshot);
+    int? opened;
+    Future<void> resize(double height) async {
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: Align(
+                  alignment: Alignment.topLeft,
+                  child: ConstrainedBox(
+                      constraints:
+                          BoxConstraints(maxWidth: 340, maxHeight: height),
+                      child: PaymentStatusCard(
+                          repository: repo,
+                          onOpenCustomer: (_) {},
+                          onOpenInvoice: (id, _) => opened = id))))));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(PaymentStatusCard)).height,
+          lessThanOrEqualTo(height));
+    }
+
+    Finder item(int id) => find.byKey(ValueKey('payment-invoice-$id'));
+    await resize(730);
+    expect(item(1), findsOneWidget);
+    expect(item(13), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('payment-page-2')));
+    await tester.pumpAndSettle();
+    expect(item(1), findsNothing);
+    await tester.tap(find.byTooltip('Previous page'));
+    await tester.pumpAndSettle();
+    expect(item(1), findsOneWidget);
+    final seen = <int>{};
+    for (var page = 0; page < 13; page++) {
+      for (var id = 1; id <= 13; id++) {
+        if (item(id).evaluate().isNotEmpty) expect(seen.add(id), isTrue);
+      }
+      if (item(13).evaluate().isNotEmpty) break;
+      await tester.tap(find.byTooltip('Next page'));
+      await tester.pumpAndSettle();
+    }
+    expect(seen, hasLength(13));
+    await tester.tap(find.byKey(const ValueKey('open-invoice-13')));
+    expect(opened, 13);
+    await resize(560);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const ValueKey('payment-tab-due')));
+    await tester.pumpAndSettle();
+    expect(item(2), findsOneWidget);
+    expect(item(1), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('payment-tab-paid')));
+    await tester.pumpAndSettle();
+    expect(item(1), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });

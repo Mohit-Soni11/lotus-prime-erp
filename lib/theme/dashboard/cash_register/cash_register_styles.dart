@@ -75,20 +75,21 @@ class CashRegisterStyles {
 
   // â”€â”€ TEXT STYLES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   static const TextStyle headerTitleStyle = TextStyle(
-    fontSize: 13.0,
+    fontSize: 14,
     fontWeight: FontWeight.w700,
     color: CashRegisterColors.accentGold,
     letterSpacing: 1.5,
   );
 
   static const TextStyle headerSubStyle = TextStyle(
-    fontSize: 13.5,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
     color: CashRegisterColors.textSecondary,
   );
 
   static const TextStyle openingLabelStyle = TextStyle(
-    fontSize: 13.0,
-    fontWeight: FontWeight.w600,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
     color: CashRegisterColors.openingText,
   );
 
@@ -99,8 +100,8 @@ class CashRegisterStyles {
   );
 
   static const TextStyle blockLabelStyle = TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w600,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
   );
 
   static const TextStyle blockAmountStyle = TextStyle(
@@ -109,14 +110,14 @@ class CashRegisterStyles {
   );
 
   static const TextStyle footerLabelStyle = TextStyle(
-    fontSize: 13.0,
+    fontSize: 14,
     fontWeight: FontWeight.w700,
     color: CashRegisterColors.footerText,
   );
 
   static const TextStyle footerSubStyle = TextStyle(
-    fontSize: 13.5,
-    fontWeight: FontWeight.w500,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
     color: CashRegisterColors.footerText,
   );
 

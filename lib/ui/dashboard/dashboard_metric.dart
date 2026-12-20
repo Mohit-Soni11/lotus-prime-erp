@@ -19,18 +19,24 @@ class DashboardMetric extends StatelessWidget {
   final VoidCallback? onTap;
   final bool loading;
 
+  static double heightFor(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return 168.0 + (scale - 1.1).clamp(0.0, 1.0) * 74;
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final compact = box.maxWidth < 198;
         final inset = compact ? 12.0 : 16.0;
         final accent = tone.ink;
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final height = 168.0 + (scale - 1.1).clamp(0.0, 1.0) * 74;
+        final height = heightFor(context);
         final showIcon = box.maxWidth >= 24 + 33 + 86 * scale;
         return Material(
           shape: RoundedRectangleBorder(
               borderRadius: LotusLayout.cardRadius,
-              side: BorderSide(color: accent.withValues(alpha: .18))),
+              side:
+                  BorderSide(width: 1.4, color: accent.withValues(alpha: .60))),
           color: tone.tint,
           clipBehavior: Clip.antiAlias,
           child: Ink(
@@ -82,9 +88,9 @@ class DashboardMetric extends StatelessWidget {
                                               maxLines: 2,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                  color: accent,
+                                                  color: DashboardPalette.ink,
                                                   fontWeight: FontWeight.w700,
-                                                  fontSize: compact ? 12.5 : 14,
+                                                  fontSize: compact ? 13 : 15,
                                                   height: 1.2))),
                                       if (showIcon) ...[
                                         const SizedBox(width: 4),
@@ -123,10 +129,10 @@ class DashboardMetric extends StatelessWidget {
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
                                                 color: DashboardPalette.ink,
-                                                fontSize: compact ? 11.5 : 12.5,
+                                                fontSize: compact ? 12.5 : 14,
                                                 height: 1.28,
                                                 fontWeight:
-                                                    FontWeight.w600))))),
+                                                    FontWeight.w700))))),
                           ],
                         )),
                   ])),

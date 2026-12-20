@@ -94,7 +94,7 @@ class PaymentStatusStyles {
 
   // â”€â”€ TEXT STYLES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   static const TextStyle headerStyle = TextStyle(
-    fontSize: 13.0,
+    fontSize: 14,
     fontWeight: FontWeight.w700,
     color: PaymentStatusColors.accentGold,
     letterSpacing: 1.5,
@@ -107,7 +107,8 @@ class PaymentStatusStyles {
   );
 
   static const TextStyle billNoStyle = TextStyle(
-    fontSize: 13.5,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
     color: PaymentStatusColors.textSecondary,
   );
 
@@ -118,23 +119,25 @@ class PaymentStatusStyles {
   );
 
   static const TextStyle dateStyle = TextStyle(
-    fontSize: 13.5,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
     color: PaymentStatusColors.textSecondary,
   );
 
   static const TextStyle amountLabelStyle = TextStyle(
-    fontSize: 12.5,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
     color: PaymentStatusColors.textSecondary,
   );
 
   static const TextStyle paidAmountStyle = TextStyle(
-    fontSize: 13.0,
+    fontSize: 14,
     fontWeight: FontWeight.w700,
     color: PaymentStatusColors.amountPaid,
   );
 
   static TextStyle dueAmountStyle(double due) => TextStyle(
-        fontSize: 13.0,
+        fontSize: 14,
         fontWeight: FontWeight.w700,
         color: due > 0
             ? PaymentStatusColors.amountDue
@@ -142,14 +145,14 @@ class PaymentStatusStyles {
       );
 
   static const TextStyle badgeStyle = TextStyle(
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: FontWeight.w800,
     letterSpacing: 0.3,
   );
 
   static const TextStyle tabStyle = TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w600,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
   );
 
   static const TextStyle avatarStyle = TextStyle(
@@ -166,19 +169,21 @@ class PaymentStatusStyles {
   );
 
   static const TextStyle statLabelStyle = TextStyle(
-    fontSize: 13,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
     color: PaymentStatusColors.textSecondary,
     letterSpacing: 0.3,
   );
 
   static const TextStyle showMoreStyle = TextStyle(
-    fontSize: 13.5,
-    fontWeight: FontWeight.w600,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
     color: PaymentStatusColors.accentGold,
   );
 
   static const TextStyle emptyStyle = TextStyle(
-    fontSize: 13.0,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
     color: PaymentStatusColors.textSecondary,
   );
 }

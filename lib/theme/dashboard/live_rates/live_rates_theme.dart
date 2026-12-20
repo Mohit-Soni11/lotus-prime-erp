@@ -57,7 +57,7 @@ class LiveRatesStyles {
         end: Alignment.bottomRight,
       ),
       borderRadius: BorderRadius.circular(11),
-      border: Border.all(color: accent.withValues(alpha: 0.25)),
+      border: Border.all(width: 1.3, color: accent.withValues(alpha: 0.60)),
       boxShadow: [
         BoxShadow(
           color: accent.withValues(alpha: 0.04),
@@ -85,7 +85,7 @@ class LiveRatesStyles {
   );
   static const column = TextStyle(
     color: LiveRatesColors.muted,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: FontWeight.w700,
   );
   static const purity = TextStyle(
@@ -105,7 +105,7 @@ class LiveRatesStyles {
   );
   static const purchaseMeta = TextStyle(
     color: LiveRatesColors.muted,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: FontWeight.w700,
   );
   static const action = TextStyle(

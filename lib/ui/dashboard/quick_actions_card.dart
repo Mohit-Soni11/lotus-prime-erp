@@ -1,3 +1,4 @@
+import '../shared/workspace_card_motion.dart';
 import 'package:lotus_erp/theme/dashboard/dashboard_palette.dart';
 import 'package:flutter/material.dart';
 
@@ -47,66 +48,97 @@ class _QuickActionsCardState extends State<QuickActionsCard> {
   }
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: DashboardPalette.panel,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Quick actions', style: DashboardPalette.section),
-          const SizedBox(height: 14),
-          LayoutBuilder(builder: (context, box) {
-            final columns = box.maxWidth >= 560
-                ? 4
-                : box.maxWidth >= 236
-                    ? 2
-                    : 1;
-            final width = (box.maxWidth - 10 * (columns - 1)) / columns;
-            return Wrap(spacing: 10, runSpacing: 10, children: [
-              for (final item in QuickActionsLogic.actions)
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final gap = box.hasBoundedHeight ? 14.0 : 10.0;
+        const actions = QuickActionsLogic.actions;
+        final columns = !box.hasBoundedHeight && box.maxWidth >= 590 ? 4 : 2;
+        final rows = (actions.length / columns).ceil();
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final header = 34.0 * scale.clamp(1, 2);
+        final height = box.hasBoundedHeight
+            ? (box.maxHeight - 36 - header - (rows - 1) * gap) / rows
+            : 86.0;
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: DashboardPalette.panel,
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 SizedBox(
-                    width: width,
-                    child: Material(
-                        color: Color.alphaBlend(
-                            item.accentColor.withValues(alpha: 0.11),
-                            DashboardPalette.surface),
-                        borderRadius: LotusLayout.radius,
-                        child: InkWell(
-                          key: ValueKey('quick-action-${item.id}'),
-                          borderRadius: LotusLayout.radius,
-                          onTap: () {
-                            if (item.hasPopup) {
-                              _showPopup(item);
-                            } else {
-                              widget.onNavigate(item.routeId);
-                            }
-                          },
-                          child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(children: [
-                                      Icon(item.icon,
-                                          size: 21,
-                                          color: Color.lerp(item.accentColor,
-                                              DashboardPalette.ink, 0.42)),
-                                      const Spacer(),
-                                      Icon(
-                                          item.hasPopup
-                                              ? Icons.expand_more_rounded
-                                              : Icons.north_east_rounded,
-                                          size: 16,
-                                          color: DashboardPalette.secondary),
-                                    ]),
-                                    const SizedBox(height: 10),
-                                    FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(item.label,
-                                            style: LotusType.label.copyWith(
-                                                color: DashboardPalette.ink))),
-                                  ])),
-                        ))),
-            ]);
-          }),
-        ]),
-      );
+                    height: header,
+                    child: const Align(
+                        alignment: Alignment.topLeft,
+                        child: Text('Quick actions',
+                            style: DashboardPalette.section))),
+                for (var i = 0; i < actions.length; i += columns) ...[
+                  if (i > 0) SizedBox(height: gap),
+                  SizedBox(
+                      height: height,
+                      child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var j = i;
+                                j < i + columns && j < actions.length;
+                                j++) ...[
+                              if (j > i) SizedBox(width: gap),
+                              Expanded(child: _action(actions[j], height))
+                            ]
+                          ])),
+                ]
+              ]),
+        );
+      });
+  Widget _action(QuickActionItemModel item, double height) {
+    final accent = Color.lerp(item.accentColor, DashboardPalette.ink, .44)!;
+    final tall = height >= 100;
+    return WorkspaceCardMotion(
+        radius: LotusLayout.radius,
+        accent: accent,
+        child: Material(
+            color: Color.alphaBlend(item.accentColor.withValues(alpha: .15),
+                DashboardPalette.surface),
+            shape: RoundedRectangleBorder(
+                borderRadius: LotusLayout.radius,
+                side: BorderSide(
+                    color: accent.withValues(alpha: .62), width: 1.2)),
+            child: InkWell(
+              key: ValueKey('quick-action-${item.id}'),
+              borderRadius: LotusLayout.radius,
+              onTap: () {
+                if (item.hasPopup) {
+                  _showPopup(item);
+                } else {
+                  widget.onNavigate(item.routeId);
+                }
+              },
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                    horizontal: 10, vertical: tall ? 14 : 9),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      Row(children: [
+                        Icon(item.icon, size: tall ? 29 : 22, color: accent),
+                        const Spacer(),
+                        Icon(
+                            item.hasPopup
+                                ? Icons.expand_more_rounded
+                                : Icons.north_east_rounded,
+                            size: 19,
+                            color: DashboardPalette.ink),
+                      ]),
+                      const SizedBox(height: 4),
+                      Flexible(
+                          child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(item.label,
+                                  style: DashboardPalette.body
+                                      .copyWith(fontSize: tall ? 16 : 14)))),
+                    ]),
+              ),
+            )));
+  }
 }

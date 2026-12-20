@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+import 'package:lotus_erp/ui/settings/settings_dashboard/settings_ui/settings_card.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -24,15 +26,18 @@ import 'package:lotus_erp/ui/settings/settings_dashboard/settings_screen.dart';
 import 'package:lotus_erp/ui/shared/lotus_module_app_bar.dart';
 
 Widget workspace(Widget content,
-        {String active = AppRoutes.dashboardRoute,
+        {bool animate = false,
+        String active = AppRoutes.dashboardRoute,
         ValueChanged<String>? navigate}) =>
     MaterialApp(
       theme: LotusTheme.workspace,
-      builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-              textScaler: const TextScaler.linear(1.18),
-              disableAnimations: true),
-          child: child!),
+      builder: (context, child) => LayoutBuilder(
+          builder: (context, box) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                  size: box.biggest,
+                  textScaler: const TextScaler.linear(1.18),
+                  disableAnimations: !animate),
+              child: child!)),
       home: Scaffold(
           body: LayoutBuilder(
               builder: (context, box) => Row(children: [
@@ -117,8 +122,14 @@ void main() {
         active: AppRoutes.settingsRoute,
         navigate: (v) => route = v));
     await tester.pumpAndSettle();
+    final items = find.byType(SettingsCard);
+    expect(items, findsNWidgets(7));
+    final expandedWidth = tester.getSize(items.first).width;
     await tester.tap(find.byTooltip('Collapse sidebar'));
     await tester.pumpAndSettle();
+    expect(tester.getSize(items.first).width, greaterThan(expandedWidth));
+    expect(tester.getRect(items.last).right,
+        closeTo(tester.getRect(items.at(2)).right, 0.01));
     await tester.tap(find.byTooltip('Sales'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Invoice Center'));
@@ -195,11 +206,13 @@ void main() {
             ])));
     String? route;
     await tester.binding.setSurfaceSize(const Size(1440, 940));
-    await tester.pumpWidget(workspace(DashboardScreen(
-        sources: sources,
-        onNavigate: (v) => route = v,
-        onOpenCustomer: (_) {},
-        onOpenInvoice: (_, __) {})));
+    await tester.pumpWidget(workspace(
+        animate: true,
+        DashboardScreen(
+            sources: sources,
+            onNavigate: (v) => route = v,
+            onOpenCustomer: (_) {},
+            onOpenInvoice: (_, __) {})));
     Future<void> settle() async {
       for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -230,8 +243,50 @@ void main() {
       expect(profile.bottom, lessThan(actions.top));
       expect(actions.bottom, lessThan(payments.top));
       expect(payments.left, closeTo(profile.left, 0.01));
+      expect(actions.top, closeTo(rates.top, .01));
+      expect(actions.bottom, closeTo(rates.bottom, .01));
+      expect(payments.top, closeTo(counter.top, .01));
+      expect(payments.bottom, lessThanOrEqualTo(cash.bottom + .01));
+      final area = tester.getRect(find.byType(DashboardScreen));
+      expect(profile.right, greaterThanOrEqualTo(area.right - 25));
+      expect(rates.left, lessThanOrEqualTo(area.left + 25));
     }
 
+    checkColumns();
+    final account =
+        find.bySemanticsLabel(RegExp('Account menu, R. Kumar, Owner'));
+    expect(account, findsOneWidget);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(account));
+    await settle();
+    expect(
+        find.byType(Tooltip).evaluate().where((e) =>
+            (e.widget as Tooltip).message?.contains('user.name') ?? false),
+        isEmpty);
+    await tester.tap(account);
+    await settle();
+    expect(find.text('Logout'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle();
+    await mouse.removePointer();
+    await tester.tap(find.byTooltip('Collapse sidebar'));
+    for (var frame = 0; frame < 12; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      checkColumns();
+    }
+    await settle();
+    checkColumns();
+    await tester.binding.setSurfaceSize(const Size(1920, 1080));
+    await settle();
+    checkColumns();
+    await tester.tap(find.text('View Purchase Rates'));
+    await settle();
+    checkColumns();
+    await tester.tap(find.text('Hide Purchase Rates'));
+    await settle();
+    await tester.tap(find.byTooltip('Expand sidebar'));
+    await settle();
     checkColumns();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyK);

@@ -57,7 +57,7 @@ class _CollectedFlipCardState extends State<CollectedFlipCard>
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: PaymentStatusColors.paidAccent
-                          .withValues(alpha: 0.35),
+                          .withValues(alpha: 0.65),
                     ),
                   ),
                   child: LotusAnimatedSize(
@@ -82,7 +82,7 @@ class _CollectedFlipCardState extends State<CollectedFlipCard>
             const Text('COLLECTED TODAY',
                 style: TextStyle(
                   color: PaymentStatusColors.amountPaid,
-                  fontSize: 11,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.8,
                 )),
@@ -103,7 +103,9 @@ class _CollectedFlipCardState extends State<CollectedFlipCard>
             const SizedBox(height: 4),
             const Text('Tap to view cash and bank',
                 style: TextStyle(
-                    color: PaymentStatusColors.textSecondary, fontSize: 11)),
+                    color: PaymentStatusColors.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700)),
           ],
         ),
       );
@@ -119,7 +121,7 @@ class _CollectedFlipCardState extends State<CollectedFlipCard>
           const Text('COLLECTION BY MODE',
               style: TextStyle(
                 color: PaymentStatusColors.amountPaid,
-                fontSize: 11,
+                fontSize: 13,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.8,
               )),
@@ -135,7 +137,9 @@ class _CollectedFlipCardState extends State<CollectedFlipCard>
           const SizedBox(height: 9),
           const Text('Tap to see total',
               style: TextStyle(
-                  color: PaymentStatusColors.textSecondary, fontSize: 10)),
+                  color: PaymentStatusColors.textSecondary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -150,8 +154,8 @@ class _CollectedFlipCardState extends State<CollectedFlipCard>
                   color: bold
                       ? PaymentStatusColors.textPrimary
                       : PaymentStatusColors.textSecondary,
-                  fontSize: bold ? 13 : 11,
-                  fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+                  fontSize: bold ? 14 : 13,
+                  fontWeight: bold ? FontWeight.w700 : FontWeight.w700,
                 )),
           ),
           const SizedBox(width: 5),
@@ -165,8 +169,8 @@ class _CollectedFlipCardState extends State<CollectedFlipCard>
                     color: bold
                         ? PaymentStatusColors.amountPaid
                         : PaymentStatusColors.textPrimary,
-                    fontSize: bold ? 13 : 11,
-                    fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+                    fontSize: bold ? 14 : 13,
+                    fontWeight: bold ? FontWeight.w700 : FontWeight.w700,
                   )),
             ),
           ),

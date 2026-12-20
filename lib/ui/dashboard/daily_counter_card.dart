@@ -1,3 +1,4 @@
+import '../shared/workspace_card_motion.dart';
 import '../../theme/lotus_tokens.dart';
 import 'package:lotus_erp/theme/dashboard/dashboard_palette.dart';
 import 'package:flutter/material.dart';

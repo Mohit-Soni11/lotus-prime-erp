@@ -19,17 +19,31 @@ extension _DailyCounterCardBalances on _DailyCounterCardState {
           ]),
           const SizedBox(height: 12),
           if (stack) ...[
-            _buildDueBox(data),
+            WorkspaceCardMotion(
+                accent: DailyCounterColors.dueAccent,
+                radius: LotusLayout.radius,
+                child: _buildDueBox(data)),
             const SizedBox(height: 10),
-            _buildGirviBox(data)
+            WorkspaceCardMotion(
+                accent: DailyCounterColors.girviAccent,
+                radius: LotusLayout.radius,
+                child: _buildGirviBox(data))
           ] else
             IntrinsicHeight(
                 child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                  Expanded(child: _buildDueBox(data)),
+                  Expanded(
+                      child: WorkspaceCardMotion(
+                          accent: DailyCounterColors.dueAccent,
+                          radius: LotusLayout.radius,
+                          child: _buildDueBox(data))),
                   const SizedBox(width: 10),
-                  Expanded(child: _buildGirviBox(data))
+                  Expanded(
+                      child: WorkspaceCardMotion(
+                          accent: DailyCounterColors.girviAccent,
+                          radius: LotusLayout.radius,
+                          child: _buildGirviBox(data)))
                 ])),
         ],
       ),

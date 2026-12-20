@@ -78,14 +78,17 @@ extension _TopBarActions on _TopBarState {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(children: [
                   const Icon(Icons.search_rounded,
-                      color: LotusColors.muted, size: 19),
+                      color: LotusColors.heading, size: 19),
                   const SizedBox(width: 9),
                   Expanded(
                       child: Text(
                           wide
                               ? 'Search customers, invoices, Girvi…'
                               : 'Search',
-                          style: LotusType.caption.copyWith(fontSize: 13),
+                          style: LotusType.caption.copyWith(
+                              fontSize: 14,
+                              color: LotusColors.heading,
+                              fontWeight: FontWeight.w600),
                           overflow: TextOverflow.ellipsis)),
                   Container(
                       padding: const EdgeInsets.symmetric(
@@ -93,7 +96,11 @@ extension _TopBarActions on _TopBarState {
                       decoration: BoxDecoration(
                           color: LotusColors.panel,
                           borderRadius: BorderRadius.circular(6)),
-                      child: const Text('Ctrl K', style: LotusType.caption)),
+                      child: const Text('Ctrl K',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13))),
                 ]),
               )),
         ),
@@ -102,48 +109,63 @@ extension _TopBarActions on _TopBarState {
   Widget _profile(bool wide) {
     final user = widget.currentUser;
     final role = UserRole.fromString(user.role).label;
-    return Tooltip(
-        message: '§{user.name} · §role',
-        child: InkWell(
-          key: _profileKey,
-          onTap: _showProfileMenu,
-          borderRadius: LotusLayout.radius,
-          child: SizedBox(
-              height: 48,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                    alignment: Alignment.center,
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: LotusColors.raised,
-                        border: Border.all(color: LotusColors.outline)),
-                    child: Text(user.initials,
-                        style:
-                            LotusType.label.copyWith(color: LotusColors.gold))),
-                if (wide) ...[
-                  const SizedBox(width: 10),
-                  ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 124),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(user.name,
-                                style: LotusType.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis),
-                            Text(role,
-                                style: LotusType.caption,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis)
-                          ])),
-                  const SizedBox(width: 6),
-                  const Icon(Icons.expand_more_rounded,
-                      size: 16, color: LotusColors.muted),
-                ],
-              ])),
+    return Semantics(
+        button: true,
+        label: 'Account menu, ${user.name}, $role',
+        child: WorkspaceCardMotion(
+          radius: LotusLayout.radius,
+          accent: LotusColors.gold,
+          child: Material(
+            key: _profileKey,
+            color: LotusColors.panel,
+            shape: RoundedRectangleBorder(
+                borderRadius: LotusLayout.radius,
+                side: BorderSide(
+                    color: LotusColors.gold.withValues(alpha: .75),
+                    width: 1.3)),
+            child: InkWell(
+              onTap: _showProfileMenu,
+              hoverColor: LotusColors.gold.withValues(alpha: .12),
+              borderRadius: LotusLayout.radius,
+              child: Container(
+                height: 50,
+                padding: EdgeInsets.symmetric(horizontal: wide ? 10 : 5),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  CircleAvatar(
+                      radius: 17,
+                      backgroundColor: LotusColors.gold,
+                      child: FittedBox(
+                          child: Text(user.initials,
+                              style: DashboardPalette.body))),
+                  if (wide) ...[
+                    const SizedBox(width: 10),
+                    ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 132),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                  child: Text(user.name,
+                                      style: DashboardPalette.body
+                                          .copyWith(color: Colors.white),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis)),
+                              Flexible(
+                                  child: Text(role,
+                                      style: DashboardPalette.caption.copyWith(
+                                          color: LotusColors.goldLight),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis)),
+                            ])),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.expand_more_rounded,
+                        size: 18, color: LotusColors.gold),
+                  ],
+                ]),
+              ),
+            ),
+          ),
         ));
   }
 }

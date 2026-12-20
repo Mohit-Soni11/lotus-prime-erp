@@ -1,6 +1,6 @@
 import 'package:lotus_erp/theme/dashboard/dashboard_palette.dart';
 import '../../theme/lotus_tokens.dart';
-import 'dart:math' as math;
+import 'payment_status/payment_pages.dart';
 
 import 'package:flutter/material.dart';
 
@@ -9,7 +9,6 @@ import '../../models/dashboard/payment_status_model.dart';
 import '../../repositories/dashboard/payment_status_repository.dart';
 import '../../theme/dashboard/payment_status/payment_status_theme.dart';
 import 'payment_status/collected_flip_card.dart';
-import 'payment_status/payment_invoice_row.dart';
 
 class PaymentStatusCard extends StatefulWidget {
   const PaymentStatusCard({
@@ -67,11 +66,20 @@ class _PaymentStatusCardState extends State<PaymentStatusCard> {
                   ),
                 )
               else ...[
-                CollectedFlipCard(summary: data.summary),
+                ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 250),
+                    child: SingleChildScrollView(
+                        primary: false,
+                        child: CollectedFlipCard(summary: data.summary))),
                 const SizedBox(height: 16),
                 _buildTabs(data.activeTab),
                 const SizedBox(height: 12),
-                _buildInvoices(data),
+                Flexible(
+                    child: PaymentPages(
+                        key: ValueKey(data.activeTab),
+                        data: data,
+                        onOpenCustomer: widget.onOpenCustomer,
+                        onOpenInvoice: widget.onOpenInvoice)),
               ],
             ],
           );
@@ -158,57 +166,16 @@ class _PaymentStatusCardState extends State<PaymentStatusCard> {
         PaymentFilterTab.paid => PaymentStatusColors.amountPaid,
       };
 
-  Widget _buildInvoices(PaymentStatusModel data) {
-    final bills = data.filteredBills;
-    if (bills.isEmpty) {
-      final label = switch (data.activeTab) {
-        PaymentFilterTab.all => 'No invoices issued today.',
-        PaymentFilterTab.due => 'No due invoices issued today.',
-        PaymentFilterTab.paid => 'No fully paid invoices issued today.',
-      };
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 22),
-        child: Center(
-          child: Text(label, style: PaymentStatusStyles.emptyStyle),
-        ),
-      );
-    }
-
-    final shown = math.min(_logic.visibleCount, bills.length);
-    return Column(
-      children: [
-        for (final bill in bills.take(shown))
-          PaymentInvoiceRow(
-            key: ValueKey('payment-invoice-${bill.billId}'),
-            bill: bill,
-            onOpenCustomer: widget.onOpenCustomer,
-            onOpenInvoice: () =>
-                widget.onOpenInvoice(bill.billId, bill.customerId),
-          ),
-        if (bills.length > 3)
-          TextButton.icon(
-            key: const ValueKey('payment-show-more'),
-            onPressed: _logic.toggleExpanded,
-            icon: Icon(_logic.hasMore
-                ? Icons.expand_more_rounded
-                : Icons.expand_less_rounded),
-            label: Text(_logic.hasMore
-                ? 'Show ${math.min(10, bills.length - shown)} more'
-                : 'Show less'),
-            style: TextButton.styleFrom(
-              foregroundColor: PaymentStatusColors.accentGold,
-            ),
-          ),
-      ],
-    );
-  }
-
   Widget _buildError() => Center(
         child: Column(
           children: [
             const Text('Payment status could not be loaded.',
                 style: PaymentStatusStyles.emptyStyle),
-            TextButton(onPressed: _logic.retry, child: const Text('Retry')),
+            TextButton(
+                style:
+                    TextButton.styleFrom(foregroundColor: DashboardPalette.ink),
+                onPressed: _logic.retry,
+                child: const Text('Retry')),
           ],
         ),
       );

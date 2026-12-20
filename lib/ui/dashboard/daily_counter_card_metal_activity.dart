@@ -20,17 +20,31 @@ extension _DailyCounterCardMetalActivity on _DailyCounterCardState {
           ]),
           const SizedBox(height: 12),
           if (stack) ...[
-            _buildSoldBox(data),
+            WorkspaceCardMotion(
+                accent: DailyCounterColors.soldAccent,
+                radius: LotusLayout.radius,
+                child: _buildSoldBox(data)),
             const SizedBox(height: 10),
-            _buildBoughtBox(data)
+            WorkspaceCardMotion(
+                accent: DailyCounterColors.boughtAccent,
+                radius: LotusLayout.radius,
+                child: _buildBoughtBox(data))
           ] else
             IntrinsicHeight(
                 child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                  Expanded(child: _buildSoldBox(data)),
+                  Expanded(
+                      child: WorkspaceCardMotion(
+                          accent: DailyCounterColors.soldAccent,
+                          radius: LotusLayout.radius,
+                          child: _buildSoldBox(data))),
                   const SizedBox(width: 10),
-                  Expanded(child: _buildBoughtBox(data))
+                  Expanded(
+                      child: WorkspaceCardMotion(
+                          accent: DailyCounterColors.boughtAccent,
+                          radius: LotusLayout.radius,
+                          child: _buildBoughtBox(data)))
                 ])),
         ],
       ),

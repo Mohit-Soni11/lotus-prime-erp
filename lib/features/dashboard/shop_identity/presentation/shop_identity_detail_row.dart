@@ -38,7 +38,7 @@ class ShopIdentityDetailRow extends StatelessWidget {
                         ? ShopIdentityCardTheme.secondaryText
                         : const Color(0xFF255D9A),
                     fontSize: 14,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w700,
                     decoration: onTap == null
                         ? TextDecoration.none
                         : TextDecoration.underline,

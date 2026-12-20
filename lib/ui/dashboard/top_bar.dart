@@ -1,3 +1,5 @@
+import '../../theme/dashboard/dashboard_palette.dart';
+import '../shared/workspace_card_motion.dart';
 import 'dart:async';
 import '../../theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';

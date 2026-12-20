@@ -71,7 +71,8 @@ class _CustomSidebarState extends State<CustomSidebar> {
                           padding: const EdgeInsets.fromLTRB(12, 4, 8, 10),
                           child: Text('WORKSPACES',
                               style: LotusType.caption.copyWith(
-                                  fontSize: 10,
+                                  color: LotusColors.gold,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 1.5))),
                     for (final item in SidebarMenu.menuItems) _group(item),
@@ -123,7 +124,7 @@ class _CustomSidebarState extends State<CustomSidebar> {
                     : _collapsed
                         ? SidebarIcons.expand
                         : SidebarIcons.collapse,
-                color: LotusColors.muted)),
+                color: LotusColors.heading)),
       ]));
 
   Widget _group(SidebarItem group) {
@@ -145,7 +146,7 @@ class _CustomSidebarState extends State<CustomSidebar> {
                 height: 46,
                 child: Icon(group.icon,
                     size: 21,
-                    color: active ? LotusColors.gold : LotusColors.muted)),
+                    color: active ? LotusColors.gold : LotusColors.heading)),
           ));
     }
     return Column(children: [
@@ -161,7 +162,7 @@ class _CustomSidebarState extends State<CustomSidebar> {
                   turns: open ? 0.5 : 0,
                   duration: LotusLayout.transition(context),
                   child: const Icon(Icons.expand_more_rounded,
-                      size: 17, color: LotusColors.muted)))),
+                      size: 17, color: LotusColors.heading)))),
       LotusAnimatedSize(
           alignment: Alignment.topCenter,
           curve: Curves.easeOutCubic,
@@ -192,7 +193,7 @@ class _CustomSidebarState extends State<CustomSidebar> {
       required bool active,
       required VoidCallback action,
       Widget? trailing}) {
-    final color = active ? LotusColors.gold : LotusColors.label;
+    final color = active ? LotusColors.gold : LotusColors.heading;
     final tile = Semantics(
         button: true,
         selected: active,
@@ -212,17 +213,17 @@ class _CustomSidebarState extends State<CustomSidebar> {
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Icon(icon ?? Icons.circle,
                       size: icon == null ? 5 : 20,
-                      color: active ? color : LotusColors.muted),
+                      color: active ? color : LotusColors.heading),
                   if (!_collapsed) ...[
                     const SizedBox(width: 12),
                     Expanded(
                         child: Text(title,
                             style: LotusType.label.copyWith(
                                 color: color,
-                                fontSize: icon == null ? 12.5 : 13.5,
+                                fontSize: icon == null ? 13 : 14,
                                 fontWeight: active
                                     ? FontWeight.w700
-                                    : FontWeight.w500))),
+                                    : FontWeight.w700))),
                     if (trailing != null) trailing,
                   ],
                 ]),

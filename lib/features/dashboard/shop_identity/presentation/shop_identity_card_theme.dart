@@ -19,5 +19,5 @@ abstract final class ShopIdentityCardTheme {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [DashboardPalette.surface, Color(0xFFF9F0DC)]),
-      border: Border.all(color: const Color(0xFFE2D6BB)));
+      border: Border.all(width: 1.4, color: DashboardPalette.border));
 }

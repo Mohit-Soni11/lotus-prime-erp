@@ -26,13 +26,10 @@ class PaymentStatusLogic extends ChangeNotifier {
 
   PaymentStatusModel _data = PaymentStatusModel.loading;
   bool _hasError = false;
-  int _visibleCount = 3;
 
   PaymentStatusModel get data => _data;
   bool get isLoading => _data.isLoading;
   bool get hasError => _hasError;
-  int get visibleCount => _visibleCount;
-  bool get hasMore => _data.filteredBills.length > _visibleCount;
 
   void _watchToday() {
     if (_disposed) return;
@@ -44,7 +41,6 @@ class PaymentStatusLogic extends ChangeNotifier {
     final nextDay = DateTime(now.year, now.month, now.day + 1);
     _dayTimer = Timer(nextDay.difference(now), () {
       _data = PaymentStatusModel.loading;
-      _visibleCount = 3;
       notifyListeners();
       _watchToday();
     });
@@ -71,12 +67,6 @@ class PaymentStatusLogic extends ChangeNotifier {
   void setTab(PaymentFilterTab tab) {
     if (_data.activeTab == tab) return;
     _data = _data.withTab(tab);
-    _visibleCount = 3;
-    notifyListeners();
-  }
-
-  void toggleExpanded() {
-    _visibleCount = hasMore ? _visibleCount + 10 : 3;
     notifyListeners();
   }
 

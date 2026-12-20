@@ -60,7 +60,7 @@ class DailyCounterStyles {
   static BoxDecoration innerBox(Color accent) => BoxDecoration(
         color: accent.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(innerBoxRadius),
-        border: Border.all(color: accent.withValues(alpha: 0.2)),
+        border: Border.all(color: accent.withValues(alpha: 0.56)),
       );
 
   // â”€â”€ ICON BOX â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -78,47 +78,47 @@ class DailyCounterStyles {
   static BoxDecoration amountPill(Color accent) => BoxDecoration(
         color: DailyCounterColors.amountBoxBg,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: accent.withValues(alpha: 0.25)),
+        border: Border.all(color: accent.withValues(alpha: 0.52)),
       );
 
   // â”€â”€ TEXT STYLES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   static const TextStyle headerStyle = TextStyle(
-    fontSize: 13.0,
+    fontSize: 14,
     fontWeight: FontWeight.w700,
     color: DailyCounterColors.accentGold,
     letterSpacing: 1.5,
   );
 
   static const TextStyle groupTitleStyle = TextStyle(
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: FontWeight.w700,
     color: DailyCounterColors.textMuted,
     letterSpacing: 1.0,
   );
 
   static const TextStyle boxTitleStyle = TextStyle(
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: FontWeight.w700,
     color: DailyCounterColors.textPrimary,
     letterSpacing: 0.3,
   );
 
   static const TextStyle metalLabelStyle = TextStyle(
-    fontSize: 13.5,
-    fontWeight: FontWeight.w600,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
     color: DailyCounterColors.metalLabel,
     letterSpacing: 0.5,
   );
 
   static const TextStyle metalValueStyle = TextStyle(
-    fontSize: 13.0,
+    fontSize: 14,
     fontWeight: FontWeight.w700,
     color: DailyCounterColors.metalValue,
   );
 
   static const TextStyle metalPiecesStyle = TextStyle(
-    fontSize: 12.5,
-    fontWeight: FontWeight.w600,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
     color: DailyCounterColors.textMuted,
   );
 
@@ -129,7 +129,8 @@ class DailyCounterStyles {
   );
 
   static const TextStyle subLabelStyle = TextStyle(
-    fontSize: 13.5,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
     color: DailyCounterColors.textMuted,
   );
 
@@ -141,7 +142,8 @@ class DailyCounterStyles {
       );
 
   static const TextStyle dateStyle = TextStyle(
-    fontSize: 13.5,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
     color: DailyCounterColors.textMuted,
     letterSpacing: 0.3,
   );

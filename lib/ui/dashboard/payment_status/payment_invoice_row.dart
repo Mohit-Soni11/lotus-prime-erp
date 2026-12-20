@@ -1,3 +1,6 @@
+import '../../../theme/dashboard/dashboard_palette.dart';
+import '../../../theme/lotus_tokens.dart';
+import '../../shared/workspace_card_motion.dart';
 import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:flutter/material.dart';
 
@@ -17,124 +20,129 @@ class PaymentInvoiceRow extends StatelessWidget {
   final ValueChanged<int> onOpenCustomer;
   final VoidCallback onOpenInvoice;
 
+  static double extent(BuildContext context) =>
+      28 + MediaQuery.textScalerOf(context).scale(14) * 5.65;
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: PaymentStatusColors.rowBg,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          key: ValueKey('open-invoice-${bill.billId}'),
-          onTap: onOpenInvoice,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: PaymentStatusColors.rowBorder),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 18,
-                      backgroundColor:
-                          PaymentStatusColors.accentDimFor(bill.status),
-                      child: Text(bill.customerInitials,
-                          style: TextStyle(
-                              color: PaymentStatusColors.accentFor(bill.status),
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold)),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (bill.customerId != null)
-                            InkWell(
-                              key: ValueKey('open-customer-${bill.billId}'),
-                              onTap: () => onOpenCustomer(bill.customerId!),
-                              child: Text(
-                                bill.customerName,
-                                overflow: TextOverflow.ellipsis,
-                                maxLines: 1,
-                                style: PaymentStatusStyles.customerNameStyle,
-                              ),
-                            )
-                          else
-                            Text(bill.customerName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: PaymentStatusStyles.customerNameStyle),
-                          const SizedBox(height: 3),
-                          Text('Invoice ${bill.billNo}  ↗',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: PaymentStatusStyles.billNoStyle.copyWith(
-                                color: PaymentStatusColors.accentGold,
-                              )),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 5,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    _amount('Total', bill.totalAmount,
-                        PaymentStatusColors.textPrimary),
-                    _amount('Paid', bill.paidAmount,
-                        PaymentStatusColors.amountPaid),
-                    if (bill.dueAmount > RupeePrecision.tolerance)
-                      _amount(
-                          'DUE', bill.dueAmount, PaymentStatusColors.amountDue),
-                    _statusBadge(),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    final accent = PaymentStatusColors.accentFor(bill.status);
+    final name = Text(bill.customerName,
+        style: DashboardPalette.body,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis);
+    return SizedBox(
+        height: extent(context),
+        child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: WorkspaceCardMotion(
+                radius: LotusLayout.radius,
+                accent: accent,
+                child: Material(
+                    color: PaymentStatusColors.rowBg,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: LotusLayout.radius,
+                        side: BorderSide(color: accent.withValues(alpha: .56))),
+                    child: InkWell(
+                      key: ValueKey('open-invoice-${bill.billId}'),
+                      borderRadius: LotusLayout.radius,
+                      onTap: onOpenInvoice,
+                      child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(children: [
+                                  CircleAvatar(
+                                      radius: 16,
+                                      backgroundColor:
+                                          PaymentStatusColors.accentDimFor(
+                                              bill.status),
+                                      child: FittedBox(
+                                          child: Text(bill.customerInitials,
+                                              style:
+                                                  DashboardPalette.caption))),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                      child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                        if (bill.customerId == null)
+                                          name
+                                        else
+                                          InkWell(
+                                              key: ValueKey(
+                                                  'open-customer-${bill.billId}'),
+                                              onTap: () => onOpenCustomer(
+                                                  bill.customerId!),
+                                              child: name),
+                                        Row(children: [
+                                          Flexible(child: LayoutBuilder(
+                                              builder: (context, constraints) {
+                                            final invoice =
+                                                'Invoice ${bill.billNo}';
+                                            final compact = constraints
+                                                    .maxWidth <
+                                                MediaQuery.textScalerOf(context)
+                                                    .scale(155);
+                                            return Tooltip(
+                                                message: invoice,
+                                                child: Text(
+                                                    compact
+                                                        ? '#${bill.billNo}'
+                                                        : invoice,
+                                                    style: DashboardPalette
+                                                        .caption,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis));
+                                          })),
+                                          const SizedBox(width: 3),
+                                          const Icon(Icons.north_east_rounded,
+                                              size: 14,
+                                              color: DashboardPalette.ink),
+                                        ]),
+                                      ])),
+                                  const SizedBox(width: 4),
+                                  ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(maxWidth: 80),
+                                      child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: _statusBadge())),
+                                ]),
+                                Row(children: [
+                                  _amount('Total', bill.totalAmount),
+                                  const SizedBox(width: 6),
+                                  _amount('Paid', bill.paidAmount),
+                                  if (bill.dueAmount >
+                                      RupeePrecision.tolerance) ...[
+                                    const SizedBox(width: 6),
+                                    _amount('DUE', bill.dueAmount),
+                                  ]
+                                ]),
+                              ])),
+                    )))));
   }
 
-  Widget _amount(String label, double value, Color color) => Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: '$label ',
-              style: TextStyle(
-                  color: label == 'DUE'
-                      ? PaymentStatusColors.amountDue
-                      : PaymentStatusColors.textSecondary,
-                  fontSize: 11),
-            ),
-            TextSpan(
-              text: PaymentStatusLogic.formatAmountFull(value),
-              style: TextStyle(
-                  color: color, fontSize: 11, fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-      );
+  Widget _amount(String label, double value) {
+    final amount = PaymentStatusLogic.formatAmountFull(value);
+    return Expanded(
+        child: Tooltip(
+            message: '$label  $amount',
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: DashboardPalette.caption, maxLines: 1),
+              FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(amount, style: DashboardPalette.body)),
+            ])));
+  }
 
   Widget _statusBadge() => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: PaymentStatusStyles.badgeDecoration(bill.status),
-        child: Text(
-          PaymentStatusColors.badgeLabelFor(bill.status),
-          style: PaymentStatusStyles.badgeStyle.copyWith(
-            fontSize: 10,
-            color: PaymentStatusColors.badgeTextFor(bill.status),
-          ),
-        ),
-      );
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: PaymentStatusStyles.badgeDecoration(bill.status),
+      child: Text(PaymentStatusColors.badgeLabelFor(bill.status),
+          style: DashboardPalette.caption));
 }

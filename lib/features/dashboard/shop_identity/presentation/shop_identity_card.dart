@@ -144,6 +144,7 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 14,
+              fontWeight: FontWeight.w700,
               color: ShopIdentityCardTheme.mutedText,
             ),
           ),
