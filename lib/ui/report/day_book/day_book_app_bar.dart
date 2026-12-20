@@ -1,3 +1,5 @@
+import 'package:lotus_erp/ui/shared/lotus_module_app_bar.dart';
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../../logic/report/day_book/day_book_controller.dart';
@@ -11,76 +13,19 @@ class DayBookAppBar extends StatelessWidget implements PreferredSizeWidget {
   final DayBookController ctrl;
 
   @override
-  Size get preferredSize => const Size.fromHeight(70);
-
+  Size get preferredSize => const Size.fromHeight(LotusLayout.header);
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 650;
-          return Container(
-            height: preferredSize.height,
-            padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 20),
-            decoration: const BoxDecoration(
-              color: DayBookColors.shellPanel,
-              border:
-                  Border(bottom: BorderSide(color: DayBookColors.shellBorder)),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: ListenableBuilder(
-                listenable: ctrl,
-                builder: (context, _) => Row(children: [
-                  IconButton(
-                    onPressed: onBack,
-                    tooltip: 'Back',
-                    icon: const Icon(DayBookIcons.back, color: Colors.white),
-                    style: IconButton.styleFrom(
-                      fixedSize: const Size(42, 42),
-                      backgroundColor:
-                          DayBookColors.shellBorder.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  SizedBox(width: compact ? 10 : 18),
-                  if (!compact) ...[
-                    Container(
-                        width: 1, height: 32, color: DayBookColors.shellBorder),
-                    const SizedBox(width: 18),
-                  ],
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [
-                        DayBookColors.goldGradientStart,
-                        DayBookColors.brandGold
-                      ]),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(DayBookIcons.module,
-                        color: Colors.white, size: 18),
-                  ),
-                  SizedBox(width: compact ? 10 : 14),
-                  Expanded(
-                    child: Text(
-                      DayBookStrings.moduleTitle.toUpperCase(),
-                      style: DayBookStyles.appBarTitle.copyWith(
-                          fontWeight: FontWeight.w800, letterSpacing: 0.3),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  SystemStatusBadge(
-                    status: ctrl.isLoading
-                        ? SystemStatus.loading
-                        : ctrl.errorMessage != null
-                            ? SystemStatus.unavailable
-                            : SystemStatus.online,
-                    showLabel: !compact,
-                  ),
-                ]),
-              ),
-            ),
-          );
-        },
-      );
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: ctrl,
+      builder: (context, _) => LotusModuleAppBar(
+            onBack: onBack,
+            title: DayBookStrings.moduleTitle.toUpperCase(),
+            icon: DayBookIcons.module,
+            status: ctrl.isLoading
+                ? SystemStatus.loading
+                : ctrl.errorMessage != null
+                    ? SystemStatus.unavailable
+                    : SystemStatus.online,
+            backIcon: DayBookIcons.back,
+          ));
 }

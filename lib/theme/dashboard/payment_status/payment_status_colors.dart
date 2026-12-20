@@ -3,75 +3,62 @@
 // MODULE      : Dashboard / Payment Status
 // =============================================================================
 
+import '../dashboard_palette.dart';
 import 'package:flutter/material.dart';
 import '../../../models/dashboard/payment_bill_item.dart';
 
 class PaymentStatusColors {
-  // ── CARD BACKGROUND — Same as BillCard/ShopCard ───────────────────────────
-  static const Color cardBgStart = Color(0xFF1F2937);
-  static const Color cardBgEnd = Color(0xFF0F172A);
+  static const Color cardBgStart = DashboardPalette.surface;
+  static const Color cardBgEnd = DashboardPalette.surface;
 
-  // ── HEADER ────────────────────────────────────────────────────────────────
-  static const Color accentGold = Color(0xFFF59E0B);
-  static const Color accentGoldBright = Color(0xFFFFD700);
+  static const Color accentGold = DashboardPalette.gold;
+  static const Color accentGoldBright = DashboardPalette.gold;
   static const Gradient goldGradient = LinearGradient(
-    colors: [Color(0xFFFFD700), Color(0xFFF59E0B)],
+    colors: [DashboardPalette.gold, DashboardPalette.amber],
   );
 
-  // ── SUMMARY STAT CHIPS ────────────────────────────────────────────────────
-  static const Color statChipBg = Color(0xFF374151); // Glass chip bg
-  static const Color statChipBorder = Color(0x1AFFFFFF);
+  static const Color statChipBg = DashboardPalette.inset;
+  static const Color statChipBorder = DashboardPalette.border;
 
-  // ── FILTER TABS ───────────────────────────────────────────────────────────
-  static const Color tabActiveBg = Color(0xFF374151);
+  static const Color tabActiveBg = Color(0xFFFAE9C9);
   static const Color tabInactiveBg = Colors.transparent;
-  static const Color tabActiveText = Colors.white;
-  static const Color tabInactiveText = Color(0xFF9CA3AF);
-  static const Color tabBorder = Color(0x1AFFFFFF);
+  static const Color tabActiveText = DashboardPalette.gold;
+  static const Color tabInactiveText = DashboardPalette.secondary;
+  static const Color tabBorder = DashboardPalette.border;
 
-  // ── BILL ROW ──────────────────────────────────────────────────────────────
-  static const Color rowBg = Color(0xFF1C2533); // Slightly darker than card
-  static const Color rowBorder = Color(0x14FFFFFF); // 8% white
-  static const Color rowDivider = Color(0x0FFFFFFF); // very subtle
+  static const Color rowBg = DashboardPalette.inset;
+  static const Color rowBorder = DashboardPalette.border;
+  static const Color rowDivider = DashboardPalette.border;
 
-  // ── STATUS COLORS — Per payment status ───────────────────────────────────
-
-  // PAID — Emerald Green
-  static const Color paidAccent = Color(0xFF10B981);
+  static const Color paidAccent = DashboardPalette.teal;
   static const Color paidAccentDim = Color(0x2010B981);
   static const Color paidBadgeBg = Color(0x2810B981);
-  static const Color paidBadgeText = Color(0xFF34D399);
-  static const Color paidText = Color(0xFF34D399);
+  static const Color paidBadgeText = DashboardPalette.teal;
+  static const Color paidText = DashboardPalette.teal;
 
-  // PARTIAL — Amber/Gold
-  static const Color partialAccent = Color(0xFFF59E0B);
+  static const Color partialAccent = DashboardPalette.gold;
   static const Color partialAccentDim = Color(0x25F59E0B);
   static const Color partialBadgeBg = Color(0x30F59E0B);
-  static const Color partialBadgeText = Color(0xFFFBBF24);
-  static const Color partialText = Color(0xFFFBBF24);
+  static const Color partialBadgeText = DashboardPalette.gold;
+  static const Color partialText = DashboardPalette.gold;
 
-  // UNPAID — Red
-  static const Color unpaidAccent = Color(0xFFEF4444);
+  static const Color unpaidAccent = DashboardPalette.coral;
   static const Color unpaidAccentDim = Color(0x25EF4444);
   static const Color unpaidBadgeBg = Color(0x30EF4444);
-  static const Color unpaidBadgeText = Color(0xFFFC8181);
-  static const Color unpaidText = Color(0xFFFC8181);
+  static const Color unpaidBadgeText = DashboardPalette.coral;
+  static const Color unpaidText = DashboardPalette.coral;
 
-  // ── TEXT ──────────────────────────────────────────────────────────────────
-  static const Color textPrimary = Colors.white;
-  static const Color textSecondary = Color(0xFF9CA3AF);
-  static const Color textMuted = Color(0x61FFFFFF);
+  static const Color textPrimary = DashboardPalette.ink;
+  static const Color textSecondary = DashboardPalette.secondary;
+  static const Color textMuted = DashboardPalette.secondary;
 
-  // ── PAID AMOUNT always green, DUE always red ──────────────────────────────
-  static const Color amountPaid = Color(0xFF34D399);
-  static const Color amountDue = Color(0xFFFC8181);
-  static const Color amountZero = Color(0xFF6B7280);
+  static const Color amountPaid = DashboardPalette.teal;
+  static const Color amountDue = DashboardPalette.coral;
+  static const Color amountZero = DashboardPalette.secondary;
 
-  // ── SHIMMER ───────────────────────────────────────────────────────────────
-  static const Color shimmerBase = Color(0xFF1F2937);
-  static const Color shimmerHighlight = Color(0xFF374151);
+  static const Color shimmerBase = DashboardPalette.border;
+  static const Color shimmerHighlight = DashboardPalette.surface;
 
-  // ── STATUS HELPERS ────────────────────────────────────────────────────────
   static Color accentFor(PaymentStatus s) {
     switch (s) {
       case PaymentStatus.paid:

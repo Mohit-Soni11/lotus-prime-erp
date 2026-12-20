@@ -1,3 +1,4 @@
+import 'package:lotus_erp/ui/shared/lotus_animated_size.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -59,7 +60,7 @@ class _CollectedFlipCardState extends State<CollectedFlipCard>
                           .withValues(alpha: 0.35),
                     ),
                   ),
-                  child: AnimatedSize(
+                  child: LotusAnimatedSize(
                     duration: const Duration(milliseconds: 220),
                     alignment: Alignment.topCenter,
                     child: isBack ? _buildBreakdown() : _buildTotal(),
@@ -93,7 +94,7 @@ class _CollectedFlipCardState extends State<CollectedFlipCard>
                 PaymentStatusLogic.formatAmountFull(
                     widget.summary.totalCollected),
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: PaymentStatusColors.textPrimary,
                   fontSize: 23,
                   fontWeight: FontWeight.w800,
                 ),
@@ -146,8 +147,9 @@ class _CollectedFlipCardState extends State<CollectedFlipCard>
             child: Text(label,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color:
-                      bold ? Colors.white : PaymentStatusColors.textSecondary,
+                  color: bold
+                      ? PaymentStatusColors.textPrimary
+                      : PaymentStatusColors.textSecondary,
                   fontSize: bold ? 13 : 11,
                   fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
                 )),
@@ -160,7 +162,9 @@ class _CollectedFlipCardState extends State<CollectedFlipCard>
               alignment: Alignment.centerRight,
               child: Text(PaymentStatusLogic.formatAmountFull(amount),
                   style: TextStyle(
-                    color: bold ? PaymentStatusColors.amountPaid : Colors.white,
+                    color: bold
+                        ? PaymentStatusColors.amountPaid
+                        : PaymentStatusColors.textPrimary,
                     fontSize: bold ? 13 : 11,
                     fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
                   )),

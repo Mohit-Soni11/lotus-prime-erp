@@ -1,10 +1,8 @@
 part of 'daily_counter_card.dart';
 
 extension _DailyCounterCardMetalActivity on _DailyCounterCardState {
-  // ==========================================
-  // GROUP 1 â€” METAL MOVEMENT
-  // ==========================================
-  Widget _buildMetalMovementGroup(MetalMovementData data) {
+  Widget _buildMetalMovementGroup(MetalMovementData data,
+      {bool stack = false}) {
     return Container(
       decoration: DailyCounterStyles.groupDecoration,
       padding: DailyCounterStyles.groupPadding,
@@ -12,32 +10,33 @@ extension _DailyCounterCardMetalActivity on _DailyCounterCardState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Group header
           const Row(children: [
             Icon(DailyCounterIcons.metalMovement,
                 size: 14, color: DailyCounterColors.textMuted),
             SizedBox(width: 6),
-            Text('METAL MOVEMENT (Today)',
-                style: DailyCounterStyles.groupTitleStyle),
+            Flexible(
+                child: Text('METAL MOVEMENT (Today)',
+                    style: DailyCounterStyles.groupTitleStyle)),
           ]),
-
           const SizedBox(height: 12),
-
-          // Two inner boxes side by side
-          IntrinsicHeight(
-              child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                Expanded(child: _buildSoldBox(data)),
-                const SizedBox(width: 10),
-                Expanded(child: _buildBoughtBox(data)),
-              ])),
+          if (stack) ...[
+            _buildSoldBox(data),
+            const SizedBox(height: 10),
+            _buildBoughtBox(data)
+          ] else
+            IntrinsicHeight(
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                  Expanded(child: _buildSoldBox(data)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _buildBoughtBox(data))
+                ])),
         ],
       ),
     );
   }
 
-  // SOLD inner box
   Widget _buildSoldBox(MetalMovementData data) {
     return Container(
       padding: DailyCounterStyles.boxPadding,
@@ -45,7 +44,6 @@ extension _DailyCounterCardMetalActivity on _DailyCounterCardState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Title row
           Row(children: [
             Container(
               width: DailyCounterStyles.iconBoxSize,
@@ -62,22 +60,13 @@ extension _DailyCounterCardMetalActivity on _DailyCounterCardState {
             const SizedBox(width: 8),
             const Text('SOLD', style: DailyCounterStyles.boxTitleStyle),
           ]),
-
           const SizedBox(height: 10),
-
-          // Divider
           Divider(
               height: 1,
               color: DailyCounterColors.soldAccent.withValues(alpha: 0.25)),
-
           const SizedBox(height: 10),
-
-          // Gold row
           _metalRow('GOLD', data.soldGold.weightStr, data.soldGold.piecesStr),
-
           const SizedBox(height: 8),
-
-          // Silver row
           _metalRow(
               'SILVER', data.soldSilver.weightStr, data.soldSilver.piecesStr),
         ],
@@ -85,7 +74,6 @@ extension _DailyCounterCardMetalActivity on _DailyCounterCardState {
     );
   }
 
-  // BOUGHT inner box
   Widget _buildBoughtBox(MetalMovementData data) {
     return Container(
       padding: DailyCounterStyles.boxPadding,
@@ -93,7 +81,6 @@ extension _DailyCounterCardMetalActivity on _DailyCounterCardState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Title row
           Row(children: [
             Container(
               width: DailyCounterStyles.iconBoxSize,
@@ -113,20 +100,14 @@ extension _DailyCounterCardMetalActivity on _DailyCounterCardState {
                     style: DailyCounterStyles.boxTitleStyle,
                     overflow: TextOverflow.ellipsis)),
           ]),
-
           const SizedBox(height: 10),
-
           Divider(
               height: 1,
               color: DailyCounterColors.boughtAccent.withValues(alpha: 0.25)),
-
           const SizedBox(height: 10),
-
           _metalRow(
               'OLD GOLD', data.boughtGold.weightStr, data.boughtGold.piecesStr),
-
           const SizedBox(height: 8),
-
           _metalRow('OLD SILVER', data.boughtSilver.weightStr,
               data.boughtSilver.piecesStr),
         ],
@@ -134,7 +115,6 @@ extension _DailyCounterCardMetalActivity on _DailyCounterCardState {
     );
   }
 
-  // Metal row helper
   Widget _metalRow(String label, String weight, String pieces) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,16 +123,16 @@ extension _DailyCounterCardMetalActivity on _DailyCounterCardState {
         const SizedBox(height: 3),
         Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 400),
+            duration: LotusLayout.transition(context),
             child: Text(weight,
                 key: ValueKey(weight),
                 style: DailyCounterStyles.metalValueStyle),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 6),
             child: Text('|',
                 style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.2), fontSize: 12)),
+                    color: DailyCounterColors.metalDivider, fontSize: 12)),
           ),
           Text(pieces, style: DailyCounterStyles.metalPiecesStyle),
         ]),

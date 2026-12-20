@@ -1,31 +1,32 @@
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 class DefaulterColors {
   DefaulterColors._();
 
-  static const Color shellBg = Color(0xFF111827);
-  static const Color shellPanelBg = Color(0xFF1F2937);
-  static const Color shellBorder = Color(0xFF374151);
-  static const Color shellTextTitle = Color(0xFFF9FAFB);
-  static const Color shellTextMuted = Color(0xFF9CA3AF);
+  static const Color shellBg = LotusColors.ink;
+  static const Color shellPanelBg = LotusColors.panel;
+  static const Color shellBorder = LotusColors.outline;
+  static const Color shellTextTitle = LotusColors.heading;
+  static const Color shellTextMuted = LotusColors.muted;
 
-  static const Color onlineGreen = Color(0xFF00E676);
+  static const Color onlineGreen = LotusColors.positive;
   static const Color onlinePulse = Color(0x3300E676);
 
-  static const Color bodyBg = Color(0xFFF9F6F0);
+  static const Color bodyBg = LotusColors.parchment;
   static const Color bodyPanelBg = Color(0xFFFFFFFF);
-  static const Color bodyBorder = Color(0xFFE5E0D8);
+  static const Color bodyBorder = LotusColors.rule;
   static const Color bodyBorderLight = Color(0xFFF0EDE6);
   static const Color bodyTextMain = Color(0xFF0F172A);
-  static const Color bodyTextMuted = Color(0xFF111827);
-  static const Color bodyTextHint = Color(0xFF1F2937);
+  static const Color bodyTextMuted = LotusColors.secondaryInk;
+  static const Color bodyTextHint = LotusColors.panel;
   static const Color riskCardBg = Color(0xFFFFFFFF);
   static const Color riskCardHoverBg = Color(0xFFFFFCF5);
   static const Color riskMetricBg = Color(0xFFFBFCFE);
   static const Color riskMetricBorder = Color(0xFFE3DFD7);
 
-  static const Color brandGold = Color(0xFFD4AF37);
-  static const Color goldGradientStart = Color(0xFFFFD700);
+  static const Color brandGold = LotusColors.gold;
+  static const Color goldGradientStart = LotusColors.goldLight;
   static const Color brandGoldLight = Color(0x1AD4AF37);
   static const Color brandGoldDark = Color(0xFFB8860B);
 
@@ -50,7 +51,7 @@ class DefaulterColors {
   static const Color riskLowDot = Color(0xFF42A5F5);
 
   static const Color statCardBg = Color(0xFFFFFFFF);
-  static const Color statCardBorder = Color(0xFFE5E0D8);
+  static const Color statCardBorder = LotusColors.rule;
 
   static const Color statTotalBg = Color(0xFFEEF2FF);
   static const Color statTotalIcon = Color(0xFF3F51B5);
@@ -65,7 +66,7 @@ class DefaulterColors {
   static const Color statCriticalText = Color(0xFFB71C1C);
 
   static const Color statPrincipalBg = Color(0xFFEFF6FF);
-  static const Color statPrincipalIcon = Color(0xFF2563EB);
+  static const Color statPrincipalIcon = LotusColors.link;
   static const Color statPrincipalText = Color(0xFF1D4ED8);
 
   static const Color statRecoveryBg = Color(0xFFFFF3E0);
@@ -83,7 +84,7 @@ class DefaulterColors {
 
   static const Color searchBg = Color(0xFFFFFFFF);
   static const Color searchBorder = Color(0xFFDDD8CF);
-  static const Color searchFocusBorder = Color(0xFFD4AF37);
+  static const Color searchFocusBorder = LotusColors.gold;
 
   static const Color filterChipBg = Color(0xFFEEEEEE);
   static const Color filterChipActive = Color(0xFF1E293B);

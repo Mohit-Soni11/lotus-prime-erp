@@ -1,10 +1,7 @@
 part of 'daily_counter_card.dart';
 
 extension _DailyCounterCardBalances on _DailyCounterCardState {
-  // ==========================================
-  // GROUP 2 â€” FINANCE & DUE
-  // ==========================================
-  Widget _buildFinanceDueGroup(FinanceDueData data) {
+  Widget _buildFinanceDueGroup(FinanceDueData data, {bool stack = false}) {
     return Container(
       decoration: DailyCounterStyles.groupDecoration,
       padding: DailyCounterStyles.groupPadding,
@@ -12,31 +9,33 @@ extension _DailyCounterCardBalances on _DailyCounterCardState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Group header
           const Row(children: [
             Icon(DailyCounterIcons.financeDue,
                 size: 14, color: DailyCounterColors.textMuted),
             SizedBox(width: 6),
-            Text('NEW DUE & PLEDGES (Today)',
-                style: DailyCounterStyles.groupTitleStyle),
+            Flexible(
+                child: Text('NEW DUE & PLEDGES (Today)',
+                    style: DailyCounterStyles.groupTitleStyle)),
           ]),
-
           const SizedBox(height: 12),
-
-          IntrinsicHeight(
-              child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                Expanded(child: _buildDueBox(data)),
-                const SizedBox(width: 10),
-                Expanded(child: _buildGirviBox(data)),
-              ])),
+          if (stack) ...[
+            _buildDueBox(data),
+            const SizedBox(height: 10),
+            _buildGirviBox(data)
+          ] else
+            IntrinsicHeight(
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                  Expanded(child: _buildDueBox(data)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _buildGirviBox(data))
+                ])),
         ],
       ),
     );
   }
 
-  // DUE inner box
   Widget _buildDueBox(FinanceDueData data) {
     return Container(
       padding: DailyCounterStyles.boxPadding,
@@ -44,7 +43,6 @@ extension _DailyCounterCardBalances on _DailyCounterCardState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Title
           Row(children: [
             Container(
               width: DailyCounterStyles.iconBoxSize,
@@ -64,16 +62,11 @@ extension _DailyCounterCardBalances on _DailyCounterCardState {
                     style: DailyCounterStyles.boxTitleStyle,
                     overflow: TextOverflow.ellipsis)),
           ]),
-
           const SizedBox(height: 10),
-
           Divider(
               height: 1,
               color: DailyCounterColors.dueAccent.withValues(alpha: 0.25)),
-
           const SizedBox(height: 10),
-
-          // Count row with big icon
           Row(children: [
             const Icon(DailyCounterIcons.duePeople,
                 size: DailyCounterStyles.bigIconSize,
@@ -84,7 +77,7 @@ extension _DailyCounterCardBalances on _DailyCounterCardState {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 400),
+                    duration: LotusLayout.transition(context),
                     child: Text(data.dueCount,
                         key: ValueKey(data.dueCount),
                         style: DailyCounterStyles.bigCountStyle),
@@ -95,10 +88,7 @@ extension _DailyCounterCardBalances on _DailyCounterCardState {
               ),
             ),
           ]),
-
           const SizedBox(height: 10),
-
-          // Amount pill
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -108,7 +98,7 @@ extension _DailyCounterCardBalances on _DailyCounterCardState {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 400),
+                  duration: LotusLayout.transition(context),
                   child: Text(data.dueAmount,
                       key: ValueKey(data.dueAmount),
                       style: DailyCounterStyles.amountStyle(
@@ -122,7 +112,6 @@ extension _DailyCounterCardBalances on _DailyCounterCardState {
     );
   }
 
-  // GIRVI inner box
   Widget _buildGirviBox(FinanceDueData data) {
     return Container(
       padding: DailyCounterStyles.boxPadding,
@@ -164,7 +153,7 @@ extension _DailyCounterCardBalances on _DailyCounterCardState {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 400),
+                    duration: LotusLayout.transition(context),
                     child: Text(data.girviCount,
                         key: ValueKey(data.girviCount),
                         style: DailyCounterStyles.bigCountStyle),
@@ -185,7 +174,7 @@ extension _DailyCounterCardBalances on _DailyCounterCardState {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 400),
+                  duration: LotusLayout.transition(context),
                   child: Text(data.girviAmount,
                       key: ValueKey(data.girviAmount),
                       style: DailyCounterStyles.amountStyle(

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../constants/app_routes.dart';
 
-import '../../../theme/settings/settings_dashboard/settings_theme.dart';
+import '../../../theme/lotus_tokens.dart';
 import 'data/settings_data.dart';
 import '../settings_dashboard/settings_ui/settings_card.dart';
 import '../../../models/setting/settings_model.dart';
@@ -14,315 +14,205 @@ import '../metal_rate/metal_rate_hub_screen.dart';
 import '../tax_gst/tax_gst_hub_screen.dart';
 import '../../../features/settings/billing_setup/presentation/screens/billing_setup_workspace_screen.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   final Function(String routeId) onNavigate;
   const SettingsScreen({super.key, required this.onNavigate});
 
-  void _handleTap(BuildContext context, SettingsModel item) {
-    switch (item.id) {
-      case AppRoutes.backupRestoreRoute:
-        context.push(RoutePaths.settingsBackupRestore);
-        break;
-      case 'shop_profile':
-        Navigator.of(context, rootNavigator: true).push(
-          PageRouteBuilder(
-            fullscreenDialog: true,
-            pageBuilder: (_, animation, __) => const ShopSetupWizard(),
-            transitionsBuilder: (_, animation, __, child) => FadeTransition(
-              opacity: CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOut,
-              ),
-              child: child,
-            ),
-            transitionDuration: const Duration(milliseconds: 260),
-          ),
-        );
-        break;
-
-      case 'gold_rate_settings':
-        Navigator.of(context, rootNavigator: true).push(
-          PageRouteBuilder(
-            fullscreenDialog: true,
-            pageBuilder: (_, animation, __) => const MetalRateHubScreen(),
-            transitionsBuilder: (_, animation, __, child) => FadeTransition(
-              opacity: CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOut,
-              ),
-              child: child,
-            ),
-            transitionDuration: const Duration(milliseconds: 260),
-          ),
-        );
-        break;
-
-      case AppRoutes.billingSetupRoute:
-        Navigator.of(context, rootNavigator: true).push(
-          PageRouteBuilder(
-            pageBuilder: (_, animation, __) =>
-                const BillingSetupWorkspaceScreen(),
-            transitionsBuilder: (_, animation, __, child) => FadeTransition(
-              opacity: CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOut,
-              ),
-              child: child,
-            ),
-            transitionDuration: const Duration(milliseconds: 260),
-          ),
-        );
-        break;
-
-      case 'gst_config':
-        Navigator.of(context, rootNavigator: true).push(
-          PageRouteBuilder(
-            fullscreenDialog: true,
-            pageBuilder: (_, animation, __) => const TaxGstHubScreen(),
-            transitionsBuilder: (_, animation, __, child) => FadeTransition(
-              opacity: CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOut,
-              ),
-              child: child,
-            ),
-            transitionDuration: const Duration(milliseconds: 260),
-          ),
-        );
-        break;
-
-      default:
-        onNavigate(item.id);
-        break;
-    }
-  }
-
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: SettingsColors.pageBackground,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: SettingsStyles.pagePadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const _Header(),
-              const SizedBox(height: 36),
-              const Divider(
-                  color: SettingsColors.cardBorder, thickness: 1, height: 1),
-              const SizedBox(height: 36),
-              ...SettingsCategory.values.map((cat) {
-                final items = SettingsData.getByCategory(cat);
-                if (items.isEmpty) return const SizedBox.shrink();
-                final meta = SettingsData.categoryMeta[cat]!;
-                return _CategorySection(
-                  meta: meta,
-                  items: items,
-                  onTap: (item) => _handleTap(context, item),
-                );
-              }),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(15),
-          decoration: SettingsStyles.headerIconBox,
-          child: const Icon(
-            SettingsIcons.headerIcon,
-            color: SettingsColors.accentGold,
-            size: 28,
-          ),
-        ),
-        const SizedBox(width: 20),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Settings', style: SettingsStyles.headerTitle),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const _LiveDot(),
-                  const SizedBox(width: 8),
-                  const Text('System Online',
-                      style: SettingsStyles.headerSubtitle),
-                  const SizedBox(width: 14),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: SettingsStyles.optionsPill,
-                    child: Text(
-                      '${SettingsData.items.length} Options',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: SettingsColors.accentGold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _LiveDot extends StatefulWidget {
-  const _LiveDot();
-
-  @override
-  State<_LiveDot> createState() => _LiveDotState();
-}
-
-class _LiveDotState extends State<_LiveDot>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _pulse;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    )..repeat(reverse: true);
-    _pulse = Tween<double>(begin: 0.2, end: 1.0)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
-  }
-
+class _SettingsScreenState extends State<SettingsScreen> {
+  final _search = TextEditingController();
   @override
   void dispose() {
-    _ctrl.dispose();
+    _search.dispose();
     super.dispose();
   }
 
+  void _handleTap(BuildContext context, SettingsModel item) {
+    if (item.id == AppRoutes.backupRestoreRoute) {
+      context.push(RoutePaths.settingsBackupRestore);
+      return;
+    }
+    final screen = switch (item.id) {
+      'shop_profile' => const ShopSetupWizard(),
+      'gold_rate_settings' => const MetalRateHubScreen(),
+      AppRoutes.billingSetupRoute => const BillingSetupWorkspaceScreen(),
+      'gst_config' => const TaxGstHubScreen(),
+      _ => null,
+    };
+    if (screen == null) {
+      widget.onNavigate(item.id);
+      return;
+    }
+    final duration = LotusLayout.transition(context, milliseconds: 220);
+    Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
+      fullscreenDialog: item.id != AppRoutes.billingSetupRoute,
+      pageBuilder: (_, animation, __) => screen,
+      transitionsBuilder: (_, animation, __, child) => FadeTransition(
+        opacity: animation.drive(CurveTween(curve: Curves.easeOut)),
+        child: child,
+      ),
+      transitionDuration: duration,
+      reverseTransitionDuration: duration,
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 20,
-      height: 20,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          AnimatedBuilder(
-            animation: _pulse,
-            builder: (_, __) => Container(
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: SettingsColors.onlineGreen
-                    .withValues(alpha: _pulse.value * 0.28),
-              ),
-            ),
-          ),
-          Container(
-            width: 9,
-            height: 9,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: SettingsColors.onlineGreen,
-              boxShadow: [
-                BoxShadow(
-                  color: SettingsColors.onlineGlow,
-                  blurRadius: 8,
-                  spreadRadius: 2,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    final query = _search.text.trim().toLowerCase();
+    final items = SettingsData.items.where((item) {
+      final group = SettingsData.categoryMeta[item.category]!.label;
+      return [item.title, item.subtitle, group]
+          .join(' ')
+          .toLowerCase()
+          .contains(query);
+    }).toList();
+    return Scaffold(
+        backgroundColor: LotusColors.canvas,
+        body: SafeArea(child: LayoutBuilder(builder: (context, box) {
+          final inset = LotusLayout.inset(box.maxWidth);
+          final gap = LotusLayout.gap(box.maxWidth);
+          return SingleChildScrollView(
+              padding: EdgeInsets.all(inset),
+              child: Center(
+                  child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1280),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _header(box.maxWidth, items.length),
+                            const SizedBox(height: 24),
+                            if (items.isEmpty)
+                              Center(
+                                  child: Column(children: [
+                                const SizedBox(height: 32),
+                                const Icon(Icons.search_off_rounded,
+                                    color: LotusColors.muted, size: 34),
+                                const SizedBox(height: 10),
+                                const Text('No matching settings',
+                                    style: LotusType.section),
+                                TextButton(
+                                    onPressed: _clear,
+                                    child: const Text('Show all settings')),
+                              ])),
+                            for (final category in SettingsCategory.values)
+                              if (items.any((i) => i.category == category))
+                                _CategorySection(
+                                    meta: SettingsData.categoryMeta[category]!,
+                                    gap: gap,
+                                    items: items
+                                        .where(
+                                            (item) => item.category == category)
+                                        .toList(),
+                                    onTap: (item) => _handleTap(context, item)),
+                          ]))));
+        })));
+  }
+
+  void _clear() => setState(_search.clear);
+
+  Widget _header(double width, int count) {
+    final heading =
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Semantics(
+          header: true, child: const Text('Settings', style: LotusType.title)),
+      const SizedBox(height: 4),
+      Text(
+          _search.text.trim().isEmpty
+              ? 'Manage your shop and billing preferences.'
+              : count == 1
+                  ? '1 match'
+                  : '$count matches',
+          style: LotusType.caption),
+    ]);
+    final field = TextField(
+        controller: _search,
+        onChanged: (_) => setState(() {}),
+        style: LotusType.label,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          filled: true,
+          fillColor: LotusColors.ink,
+          prefixIcon: const Icon(Icons.search_rounded,
+              size: 20, color: LotusColors.muted),
+          suffixIcon: _search.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  onPressed: _clear,
+                  icon: const Icon(Icons.clear_rounded,
+                      color: LotusColors.muted, size: 18)),
+          hintText: 'Search settings',
+          hintStyle: LotusType.caption.copyWith(fontSize: 14),
+          contentPadding: const EdgeInsets.symmetric(vertical: 13),
+          enabledBorder: const OutlineInputBorder(
+              borderRadius: LotusLayout.radius,
+              borderSide: BorderSide(color: LotusColors.outline)),
+          focusedBorder: const OutlineInputBorder(
+              borderRadius: LotusLayout.radius,
+              borderSide: BorderSide(color: LotusColors.gold)),
+        ));
+    if (width < 710) {
+      return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [heading, const SizedBox(height: 16), field]);
+    }
+    return Row(children: [
+      Expanded(child: heading),
+      SizedBox(width: 292, child: field)
+    ]);
   }
 }
 
 class _CategorySection extends StatelessWidget {
   final CategoryMeta meta;
   final List<SettingsModel> items;
-  final void Function(SettingsModel) onTap;
-
-  const _CategorySection({
-    required this.meta,
-    required this.items,
-    required this.onTap,
-  });
+  final double gap;
+  final ValueChanged<SettingsModel> onTap;
+  const _CategorySection(
+      {required this.meta,
+      required this.items,
+      required this.gap,
+      required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 40),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 4,
-                height: 20,
-                decoration: BoxDecoration(
-                  color: meta.color,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Icon(meta.icon, color: meta.color, size: 16),
-              const SizedBox(width: 9),
-              Text(
-                meta.label,
-                style: SettingsStyles.categoryLabel.copyWith(
-                  color: meta.color,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final w = constraints.maxWidth;
-              final cols = w > 1100
-                  ? 4
-                  : w > 750
-                      ? 3
-                      : w > 500
-                          ? 2
-                          : 1;
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: items.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: cols,
-                  crossAxisSpacing: 18,
-                  mainAxisSpacing: 18,
-                  childAspectRatio: 1.55,
-                ),
-                itemBuilder: (_, i) => SettingsCard(
-                  item: items[i],
-                  onTap: () => onTap(items[i]),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final columns =
+            ((box.maxWidth + gap) / (250 + gap)).floor().clamp(1, 3);
+        return Padding(
+            padding: EdgeInsets.only(bottom: gap + 10),
+            child: Column(children: [
+              Row(children: [
+                Semantics(
+                    header: true,
+                    child: Text(meta.label,
+                        style: LotusType.caption.copyWith(
+                            fontSize: 11,
+                            letterSpacing: 1.45,
+                            fontWeight: FontWeight.w700))),
+                const SizedBox(width: 14),
+                const Expanded(child: Divider(color: LotusColors.outline)),
+              ]),
+              const SizedBox(height: 12),
+              for (int start = 0; start < items.length; start += columns) ...[
+                if (start > 0) SizedBox(height: gap),
+                IntrinsicHeight(
+                    child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                      for (int j = 0; j < columns; j++) ...[
+                        if (j > 0) SizedBox(width: gap),
+                        Expanded(
+                            child: start + j >= items.length
+                                ? const SizedBox.shrink()
+                                : _card(items[start + j])),
+                      ]
+                    ])),
+              ],
+            ]));
+      });
+  Widget _card(SettingsModel item) => SettingsCard(
+      key: ValueKey(item.id), item: item, onTap: () => onTap(item));
 }

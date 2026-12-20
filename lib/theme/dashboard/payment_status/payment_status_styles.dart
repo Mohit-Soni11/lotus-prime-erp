@@ -155,7 +155,7 @@ class PaymentStatusStyles {
   static const TextStyle avatarStyle = TextStyle(
     fontSize: 14.0,
     fontWeight: FontWeight.w800,
-    color: Colors.white,
+    color: PaymentStatusColors.textPrimary,
   );
 
   // Stat chip

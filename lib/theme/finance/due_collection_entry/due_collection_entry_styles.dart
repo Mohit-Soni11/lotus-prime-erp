@@ -1,3 +1,4 @@
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 import 'due_collection_entry_colors.dart';
@@ -13,7 +14,7 @@ class DueCollectionEntryStyles {
   );
 
   static const TextStyle appBarSub = TextStyle(
-    color: Color(0xFFE5E7EB),
+    color: LotusColors.label,
     fontSize: 14,
     fontWeight: FontWeight.w700,
   );

@@ -5,33 +5,34 @@
 // DESCRIPTION: 100% Centralized color palette. Zero magic numbers or dynamic
 //              opacities in UI layer for maximum 60-FPS rendering performance.
 // -----------------------------------------------------------------------------
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 class AddressColors {
   // --- Backgrounds ---
   static const Color bgMain = Color(0xFFF8F5F1);
   static const Color cardBg = Color(0xFFFFFFFF);
-  static const Color inputBg = Color(0xFFF9FAFB);
+  static const Color inputBg = LotusColors.heading;
   static const Color inputBgLocked = Color(0xFFF3F4F6);
 
   // --- Common Elements ---
-  static const Color goldAccent = Color(0xFFD4AF37); // Premium Gold
-  static const Color borderLight = Color(0xFFE5E7EB);
+  static const Color goldAccent = LotusColors.gold; // Premium Gold
+  static const Color borderLight = LotusColors.label;
   static const Color shadowSubtle = Color(0x0A000000);
   static const Color transparent = Colors.transparent;
 
   // --- Typography ---
-  static const Color textDark = Color(0xFF0B1220);
-  static const Color textBody = Color(0xFF111827);
-  static const Color textHint = Color(0xFF111827);
-  static const Color textMuted = Color(0xFF111827);
+  static const Color textDark = LotusColors.documentInk;
+  static const Color textBody = LotusColors.ink;
+  static const Color textHint = LotusColors.secondaryInk;
+  static const Color textMuted = LotusColors.secondaryInk;
   static const Color surfaceWhite = Color(0xFFFFFFFF);
   static const Color textWhite70 = Color(0xB3FFFFFF); // White with 70% opacity
   static const Color mandatoryStar = Color(0xFFEF5350); // Red 400
 
   // --- Actions & States ---
-  static const Color btnDanger = Color(0xFFEF4444);
-  static const Color iconEdit = Color(0xFF374151);
+  static const Color btnDanger = LotusColors.error;
+  static const Color iconEdit = LotusColors.outline;
   static const Color saveBtn = Color(0xFF166534); // Forest Green
   static const Color iconSuccessDefault = Color(0xFF059669);
 
@@ -47,7 +48,7 @@ class AddressColors {
 
   // --- BRAND COLORS (Input Fields & Chips) ---
   static const Color brandLocation = Color(0xFFEA4335); // Red
-  static const Color brandStreet = Color(0xFF2563EB); // Blue
+  static const Color brandStreet = LotusColors.link; // Blue
   static const Color brandCity = Color(0xFF7C3AED); // Violet
   static const Color brandState = Color(0xFF0891B2); // Cyan
   static const Color brandPin = Color(0xFFD97706); // Amber

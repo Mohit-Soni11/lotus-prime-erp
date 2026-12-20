@@ -6,6 +6,7 @@
 //              variants to prevent runtime color creation lag in UI.
 // -----------------------------------------------------------------------------
 
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 class TaxGstColors {
@@ -14,7 +15,7 @@ class TaxGstColors {
   // --- Backgrounds ---
   static const Color bgMain = Color(0xFFF8F5F1);
   static const Color cardBg = Color(0xFFFFFFFF);
-  static const Color inputBg = Color(0xFFF9FAFB);
+  static const Color inputBg = LotusColors.heading;
   static const Color surfaceWhite = Color(0xFFFFFFFF);
   static const Color transparent = Colors.transparent;
   static const Color overlayDark = Colors.black;
@@ -29,8 +30,8 @@ class TaxGstColors {
       overlayDark.withValues(alpha: 0.03); // For Shadows
 
   // --- Branding ---
-  static const Color goldAccent = Color(0xFFD4AF37);
-  static const Color borderLight = Color(0xFFE5E7EB);
+  static const Color goldAccent = LotusColors.gold;
+  static const Color borderLight = LotusColors.label;
 
   // --- Branding Opacities (Extracted from UI) ---
   static final Color goldAccent10 = goldAccent.withValues(alpha: 0.1);
@@ -38,19 +39,19 @@ class TaxGstColors {
   static final Color goldAccent40 = goldAccent.withValues(alpha: 0.4);
 
   // --- Brand Specific (Magic Colors) ---
-  static const Color brandGstin = Color(0xFF2563EB); // Deep Blue
+  static const Color brandGstin = LotusColors.link; // Deep Blue
   static const Color brandLegal = Color(0xFF7C3AED); // Violet
   static const Color brandBis = Color(0xFFD97706); // Amber
 
   // --- Text ---
-  static const Color textDark = Color(0xFF0B1220);
-  static const Color textBody = Color(0xFF111827);
-  static const Color textHint = Color(0xFF111827);
-  static const Color textMuted = Color(0xFF111827);
+  static const Color textDark = LotusColors.documentInk;
+  static const Color textBody = LotusColors.ink;
+  static const Color textHint = LotusColors.secondaryInk;
+  static const Color textMuted = LotusColors.secondaryInk;
 
   // --- Actions & States ---
-  static const Color btnDanger = Color(0xFFEF4444);
-  static const Color iconEdit = Color(0xFF374151);
+  static const Color btnDanger = LotusColors.error;
+  static const Color iconEdit = LotusColors.outline;
   static const Color saveBtn = Color(0xFF166534);
   static const Color iconSuccess = Color(0xFF059669);
   static const Color actionBlue = Colors.blueAccent;
@@ -66,10 +67,10 @@ class TaxGstColors {
 
   // --- Locks & States ---
   static const Color lockedBg = Color(0xFFF3F4F6); // Soft Grey
-  static const Color lockedBorder = Color(0xFFE5E7EB);
+  static const Color lockedBorder = LotusColors.label;
   static const Color lockedIcon = Color(0xFF6B7280);
 
   // --- Documents ---
   static const Color docIconMuted = Color(0xFFD1D5DB);
-  static const Color uploadZoneBg = Color(0xFFF9FAFB);
+  static const Color uploadZoneBg = LotusColors.heading;
 }

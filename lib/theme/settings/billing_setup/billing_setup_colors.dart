@@ -7,51 +7,52 @@
 //               v14 UPDATE: Metal-specific accents added for Sales/Purchase hub.
 // =============================================================================
 
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 class BillingSetupColors {
   BillingSetupColors._();
 
   // ── BRAND ─────────────────────────────────────────────────────────────────
-  static const Color brandGold = Color(0xFFD4AF37);
-  static const Color brandGoldBright = Color(0xFFFFD700);
+  static const Color brandGold = LotusColors.gold;
+  static const Color brandGoldBright = LotusColors.goldLight;
   static const Color brandGoldLight = Color(0x1AD4AF37);
   static const Color brandGoldGlow = Color(0x40D4AF37);
 
   // ── STATUS ────────────────────────────────────────────────────────────────
-  static const Color success = Color(0xFF10B981);
+  static const Color success = LotusColors.success;
   static const Color successBg = Color(0x1A10B981);
   static const Color successBorder = Color(0x3310B981);
-  static const Color warning = Color(0xFFF59E0B);
+  static const Color warning = LotusColors.warning;
   static const Color warningBg = Color(0x1AF59E0B);
-  static const Color danger = Color(0xFFEF4444);
+  static const Color danger = LotusColors.error;
   static const Color dangerBg = Color(0x1AEF4444);
-  static const Color onlineGreen = Color(0xFF00E676);
+  static const Color onlineGreen = LotusColors.positive;
   static const Color info = Color(0xFF3B82F6);
   static const Color infoBg = Color(0x1A3B82F6);
 
   // ── DARK SHELL (AppBar) ───────────────────────────────────────────────────
-  static const Color shellBg = Color(0xFF111827);
-  static const Color shellPanelBg = Color(0xFF1F2937);
-  static const Color shellBorder = Color(0xFF374151);
-  static const Color shellTextTitle = Color(0xFFF9FAFB);
-  static const Color shellTextMuted = Color(0xFF9CA3AF);
+  static const Color shellBg = LotusColors.ink;
+  static const Color shellPanelBg = LotusColors.panel;
+  static const Color shellBorder = LotusColors.outline;
+  static const Color shellTextTitle = LotusColors.heading;
+  static const Color shellTextMuted = LotusColors.muted;
 
   // ── LIGHT BODY ────────────────────────────────────────────────────────────
-  static const Color bodyBg = Color(0xFFF9F6F0);
+  static const Color bodyBg = LotusColors.parchment;
   static const Color cardBg = Color(0xFFFFFFFF);
-  static const Color cardBorder = Color(0xFFE5E0D8);
-  static const Color inputBg = Color(0xFFF9FAFB);
+  static const Color cardBorder = LotusColors.rule;
+  static const Color inputBg = LotusColors.heading;
   static const Color inputBgLocked = Color(0xFFF3F4F6);
   static const Color divider = Color(0xFFEEEBE4);
   static const Color transparent = Colors.transparent;
   static const Color overlayDark = Color(0xCC000000);
 
   // ── TYPOGRAPHY ────────────────────────────────────────────────────────────
-  static const Color textDark = Color(0xFF0B1220);
-  static const Color textBody = Color(0xFF111827);
-  static const Color textMuted = Color(0xFF111827);
-  static const Color textHint = Color(0xFF111827);
+  static const Color textDark = LotusColors.documentInk;
+  static const Color textBody = LotusColors.ink;
+  static const Color textMuted = LotusColors.secondaryInk;
+  static const Color textHint = LotusColors.secondaryInk;
 
   // ── MODULE BADGE ─────────────────────────────────────────────────────────
   static const Color moduleBadgeBg = Color(0xFF1A2332);
@@ -61,8 +62,8 @@ class BillingSetupColors {
   static const Color saveBtn = Color(0xFF166534);
   static const Color statusActiveBg = Color(0xFFDCFCE7);
   static const Color statusActiveText = Color(0xFF166534);
-  static const Color goldAccent = Color(0xFFD4AF37);
-  static const Color borderLight = Color(0xFFE5E7EB);
+  static const Color goldAccent = LotusColors.gold;
+  static const Color borderLight = LotusColors.label;
   static const Color shadowSubtle = Color(0x0A000000);
   static const Color shadowLight = Color(0x0F000000);
 
@@ -74,17 +75,17 @@ class BillingSetupColors {
   static const Color salesEstimate = Color(0xFF7C3AED);
   static const Color salesPayment = Color(0xFF059669);
   static const Color salesDiscount = Color(0xFFD97706);
-  static const Color salesDisplay = Color(0xFF2563EB);
-  static const Color salesTerms = Color(0xFF374151);
+  static const Color salesDisplay = LotusColors.link;
+  static const Color salesTerms = LotusColors.outline;
 
   // ══ 📦 PURCHASE — Royal Blue (#2563EB) ════════════════════════════════════
-  static const Color purchaseBrand = Color(0xFF2563EB);
+  static const Color purchaseBrand = LotusColors.link;
   static const Color purchaseBrandLight = Color(0x1A2563EB);
   static const Color purchaseBrandBorder = Color(0x332563EB);
-  static const Color purInvoice = Color(0xFF2563EB);
+  static const Color purInvoice = LotusColors.link;
   static const Color purPayment = Color(0xFF0EA5E9);
   static const Color purItem = Color(0xFF0891B2);
-  static const Color purTerms = Color(0xFF374151);
+  static const Color purTerms = LotusColors.outline;
 
   // ══ 🔒 GIRVI — Amber (#D97706) ════════════════════════════════════════════
   static const Color girviBrand = Color(0xFFD97706);
@@ -93,7 +94,7 @@ class BillingSetupColors {
   static const Color grvVoucher = Color(0xFFD97706);
   static const Color grvInterest = Color(0xFFDC2626);
   static const Color grvNotice = Color(0xFF9333EA);
-  static const Color grvTerms = Color(0xFF374151);
+  static const Color grvTerms = LotusColors.outline;
 
   // ══ 🔄 RETURN — Rose Red (#E11D48) ════════════════════════════════════════
   static const Color returnBrand = Color(0xFFE11D48);
@@ -101,7 +102,7 @@ class BillingSetupColors {
   static const Color returnBrandBorder = Color(0x33E11D48);
   static const Color retPolicy = Color(0xFFE11D48);
   static const Color retBuyback = Color(0xFFD97706);
-  static const Color retTerms = Color(0xFF374151);
+  static const Color retTerms = LotusColors.outline;
 
   // ══════════════════════════════════════════════════════════════════════════
   // v14 — METAL TYPE ACCENTS (Sales & Purchase Metal Hub)
@@ -115,7 +116,7 @@ class BillingSetupColors {
   // 🥈 Silver
   static const Color metalSilver = Color(0xFF6B7280);
   static const Color metalSilverLight = Color(0x1A6B7280);
-  static const Color metalSilverBg = Color(0xFFF9FAFB);
+  static const Color metalSilverBg = LotusColors.heading;
 
   // 💎 Diamond
   static const Color metalDiamond = Color(0xFF0EA5E9);

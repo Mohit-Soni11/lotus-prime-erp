@@ -3,28 +3,29 @@
 // MODULE: Customer -> Customer Profile
 // -----------------------------------------------------------------------------
 
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 class CustomerProfileColors {
   CustomerProfileColors._();
 
   // Shell
-  static const Color shellBg = Color(0xFF111827);
-  static const Color shellPanelBg = Color(0xFF1F2937);
-  static const Color shellBorder = Color(0xFF374151);
-  static const Color shellTextTitle = Color(0xFFF9FAFB);
-  static const Color shellTextMuted = Color(0xFF9CA3AF);
+  static const Color shellBg = LotusColors.ink;
+  static const Color shellPanelBg = LotusColors.panel;
+  static const Color shellBorder = LotusColors.outline;
+  static const Color shellTextTitle = LotusColors.heading;
+  static const Color shellTextMuted = LotusColors.muted;
 
   // Body
-  static const Color bodyBg = Color(0xFFF9F6F0);
+  static const Color bodyBg = LotusColors.parchment;
   static const Color bodyPanelBg = Color(0xFFFFFFFF);
   static const Color bodyBorder = Color(0xFFE8E3DA);
   static const Color bodyTextMain = Color(0xFF111111);
   static const Color bodyTextMuted = Color(0xFF111111);
 
   // Brand
-  static const Color brandGold = Color(0xFFD4AF37);
-  static const Color goldGradientStart = Color(0xFFFFD700);
+  static const Color brandGold = LotusColors.gold;
+  static const Color goldGradientStart = LotusColors.goldLight;
   static const Color brandGoldLight = Color(0x1AD4AF37);
   static const Color brandGoldBg = Color(0xFFFAF6EC);
 
@@ -32,12 +33,12 @@ class CustomerProfileColors {
   static const Color clearBg = Color(0xFFD1FAE5);
   static const Color clearText = Color(0xFF065F46);
   static const Color clearBorder = Color(0xFF6EE7B7);
-  static const Color clearIcon = Color(0xFF10B981);
+  static const Color clearIcon = LotusColors.success;
 
   static const Color dueBg = Color(0xFFFEF3C7);
   static const Color dueText = Color(0xFF92400E);
   static const Color dueBorder = Color(0xFFFCD34D);
-  static const Color dueIcon = Color(0xFFF59E0B);
+  static const Color dueIcon = LotusColors.warning;
 
   static const Color cancelledBg = Color(0xFFFEE2E2);
   static const Color cancelledText = Color(0xFF991B1B);
@@ -46,13 +47,13 @@ class CustomerProfileColors {
   // Customer type
   static const Color vipBg = Color(0xFFFFF8E1);
   static const Color vipText = Color(0xFF996B00);
-  static const Color vipBorder = Color(0xFFD4AF37);
+  static const Color vipBorder = LotusColors.gold;
   static const Color regularBg = Color(0xFFEFF6FF);
   static const Color regularText = Color(0xFF1D4ED8);
   static const Color regularBorder = Color(0xFF93C5FD);
 
   // Primary actions
-  static const Color newSaleBg = Color(0xFFD4AF37);
+  static const Color newSaleBg = LotusColors.gold;
   static const Color newSaleText = Color(0xFF000000);
   static const Color editBg = Color(0xFFEFF6FF);
   static const Color editText = Color(0xFF1D4ED8);
@@ -70,7 +71,7 @@ class CustomerProfileColors {
   static const Color unpaidBg = Color(0xFFFEE2E2);
   static const Color unpaidText = Color(0xFF991B1B);
 
-  static const Color onlineGreen = Color(0xFF00E676);
+  static const Color onlineGreen = LotusColors.positive;
   static const Color shadowLight = Color(0x0F000000);
   static const Color divider = Color(0xFFE8E3DA);
 
@@ -84,10 +85,10 @@ class CustomerProfileColors {
   static const Color advanceReadyBg = Color(0xFFF0FDF4);
   static const Color advanceReadyText = Color(0xFF166534);
   static const Color advanceReadyBdr = Color(0xFFBBF7D0);
-  static const Color advanceConvertBtn = Color(0xFFD4AF37);
+  static const Color advanceConvertBtn = LotusColors.gold;
   static const Color advanceConvertText = Color(0xFFFFFFFF);
-  static const Color advanceAmountColor = Color(0xFFD4AF37);
-  static const Color advanceRemaining = Color(0xFFEF4444);
+  static const Color advanceAmountColor = LotusColors.gold;
+  static const Color advanceRemaining = LotusColors.error;
 
   // Dues
   static const Color duesSectionBg = Color(0xFFFFFBEB);

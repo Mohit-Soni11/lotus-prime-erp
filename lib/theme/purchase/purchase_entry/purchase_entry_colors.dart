@@ -6,29 +6,30 @@
 //               Matches the existing gold/cream design language.
 // =============================================================================
 
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 class PurchaseEntryColors {
   PurchaseEntryColors._();
 
   // ── Brand ────────────────────────────────────────────────────────────────
-  static const Color brandGold = Color(0xFFD4AF37);
+  static const Color brandGold = LotusColors.gold;
   static const Color brandGoldLight = Color(0x1AD4AF37);
-  static const Color goldGradStart = Color(0xFFFFD700);
+  static const Color goldGradStart = LotusColors.goldLight;
   static const Color goldHoverDark = Color(0xFFB8860B);
 
   // ── Metal accent colors ──────────────────────────────────────────────────
-  static const Color metalGold = Color(0xFFD4AF37);
-  static const Color metalSilver = Color(0xFF64748B);
+  static const Color metalGold = LotusColors.gold;
+  static const Color metalSilver = LotusColors.secondaryInk;
   static const Color metalPlatinum = Color(0xFF607D8B);
   static const Color metalDiamond = Color(0xFF00BCD4);
 
   // ── Semantic ─────────────────────────────────────────────────────────────
-  static const Color success = Color(0xFF10B981);
+  static const Color success = LotusColors.success;
   static const Color onlineGreen =
-      Color(0xFF00E676); // <-- Bright neon green added
-  static const Color warning = Color(0xFFF59E0B);
-  static const Color danger = Color(0xFFEF4444);
+      LotusColors.positive; // <-- Bright neon green added
+  static const Color warning = LotusColors.warning;
+  static const Color danger = LotusColors.error;
 
   // ── Purchase accent (teal-blue — visually distinct from Sales orange) ───
   static const Color purchaseAccent = Color(0xFF0EA5E9); // Sky blue
@@ -36,27 +37,27 @@ class PurchaseEntryColors {
   static const Color purchaseAccentMid = Color(0xFF0284C7);
 
   // ── Dark Shell (AppBar) ──────────────────────────────────────────────────
-  static const Color shellBg = Color(0xFF111827);
-  static const Color shellPanel = Color(0xFF1F2937);
-  static const Color shellBorder = Color(0xFF374151);
-  static const Color shellTitle = Color(0xFFF9FAFB);
-  static const Color shellMuted = Color(0xFF9CA3AF);
+  static const Color shellBg = LotusColors.ink;
+  static const Color shellPanel = LotusColors.panel;
+  static const Color shellBorder = LotusColors.outline;
+  static const Color shellTitle = LotusColors.heading;
+  static const Color shellMuted = LotusColors.muted;
 
   // ── Badge ────────────────────────────────────────────────────────────────
   static const Color badgeBg = Color(0xFF1A1D24);
   static const Color badgeBorder = Color(0x1AFFFFFF);
 
   // ── Light body (cream/white — same as Sales POS) ─────────────────────────
-  static const Color bodyBg = Color(0xFFF9F6F0); // cream
+  static const Color bodyBg = LotusColors.parchment; // cream
   static const Color bodyPanel = Color(0xFFFFFFFF); // white card
-  static const Color bodyBorder = Color(0xFFE5E0D8);
+  static const Color bodyBorder = LotusColors.rule;
   static const Color formInputBg = Color(0xFFFAFAFA);
   static const Color cardHoverBg = Color(0xFFF6F3EC);
 
   // ── Text ─────────────────────────────────────────────────────────────────
-  static const Color textMain = Color(0xFF0B1220);
-  static const Color textMuted = Color(0xFF111827);
-  static const Color textDark = Color(0xFF0B1220);
+  static const Color textMain = LotusColors.documentInk;
+  static const Color textMuted = LotusColors.secondaryInk;
+  static const Color textDark = LotusColors.documentInk;
 
   // ── Shadows ──────────────────────────────────────────────────────────────
   static const Color shadowLight = Color(0x0F000000);

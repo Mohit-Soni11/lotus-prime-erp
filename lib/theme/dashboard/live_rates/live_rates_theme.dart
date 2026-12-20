@@ -1,17 +1,18 @@
+import 'package:lotus_erp/theme/dashboard/dashboard_palette.dart';
 import 'package:flutter/material.dart';
 
 class LiveRatesColors {
   const LiveRatesColors._();
 
-  static const background = Color(0xFF101925);
-  static const goldPanel = Color(0xFF242015);
-  static const silverPanel = Color(0xFF142338);
-  static const gold = Color(0xFFE4B94D);
-  static const silver = Color(0xFFC9D9EA);
-  static const text = Color(0xFFF5F7FB);
-  static const muted = Color(0xFFD4DEEA);
-  static const green = Color(0xFF31DE94);
-  static const divider = Color(0x30FFFFFF);
+  static const background = DashboardPalette.surface;
+  static const goldPanel = Color(0xFFFFF8E7);
+  static const silverPanel = Color(0xFFF2F6FA);
+  static const gold = DashboardPalette.gold;
+  static const silver = Color(0xFF355574);
+  static const text = DashboardPalette.ink;
+  static const muted = DashboardPalette.secondary;
+  static const green = DashboardPalette.teal;
+  static const divider = Color(0x22202E3A);
 }
 
 class LiveRatesStrings {
@@ -50,16 +51,16 @@ class LiveRatesStyles {
     return BoxDecoration(
       gradient: LinearGradient(
         colors: isGold
-            ? const [Color(0xFF47391E), LiveRatesColors.goldPanel]
-            : const [Color(0xFF254361), LiveRatesColors.silverPanel],
+            ? const [Color(0xFFFFEFC9), LiveRatesColors.goldPanel]
+            : const [Color(0xFFDCE8F4), LiveRatesColors.silverPanel],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
       borderRadius: BorderRadius.circular(11),
-      border: Border.all(color: accent.withValues(alpha: 0.48)),
+      border: Border.all(color: accent.withValues(alpha: 0.25)),
       boxShadow: [
         BoxShadow(
-          color: accent.withValues(alpha: 0.12),
+          color: accent.withValues(alpha: 0.04),
           blurRadius: 12,
           offset: const Offset(0, 3),
         ),

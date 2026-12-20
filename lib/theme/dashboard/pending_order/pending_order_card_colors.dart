@@ -1,3 +1,4 @@
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 class PendingOrderColors {
@@ -7,11 +8,11 @@ class PendingOrderColors {
   static const Color cardBgEnd = Color(0xFF0F172A); // Deep Navy
 
   // --- Icons & Box ---
-  static const Color iconBoxBg = Color(0xFF374151);
+  static const Color iconBoxBg = LotusColors.outline;
   static const Color iconBoxBorder = Color(0x33FF7043);
 
   // --- Text Colors ---
-  static const Color textTitle = Color(0xFF9CA3AF);
+  static const Color textTitle = LotusColors.muted;
   static const Color textCount = Color(0xFFFFFFFF);
 
   // --- Accents (Neon Orange) ---
@@ -23,7 +24,7 @@ class PendingOrderColors {
       Color(0x33FF7043); // 20% Opacity (Visible Glow)
 
   // Stats Specific
-  static const Color goldStats = Color(0xFFFFD700);
+  static const Color goldStats = LotusColors.goldLight;
   static const Color silverStats = Color(0xFFC0C0C0);
 
   // ✨ ORANGE GRADIENT

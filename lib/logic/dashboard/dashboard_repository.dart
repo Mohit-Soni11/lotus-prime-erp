@@ -97,8 +97,9 @@ class DashboardRepository {
         [SearchScope.all, SearchScope.customer, SearchScope.mobile]
             .contains(scope)) {
       final customers = await (_db.select(_db.customers)
-            ..where(
-                (tbl) => tbl.name.contains(term) | tbl.mobile.contains(term))
+            ..where((tbl) => scope == SearchScope.mobile
+                ? tbl.mobile.contains(term)
+                : tbl.name.contains(term) | tbl.mobile.contains(term))
             ..limit((limit - results.length).clamp(1, 5)))
           .get();
 
@@ -114,12 +115,14 @@ class DashboardRepository {
         [SearchScope.all, SearchScope.invoice].contains(scope)) {
       final bills = await (_db.select(_db.bills)
             ..where((tbl) => tbl.billNo.contains(term))
+            ..orderBy([(b) => OrderingTerm.desc(b.billDate)])
             ..limit((limit - results.length).clamp(1, 5)))
           .get();
 
       results.addAll(bills.map((b) => SearchResult(
           id: b.id.toString(),
           title: b.billNo,
+          invoiceDate: b.billDate,
           subtitle: "Amt: ₹${b.finalAmount.toStringAsFixed(2)}",
           type: "Invoice")));
     }
@@ -127,16 +130,17 @@ class DashboardRepository {
     // 3. Loan Search
     if (results.length < limit &&
         [SearchScope.all, SearchScope.loan].contains(scope)) {
-      final loans = await (_db.select(_db.loans)
+      final loans = await (_db.select(_db.girviLoans)
             ..where((tbl) =>
-                tbl.loanNo.contains(term) | tbl.itemDesc.contains(term))
+                tbl.ticketNo.contains(term) |
+                tbl.itemDescription.contains(term))
             ..limit((limit - results.length).clamp(1, 5)))
           .get();
 
       results.addAll(loans.map((l) => SearchResult(
           id: l.id.toString(),
-          title: l.loanNo,
-          subtitle: "${l.itemDesc} (${l.grossWeight}g)",
+          title: l.ticketNo,
+          subtitle: "${l.itemDescription} (${l.grossWeight}g)",
           type: "Loan")));
     }
 

@@ -18,7 +18,7 @@ class ShopIdentityLogo extends StatelessWidget {
         width: ShopIdentityCardTheme.logoSize,
         height: ShopIdentityCardTheme.logoSize,
         decoration: BoxDecoration(
-          color: const Color(0xFF34270A),
+          color: const Color(0xFFFFEBC4),
           shape: identity.isCircularLogo ? BoxShape.circle : BoxShape.rectangle,
           borderRadius:
               identity.isCircularLogo ? null : BorderRadius.circular(16),

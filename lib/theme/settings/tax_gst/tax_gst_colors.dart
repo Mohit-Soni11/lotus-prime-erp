@@ -5,6 +5,7 @@
 // VERSION : 1.0.0
 // ============================================================
 
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 /// Master color palette for the Tax & GST Settings module.
@@ -14,7 +15,7 @@ abstract final class TaxGstColors {
   TaxGstColors._();
 
   // ── Brand Gold ─────────────────────────────────────────────
-  static const Color brandGold = Color(0xFFD4AF37);
+  static const Color brandGold = LotusColors.gold;
   static const Color brandGoldLight = Color(0x1AD4AF37);
   static const Color brandGoldGlow = Color(0x40D4AF37);
 
@@ -25,58 +26,58 @@ abstract final class TaxGstColors {
   static const Color accentPrimaryGlow = Color(0x2516A34A);
 
   // ── Status Palette ──────────────────────────────────────────
-  static const Color statusSuccess = Color(0xFF10B981);
+  static const Color statusSuccess = LotusColors.success;
   static const Color statusSuccessBg = Color(0x1A10B981);
   static const Color statusSuccessBorder = Color(0x3310B981);
-  static const Color statusWarning = Color(0xFFF59E0B);
+  static const Color statusWarning = LotusColors.warning;
   static const Color statusWarningBg = Color(0x1AF59E0B);
   static const Color statusWarningBorder = Color(0x33F59E0B);
-  static const Color statusDanger = Color(0xFFEF4444);
+  static const Color statusDanger = LotusColors.error;
   static const Color statusDangerBg = Color(0x1AEF4444);
   static const Color statusDangerBorder = Color(0x33EF4444);
   static const Color statusInfo = Color(0xFF3B82F6);
   static const Color statusInfoBg = Color(0x1A3B82F6);
   static const Color statusInfoBorder = Color(0x333B82F6);
-  static const Color onlinePulse = Color(0xFF00E676);
+  static const Color onlinePulse = LotusColors.positive;
 
   // ── Shell (AppBar) — Dark ───────────────────────────────────
-  static const Color shellBackground = Color(0xFF111827);
-  static const Color shellSurface = Color(0xFF1F2937);
-  static const Color shellBorder = Color(0xFF374151);
-  static const Color shellTitleText = Color(0xFFF9FAFB);
-  static const Color shellSubtitleText = Color(0xFF9CA3AF);
+  static const Color shellBackground = LotusColors.ink;
+  static const Color shellSurface = LotusColors.panel;
+  static const Color shellBorder = LotusColors.outline;
+  static const Color shellTitleText = LotusColors.heading;
+  static const Color shellSubtitleText = LotusColors.muted;
   static const Color shellDivider = Color(0xFF2D3748);
   static const Color shellBackBtn = Color(0xFF6B7280);
   static const Color shellBackBtnHover = Color(0xFF16A34A);
   static const Color shellBackBtnHoverBg = Color(0x1A16A34A);
   static const Color shellBadgeBg = Color(0xFF1A2332);
   static const Color shellBadgeBorder = Color(0x2AFFFFFF);
-  static const Color shellBadgeText = Color(0xFF9CA3AF);
+  static const Color shellBadgeText = LotusColors.muted;
 
   // ── Body — Warm Cream Light ─────────────────────────────────
-  static const Color bodyBackground = Color(0xFFF9F6F0);
+  static const Color bodyBackground = LotusColors.parchment;
   static const Color cardSurface = Color(0xFFFFFFFF);
-  static const Color cardBorder = Color(0xFFE5E0D8);
+  static const Color cardBorder = LotusColors.rule;
   static const Color cardBorderHovered = Color(0xFFD4C9B8);
-  static const Color inputSurface = Color(0xFFF9FAFB);
+  static const Color inputSurface = LotusColors.heading;
   static const Color inputSurfaceLocked = Color(0xFFF3F4F6);
-  static const Color inputBorder = Color(0xFFE5E7EB);
+  static const Color inputBorder = LotusColors.label;
   static const Color dividerColor = Color(0xFFEEEBE4);
   static const Color sectionSeparator = Color(0xFFF3EFE8);
 
   // ── Typography ──────────────────────────────────────────────
-  static const Color textPrimary = Color(0xFF0B1220);
-  static const Color textSecondary = Color(0xFF111827);
-  static const Color textMuted = Color(0xFF111827);
-  static const Color textDisabled = Color(0xFF111827);
-  static const Color textHint = Color(0xFF111827);
+  static const Color textPrimary = LotusColors.documentInk;
+  static const Color textSecondary = LotusColors.ink;
+  static const Color textMuted = LotusColors.secondaryInk;
+  static const Color textDisabled = LotusColors.secondaryInk;
+  static const Color textHint = LotusColors.secondaryInk;
 
   // ── Buttons ─────────────────────────────────────────────────
   static const Color btnSave = Color(0xFF166534);
   static const Color btnSaveText = Color(0xFFFFFFFF);
   static const Color btnEdit = Color(0xFF1D4ED8);
   static const Color btnCancel = Color(0xFF6B7280);
-  static const Color btnDelete = Color(0xFFEF4444);
+  static const Color btnDelete = LotusColors.error;
 
   // ── Section Accent Colors (7 Cards) ────────────────────────
 

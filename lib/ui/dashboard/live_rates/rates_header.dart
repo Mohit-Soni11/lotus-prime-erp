@@ -12,21 +12,14 @@ class RatesHeader extends StatefulWidget {
   State<RatesHeader> createState() => _RatesHeaderState();
 }
 
-class _RatesHeaderState extends State<RatesHeader>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse;
+class _RatesHeaderState extends State<RatesHeader> {
   Timer? _dateTimer;
   DateTime _today = DateTime.now();
 
   @override
   void initState() {
     super.initState();
-    _pulse = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-      lowerBound: 0.45,
-      upperBound: 1,
-    )..repeat(reverse: true);
+
     _scheduleNextDay();
   }
 
@@ -43,7 +36,7 @@ class _RatesHeaderState extends State<RatesHeader>
   @override
   void dispose() {
     _dateTimer?.cancel();
-    _pulse.dispose();
+
     super.dispose();
   }
 
@@ -79,21 +72,16 @@ class _RatesHeaderState extends State<RatesHeader>
             Text(date, style: LiveRatesStyles.date),
           ],
         ),
-        AnimatedBuilder(
-          animation: _pulse,
-          builder: (context, child) =>
-              Opacity(opacity: _pulse.value, child: child),
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.circle, color: LiveRatesColors.green, size: 9),
-              SizedBox(width: 6),
-              Text(
-                LiveRatesStrings.live,
-                style: LiveRatesStyles.live,
-              ),
-            ],
-          ),
+        const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.circle, color: LiveRatesColors.green, size: 9),
+            SizedBox(width: 6),
+            Text(
+              LiveRatesStrings.live,
+              style: LiveRatesStyles.live,
+            ),
+          ],
         ),
       ],
     );

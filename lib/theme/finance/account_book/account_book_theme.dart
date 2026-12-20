@@ -1,10 +1,11 @@
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 /// Readable finance workspace tokens shared by the monthly Account Book views.
 class AccountBookTheme {
   AccountBookTheme._();
 
-  static const ink = Color(0xFF0B1220);
+  static const ink = LotusColors.canvas;
   static const secondaryInk = Color(0xFF243044);
   static const gold = Color(0xFFB6810B);
   static const border = Color(0xFFD6BE87);

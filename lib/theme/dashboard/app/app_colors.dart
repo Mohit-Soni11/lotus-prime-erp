@@ -1,3 +1,4 @@
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 // NOTE: The UV facade class is defined in uv.dart (single source of truth).
@@ -7,14 +8,14 @@ class AppColors {
   const AppColors();
 
   // --- 1. PRIMITIVES (Base Palette - Internal Use) ---
-  static const Color _slate900 = Color(0xFF111827);
-  static const Color _slate800 = Color(0xFF1F2937);
-  static const Color _goldMain = Color(0xFFD4AF37);
+  static const Color _slate900 = LotusColors.ink;
+  static const Color _slate800 = LotusColors.panel;
+  static const Color _goldMain = LotusColors.gold;
   static const Color _goldLight = Color(0xFFE5C578);
-  static const Color _creamWhite = Color(0xFFF9FAFB);
-  static const Color _greyText = Color(0xFF9CA3AF);
-  static const Color _success = Color(0xFF10B981);
-  static const Color _error = Color(0xFFEF4444);
+  static const Color _creamWhite = LotusColors.heading;
+  static const Color _greyText = LotusColors.muted;
+  static const Color _success = LotusColors.success;
+  static const Color _error = LotusColors.error;
   static const Color _blueGlow = Color(0xFF448AFF); // Added for ambient effect
 
   // --- 2. SEMANTIC USAGE (Public Getters) ---

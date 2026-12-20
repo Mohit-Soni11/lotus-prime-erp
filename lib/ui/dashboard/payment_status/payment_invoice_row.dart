@@ -88,7 +88,8 @@ class PaymentInvoiceRow extends StatelessWidget {
                   runSpacing: 5,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    _amount('Total', bill.totalAmount, Colors.white),
+                    _amount('Total', bill.totalAmount,
+                        PaymentStatusColors.textPrimary),
                     _amount('Paid', bill.paidAmount,
                         PaymentStatusColors.amountPaid),
                     if (bill.dueAmount > RupeePrecision.tolerance)

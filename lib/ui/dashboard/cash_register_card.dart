@@ -1,34 +1,4 @@
-// =============================================================================
-// FILE        : cash_register_card.dart
-// MODULE      : Dashboard / Cash Register
-// LAYER       : UI
-// DESCRIPTION : Python "totals_card" ka Flutter premium version.
-//
-//               LAYOUT:
-//               â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
-//               â”‚ ðŸ§ CASH REGISTER    Today's Summary  [ðŸ“‹]    â”‚
-//               â”‚ â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€  â”‚
-//               â”‚ Opening Balance                    â‚¹ 5,000   â”‚
-//               â”‚ â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â” â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”   â”‚
-//               â”‚ â”‚ â†‘ Received       â”‚ â”‚ â†“ Paid / Out     â”‚   â”‚
-//               â”‚ â”‚ â‚¹ 44,000         â”‚ â”‚ â‚¹ 18,200         â”‚   â”‚
-//               â”‚ â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜ â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜   â”‚
-//               â”‚ â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â” â”‚
-//               â”‚ â”‚  Net Cash In Drawer        â‚¹25,800  âœ“   â”‚ â”‚
-//               â”‚ â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜ â”‚
-//               â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
-//
-//               REPORT BUTTON (top right):
-//               â€¢ Icon: receipt_long_rounded
-//               â€¢ Click â†’ dayBookRoute (future report page)
-//
-//               ANIMATIONS:
-//               â€¢ Card slide + fade entry
-//               â€¢ Each amount â€” AnimatedSwitcher on data change
-//               â€¢ Footer â€” shimmer effect on loading
-//               â€¢ Report button â€” scale on press
-// =============================================================================
-
+import 'package:lotus_erp/theme/dashboard/dashboard_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
@@ -39,11 +9,13 @@ import '../../constants/app_routes.dart';
 part 'cash_register_card_decoration.dart';
 
 class CashRegisterCard extends StatefulWidget {
+  final CashRegisterLogic Function()? createLogic;
   final Function(String routeId) onNavigate;
   final CashRegisterLogic? logic;
 
   const CashRegisterCard({
     super.key,
+    this.createLogic,
     required this.onNavigate,
     this.logic,
   });
@@ -52,98 +24,49 @@ class CashRegisterCard extends StatefulWidget {
   State<CashRegisterCard> createState() => _CashRegisterCardState();
 }
 
-class _CashRegisterCardState extends State<CashRegisterCard>
-    with SingleTickerProviderStateMixin {
+class _CashRegisterCardState extends State<CashRegisterCard> {
   late final CashRegisterLogic _logic;
-
-  // Entry animation
-  late final AnimationController _entryCtrl;
-  late final Animation<double> _entrySlide;
-  late final Animation<double> _entryFade;
 
   @override
   void initState() {
     super.initState();
-    _logic = widget.logic ?? CashRegisterLogic();
+    _logic = widget.logic ?? widget.createLogic?.call() ?? CashRegisterLogic();
     _logic.init();
-
-    _entryCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 500),
-    );
-    _entrySlide = Tween<double>(begin: 18.0, end: 0.0).animate(
-        CurvedAnimation(parent: _entryCtrl, curve: Curves.easeOutCubic));
-    _entryFade = Tween<double>(begin: 0.0, end: 1.0)
-        .animate(CurvedAnimation(parent: _entryCtrl, curve: Curves.easeOut));
-
-    Future.delayed(const Duration(milliseconds: 120), () {
-      if (mounted) _entryCtrl.forward();
-    });
   }
 
   @override
   void dispose() {
     if (widget.logic == null) _logic.dispose();
-    _entryCtrl.dispose();
     super.dispose();
   }
 
-  // ==========================================
-  // BUILD
-  // ==========================================
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _entryCtrl,
-      builder: (_, child) => Transform.translate(
-        offset: Offset(0, _entrySlide.value),
-        child: Opacity(opacity: _entryFade.value, child: child),
-      ),
-      child: Container(
-        decoration: CashRegisterStyles.cardDecoration,
-        child: ClipRRect(
-          borderRadius:
-              BorderRadius.circular(CashRegisterStyles.cardBorderRadius),
-          child: Stack(children: [
-            // Ambient glows
-            const Positioned.fill(child: _AmbientGlows()),
-
-            Padding(
-              padding: CashRegisterStyles.cardPadding,
-              child: StreamBuilder<CashRegisterModel>(
-                stream: _logic.dataStream,
-                initialData: _logic.initialData,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return const Text('Cash register could not be loaded',
-                        style: TextStyle(color: CashRegisterColors.paidAccent));
-                  }
-                  final data = snapshot.data ?? _logic.initialData;
-                  if (data.isLoading) return _buildShimmer();
-                  return _buildContent(data);
-                },
-              ),
-            ),
-          ]),
-        ),
-      ),
-    );
+    return Container(
+        decoration: DashboardPalette.panel,
+        padding: const EdgeInsets.all(16),
+        child: StreamBuilder<CashRegisterModel>(
+          stream: _logic.dataStream,
+          initialData: _logic.initialData,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return const Text('Cash register could not be loaded',
+                  style: TextStyle(color: CashRegisterColors.paidAccent));
+            }
+            final data = snapshot.data ?? _logic.initialData;
+            if (data.isLoading) return _buildShimmer();
+            return _buildContent(data);
+          },
+        ));
   }
 
-  // ==========================================
-  // CONTENT
-  // ==========================================
   Widget _buildContent(CashRegisterModel data) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // â”€â”€ HEADER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         _buildHeader(),
-
         const SizedBox(height: 6),
-
-        // Gold divider line
         Container(
           height: 1,
           decoration: BoxDecoration(
@@ -156,15 +79,9 @@ class _CashRegisterCardState extends State<CashRegisterCard>
             ),
           ),
         ),
-
         const SizedBox(height: 16),
-
-        // â”€â”€ OPENING BALANCE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         _buildOpeningBalance(data.openingBalanceStr),
-
         const SizedBox(height: 12),
-
-        // â”€â”€ RECEIVED + PAID BLOCKS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         LayoutBuilder(builder: (context, constraints) {
           if (constraints.maxWidth < 400) {
             return Column(children: [
@@ -179,20 +96,15 @@ class _CashRegisterCardState extends State<CashRegisterCard>
             Expanded(child: _buildPaidBlock(data.moneyOutStr)),
           ]);
         }),
-
         const SizedBox(height: 16),
-
-        // â”€â”€ NET CASH FOOTER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         _buildNetCashFooter(data.closingBalanceStr),
       ],
     );
   }
 
-  // â”€â”€ HEADER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   Widget _buildHeader() {
     return Row(
       children: [
-        // Gold icon box
         Container(
           width: 36,
           height: 36,
@@ -212,8 +124,6 @@ class _CashRegisterCardState extends State<CashRegisterCard>
           ),
         ),
         const SizedBox(width: 10),
-
-        // Title + subtitle
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -253,7 +163,6 @@ class _CashRegisterCardState extends State<CashRegisterCard>
     );
   }
 
-  // â”€â”€ OPENING BALANCE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   Widget _buildOpeningBalance(String amount) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -304,7 +213,6 @@ class _CashRegisterCardState extends State<CashRegisterCard>
     );
   }
 
-  // â”€â”€ RECEIVED BLOCK â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   Widget _buildReceivedBlock(String amount) {
     return Container(
       padding: CashRegisterStyles.blockPadding,
@@ -341,7 +249,6 @@ class _CashRegisterCardState extends State<CashRegisterCard>
     );
   }
 
-  // â”€â”€ PAID BLOCK â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   Widget _buildPaidBlock(String amount) {
     return Container(
       padding: CashRegisterStyles.blockPadding,
@@ -378,7 +285,6 @@ class _CashRegisterCardState extends State<CashRegisterCard>
     );
   }
 
-  // â”€â”€ NET CASH FOOTER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   Widget _buildNetCashFooter(String amount) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -423,17 +329,14 @@ class _CashRegisterCardState extends State<CashRegisterCard>
     );
   }
 
-  // ==========================================
-  // SHIMMER
-  // ==========================================
   Widget _buildShimmer() {
     return Shimmer.fromColors(
+      enabled: !MediaQuery.disableAnimationsOf(context),
       baseColor: CashRegisterColors.shimmerBase,
       highlightColor: CashRegisterColors.shimmerHighlight,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Header
           Row(children: [
             _sBox(36, 36, r: 10),
             const SizedBox(width: 10),

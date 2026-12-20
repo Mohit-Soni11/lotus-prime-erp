@@ -1,28 +1,29 @@
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 class DayBookColors {
   DayBookColors._();
 
-  static const Color brandGold = Color(0xFFD4AF37);
-  static const Color goldGradientStart = Color(0xFFFFD700);
+  static const Color brandGold = LotusColors.gold;
+  static const Color goldGradientStart = LotusColors.goldLight;
   static const Color brandGoldSoft = Color(0xFFFAF6EC);
   static const Color brandGoldBorder = Color(0xFFE4D096);
 
-  static const Color shellBg = Color(0xFF111827);
-  static const Color shellPanel = Color(0xFF1F2937);
-  static const Color shellBorder = Color(0xFF374151);
-  static const Color shellTitle = Color(0xFFF9FAFB);
-  static const Color shellMuted = Color(0xFF9CA3AF);
+  static const Color shellBg = LotusColors.ink;
+  static const Color shellPanel = LotusColors.panel;
+  static const Color shellBorder = LotusColors.outline;
+  static const Color shellTitle = LotusColors.heading;
+  static const Color shellMuted = LotusColors.muted;
 
-  static const Color bodyBg = Color(0xFFF9F6F0);
+  static const Color bodyBg = LotusColors.parchment;
   static const Color bodyPanel = Color(0xFFFFFFFF);
   static const Color bodySubtle = Color(0xFFFCFAF6);
   static const Color bodyBorder = Color(0xFFE8E3DA);
   static const Color cardHover = Color(0xFFF6F3EC);
 
-  static const Color textPrimary = Color(0xFF0B1220);
-  static const Color textSecondary = Color(0xFF111827);
-  static const Color textMuted = Color(0xFF111827);
+  static const Color textPrimary = LotusColors.documentInk;
+  static const Color textSecondary = LotusColors.ink;
+  static const Color textMuted = LotusColors.secondaryInk;
   static const Color textOnAccent = Color(0xFFFFFFFF);
 
   static const Color positive = Color(0xFF147A55);

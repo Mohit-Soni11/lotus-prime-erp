@@ -87,7 +87,7 @@ class _MetalRatePanelState extends State<MetalRatePanel> {
               ),
             ),
             Container(
-              color: Colors.black.withValues(alpha: 0.18),
+              color: accent.withValues(alpha: 0.055),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: _columns(
                 LiveRatesStrings.purity,

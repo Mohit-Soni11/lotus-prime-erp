@@ -6,37 +6,38 @@
 //               design language as Purchase Entry and Sales POS.
 // =============================================================================
 
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 class CashBookColors {
   CashBookColors._();
 
   // ── Brand ─────────────────────────────────────────────────────────────────
-  static const Color brandGold = Color(0xFFD4AF37);
+  static const Color brandGold = LotusColors.gold;
   static const Color brandGoldLight = Color(0x1AD4AF37);
   static const Color brandGoldGlow = Color(0x33D4AF37);
 
   // ── Dark Shell (AppBar) ───────────────────────────────────────────────────
-  static const Color shellBg = Color(0xFF111827);
-  static const Color shellPanel = Color(0xFF1F2937);
-  static const Color shellBorder = Color(0xFF374151);
-  static const Color shellTitle = Color(0xFFF9FAFB);
-  static const Color shellMuted = Color(0xFF9CA3AF);
+  static const Color shellBg = LotusColors.ink;
+  static const Color shellPanel = LotusColors.panel;
+  static const Color shellBorder = LotusColors.outline;
+  static const Color shellTitle = LotusColors.heading;
+  static const Color shellMuted = LotusColors.muted;
 
   // ── Light Body (Cream) ────────────────────────────────────────────────────
-  static const Color bodyBg = Color(0xFFF9F6F0); // Cream
+  static const Color bodyBg = LotusColors.parchment; // Cream
   static const Color bodyPanel = Color(0xFFFFFFFF); // White card
-  static const Color bodyBorder = Color(0xFFE5E0D8);
+  static const Color bodyBorder = LotusColors.rule;
 
   // ── Income (Green) ────────────────────────────────────────────────────────
-  static const Color incomeAccent = Color(0xFF10B981);
+  static const Color incomeAccent = LotusColors.success;
   static const Color incomeBg = Color(0xFFECFDF5);
   static const Color incomeBorder = Color(0xFFD1FAE5);
   static const Color incomeText = Color(0xFF065F46);
   static const Color incomeChip = Color(0xFF059669);
 
   // ── Expense (Red) ─────────────────────────────────────────────────────────
-  static const Color expenseAccent = Color(0xFFEF4444);
+  static const Color expenseAccent = LotusColors.error;
   static const Color expenseBg = Color(0xFFFEF2F2);
   static const Color expenseBorder = Color(0xFFFEE2E2);
   static const Color expenseText = Color(0xFF991B1B);
@@ -59,14 +60,14 @@ class CashBookColors {
 
   // ── Search & Filter Bar ───────────────────────────────────────────────────
   static const Color searchBg = Color(0xFFF5F0E8);
-  static const Color searchBorder = Color(0xFFE5E0D8);
-  static const Color searchIcon = Color(0xFF9CA3AF);
+  static const Color searchBorder = LotusColors.rule;
+  static const Color searchIcon = LotusColors.muted;
 
   // ── Text ──────────────────────────────────────────────────────────────────
-  static const Color textPrimary = Color(0xFF0B1220);
-  static const Color textSecondary = Color(0xFF111827);
-  static const Color textMuted = Color(0xFF111827);
-  static const Color textDark = Color(0xFF0B1220);
+  static const Color textPrimary = LotusColors.documentInk;
+  static const Color textSecondary = LotusColors.ink;
+  static const Color textMuted = LotusColors.secondaryInk;
+  static const Color textDark = LotusColors.documentInk;
 
   // ── Auto-generated badge ──────────────────────────────────────────────────
   static const Color autoBadgeBg = Color(0xFFF0F9FF);
@@ -76,7 +77,7 @@ class CashBookColors {
   static const Color divider = Color(0xFFEEEAE2);
 
   // ── Semantic ─────────────────────────────────────────────────────────────
-  static const Color success = Color(0xFF10B981);
-  static const Color warning = Color(0xFFF59E0B);
-  static const Color danger = Color(0xFFEF4444);
+  static const Color success = LotusColors.success;
+  static const Color warning = LotusColors.warning;
+  static const Color danger = LotusColors.error;
 }

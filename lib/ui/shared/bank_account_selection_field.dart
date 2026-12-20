@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/lotus_tokens.dart';
 
 class BankAccountSelectionOption {
   const BankAccountSelectionOption({required this.id, required this.label});
@@ -22,7 +23,7 @@ class BankAccountSelectionField extends StatelessWidget {
 
   static const surfaceColor = Color(0xFFFFFFFF);
   static const borderColor = Color(0xFFE5E0D8);
-  static const textColor = Color(0xFF0B1220);
+  static const textColor = LotusColors.documentInk;
   static const hintColor = Color(0xFF475569);
 
   final String label;

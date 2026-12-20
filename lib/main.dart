@@ -5,7 +5,6 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,7 +15,7 @@ import 'core/storage/production_storage_bootstrap.dart';
 import 'core/storage/app_temporary_files.dart';
 import 'database/db/app_database.dart';
 import 'features/finance/ledger/data/finance_day_closure_repository.dart';
-import 'theme/dashboard/app/uv.dart';
+import 'theme/lotus_theme.dart';
 import 'features/settings/backup_restore/application/backup_runtime.dart';
 import 'features/settings/backup_restore/application/backup_application_lease.dart';
 
@@ -120,18 +119,7 @@ class LotusERPApp extends StatelessWidget {
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.dark,
-      darkTheme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: UV.colors.bgPrimary,
-        useMaterial3: true,
-        fontFamily: GoogleFonts.inter().fontFamily,
-        textTheme: GoogleFonts.interTextTheme(
-          ThemeData.dark(useMaterial3: true).textTheme,
-        ).apply(
-          bodyColor: const Color(0xFFF9FAFB),
-          displayColor: const Color(0xFFF9FAFB),
-        ),
-      ),
+      darkTheme: LotusTheme.workspace,
       builder: _readableTextScaleBuilder,
       routerConfig: routerConfig,
     );
@@ -165,11 +153,7 @@ class BootstrapFailureApp extends StatelessWidget {
     return MaterialApp(
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.light,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFD4A927)),
-      ),
+      theme: LotusTheme.document,
       home: BootstrapFailureScreen(
         errorMessage: errorMessage,
         storageUnavailable: storageUnavailable,

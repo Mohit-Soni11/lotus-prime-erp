@@ -1,32 +1,5 @@
-// =============================================================================
-// FILE        : daily_counter_card.dart
-// MODULE      : Dashboard / Daily Counter Activity
-// LAYER       : UI
-// DESCRIPTION : Aaj ka poora counter activity ek premium dark card mein.
-//
-//               LAYOUT:
-//               â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
-//               â”‚ ðŸ“Š DAILY COUNTER ACTIVITY      Dec 17, 2025    â”‚
-//               â”‚ â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€  â”‚
-//               â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â” â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”‚
-//               â”‚  â”‚  METAL MOVEMENT        â”‚ â”‚ FINANCE & DUE â”‚  â”‚
-//               â”‚  â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â” â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â” â”‚ â”‚ â”Œâ”€â”€â”€â”  â”Œâ”€â”€â”€â” â”‚  â”‚
-//               â”‚  â”‚  â”‚ SOLD âœ…â”‚ â”‚BOUGHTðŸ›â”‚ â”‚ â”‚ â”‚DUEâ”‚  â”‚GRVâ”‚ â”‚  â”‚
-//               â”‚  â”‚  â”‚GOLD    â”‚ â”‚OLD GOLDâ”‚ â”‚ â”‚ â”‚   â”‚  â”‚   â”‚ â”‚  â”‚
-//               â”‚  â”‚  â”‚SILVER  â”‚ â”‚O.SILVERâ”‚ â”‚ â”‚ â””â”€â”€â”€â”˜  â””â”€â”€â”€â”˜ â”‚  â”‚
-//               â”‚  â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”˜ â””â”€â”€â”€â”€â”€â”€â”€â”€â”˜ â”‚ â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜  â”‚
-//               â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜                     â”‚
-//               â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
-//
-//               ANIMATIONS:
-//               â€¢ Card entry â€” slide + fade
-//               â€¢ Group containers â€” staggered entry (100ms gap)
-//               â€¢ Inner boxes â€” scale entry
-//               â€¢ Amount â€” AnimatedSwitcher on data change
-//               â€¢ Header gold shimmer effect
-//               â€¢ Shimmer loading state
-// =============================================================================
-
+import '../../theme/lotus_tokens.dart';
+import 'package:lotus_erp/theme/dashboard/dashboard_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
@@ -37,163 +10,76 @@ part 'daily_counter_card_metal_activity.dart';
 part 'daily_counter_card_balances.dart';
 
 class DailyCounterCard extends StatefulWidget {
-  const DailyCounterCard({super.key});
+  final DailyCounterLogic Function()? createLogic;
+  const DailyCounterCard({super.key, this.createLogic});
 
   @override
   State<DailyCounterCard> createState() => _DailyCounterCardState();
 }
 
-class _DailyCounterCardState extends State<DailyCounterCard>
-    with TickerProviderStateMixin {
+class _DailyCounterCardState extends State<DailyCounterCard> {
   late final DailyCounterLogic _logic;
-
-  // Card entry animation
-  late final AnimationController _cardCtrl;
-  late final Animation<double> _cardSlide;
-  late final Animation<double> _cardFade;
-
-  // Group staggered entry â€” 2 groups
-  late final List<AnimationController> _groupCtrl;
-  late final List<Animation<double>> _groupScale;
-  late final List<Animation<double>> _groupFade;
 
   @override
   void initState() {
     super.initState();
-    _logic = DailyCounterLogic();
+    _logic = widget.createLogic?.call() ?? DailyCounterLogic();
     _logic.init();
-
-    // Card entry
-    _cardCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 500));
-    _cardSlide = Tween<double>(begin: 20.0, end: 0.0).animate(
-        CurvedAnimation(parent: _cardCtrl, curve: Curves.easeOutCubic));
-    _cardFade = Tween<double>(begin: 0.0, end: 1.0)
-        .animate(CurvedAnimation(parent: _cardCtrl, curve: Curves.easeOut));
-
-    // Group staggered
-    _groupCtrl = List.generate(
-        2,
-        (_) => AnimationController(
-            vsync: this, duration: const Duration(milliseconds: 450)));
-    _groupScale = _groupCtrl
-        .map((c) => Tween<double>(begin: 0.94, end: 1.0)
-            .animate(CurvedAnimation(parent: c, curve: Curves.easeOutBack)))
-        .toList();
-    _groupFade = _groupCtrl
-        .map((c) => Tween<double>(begin: 0.0, end: 1.0)
-            .animate(CurvedAnimation(parent: c, curve: Curves.easeOut)))
-        .toList();
-
-    _playEntries();
-  }
-
-  Future<void> _playEntries() async {
-    await Future.delayed(const Duration(milliseconds: 80));
-    if (mounted) _cardCtrl.forward();
-    await Future.delayed(const Duration(milliseconds: 200));
-    if (mounted) _groupCtrl[0].forward();
-    await Future.delayed(const Duration(milliseconds: 100));
-    if (mounted) _groupCtrl[1].forward();
   }
 
   @override
   void dispose() {
     _logic.dispose();
-    _cardCtrl.dispose();
-    for (final c in _groupCtrl) {
-      c.dispose();
-    }
     super.dispose();
   }
 
-  // ==========================================
-  // BUILD
-  // ==========================================
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _cardCtrl,
-      builder: (_, child) => Transform.translate(
-        offset: Offset(0, _cardSlide.value),
-        child: Opacity(opacity: _cardFade.value, child: child),
-      ),
-      child: Container(
-        decoration: DailyCounterStyles.cardDecoration,
-        child: ClipRRect(
-          borderRadius:
-              BorderRadius.circular(DailyCounterStyles.cardBorderRadius),
-          child: Stack(children: [
-            // Ambient glows
-            const Positioned.fill(child: _AmbientGlows()),
-
-            Padding(
-              padding: DailyCounterStyles.cardPadding,
-              child: StreamBuilder<DailyCounterModel>(
-                stream: _logic.dataStream,
-                initialData: _logic.initialData,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return const Text('Daily activity could not be loaded',
-                        style: TextStyle(color: DailyCounterColors.dueAccent));
-                  }
-                  final data = snapshot.data ?? _logic.initialData;
-                  if (data.isLoading) return _buildShimmer();
-                  return _buildContent(data);
-                },
-              ),
-            ),
-          ]),
-        ),
-      ),
-    );
+    return Container(
+        decoration: DashboardPalette.panel,
+        padding: const EdgeInsets.all(16),
+        child: StreamBuilder<DailyCounterModel>(
+          stream: _logic.dataStream,
+          initialData: _logic.initialData,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return const Text('Daily activity could not be loaded',
+                  style: TextStyle(color: DailyCounterColors.dueAccent));
+            }
+            final data = snapshot.data ?? _logic.initialData;
+            if (data.isLoading) return _buildShimmer();
+            return _buildContent(data);
+          },
+        ));
   }
 
-  // ==========================================
-  // CONTENT
-  // ==========================================
   Widget _buildContent(DailyCounterModel data) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // â”€â”€ HEADER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         _buildHeader(data.dateStr),
-
         const SizedBox(height: 6),
-
-        // Divider with gold gradient
-        ShaderMask(
-          shaderCallback: (b) =>
-              DailyCounterColors.goldGradient.createShader(b),
-          child:
-              Container(height: 1, color: Colors.white.withValues(alpha: 0.3)),
-        ),
-
-        const SizedBox(height: 16),
-
-        // â”€â”€ TWO GROUP CONTAINERS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, constraints) {
-            final isNarrow = constraints.maxWidth < 600;
+            final isNarrow = constraints.maxWidth < 800;
             if (isNarrow) {
               return Column(children: [
-                _animatedGroup(0, _buildMetalMovementGroup(data.metalMovement)),
+                _buildMetalMovementGroup(data.metalMovement,
+                    stack: constraints.maxWidth < 385),
                 const SizedBox(height: 12),
-                _animatedGroup(1, _buildFinanceDueGroup(data.financeDue)),
+                _buildFinanceDueGroup(data.financeDue,
+                    stack: constraints.maxWidth < 385),
               ]);
             }
             return IntrinsicHeight(
                 child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                    child: _animatedGroup(
-                        0, _buildMetalMovementGroup(data.metalMovement))),
+                Expanded(child: _buildMetalMovementGroup(data.metalMovement)),
                 const SizedBox(width: 14),
-                Expanded(
-                    child: _animatedGroup(
-                        1, _buildFinanceDueGroup(data.financeDue))),
+                Expanded(child: _buildFinanceDueGroup(data.financeDue)),
               ],
             ));
           },
@@ -202,87 +88,39 @@ class _DailyCounterCardState extends State<DailyCounterCard>
     );
   }
 
-  // â”€â”€ HEADER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  Widget _buildHeader(String dateStr) {
-    return Row(
-      children: [
-        // Gold icon container
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: DailyCounterColors.accentGold.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-                color: DailyCounterColors.accentGold.withValues(alpha: 0.25)),
-          ),
-          child: Center(
-            child: ShaderMask(
-              shaderCallback: (b) =>
-                  DailyCounterColors.goldGradient.createShader(b),
-              child: const Icon(DailyCounterIcons.header,
-                  size: 18, color: Colors.white),
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-
-        // Title
-        ShaderMask(
-          shaderCallback: (b) =>
-              DailyCounterColors.goldGradient.createShader(b),
-          child: const Text('DAILY COUNTER ACTIVITY',
-              style: DailyCounterStyles.headerStyle),
-        ),
-
-        const Spacer(),
-
-        // Date badge
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-          ),
-          child: Text(dateStr, style: DailyCounterStyles.dateStyle),
-        ),
-      ],
-    );
-  }
-
-  // â”€â”€ GROUP ANIMATION WRAPPER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  Widget _animatedGroup(int i, Widget child) {
-    return AnimatedBuilder(
-      animation: _groupCtrl[i],
-      builder: (_, c) => Transform.scale(
-        scale: _groupScale[i].value,
-        child: Opacity(opacity: _groupFade[i].value, child: c),
-      ),
-      child: child,
-    );
-  }
-
-  // ==========================================
-  // SHIMMER
-  // ==========================================
+  Widget _buildHeader(String dateStr) => SizedBox(
+      width: double.infinity,
+      child: Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(DailyCounterIcons.header,
+                  color: DashboardPalette.gold, size: 20),
+              SizedBox(width: 9),
+              Flexible(
+                  child: Text('Daily counter activity',
+                      style: DashboardPalette.section)),
+            ]),
+            Text(dateStr, style: DashboardPalette.caption),
+          ]));
   Widget _buildShimmer() {
     return Shimmer.fromColors(
+      enabled: !MediaQuery.disableAnimationsOf(context),
       baseColor: DailyCounterColors.shimmerBase,
       highlightColor: DailyCounterColors.shimmerHighlight,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Header shimmer
           Row(children: [
             _sBox(36, 36, r: 10),
             const SizedBox(width: 10),
-            _sBox(200, 14),
-            const Spacer(),
+            Expanded(child: _sBox(200, 14)),
             _sBox(90, 26, r: 20),
           ]),
           const SizedBox(height: 20),
-          // Two group shimmers
           Row(children: [
             Expanded(child: _sBox(double.infinity, 160, r: 16)),
             const SizedBox(width: 14),
@@ -301,56 +139,6 @@ class _DailyCounterCardState extends State<DailyCounterCard>
         color: Colors.white,
         borderRadius: BorderRadius.circular(r),
       ),
-    );
-  }
-}
-
-// â”€â”€ Ambient Glows â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-class _AmbientGlows extends StatelessWidget {
-  const _AmbientGlows();
-  @override
-  Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: Stack(children: [
-        Positioned(
-          top: -40,
-          right: -30,
-          child: Container(
-            width: 150,
-            height: 150,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: DailyCounterColors.accentGold.withValues(alpha: 0.04),
-              boxShadow: [
-                BoxShadow(
-                    color:
-                        DailyCounterColors.accentGold.withValues(alpha: 0.06),
-                    blurRadius: 70,
-                    spreadRadius: 10)
-              ],
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: -20,
-          left: -20,
-          child: Container(
-            width: 100,
-            height: 100,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: DailyCounterColors.soldAccent.withValues(alpha: 0.03),
-              boxShadow: [
-                BoxShadow(
-                    color:
-                        DailyCounterColors.soldAccent.withValues(alpha: 0.05),
-                    blurRadius: 50,
-                    spreadRadius: 5)
-              ],
-            ),
-          ),
-        ),
-      ]),
     );
   }
 }

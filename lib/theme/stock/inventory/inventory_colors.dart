@@ -5,46 +5,47 @@
 // DESCRIPTION : Color palette for Inventory Ledger screen.
 // =============================================================================
 
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 class InvColors {
   InvColors._();
 
   // ── BRAND ─────────────────────────────────────────────────────
-  static const Color brandGold = Color(0xFFD4AF37);
+  static const Color brandGold = LotusColors.gold;
   static const Color brandGoldLight = Color(0x1AD4AF37);
   static const Color brandGoldGlow = Color(0x40D4AF37);
   static const Color goldGradientStart =
-      Color(0xFFFFD700); // Premium Gradient Start
+      LotusColors.goldLight; // Premium Gradient Start
 
   // ── STATUS ────────────────────────────────────────────────────
-  static const Color success = Color(0xFF10B981);
+  static const Color success = LotusColors.success;
   static const Color successBg = Color(0x1210B981);
   static const Color successBorder = Color(0x3310B981);
-  static const Color warning = Color(0xFFF59E0B);
+  static const Color warning = LotusColors.warning;
   static const Color warningBg = Color(0x14F59E0B);
-  static const Color danger = Color(0xFFEF4444);
+  static const Color danger = LotusColors.error;
   static const Color dangerBg = Color(0x14EF4444);
-  static const Color onlineGreen = Color(0xFF00E676);
+  static const Color onlineGreen = LotusColors.positive;
 
   // ── DARK SHELL (App Bar) ──────────────────────────────────────
-  static const Color shellBg = Color(0xFF111827);
-  static const Color shellPanelBg = Color(0xFF1F2937);
-  static const Color shellBorder = Color(0xFF374151);
-  static const Color shellTextTitle = Color(0xFFF9FAFB);
-  static const Color shellTextMuted = Color(0xFF9CA3AF);
+  static const Color shellBg = LotusColors.ink;
+  static const Color shellPanelBg = LotusColors.panel;
+  static const Color shellBorder = LotusColors.outline;
+  static const Color shellTextTitle = LotusColors.heading;
+  static const Color shellTextMuted = LotusColors.muted;
 
   // ── LIGHT BODY ────────────────────────────────────────────────
-  static const Color bodyBg = Color(0xFFF9F6F0);
+  static const Color bodyBg = LotusColors.parchment;
   static const Color cardBg = Color(0xFFFFFFFF);
-  static const Color cardBorder = Color(0xFFE5E0D8);
+  static const Color cardBorder = LotusColors.rule;
   static const Color divider = Color(0xFFEEEBE4);
 
   // ── TYPOGRAPHY ───────────────────────────────────────────────
-  static const Color textDark = Color(0xFF0B1220);
-  static const Color textBody = Color(0xFF111827);
-  static const Color textMuted = Color(0xFF111827);
-  static const Color textHint = Color(0xFF111827);
+  static const Color textDark = LotusColors.documentInk;
+  static const Color textBody = LotusColors.ink;
+  static const Color textMuted = LotusColors.secondaryInk;
+  static const Color textHint = LotusColors.secondaryInk;
 
   // ── MODULE BADGE ─────────────────────────────────────────────
   static const Color moduleBadgeBg = Color(0xFF1A2332);
@@ -55,11 +56,11 @@ class InvColors {
   static const Color openingBg = Color(0xFFF0F1FF);
   static const Color openingBorder = Color(0xFFBBBEF9);
 
-  static const Color closingAccent = Color(0xFF10B981);
+  static const Color closingAccent = LotusColors.success;
   static const Color closingBg = Color(0xFFECFDF5);
   static const Color closingBorder = Color(0xFF6EE7B7);
 
-  static const Color metalAccent = Color(0xFFD4AF37);
+  static const Color metalAccent = LotusColors.gold;
   static const Color metalBg = Color(0xFFFFFBEB);
   static const Color metalBorder = Color(0xFFFBD86D);
 

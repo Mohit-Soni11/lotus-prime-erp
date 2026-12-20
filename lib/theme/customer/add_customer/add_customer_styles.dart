@@ -2,6 +2,7 @@
 // FILE: add_customer_styles.dart
 // -----------------------------------------------------------------------------
 
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'add_customer_colors.dart';
@@ -33,7 +34,7 @@ class AddCustomerStyles {
       );
 
   static const TextStyle systemOnlineText = TextStyle(
-    color: Color(0xFF10B981),
+    color: LotusColors.success,
     fontSize: 13.5,
     fontWeight: FontWeight.w700,
     letterSpacing: 0.8,

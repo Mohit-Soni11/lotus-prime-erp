@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:intl/intl.dart';
 
-// Data model.
 class DateCardModel {
   final String day;
   final String date;
@@ -18,59 +17,47 @@ class DateCardModel {
   }
 }
 
-// Logic controller.
+/// Shared minute-resolution clock for the dashboard and document headers.
 class DateCardLogic {
-  final StreamController<DateCardModel> _controller =
-      StreamController<DateCardModel>.broadcast();
+  DateCardLogic({DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  final DateTime Function() _now;
+  final _controller = StreamController<DateCardModel>.broadcast();
   Timer? _timer;
 
   Stream<DateCardModel> get timeStream => _controller.stream;
+  DateCardModel get initialData => _format(_now());
 
   void init() {
-    _emitTime(); // Show the initial time immediately.
-    // Start periodic updates.
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      _emitTime();
-    });
+    if (_timer != null || _controller.isClosed) return;
+    _tick();
   }
 
-  void dispose() {
-    _timer?.cancel();
-    if (!_controller.isClosed) {
-      _controller.close();
-    }
+  void _tick() {
+    final now = _now();
+    _controller.add(_format(now));
+    // Align to the next minute even after a delayed frame or system sleep.
+    final elapsed = Duration(
+        seconds: now.second,
+        milliseconds: now.millisecond,
+        microseconds: now.microsecond);
+    _timer = Timer(const Duration(minutes: 1) - elapsed, _tick);
   }
 
-  void _emitTime() {
+  DateCardModel _format(DateTime now) {
     try {
-      if (_controller.isClosed) return;
-
-      final DateTime now = DateTime.now();
-
-      final model = DateCardModel(
-        day: DateFormat('EEEE').format(now).toUpperCase(),
-        date: DateFormat('dd MMM yyyy')
-            .format(now), // Short Month (Feb) looks better
-        time: DateFormat('hh:mm a').format(now),
-      );
-
-      _controller.add(model);
-    } catch (e) {
-      // Fail silently in stream
-      if (!_controller.isClosed) _controller.add(DateCardModel.empty());
-    }
-  }
-
-  DateCardModel get initialData {
-    try {
-      final DateTime now = DateTime.now();
       return DateCardModel(
         day: DateFormat('EEEE').format(now).toUpperCase(),
         date: DateFormat('dd MMM yyyy').format(now),
         time: DateFormat('hh:mm a').format(now),
       );
-    } catch (e) {
+    } catch (_) {
       return DateCardModel.empty();
     }
+  }
+
+  void dispose() {
+    _timer?.cancel();
+    _controller.close();
   }
 }

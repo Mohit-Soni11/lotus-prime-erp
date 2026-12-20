@@ -49,7 +49,7 @@ class DailyCounterStyles {
         border: Border.all(color: DailyCounterColors.groupBorder),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.2),
+            color: Colors.black.withValues(alpha: 0.035),
             blurRadius: 8,
             offset: const Offset(0, 4),
           ),
@@ -69,7 +69,8 @@ class DailyCounterStyles {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: accent.withValues(alpha: 0.3)),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 4),
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.035), blurRadius: 4),
         ],
       );
 
@@ -98,7 +99,7 @@ class DailyCounterStyles {
   static const TextStyle boxTitleStyle = TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w700,
-    color: DailyCounterColors.textWhite,
+    color: DailyCounterColors.textPrimary,
     letterSpacing: 0.3,
   );
 
@@ -124,7 +125,7 @@ class DailyCounterStyles {
   static const TextStyle bigCountStyle = TextStyle(
     fontSize: 14.0,
     fontWeight: FontWeight.w700,
-    color: DailyCounterColors.textWhite,
+    color: DailyCounterColors.textPrimary,
   );
 
   static const TextStyle subLabelStyle = TextStyle(

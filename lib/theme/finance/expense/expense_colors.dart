@@ -8,13 +8,14 @@
 //               Purchase (sky blue), and Sales POS (gold).
 // =============================================================================
 
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 class ExpenseColors {
   ExpenseColors._();
 
   // ── Brand Gold (shared across all modules) ────────────────────────────────
-  static const Color brandGold = Color(0xFFD4AF37);
+  static const Color brandGold = LotusColors.gold;
   static const Color brandGoldLight = Color(0x1AD4AF37);
   static const Color brandGoldGlow = Color(0x33D4AF37);
 
@@ -26,16 +27,16 @@ class ExpenseColors {
   static const Color moduleAccentBg = Color(0xFFFFF7ED); // Orange-50
 
   // ── Dark Shell (AppBar) — same as all modules ─────────────────────────────
-  static const Color shellBg = Color(0xFF111827); // gray-900
-  static const Color shellPanel = Color(0xFF1F2937); // gray-800
-  static const Color shellBorder = Color(0xFF374151); // gray-700
-  static const Color shellTitle = Color(0xFFF9FAFB); // gray-50
-  static const Color shellMuted = Color(0xFF9CA3AF); // gray-400
+  static const Color shellBg = LotusColors.ink; // gray-900
+  static const Color shellPanel = LotusColors.panel; // gray-800
+  static const Color shellBorder = LotusColors.outline; // gray-700
+  static const Color shellTitle = LotusColors.heading; // gray-50
+  static const Color shellMuted = LotusColors.muted; // gray-400
 
   // ── Light Body (Cream) ────────────────────────────────────────────────────
-  static const Color bodyBg = Color(0xFFF9F6F0); // Cream
+  static const Color bodyBg = LotusColors.parchment; // Cream
   static const Color bodyPanel = Color(0xFFFFFFFF); // White card
-  static const Color bodyBorder = Color(0xFFE5E0D8);
+  static const Color bodyBorder = LotusColors.rule;
 
   // ── Cards & Surfaces ─────────────────────────────────────────────────────
   static const Color cardBg = Color(0xFFFFFFFF);
@@ -45,23 +46,23 @@ class ExpenseColors {
 
   // ── Search & Input ────────────────────────────────────────────────────────
   static const Color searchBg = Color(0xFFF5F0E8);
-  static const Color searchBorder = Color(0xFFE5E0D8);
+  static const Color searchBorder = LotusColors.rule;
   static const Color formInputBg = Color(0xFFFAFAFA);
 
   // ── Semantic ─────────────────────────────────────────────────────────────
-  static const Color success = Color(0xFF10B981);
-  static const Color warning = Color(0xFFF59E0B);
-  static const Color danger = Color(0xFFEF4444);
+  static const Color success = LotusColors.success;
+  static const Color warning = LotusColors.warning;
+  static const Color danger = LotusColors.error;
 
   // ── Text ─────────────────────────────────────────────────────────────────
-  static const Color textPrimary = Color(0xFF0B1220);
-  static const Color textSecondary = Color(0xFF111827);
-  static const Color textMuted = Color(0xFF111827);
-  static const Color textDark = Color(0xFF0B1220);
+  static const Color textPrimary = LotusColors.documentInk;
+  static const Color textSecondary = LotusColors.ink;
+  static const Color textMuted = LotusColors.secondaryInk;
+  static const Color textDark = LotusColors.documentInk;
 
   // ── Void / Cancelled ─────────────────────────────────────────────────────
   static const Color voidedBg = Color(0xFFFEF2F2);
-  static const Color voidedText = Color(0xFF9CA3AF);
+  static const Color voidedText = LotusColors.muted;
 
   // ── Amount badge (large total in left panel) ──────────────────────────────
   static const Color amountBadgeBg = Color(0xFFFFF7ED);

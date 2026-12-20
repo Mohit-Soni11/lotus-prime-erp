@@ -1,3 +1,4 @@
+import 'package:lotus_erp/ui/shared/lotus_animated_size.dart';
 import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:lotus_erp/features/dashboard/shop_identity/application/shop_identity_controller.dart';
@@ -61,7 +62,7 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
           children: [
             LayoutBuilder(
               builder: (context, constraints) {
-                final isCompact = constraints.maxWidth < 330;
+                final isCompact = constraints.maxWidth < 236;
                 final profileDetails = _buildProfileSummary(identity);
                 if (isCompact) {
                   return Column(
@@ -84,7 +85,7 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
               },
             ),
             ClipRect(
-              child: AnimatedSize(
+              child: LotusAnimatedSize(
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.topCenter,
@@ -98,7 +99,7 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
               const LinearProgressIndicator(
                 minHeight: 2,
                 color: ShopIdentityCardTheme.gold,
-                backgroundColor: Colors.white12,
+                backgroundColor: ShopIdentityCardTheme.rule,
               ),
             ],
             if (_controller.hasError) _buildInlineError(),
@@ -132,7 +133,7 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: ShopIdentityCardTheme.primary,
             ),
           ),
         ],
@@ -146,7 +147,7 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
               color: ShopIdentityCardTheme.mutedText,
             ),
           ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         Semantics(
           button: true,
           label: _controller.isExpanded
@@ -166,7 +167,10 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
               foregroundColor: ShopIdentityCardTheme.gold,
               side: const BorderSide(color: ShopIdentityCardTheme.goldBorder),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              textStyle: const TextStyle(fontWeight: FontWeight.w700),
+              textStyle: Theme.of(context)
+                  .textTheme
+                  .labelLarge
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
         ),
@@ -214,7 +218,7 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
       padding: const EdgeInsets.only(top: 14),
       child: Column(
         children: [
-          const Divider(color: Colors.white12),
+          const Divider(color: ShopIdentityCardTheme.rule),
           const SizedBox(height: 10),
           ...rows,
         ],
@@ -247,8 +251,9 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
           Expanded(
             child: Text(
               'Shop profile is not configured yet.',
-              style:
-                  TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                  color: ShopIdentityCardTheme.primary,
+                  fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -263,13 +268,13 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
       child: Row(
         children: [
           const Icon(Icons.error_outline_rounded,
-              color: Color(0xFFFFC16B), size: 32),
+              color: ShopIdentityCardTheme.gold, size: 32),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               _controller.errorMessage!,
               style: const TextStyle(
-                color: Colors.white,
+                color: ShopIdentityCardTheme.primary,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -289,12 +294,13 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
       child: Row(
         children: [
           const Icon(Icons.info_outline_rounded,
-              color: Color(0xFFFFC16B), size: 18),
+              color: ShopIdentityCardTheme.gold, size: 18),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               _controller.errorMessage!,
-              style: const TextStyle(color: Color(0xFFFFD39A), fontSize: 12),
+              style: const TextStyle(
+                  color: ShopIdentityCardTheme.gold, fontSize: 12),
             ),
           ),
           TextButton(

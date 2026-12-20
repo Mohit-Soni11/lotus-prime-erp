@@ -1,3 +1,5 @@
+import 'package:lotus_erp/theme/dashboard/dashboard_palette.dart';
+import '../../theme/lotus_tokens.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -43,8 +45,8 @@ class _PaymentStatusCardState extends State<PaymentStatusCard> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: PaymentStatusStyles.cardDecoration,
-      padding: PaymentStatusStyles.cardPadding,
+      decoration: DashboardPalette.panel,
+      padding: const EdgeInsets.all(16),
       child: ListenableBuilder(
         listenable: _logic,
         builder: (context, _) {
@@ -85,18 +87,20 @@ class _PaymentStatusCardState extends State<PaymentStatusCard> {
         const Row(
           children: [
             Icon(Icons.payments_outlined,
-                color: PaymentStatusColors.accentGold, size: 20),
+                color: DashboardPalette.gold, size: 20),
             SizedBox(width: 9),
             Flexible(
               child: Text('PAYMENT STATUS',
-                  style: PaymentStatusStyles.headerStyle,
+                  style: DashboardPalette.section,
                   overflow: TextOverflow.ellipsis),
             ),
           ],
         ),
         const SizedBox(height: 5),
         Text(
-          '$billCount invoices issued today',
+          billCount == 1
+              ? '1 invoice issued today'
+              : '$billCount invoices issued today',
           style: PaymentStatusStyles.dateStyle,
         ),
       ],
@@ -118,7 +122,7 @@ class _PaymentStatusCardState extends State<PaymentStatusCard> {
                   onTap: () => _logic.setTab(tab),
                   child: AnimatedContainer(
                     height: PaymentStatusStyles.tabHeight,
-                    duration: const Duration(milliseconds: 180),
+                    duration: LotusLayout.transition(context),
                     decoration: BoxDecoration(
                       color: tab == activeTab
                           ? _tabColor(tab).withValues(alpha: 0.16)

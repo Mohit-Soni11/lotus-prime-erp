@@ -6,21 +6,22 @@
 //               Matched with the project's dark theme (BillCard, ShopCard pattern).
 // =============================================================================
 
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 class QuickActionsColors {
   // ==========================================
   // CARD BACKGROUND (matches ShopCard & BillCard)
   // ==========================================
-  static const Color cardBgStart = Color(0xFF1F2937); // Dark Slate
-  static const Color cardBgEnd = Color(0xFF111827); // Deep Navy Black
+  static const Color cardBgStart = LotusColors.panel; // Dark Slate
+  static const Color cardBgEnd = LotusColors.ink; // Deep Navy Black
 
   // ==========================================
   // HEADER
   // ==========================================
   static const Color headerText =
-      Color(0xFFD4AF37); // Gold â€” matches shop card
-  static const Color headerLetterSpacing = Color(0xFFD4AF37);
+      LotusColors.gold; // Gold â€” matches shop card
+  static const Color headerLetterSpacing = LotusColors.gold;
 
   // ==========================================
   // ACTION BUTTON (Cream background â€” Python QA_BG matches this)
@@ -55,8 +56,8 @@ class QuickActionsColors {
   // ==========================================
   // ACCENT COLORS per button (same as model, kept here for easy theming)
   // ==========================================
-  static const Color accentInvoice = Color(0xFFF59E0B); // Gold
-  static const Color accentStock = Color(0xFF10B981); // Emerald
+  static const Color accentInvoice = LotusColors.warning; // Gold
+  static const Color accentStock = LotusColors.success; // Emerald
   static const Color accentCustomer = Color(0xFF6366F1); // Indigo
   static const Color accentCash = Color(0xFFEC4899); // Pink
 

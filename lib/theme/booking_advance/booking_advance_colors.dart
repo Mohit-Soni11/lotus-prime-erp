@@ -4,48 +4,49 @@
 //               Shell = Dark Navy | Body = Cream/White (F9F6F0)
 // =============================================================================
 
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 class BookingAdvanceColors {
   BookingAdvanceColors._();
 
-  static const Color brandGold = Color(0xFFD4AF37);
+  static const Color brandGold = LotusColors.gold;
   static const Color brandGoldLight = Color(0x1AD4AF37);
-  static const Color goldGradientStart = Color(0xFFFFD700);
-  static const Color goldGradientEnd = Color(0xFFD4AF37);
+  static const Color goldGradientStart = LotusColors.goldLight;
+  static const Color goldGradientEnd = LotusColors.gold;
   static const Color goldHoverDark = Color(0xFFB8860B);
 
-  static const Color shellBg = Color(0xFF111827);
-  static const Color shellPanelBg = Color(0xFF1F2937);
-  static const Color shellBorder = Color(0xFF374151);
-  static const Color shellTextTitle = Color(0xFFF9FAFB);
-  static const Color shellTextMuted = Color(0xFF9CA3AF);
+  static const Color shellBg = LotusColors.ink;
+  static const Color shellPanelBg = LotusColors.panel;
+  static const Color shellBorder = LotusColors.outline;
+  static const Color shellTextTitle = LotusColors.heading;
+  static const Color shellTextMuted = LotusColors.muted;
 
-  static const Color bodyBg = Color(0xFFF9F6F0);
+  static const Color bodyBg = LotusColors.parchment;
   static const Color bodyPanelBg = Color(0xFFFFFFFF);
-  static const Color bodyBorder = Color(0xFFE5E0D8);
+  static const Color bodyBorder = LotusColors.rule;
   static const Color bodyTextMain = Color(0xFF1E293B);
   static const Color bodyTextMuted = Color(0xFF475569);
   static const Color formInputBg = Color(0xFFFAFAFA);
   static const Color cardHoverBg = Color(0xFFF6F3EC);
-  static const Color textDark = Color(0xFF0B1220);
+  static const Color textDark = LotusColors.documentInk;
 
-  static const Color success = Color(0xFF10B981);
+  static const Color success = LotusColors.success;
   static const Color successBg = Color(0xFFD1FAE5);
-  static const Color warning = Color(0xFFF59E0B);
-  static const Color danger = Color(0xFFEF4444);
-  static const Color onlineIndicator = Color(0xFF00E676);
-  static const Color onlineGreen = Color(0xFF00E676);
+  static const Color warning = LotusColors.warning;
+  static const Color danger = LotusColors.error;
+  static const Color onlineIndicator = LotusColors.positive;
+  static const Color onlineGreen = LotusColors.positive;
 
-  static const Color openRateColor = Color(0xFF10B981); // Green
+  static const Color openRateColor = LotusColors.success; // Green
   static const Color lockedRateColor = Color(0xFF6366F1); // Indigo
 
-  static const Color metalGold = Color(0xFFD4AF37);
+  static const Color metalGold = LotusColors.gold;
   static const Color metalSilver = Color(0xFF94A3B8);
   static const Color metalPlatinum = Color(0xFF607D8B);
   static const Color metalDiamond = Color(0xFF00BCD4);
 
-  static const Color cashColor = Color(0xFF10B981);
+  static const Color cashColor = LotusColors.success;
   static const Color upiColor = Color(0xFF00BCD4);
   static const Color cardColor = Color(0xFF6366F1);
 

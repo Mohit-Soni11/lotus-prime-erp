@@ -1,3 +1,6 @@
+import 'package:lotus_erp/theme/dashboard/dashboard_palette.dart';
+import 'package:lotus_erp/ui/shared/lotus_animated_size.dart';
+import '../../theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../logic/dashboard/live_rates/live_rates_logic.dart';
@@ -30,8 +33,8 @@ class _LiveRatesCardState extends State<LiveRatesCard> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: LiveRatesStyles.card,
-      padding: const EdgeInsets.all(10),
+      decoration: DashboardPalette.panel,
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -116,7 +119,7 @@ class _RatesContent extends StatelessWidget {
               rows: _silverDisplayRows,
               collapsedRowCount: 3,
             );
-            if (constraints.maxWidth < 720) {
+            if (constraints.maxWidth < 620) {
               return Column(
                 children: [gold, const SizedBox(height: 9), silver],
               );
@@ -163,8 +166,8 @@ class _RatesContent extends StatelessWidget {
             ),
           ),
         ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 180),
+        LotusAnimatedSize(
+          duration: LotusLayout.transition(context),
           curve: Curves.easeOutCubic,
           child: showPurchaseRates
               ? Padding(

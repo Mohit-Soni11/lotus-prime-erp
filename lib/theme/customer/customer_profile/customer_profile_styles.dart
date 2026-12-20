@@ -3,6 +3,7 @@
 // MODULE: Customer -> Customer Profile
 // -----------------------------------------------------------------------------
 
+import 'package:lotus_erp/theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'customer_profile_colors.dart';
@@ -37,7 +38,7 @@ class CustomerProfileStyles {
       );
 
   static const TextStyle systemOnlineText = TextStyle(
-    color: Color(0xFF10B981),
+    color: LotusColors.success,
     fontSize: 14,
     fontWeight: FontWeight.w800,
     letterSpacing: 0.8,

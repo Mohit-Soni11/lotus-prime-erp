@@ -1,26 +1,16 @@
-// =============================================================================
-// FILE        : dashboard_screen.dart
-// MODULE      : Dashboard
-// LAYER       : UI
-// DESCRIPTION : Main dashboard — Python layout exact match.
-//
-//               LEFT COLUMN:
-//                 4 Stat Cards → Live Rates → Alert Row
-//                 → [Daily Counter | Cash Register] (side by side)
-//
-//               RIGHT COLUMN:
-//                 Shop Identity → Quick Actions → Payment Status
-// =============================================================================
-
+import 'package:lotus_erp/theme/dashboard/dashboard_palette.dart';
 import 'package:flutter/material.dart';
 
-import 'package:lotus_erp/theme/dashboard/topbar/topbar_theme.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'workspace_search.dart';
+import 'dashboard_layout.dart';
 import '../../ui/dashboard/top_bar.dart';
 import '../../logic/dashboard/dashboard_repository.dart';
 import '../../models/dashboard/user_profile.dart';
 import '../../constants/app_routes.dart';
 import '../../core/events/shop_identity_updates.dart';
-import '../../features/dashboard/shop_identity/data/shop_identity_repository.dart';
+import '../../logic/dashboard/dashboard_sources.dart';
 
 import 'date_time_card.dart';
 import '../dashboard/bill_card.dart';
@@ -35,12 +25,14 @@ import '../dashboard/cash_register_card.dart';
 import 'package:lotus_erp/core/logging/app_logger.dart';
 
 class DashboardScreen extends StatefulWidget {
+  final DashboardSources? sources;
   final Function(String routeId) onNavigate;
   final ValueChanged<int> onOpenCustomer;
   final void Function(int billId, int? customerId) onOpenInvoice;
 
   const DashboardScreen({
     super.key,
+    this.sources,
     required this.onNavigate,
     required this.onOpenCustomer,
     required this.onOpenInvoice,
@@ -51,11 +43,13 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  final ShopIdentityRepository _shopIdentityRepository =
-      ShopIdentityRepository();
-  late final DashboardRepository _repository = DashboardRepository(
-    shopIdentityReader: _shopIdentityRepository,
-  );
+  late final _sources = widget.sources ?? DashboardSources();
+  late final DashboardRepository _repository = _sources.dashboard();
+  final _ratesKey = GlobalKey(),
+      _counterKey = GlobalKey(),
+      _cashKey = GlobalKey(),
+      _identityKey = GlobalKey(),
+      _paymentsKey = GlobalKey();
   UserProfile? _currentUser;
   bool _isLoading = true;
 
@@ -93,127 +87,101 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
+  bool _searching = false;
+  Future<void> _search() async {
+    if (_searching || ModalRoute.of(context)?.isCurrent == false) return;
+    _searching = true;
+    try {
+      final result =
+          await WorkspaceSearch.open(context, _repository.searchUniversal);
+      if (!mounted || result == null) return;
+      final id = int.tryParse(result.id);
+      switch (result.type) {
+        case 'Workspace':
+          widget.onNavigate(result.id);
+        case 'Customer':
+          if (id != null) widget.onOpenCustomer(id);
+        case 'Invoice':
+          context
+              .push(Uri(path: RoutePaths.salesInvoiceCenter, queryParameters: {
+            'billNo': result.title,
+            if (result.invoiceDate != null)
+              'month': result.invoiceDate!.toIso8601String()
+          }).toString());
+        case 'Loan':
+          if (id != null) context.push(RoutePaths.girviAccountFor(id));
+      }
+    } finally {
+      _searching = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Scaffold(
-        backgroundColor: TopBarColors.background,
-        body: Center(
-          child: CircularProgressIndicator(color: TopBarColors.accentGold),
-        ),
-      );
+          backgroundColor: DashboardPalette.background,
+          body: Center(
+              child: CircularProgressIndicator(color: DashboardPalette.gold)));
     }
-
-    return Scaffold(
-      backgroundColor: TopBarColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            TopBar(
-              currentUser: _currentUser ??
-                  const UserProfile(
-                      name: 'Guest', role: 'Viewer', isOnline: false),
-              repository: _repository,
-              onNavChange: (action) {
-                if (action == 'New Sale') {
-                  widget.onNavigate(AppRoutes.newSaleRoute);
-                } else if (action.startsWith('/')) {
-                  widget.onNavigate(action);
-                }
-              },
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: _buildLayout(context),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLayout(BuildContext context) {
-    final bool isWide = MediaQuery.of(context).size.width > 1100;
-
-    if (isWide) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(flex: 3, child: _buildLeftSection()),
-          const SizedBox(width: 20),
-          Expanded(flex: 1, child: _buildRightSection()),
-        ],
-      );
-    }
-
-    return Column(children: [
-      _buildLeftSection(),
-      const SizedBox(height: 20),
-      _buildRightSection(),
-    ]);
-  }
-
-  // ==========================================
-  // LEFT SECTION
-  // Python: 4 cards → live rates → alert row → [daily counter | cash register]
-  // ==========================================
-  Widget _buildLeftSection() {
-    return const Column(
-      children: [
-        // 1. 4 Stat Cards — ek row mein
-        Row(children: [
-          Expanded(child: DateAndTimeCard()),
-          SizedBox(width: 20),
-          Expanded(child: BillGeneratedCard()),
-          SizedBox(width: 20),
-          Expanded(child: NewCustomerCard()),
-          SizedBox(width: 20),
-          Expanded(child: PendingOrdersCard()),
-        ]),
-
-        SizedBox(height: 20),
-
-        // 2. Live Rates Card
-        LiveRatesCard(),
-
-        SizedBox(height: 20),
-
-        // Daily counter activity
-        DailyCounterCard(),
-      ],
-    );
-  }
-
-  // ==========================================
-  // RIGHT SECTION
-  // Python: shop card → quick actions → payment tracker
-  // ==========================================
-  Widget _buildRightSection() {
-    return Column(
-      children: [
-        // 1. Shop Identity Card
-        ShopIdentityCard(reader: _shopIdentityRepository),
-
-        const SizedBox(height: 20),
-
-        // 2. Quick Actions
-        QuickActionsCard(onNavigate: widget.onNavigate),
-
-        const SizedBox(height: 20),
-
-        // 3. Payment Status
-        PaymentStatusCard(
-          onOpenCustomer: widget.onOpenCustomer,
-          onOpenInvoice: widget.onOpenInvoice,
-        ),
-
-        const SizedBox(height: 20),
-
-        // 4. Cash Register — Payment Status ke neeche
-        CashRegisterCard(onNavigate: widget.onNavigate),
-      ],
-    );
+    return CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+              _search,
+          const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _search,
+        },
+        child: Focus(
+            autofocus: true,
+            child: Scaffold(
+                backgroundColor: DashboardPalette.background,
+                body: SafeArea(
+                  child: Column(children: [
+                    TopBar(
+                        currentUser: _currentUser ??
+                            const UserProfile(
+                                name: 'Guest', role: 'Viewer', isOnline: false),
+                        repository: _repository,
+                        onSearch: _search,
+                        onNavChange: (action) => widget.onNavigate(
+                            action == 'New Sale'
+                                ? AppRoutes.newSaleRoute
+                                : action)),
+                    Expanded(
+                        child: DashboardLayout(
+                            metrics: [
+                          const DateAndTimeCard(),
+                          BillGeneratedCard(
+                              createLogic: _sources.bills,
+                              onTap: () => widget
+                                  .onNavigate(AppRoutes.invoiceCenterRoute)),
+                          NewCustomerCard(
+                              createLogic: _sources.customers,
+                              onTap: () => widget
+                                  .onNavigate(AppRoutes.customerListRoute)),
+                          PendingOrdersCard(
+                              createLogic: _sources.orders,
+                              onTap: () => widget
+                                  .onNavigate(AppRoutes.bookingAdvanceRoute)),
+                        ],
+                            rates: LiveRatesCard(
+                                key: _ratesKey, ratesStream: _sources.rates),
+                            counter: DailyCounterCard(
+                                key: _counterKey,
+                                createLogic: _sources.counter),
+                            identity: ShopIdentityCard(
+                                key: _identityKey, reader: _sources.identity),
+                            shortcuts:
+                                QuickActionsCard(onNavigate: widget.onNavigate),
+                            payments: PaymentStatusCard(
+                                key: _paymentsKey,
+                                repository: _sources.payments,
+                                onOpenCustomer: widget.onOpenCustomer,
+                                onOpenInvoice: widget.onOpenInvoice),
+                            cash: CashRegisterCard(
+                                key: _cashKey,
+                                createLogic: _sources.cash,
+                                onNavigate: widget.onNavigate))),
+                  ]),
+                ))));
   }
 }

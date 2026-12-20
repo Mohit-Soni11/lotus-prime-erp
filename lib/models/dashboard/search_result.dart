@@ -1,4 +1,5 @@
 class SearchResult {
+  final DateTime? invoiceDate;
   final String id; // Database ID
   final String title; // Main Text (e.g., Customer Name / Bill No)
   final String subtitle; // Sub Text (e.g., Mobile / Amount)
@@ -6,6 +7,7 @@ class SearchResult {
 
   // CONST Constructor for Performance Optimization
   const SearchResult({
+    this.invoiceDate,
     required this.id,
     required this.title,
     required this.subtitle,
@@ -19,6 +21,7 @@ class SearchResult {
   factory SearchResult.fromJson(Map<String, dynamic> json) {
     return SearchResult(
       // ID can be int or string from DB, force convert to String safely
+      invoiceDate: DateTime.tryParse(json["invoiceDate"]?.toString() ?? ""),
       id: json['id']?.toString() ?? "0",
       title: json['title'] ?? "Unknown",
       subtitle: json['subtitle'] ?? "",
@@ -29,6 +32,7 @@ class SearchResult {
   // Serializes data for backend updates when needed.
   Map<String, dynamic> toJson() {
     return {
+      if (invoiceDate != null) "invoiceDate": invoiceDate!.toIso8601String(),
       'id': id,
       'title': title,
       'subtitle': subtitle,
@@ -46,6 +50,7 @@ class SearchResult {
     String? type,
   }) {
     return SearchResult(
+      invoiceDate: invoiceDate,
       id: id ?? this.id,
       title: title ?? this.title,
       subtitle: subtitle ?? this.subtitle,
