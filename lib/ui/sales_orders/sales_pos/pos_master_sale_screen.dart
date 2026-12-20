@@ -20,6 +20,7 @@ import 'pos_customer_details_panel.dart';
 import 'pos_sale_items_table.dart';
 import 'pos_trade_in_table.dart';
 import 'pos_right_billing_panel.dart';
+import 'payment_summary/pos_payment_summary_cards.dart';
 
 class PosMasterSaleScreen extends StatefulWidget {
   const PosMasterSaleScreen({
@@ -188,10 +189,19 @@ class PosWorkspace extends StatelessWidget {
             child: LayoutBuilder(builder: (context, box) {
               final scale = (MediaQuery.textScalerOf(context).scale(14) / 14)
                   .clamp(1.0, 1.5);
+              final stacked = box.maxWidth < 1210 * scale;
+              Widget fitDesktop(Widget child) {
+                if (box.maxWidth >= 828 * scale) return child;
+                return FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.topCenter,
+                    child: SizedBox(width: 828 * scale, child: child));
+              }
+
               final entry = Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    IntrinsicHeight(
+                    fitDesktop(IntrinsicHeight(
                         child: Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -200,34 +210,45 @@ class PosWorkspace extends StatelessWidget {
                           const SizedBox(width: 16),
                           Expanded(
                               flex: 45, child: PosInvoiceStatusBar(ctrl: ctrl)),
-                        ])),
+                        ]))),
                     const SizedBox(height: 16),
-                    PosCustomerDetailsPanel(ctrl: ctrl),
+                    fitDesktop(PosCustomerDetailsPanel(ctrl: ctrl)),
                     const SizedBox(height: 16),
-                    PosSaleItemsTable(ctrl: ctrl),
+                    fitDesktop(PosSaleItemsTable(ctrl: ctrl)),
                     const SizedBox(height: 16),
-                    PosTradeInTable(ctrl: ctrl),
+                    fitDesktop(PosTradeInTable(ctrl: ctrl)),
                     const SizedBox(height: 18),
                   ]);
-              final billing = PosRightBillingPanel(ctrl: ctrl);
-              // Put settlement below the invoice if the two panels no longer fit.
-              if (box.maxWidth < 1210 * scale) {
-                final minEntry = 828 * scale;
-                return SingleChildScrollView(
-                    controller: ctrl.tableScrollCtrl,
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (box.maxWidth >= minEntry)
-                            entry
-                          else
-                            SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: SizedBox(width: minEntry, child: entry)),
-                          SizedBox(
-                              height: box.maxHeight.clamp(690.0, 1060.0),
-                              child: billing),
-                        ]));
+              final billing =
+                  PosRightBillingPanel(ctrl: ctrl, showPayable: !stacked);
+              // Keep the balance visible even while the stacked bill is above the fold.
+              if (stacked) {
+                return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                          child: SingleChildScrollView(
+                              controller: ctrl.tableScrollCtrl,
+                              child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    entry,
+                                    SizedBox(
+                                        height:
+                                            box.maxHeight.clamp(690.0, 1060.0),
+                                        child: billing),
+                                  ]))),
+                      const SizedBox(height: 8),
+                      ListenableBuilder(
+                          listenable: ctrl,
+                          builder: (context, _) => PosAmountPayableCard(
+                              amount: ctrl.finalPayableAmount,
+                              balanceDue: ctrl.saleItems.isEmpty &&
+                                      ctrl.tradeInItems.isEmpty
+                                  ? null
+                                  : ctrl.balanceDue)),
+                    ]);
               }
               return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

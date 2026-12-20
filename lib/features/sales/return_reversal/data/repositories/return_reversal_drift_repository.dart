@@ -13,6 +13,8 @@ import 'package:lotus_erp/features/sales/return_reversal/domain/services/return_
 import 'package:lotus_erp/features/sales_pos/domain/services/pos_item_unit_profile.dart';
 import 'package:lotus_erp/models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 
+import 'package:lotus_erp/repositories/sales_orders/pos/pos_checkout_repository.dart'
+    show PosCheckoutRepository, SaleLotRestoration;
 import 'booking_cancellation_eligibility_sql.dart';
 
 part 'return_reversal_source_queries.dart';

@@ -1,6 +1,6 @@
 part of 'girvi_shared_widgets.dart';
 
-// â”€â”€ Dropdown â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Dropdown ─────────────────────────────────────────────────────────────────
 
 class GirviDropdown<T> extends StatelessWidget {
   final String label;
@@ -56,7 +56,7 @@ class GirviDropdown<T> extends StatelessWidget {
   }
 }
 
-// â”€â”€ Read-Only Field â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Read-Only Field ───────────────────────────────────────────────────────────
 
 class GirviReadOnlyField extends StatelessWidget {
   final String label;
@@ -106,7 +106,7 @@ class GirviReadOnlyField extends StatelessWidget {
   }
 }
 
-// â”€â”€ Two-Column Row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Two-Column Row ────────────────────────────────────────────────────────────
 
 class GirviRowTwo extends StatelessWidget {
   final Widget left;
@@ -131,7 +131,7 @@ class GirviRowTwo extends StatelessWidget {
       );
 }
 
-// â”€â”€ Error Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Error Banner ──────────────────────────────────────────────────────────────
 
 class GirviErrorBanner extends StatelessWidget {
   final String message;
@@ -203,7 +203,7 @@ class GirviTicketCard extends StatelessWidget {
         ),
         child: Column(
           children: [
-            // â”€â”€ Header row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Header row ────────────────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
               child: Row(children: [
@@ -250,10 +250,10 @@ class GirviTicketCard extends StatelessWidget {
               ]),
             ),
 
-            // â”€â”€ Divider â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Divider ────────────────────────────────────────────────────
             Container(height: 1, color: GirviColors.divider),
 
-            // â”€â”€ Details row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Details row ────────────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Row(children: [
@@ -271,7 +271,7 @@ class GirviTicketCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 3),
                       Text(
-                          '${loan.metalType} ${loan.metalPurity} Â· ${loan.netWeight.toStringAsFixed(2)}g',
+                          '${loan.metalType} ${loan.metalPurity} · ${loan.netWeight.toStringAsFixed(2)}g',
                           style: GirviStyles.caption),
                     ],
                   ),
@@ -280,7 +280,7 @@ class GirviTicketCard extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text('â‚¹${fmt.format(loan.loanAmount)}',
+                    Text('₹${fmt.format(loan.loanAmount)}',
                         style: GoogleFonts.manrope(
                             fontSize: 16,
                             fontWeight: FontWeight.w900,
@@ -291,7 +291,7 @@ class GirviTicketCard extends StatelessWidget {
               ]),
             ),
 
-            // â”€â”€ Footer row (dates + interest) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Footer row (dates + interest) ─────────────────────────────
             Container(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
               decoration: const BoxDecoration(

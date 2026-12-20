@@ -35,6 +35,7 @@ import '../../../repositories/sales_orders/pos/pos_quick_stock_repository.dart';
 import '../../../repositories/sales_orders/pos/pos_stock_lookup_repository.dart';
 import '../../../repositories/booking_advance/booking_advance_repository.dart';
 import '../../../repositories/setting/metal_rate/metal_rate_quote_service.dart';
+import '../../../repositories/setting/metal_rate/metal_rate_repository.dart';
 import '../../../repositories/setting/shop_setup/shop_setup_repository.dart';
 import '../../../repositories/setting/shop_setup/shop_session_manager.dart';
 import '../../../models/setting/metal_rate/metal_rate_model.dart';
@@ -99,9 +100,9 @@ class PosBillingController extends ChangeNotifier with _BillingInputs {
   final PosCheckoutRepository _checkoutRepo;
   final PosQuickStockRepository _quickStockRepo;
   final BookingAdvanceRepository _bookingAdvanceRepo;
-  final ShopSetupRepository _shopRepo = ShopSetupRepository();
-  final PosStockLookupRepository _stockLookupRepo = PosStockLookupRepository();
-  final MetalRateQuoteService _rateQuoteService = MetalRateQuoteService();
+  late final ShopSetupRepository _shopRepo = ShopSetupRepository();
+  final PosStockLookupRepository _stockLookupRepo;
+  final MetalRateQuoteService _rateQuoteService;
   final PosMetalPaymentAllocator _metalPaymentAllocator =
       const PosMetalPaymentAllocator();
   static const double _defaultJewelleryGstRate = 0.03;
@@ -224,6 +225,10 @@ class PosBillingController extends ChangeNotifier with _BillingInputs {
             checkoutRepository ?? PosCheckoutRepository(db: database),
         _profileRepo =
             profileRepository ?? CustomerProfileRepository(db: database),
+        _stockLookupRepo = PosStockLookupRepository(db: database),
+        _rateQuoteService = MetalRateQuoteService(
+          repository: MetalRateRepository(db: database),
+        ),
         _quickStockRepo = PosQuickStockRepository(db: database),
         _bookingAdvanceRepo =
             bookingAdvanceRepository ?? BookingAdvanceRepository(db: database) {

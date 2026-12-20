@@ -9,12 +9,14 @@ class PosBillingActionBar extends StatelessWidget {
   const PosBillingActionBar({
     super.key,
     required this.ctrl,
+    this.showPayable = true,
     required this.isOpeningInvoicePreview,
     required this.onGenerateInvoicePressed,
     required this.onParkBillPressed,
   });
 
   final PosBillingController ctrl;
+  final bool showPayable;
   final bool isOpeningInvoicePreview;
   final VoidCallback onGenerateInvoicePressed;
   final VoidCallback onParkBillPressed;
@@ -50,7 +52,10 @@ class PosBillingActionBar extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       child: Column(
         children: [
-          PosAmountPayableCard(amount: payableAmount),
+          if (showPayable)
+            PosAmountPayableCard(
+                amount: payableAmount,
+                balanceDue: hasItems ? ctrl.balanceDue : null),
 
           // --- SMART PARKED BILLS BADGE (Visible only if bills are on hold) ---
           if (ctrl.heldBills.isNotEmpty)

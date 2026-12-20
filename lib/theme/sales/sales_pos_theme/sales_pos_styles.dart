@@ -3,7 +3,7 @@
 // TYPE: Theme Core (UPGRADED)
 // AUTHOR: Senior System Architect
 // DESCRIPTION: Master typography and visual decorations.
-//              âœ… Extracted UI hardcoded text styles integrated.
+//              ✅ Extracted UI hardcoded text styles integrated.
 // ==========================================
 
 import 'package:flutter/material.dart';
@@ -105,7 +105,7 @@ class SalesPosStyles {
         letterSpacing: 0,
       );
 
-  // --- ðŸš€ NEW: EXTRACTED SEMANTIC UI STYLES ---
+  // --- 🚀 NEW: EXTRACTED SEMANTIC UI STYLES ---
 
   // High Visibility Headers (e.g. CUSTOMER DETAILS, INVOICE PREFERENCES)
   static const TextStyle highVisHeader = TextStyle(
@@ -123,7 +123,7 @@ class SalesPosStyles {
     color: SalesPosColors.bodyTextMuted.withValues(alpha: 0.70),
   );
 
-  // Big Numbers & Grand Totals (e.g. â‚¹ 50,000.00 in Right Panel)
+  // Big Numbers & Grand Totals (e.g. ₹ 50,000.00 in Right Panel)
   static const TextStyle grandTotalText = TextStyle(
     fontSize: fontHero,
     fontWeight: FontWeight.w900,

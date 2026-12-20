@@ -15,6 +15,26 @@ extension _ReturnReversalStockPosting on ReturnReversalDriftRepository {
       return;
     }
 
+    final linkedId = sourceLine.linkedStockItemId;
+    if (linkedId != null &&
+        returnLine.stockDisposition ==
+            ReturnReversalStockDisposition.addToStock) {
+      if ((sourceLine.netWeight - returnLine.receivedNetWeight).abs() >
+          0.0005) {
+        throw StateError(
+            'Check short weight before returning linked items to available stock.');
+      }
+      final restored = await PosCheckoutRepository(db: _database)
+          .restoreReturnedLot(
+              stockId: linkedId,
+              billId: sourceDocument.id,
+              line: sourceLine.lineNo,
+              quantity: sourceLine.quantity,
+              net: returnLine.receivedNetWeight,
+              voucher: voucherNo);
+      if (restored) return;
+    }
+    final unitIds = await _returnedUnitIds(sourceDocument.id, sourceLine);
     if (returnLine.stockDisposition == ReturnReversalStockDisposition.melting) {
       await _postMeltingPurchaseLine(
         voucherNo: voucherNo,
@@ -24,14 +44,17 @@ extension _ReturnReversalStockPosting on ReturnReversalDriftRepository {
         valuation: valuation,
         nowMs: nowMs,
       );
-      await _moveLinkedUnitToStatus(
-        sourceLine: sourceLine,
-        voucherNo: voucherNo,
-        newStatus: 'Melting',
-        reason: 'Sales return routed to melting',
-        now: now,
-        nowMs: nowMs,
-      );
+      for (final unitId in unitIds) {
+        await _moveLinkedUnitToStatus(
+          stockUnitId: unitId,
+          sourceLine: sourceLine,
+          voucherNo: voucherNo,
+          newStatus: 'Melting',
+          reason: 'Sales return routed to melting',
+          now: now,
+          nowMs: nowMs,
+        );
+      }
       return;
     }
 
@@ -56,28 +79,31 @@ extension _ReturnReversalStockPosting on ReturnReversalDriftRepository {
           nowMs: nowMs,
         );
 
-    if (sourceLine.linkedStockUnitId != null) {
-      await _moveLinkedUnitToStatus(
-        sourceLine: sourceLine,
-        voucherNo: voucherNo,
-        newStatus: targetStatus,
-        reason: returnLine.stockDisposition ==
-                ReturnReversalStockDisposition.managerHold
-            ? 'Sales return held for manager review'
-            : 'Sales return restored to sellable stock',
-        now: now,
-        nowMs: nowMs,
-      );
+    if (unitIds.isNotEmpty) {
+      for (final unitId in unitIds) {
+        await _moveLinkedUnitToStatus(
+          stockUnitId: unitId,
+          sourceLine: sourceLine,
+          voucherNo: voucherNo,
+          newStatus: targetStatus,
+          reason: returnLine.stockDisposition ==
+                  ReturnReversalStockDisposition.managerHold
+              ? 'Sales return held for manager review'
+              : 'Sales return restored to sellable stock',
+          now: now,
+          nowMs: nowMs,
+        );
+      }
       await _database.customStatement(
         '''
         UPDATE stock_items
-        SET quantity = quantity + 1,
+        SET quantity = quantity + ?,
             is_active = 1,
             status = ?,
             updated_at = ?
         WHERE id = ?
         ''',
-        [targetStatus, nowMs, stockItemId],
+        [unitIds.length, targetStatus, nowMs, stockItemId],
       );
     } else if (!createdStockItem) {
       await _createReturnedStockUnit(
@@ -118,7 +144,45 @@ extension _ReturnReversalStockPosting on ReturnReversalDriftRepository {
     );
   }
 
+  Future<List<int>> _returnedUnitIds(
+      int billId, ReturnReversalSourceLineItem line) async {
+    final id = line.linkedStockItemId;
+    if (id == null) return [];
+    if (line.quantity <= 1) {
+      return [if (line.linkedStockUnitId != null) line.linkedStockUnitId!];
+    }
+    final rows = await _database.customSelect("""
+      SELECT u.id FROM stock_unit_status_events e
+      JOIN stock_item_units u ON u.id=e.stock_unit_id AND u.sold_at=e.created_at
+      WHERE e.source_type='SALE_LINE' AND e.source_number=? AND u.stock_item_id=? AND u.status='Sold'
+    """, variables: [
+      drift.Variable.withString('$billId/${line.lineNo}'),
+      drift.Variable.withInt(id)
+    ]).get();
+    if (rows.length == line.quantity) {
+      return rows.map((r) => r.read<int>('id')).toList();
+    }
+    final huids = line.huidNumber
+        .toUpperCase()
+        .split(RegExp(r'[,;/\s]+'))
+        .where((h) => h.isNotEmpty)
+        .toSet();
+    final legacy = await _database.customSelect(
+        "SELECT id,huid FROM stock_item_units WHERE stock_item_id=? AND status='Sold'",
+        variables: [drift.Variable.withInt(id)]).get();
+    final ids = legacy
+        .where((u) => huids
+            .contains(u.readNullable<String>('huid')?.trim().toUpperCase()))
+        .map((u) => u.read<int>('id'))
+        .toList();
+    if (ids.length != line.quantity) {
+      throw StateError('Verify all original sold units for this return.');
+    }
+    return ids;
+  }
+
   Future<void> _moveLinkedUnitToStatus({
+    required int stockUnitId,
     required ReturnReversalSourceLineItem sourceLine,
     required String voucherNo,
     required String newStatus,
@@ -126,10 +190,6 @@ extension _ReturnReversalStockPosting on ReturnReversalDriftRepository {
     required DateTime now,
     required int nowMs,
   }) async {
-    final stockUnitId = sourceLine.linkedStockUnitId;
-    if (stockUnitId == null) {
-      return;
-    }
     final row = await _database.customSelect(
       '''
       SELECT
@@ -150,6 +210,11 @@ extension _ReturnReversalStockPosting on ReturnReversalDriftRepository {
           'Linked stock unit for line ${sourceLine.lineNo} no longer exists.');
     }
     final previousStatus = row.readNullable<String>('status') ?? '';
+    if (row.read<int>('stock_item_id') != sourceLine.linkedStockItemId ||
+        previousStatus != 'Sold') {
+      throw StateError(
+          'The linked unit is not a sold unit of this stock item.');
+    }
     await _database.customStatement(
       '''
       UPDATE stock_item_units

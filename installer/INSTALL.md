@@ -9,7 +9,7 @@ Studio C++ tooling, and Inno Setup 6:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build_windows_installer.ps1
 ```
 
-The installer is written to `dist/Lotus ERP installation.exe`. Copy that
+The installer is written to `dist/Lotus Installation.exe`. Copy that
 single file to the target Windows laptop, run it, then launch Lotus ERP from
 the Start menu. At first launch, create the owner account, verify its email,
 and enter the shop profile and metal rates.

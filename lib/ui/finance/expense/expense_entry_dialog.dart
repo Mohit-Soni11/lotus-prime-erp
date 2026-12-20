@@ -3,12 +3,12 @@
 // MODULE      : Expense Entry
 // LAYER       : UI
 // DESCRIPTION : Slide-up animated dialog for adding a new expense entry.
-//               âœ… All 12 expense categories with dropdown.
-//               âœ… Custom label field for OTHER_EXPENSE category.
-//               âœ… Payment mode selector chips.
-//               âœ… Date picker (gold themed).
-//               âœ… Save button disables until required fields filled.
-//               âœ… ListenableBuilder â€” zero setState inside dialog body.
+//               ✅ All 12 expense categories with dropdown.
+//               ✅ Custom label field for OTHER_EXPENSE category.
+//               ✅ Payment mode selector chips.
+//               ✅ Date picker (gold themed).
+//               ✅ Save button disables until required fields filled.
+//               ✅ ListenableBuilder — zero setState inside dialog body.
 // =============================================================================
 
 import 'package:flutter/material.dart';
@@ -156,7 +156,7 @@ class _ExpenseEntryDialogState extends State<ExpenseEntryDialog>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // â”€â”€ Dialog Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Dialog Header ─────────────────────────────────────────────
           Row(children: [
             Container(
               width: 40,
@@ -192,14 +192,14 @@ class _ExpenseEntryDialogState extends State<ExpenseEntryDialog>
 
           const SizedBox(height: 24),
 
-          // â”€â”€ Amount â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Amount ────────────────────────────────────────────────────
           const _FieldLabel(ExpenseStrings.amount),
           const SizedBox(height: 6),
           _AmountField(ctrl: ctrl),
 
           const SizedBox(height: 16),
 
-          // â”€â”€ Category â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Category ──────────────────────────────────────────────────
           const _FieldLabel(ExpenseStrings.category),
           const SizedBox(height: 6),
           _CategoryDropdown(
@@ -211,7 +211,7 @@ class _ExpenseEntryDialogState extends State<ExpenseEntryDialog>
             },
           ),
 
-          // â”€â”€ Custom Label (only for OTHER_EXPENSE) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Custom Label (only for OTHER_EXPENSE) ─────────────────────
           if (ctrl.entryNeedsCustomLabel) ...[
             const SizedBox(height: 10),
             _CustomLabelField(ctrl: ctrl),
@@ -219,7 +219,7 @@ class _ExpenseEntryDialogState extends State<ExpenseEntryDialog>
 
           const SizedBox(height: 16),
 
-          // â”€â”€ Payment Mode â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Payment Mode ──────────────────────────────────────────────
           const _FieldLabel(ExpenseStrings.paymentMode),
           const SizedBox(height: 8),
           _PaymentModeChips(
@@ -239,14 +239,14 @@ class _ExpenseEntryDialogState extends State<ExpenseEntryDialog>
           ],
           const SizedBox(height: 16),
 
-          // â”€â”€ Date â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Date ──────────────────────────────────────────────────────
           const _FieldLabel(ExpenseStrings.date),
           const SizedBox(height: 6),
           _DateSelector(ctrl: ctrl),
 
           const SizedBox(height: 16),
 
-          // â”€â”€ Vendor / Party Name â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Vendor / Party Name ───────────────────────────────────────
           const _FieldLabel(ExpenseStrings.partyName),
           const SizedBox(height: 6),
           _InputField(
@@ -256,7 +256,7 @@ class _ExpenseEntryDialogState extends State<ExpenseEntryDialog>
 
           const SizedBox(height: 16),
 
-          // â”€â”€ Description â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Description ───────────────────────────────────────────────
           const _FieldLabel(ExpenseStrings.description),
           const SizedBox(height: 6),
           _InputField(
@@ -267,7 +267,7 @@ class _ExpenseEntryDialogState extends State<ExpenseEntryDialog>
 
           const SizedBox(height: 24),
 
-          // â”€â”€ Action Buttons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Action Buttons ────────────────────────────────────────────
           Row(children: [
             Expanded(
               child: OutlinedButton(

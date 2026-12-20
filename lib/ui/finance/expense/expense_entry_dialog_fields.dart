@@ -1,6 +1,6 @@
 part of 'expense_entry_dialog.dart';
 
-// â”€â”€ Amount Field â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Amount Field ──────────────────────────────────────────────────────────────
 
 class _AmountField extends StatelessWidget {
   final ExpenseController ctrl;
@@ -17,7 +17,7 @@ class _AmountField extends StatelessWidget {
         hintText: ExpenseStrings.amountHint,
         hintStyle:
             ExpenseStyles.amountInput.copyWith(color: ExpenseColors.textMuted),
-        prefix: Text('â‚¹  ',
+        prefix: Text('₹  ',
             style: ExpenseStyles.amountInput
                 .copyWith(color: ExpenseColors.moduleAccent)),
         filled: true,
@@ -43,7 +43,7 @@ class _AmountField extends StatelessWidget {
   }
 }
 
-// â”€â”€ Category Dropdown â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Category Dropdown ─────────────────────────────────────────────────────────
 
 class _CategoryDropdown extends StatelessWidget {
   final ExpenseController ctrl;
@@ -95,7 +95,7 @@ class _CategoryDropdown extends StatelessWidget {
   }
 }
 
-// â”€â”€ Custom Label Field â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Custom Label Field ────────────────────────────────────────────────────────
 
 class _CustomLabelField extends StatelessWidget {
   final ExpenseController ctrl;
@@ -126,7 +126,7 @@ class _CustomLabelField extends StatelessWidget {
             controller: ctrl.customLabelCtrl,
             style: ExpenseStyles.inputText,
             decoration: InputDecoration(
-              hintText: 'e.g. Temple Donation, Tool Purchase, Medicalâ€¦',
+              hintText: 'e.g. Temple Donation, Tool Purchase, Medical…',
               hintStyle: ExpenseStyles.labelMuted,
               filled: true,
               fillColor: ExpenseColors.moduleAccentLight,
@@ -154,7 +154,7 @@ class _CustomLabelField extends StatelessWidget {
   }
 }
 
-// â”€â”€ Payment Mode Chips â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Payment Mode Chips ────────────────────────────────────────────────────────
 
 class _PaymentModeChips extends StatelessWidget {
   final ExpenseController ctrl;
@@ -221,7 +221,7 @@ class _PaymentModeChips extends StatelessWidget {
   }
 }
 
-// â”€â”€ Date Selector â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Date Selector ─────────────────────────────────────────────────────────────
 
 class _DateSelector extends StatelessWidget {
   final ExpenseController ctrl;
@@ -273,7 +273,7 @@ class _DateSelector extends StatelessWidget {
   }
 }
 
-// â”€â”€ Save Button â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Save Button ───────────────────────────────────────────────────────────────
 
 class _SaveButton extends StatelessWidget {
   final ExpenseController ctrl;
@@ -347,7 +347,7 @@ class _SaveButton extends StatelessWidget {
   }
 }
 
-// â”€â”€ Shared Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Shared Helpers ────────────────────────────────────────────────────────────
 
 class _FieldLabel extends StatelessWidget {
   final String text;

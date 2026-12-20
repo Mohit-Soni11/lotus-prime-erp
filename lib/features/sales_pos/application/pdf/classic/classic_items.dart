@@ -123,13 +123,13 @@ extension _ClassicItems on PosLotusClassicInvoicePdfLayout {
 
   pw.Widget _tradeInTable(PosInvoiceModel invoice) {
     final visibleItems = _visibleTradeInItems(invoice);
-    const headers = [
+    final headers = [
       'S/N',
       'Metal',
       'Item',
       'Gross',
       'Less',
-      'Fine',
+      visibleItems.any((item) => item.usesNetRate) ? 'Net / Fine' : 'Fine',
       'Rate',
       'Deduction',
     ];
@@ -142,7 +142,9 @@ extension _ClassicItems on PosLotusClassicInvoicePdfLayout {
         _fallback(item.descCtrl.text, '${item.metal.displayName} Settlement'),
         _weightText(item.grossCtrl.text),
         _weightText(item.lessCtrl.text),
-        _weightText(item.fineWt.toStringAsFixed(3)),
+        item.usesNetRate
+            ? 'Net ${_weightText(item.netWt.toStringAsFixed(3))}'
+            : _weightText(item.fineWt.toStringAsFixed(3)),
         PosInvoicePdfValueFormatter.ratePerGram(item.rate),
         _amount(item.totalValue),
       ];

@@ -81,7 +81,6 @@ extension _GirviInterestEntryPayment on GirviInterestEntryController {
       if (_paymentType == GirviPaymentType.fullRelease) {
         if (isReadyForDelivery) {
           final deliveredAt = DateTime.now();
-          _expectedDeliveryDate = _dateOnly(deliveredAt);
           await _repo.markGirviDelivered(
             loanId: selected.loan.id,
             deliveredAt: deliveredAt,

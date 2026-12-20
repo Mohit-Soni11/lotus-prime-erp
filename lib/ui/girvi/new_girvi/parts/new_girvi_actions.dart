@@ -3,7 +3,7 @@ part of '../new_girvi_screen.dart';
 enum _SavedTicketAction { newTicket, openAccount, stay }
 
 extension NewGirviActions on _NewGirviScreenState {
-  // â”€â”€ ACTIONS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── ACTIONS ───────────────────────────────────────────────────────────────
 
   Future<void> _onSave({bool generateInvoice = false}) async {
     FocusScope.of(context).unfocus();

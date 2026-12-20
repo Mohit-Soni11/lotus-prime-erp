@@ -40,7 +40,7 @@ class AddressColors {
   static const Color statusActiveBg = Color(0xFFDCFCE7);
   static const Color statusActiveText = Color(0xFF166534);
 
-  // --- Pre-Calculated Opacities (ðŸš€ UPGRADE: Zero .withValues(alpha: ) in UI) ---
+  // --- Pre-Calculated Opacities (🚀 UPGRADE: Zero .withValues(alpha: ) in UI) ---
   static const Color goldAccent10 = Color(0x1AD4AF37); // Gold 10%
   static const Color goldAccent20 = Color(0x33D4AF37); // Gold 20%
   static const Color statusActiveText30 = Color(0x4D166534); // Active Text 30%

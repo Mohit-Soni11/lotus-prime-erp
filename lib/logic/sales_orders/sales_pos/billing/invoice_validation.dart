@@ -156,6 +156,7 @@ extension _InvoiceValidation on PosBillingController {
         stockUnitCost: suggestion.unitCost,
         stockSnapshotNetWeight: suggestion.netWeight,
         sku: suggestion.sku,
+        category: suggestion.categoryLabel,
       );
       activeRowIndex = rowIndex;
     } finally {
@@ -229,6 +230,19 @@ extension _InvoiceValidation on PosBillingController {
     final allocationError = metalSettlementError;
     if (allocationError != null) return allocationError;
 
+    if (billingMode == BillingMode.wholesale) {
+      for (final line in saleItems) {
+        final bhaw = switch (line.metal) {
+          MetalType.gold => goldBhawCtrl,
+          MetalType.silver => silverBhawCtrl,
+          MetalType.platinum => platBhawCtrl,
+          MetalType.diamond => diaBhawCtrl,
+        };
+        if ((double.tryParse(bhaw.text.replaceAll(',', '').trim()) ?? 0) <= 0) {
+          return 'Enter a valid wholesale rate for each metal sold.';
+        }
+      }
+    }
     if (isB2BTaxInvoice) {
       if (selectedCustomer == null) {
         return 'Select or create a B2B customer before generating the tax invoice.';

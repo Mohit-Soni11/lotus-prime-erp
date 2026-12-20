@@ -2,7 +2,7 @@
 // FILE: basic_info_tab.dart
 // TYPE: Presentation Layer (UI)
 // AUTHOR: Senior UI/UX Engineer & System Architect
-// DESCRIPTION: ðŸš€ UPGRADED: True ZERO-LAG granular rebuilds.
+// DESCRIPTION: 🚀 UPGRADED: True ZERO-LAG granular rebuilds.
 //              Controllers and FocusNodes successfully moved to UI State.
 //              Memory Leaks eliminated. 60-FPS guaranteed.
 //              [FIXED: White Page Header & Support Display Auto-Sync Bug]
@@ -34,7 +34,7 @@ class BasicInfoTab extends StatefulWidget {
 class BasicInfoTabState extends State<BasicInfoTab> {
   late BasicInfoLogic logic;
 
-  // --- ðŸš€ UPGRADE: UI ELEMENTS MOVED FROM LOGIC TO STATE ---
+  // --- 🚀 UPGRADE: UI ELEMENTS MOVED FROM LOGIC TO STATE ---
   final GlobalKey<FormState> entKey = GlobalKey<FormState>();
   final GlobalKey<FormState> commKey = GlobalKey<FormState>();
 
@@ -117,7 +117,7 @@ class BasicInfoTabState extends State<BasicInfoTab> {
     super.dispose();
   }
 
-  // --- ðŸš€ UPGRADE: SAFE FOCUS MAPPING ---
+  // --- 🚀 UPGRADE: SAFE FOCUS MAPPING ---
   FocusNode? _getNodeByKey(String key) {
     switch (key) {
       case BasicInfoStrings.keyLegalName:

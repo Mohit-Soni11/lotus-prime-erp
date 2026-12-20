@@ -1,26 +1,52 @@
 part of '../pos_billing_controller.dart';
 
 extension _MasterRates on PosBillingController {
+  // Retail silver uses a selling plan without writing that grade into the invoice.
+  String? _saleRatePlan(SaleItemModel item) {
+    final purity = item.purityCtrl.text.trim();
+    if (billingMode != BillingMode.retail ||
+        item.metal != MetalType.silver ||
+        purity.isNotEmpty) {
+      return purity;
+    }
+    final name = item.descCtrl.text.trim();
+    final category = item.linkedStockCategory;
+    if (name.isEmpty && category.isEmpty) return null;
+    final label = '$name $category'.toLowerCase();
+    final payal = label.contains('payal') ||
+        label.contains('paayal') ||
+        label.contains('anklet') ||
+        label.contains('\u092a\u093e\u092f\u0932');
+    return payal ? '700' : '925';
+  }
+
   Future<void> _applySaleItemMasterRate(
     SaleItemModel item, {
     bool force = false,
   }) async {
     final metalSnapshot = item.metal;
-    final puritySnapshot = item.purityCtrl.text.trim();
-    final quote = await _rateQuoteService.sellingQuote(
-      metal: _rateMetalFromSales(metalSnapshot),
-      purityLabel: puritySnapshot,
-    );
+    final plan = _saleRatePlan(item);
+    final rateBeforeLookup = item.rateCtrl.text;
+    final mode = billingMode;
+    final quote = plan == null
+        ? null
+        : await _rateQuoteService.sellingQuote(
+            metal: _rateMetalFromSales(metalSnapshot),
+            purityLabel: plan,
+          );
 
     if (_isDisposed ||
         !saleItems.contains(item) ||
+        billingMode != mode ||
+        item.rateCtrl.text != rateBeforeLookup ||
         item.metal != metalSnapshot ||
-        item.purityCtrl.text.trim() != puritySnapshot) {
+        _saleRatePlan(item) != plan) {
       return;
     }
 
     if (quote == null || !quote.hasRate) {
-      if (force) {
+      if (force ||
+          (mode == BillingMode.retail && metalSnapshot == MetalType.silver)) {
         item.clearMasterRateIfOwned();
         item.clearMasterMakingIfOwned();
       }
@@ -51,6 +77,7 @@ extension _MasterRates on PosBillingController {
     bool force = false,
   }) async {
     final metalSnapshot = item.metal;
+    final rateBeforeLookup = item.rateCtrl.text;
     final purityText = item.purityCtrl.text.trim();
     final purityPercent = item.purityPercent;
     final quote = await _rateQuoteService.buyingQuote(
@@ -61,6 +88,7 @@ extension _MasterRates on PosBillingController {
 
     if (_isDisposed ||
         !tradeInItems.contains(item) ||
+        item.rateCtrl.text != rateBeforeLookup ||
         item.metal != metalSnapshot ||
         item.purityCtrl.text.trim() != purityText) {
       return;

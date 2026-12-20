@@ -71,19 +71,21 @@ extension _StandardItems on PosLotusStandardInvoicePdfLayout {
             : item.descCtrl.text.trim(),
         _weightInGrams(double.tryParse(item.grossCtrl.text.trim()) ?? 0),
         _weightInGrams(item.netWt),
-        _weightInGrams(item.fineWt),
+        item.usesNetRate
+            ? 'Net ${_weightInGrams(item.netWt)}'
+            : _weightInGrams(item.fineWt),
         '${_amount(item.rate)}/g',
         _amount(item.totalValue),
       ];
     }).toList(growable: false);
     return _table(
-      const [
+      [
         'S.No.',
         'Metal',
         'Item Description',
         'Gross Wt.',
         'Net Wt.',
-        'Fine Wt.',
+        items.any((item) => item.usesNetRate) ? 'Net / Fine' : 'Fine Wt.',
         'Rate',
         'Value'
       ],

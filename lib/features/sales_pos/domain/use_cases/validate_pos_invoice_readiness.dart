@@ -66,6 +66,9 @@ class PosInvoiceReadinessValidator {
       if (item.netWt <= input.weightTolerance) {
         return 'Enter gross weight for item row $rowNumber before generating an invoice.';
       }
+      if (input.billingMode == BillingMode.wholesale && item.fineWt <= 0) {
+        return 'Enter valid purity or tunch for wholesale row $rowNumber.';
+      }
       if (input.billingMode == BillingMode.retail && item.rate <= 0) {
         return 'Enter a valid rate for item row $rowNumber before generating an invoice.';
       }
@@ -80,6 +83,12 @@ class PosInvoiceReadinessValidator {
       final rowNumber = index + 1;
       if (item.netWt <= input.weightTolerance) {
         return 'Enter gross weight for exchange row $rowNumber before generating an invoice.';
+      }
+      if (input.billingMode == BillingMode.wholesale && item.usesNetRate) {
+        return 'Enter tunch for silver inward row $rowNumber to calculate fine weight.';
+      }
+      if (item.invalidPurity) {
+        return 'Enter valid purity for exchange row $rowNumber (0 to 100% or a silver grade).';
       }
       if (item.rate <= 0) {
         return 'Enter a valid rate for exchange row $rowNumber before generating an invoice.';

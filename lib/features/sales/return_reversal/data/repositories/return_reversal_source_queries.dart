@@ -173,6 +173,15 @@ extension _ReturnReversalSourceQueries on ReturnReversalDriftRepository {
       sourceType: 'SALES_INVOICE',
       sourceId: billId,
     );
+    final movements = await _database.customSelect("""
+      SELECT source_line_no, fine_weight_delta FROM stock_movements
+      WHERE source_type='SALE' AND movement_type='SALE' AND source_id=? ORDER BY id
+    """, variables: [drift.Variable.withString(billId.toString())]).get();
+    final stockFine = {
+      for (final m in movements)
+        m.readNullable<int>('source_line_no'):
+            m.read<double>('fine_weight_delta').abs()
+    };
     final billTotal = _readDouble(row, 'total_amount');
     final billDiscount = _readDouble(row, 'discount');
     final lines = <ReturnReversalSourceLineItem>[
@@ -195,7 +204,7 @@ extension _ReturnReversalSourceQueries on ReturnReversalDriftRepository {
           lessWeight: item.lessWeight,
           lessWeightPerPiece: item.lessWeightPerPiece,
           netWeight: item.netWeight,
-          fineWeight: item.fineWeight,
+          fineWeight: stockFine[item.lineNo] ?? item.fineWeight,
           rate: item.rate,
           makingChargeType: item.makingChargeType,
           makingChargeInput: item.makingChargeInput,

@@ -14,13 +14,13 @@ import 'tax_gst_colors.dart';
 abstract final class TaxGstStyles {
   TaxGstStyles._();
 
-  // â”€â”€ Animation Durations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Animation Durations ──────────────────────────────────────
   static const Duration animFast = Duration(milliseconds: 180);
   static const Duration animNormal = Duration(milliseconds: 280);
   static const Duration animSlow = Duration(milliseconds: 420);
   static const Duration animPulse = Duration(seconds: 2);
 
-  // â”€â”€ Border Radii â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Border Radii ─────────────────────────────────────────────
   static const double radiusCard = 18.0;
   static const double radiusSection = 16.0;
   static const double radiusInput = 11.0;
@@ -32,7 +32,7 @@ abstract final class TaxGstStyles {
   static const double radiusChip = 8.0;
   static const double radiusAppBar = 0.0;
 
-  // â”€â”€ Dimensions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Dimensions ───────────────────────────────────────────────
   static const double appBarHeight = 70.0;
   static const double iconBoxSize = 44.0;
   static const double iconBoxSizeSmall = 34.0;
@@ -41,7 +41,7 @@ abstract final class TaxGstStyles {
   static const double sectionIconSize = 18.0;
   static const double fieldIconSize = 17.0;
 
-  // â”€â”€ Spacing â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Spacing ───────────────────────────────────────────────────
   static const double spaceXS = 4.0;
   static const double spaceSM = 8.0;
   static const double spaceMD = 12.0;
@@ -54,7 +54,7 @@ abstract final class TaxGstStyles {
   static const double cardGap = 12.0;
   static const double sectionGap = 20.0;
 
-  // â”€â”€ Padding â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Padding ──────────────────────────────────────────────────
   static const EdgeInsets pageInsets =
       EdgeInsets.symmetric(horizontal: 20, vertical: 24);
   static const EdgeInsets cardPadding = EdgeInsets.all(20);
@@ -67,7 +67,7 @@ abstract final class TaxGstStyles {
   static const EdgeInsets btnPadding =
       EdgeInsets.symmetric(horizontal: 14, vertical: 8);
 
-  // â”€â”€ AppBar Text â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── AppBar Text ──────────────────────────────────────────────
   static TextStyle appBarTitle(BuildContext ctx) => GoogleFonts.inter(
         fontSize: 15,
         fontWeight: FontWeight.w700,
@@ -82,7 +82,7 @@ abstract final class TaxGstStyles {
         letterSpacing: 0.8,
       );
 
-  // â”€â”€ Hub Screen Labels â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Hub Screen Labels ────────────────────────────────────────
   static TextStyle sectionLabel(BuildContext ctx) => GoogleFonts.inter(
         fontSize: 13.5,
         fontWeight: FontWeight.w700,
@@ -90,7 +90,7 @@ abstract final class TaxGstStyles {
         letterSpacing: 1.2,
       );
 
-  // â”€â”€ Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Card ─────────────────────────────────────────────────────
   static TextStyle cardTitle(BuildContext ctx) => GoogleFonts.inter(
         fontSize: 14,
         fontWeight: FontWeight.w700,
@@ -113,7 +113,7 @@ abstract final class TaxGstStyles {
         letterSpacing: 0.3,
       );
 
-  // â”€â”€ Section Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Section Panel ─────────────────────────────────────────────
   static TextStyle sectionTitle(BuildContext ctx) => GoogleFonts.inter(
         fontSize: 15,
         fontWeight: FontWeight.w700,
@@ -128,7 +128,7 @@ abstract final class TaxGstStyles {
         height: 1.5,
       );
 
-  // â”€â”€ Fields â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Fields ───────────────────────────────────────────────────
   static TextStyle fieldLabel(BuildContext ctx) => GoogleFonts.inter(
         fontSize: 12.5,
         fontWeight: FontWeight.w600,
@@ -154,7 +154,7 @@ abstract final class TaxGstStyles {
         color: TaxGstColors.statusDanger,
       );
 
-  // â”€â”€ Toggle Row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Toggle Row ───────────────────────────────────────────────
   static TextStyle toggleTitle(BuildContext ctx) => GoogleFonts.inter(
         fontSize: 13,
         fontWeight: FontWeight.w600,
@@ -168,7 +168,7 @@ abstract final class TaxGstStyles {
         height: 1.4,
       );
 
-  // â”€â”€ HSN Table â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── HSN Table ─────────────────────────────────────────────────
   static TextStyle hsnTableHeader(BuildContext ctx) => GoogleFonts.inter(
         fontSize: 13,
         fontWeight: FontWeight.w700,
@@ -195,7 +195,7 @@ abstract final class TaxGstStyles {
         color: color,
       );
 
-  // â”€â”€ Info Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Info Banner ───────────────────────────────────────────────
   static TextStyle infoBannerText(BuildContext ctx) => GoogleFonts.inter(
         fontSize: 13.5,
         fontWeight: FontWeight.w400,
@@ -203,7 +203,7 @@ abstract final class TaxGstStyles {
         height: 1.6,
       );
 
-  // â”€â”€ Sync Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Sync Banner ───────────────────────────────────────────────
   static TextStyle syncBannerTitle(BuildContext ctx) => GoogleFonts.inter(
         fontSize: 13.5,
         fontWeight: FontWeight.w700,
@@ -224,7 +224,7 @@ abstract final class TaxGstStyles {
         letterSpacing: 0.8,
       );
 
-  // â”€â”€ Button Text â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Button Text ──────────────────────────────────────────────
   static TextStyle btnText(BuildContext ctx, {required Color color}) =>
       GoogleFonts.inter(
         fontSize: 13,
@@ -239,7 +239,7 @@ abstract final class TaxGstStyles {
         letterSpacing: 0.8,
       );
 
-  // â”€â”€ InputDecoration factory â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── InputDecoration factory ───────────────────────────────────
   static InputDecoration inputDecoration(
     BuildContext ctx, {
     required String labelText,
@@ -319,7 +319,7 @@ abstract final class TaxGstStyles {
     );
   }
 
-  // â”€â”€ BoxDecoration factories â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── BoxDecoration factories ───────────────────────────────────
 
   static BoxDecoration cardDecoration({
     required Color accentColor,

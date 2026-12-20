@@ -27,10 +27,10 @@ class CashBookTransactionList extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // â”€â”€ Top control bar: search + filter â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── Top control bar: search + filter ────────────────────────
         _TopBar(ctrl: ctrl),
 
-        // â”€â”€ List body â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── List body ────────────────────────────────────────────────
         Expanded(
           child: ctrl.isLoading
               ? _LoadingShimmer()
@@ -51,4 +51,4 @@ class CashBookTransactionList extends StatelessWidget {
   }
 }
 
-// â”€â”€ Top Bar: Search + Filter chips â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Top Bar: Search + Filter chips ───────────────────────────────────────────

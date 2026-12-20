@@ -95,7 +95,10 @@ extension _BillImport on PosBillingController {
         item.descCtrl.text = row.itemName;
         item.pcsCtrl.text = row.quantity.toString();
         item.setHuidText(row.huid ?? '');
-        item.purityCtrl.text = row.purity;
+        item.purityCtrl.text =
+            item.metal == MetalType.silver && row.purity == '-'
+                ? ''
+                : row.purity;
         item.grossCtrl.text = _formatEditNumber(row.grossWeight);
         item.lessCtrl.text = _formatEditNumber(row.lessWeight);
         item.rateCtrl.text = _formatEditNumber(row.rate);
@@ -118,7 +121,12 @@ extension _BillImport on PosBillingController {
         item.descCtrl.text = row.itemDescription;
         item.grossCtrl.text = _formatEditNumber(row.grossWeight);
         item.lessCtrl.text = _formatEditNumber(row.lessWeight);
-        item.purityCtrl.text = _formatEditNumber(row.purity);
+        // Preserve legacy zero-value silver lines when editing an older bill.
+        item.purityCtrl.text = item.metal == MetalType.silver &&
+                row.purity == 0 &&
+                row.lineAmount == 0
+            ? '0'
+            : _formatEditNumber(row.purity);
         item.rateCtrl.text = _formatEditNumber(row.rate);
         tradeInItems.add(item);
       }

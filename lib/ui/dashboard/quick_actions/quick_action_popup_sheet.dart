@@ -102,7 +102,7 @@ class _QuickActionPopupSheetState extends State<QuickActionPopupSheet>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // â”€â”€ Drag handle â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Drag handle ────────────────────────────────────────────────
                 Center(
                   child: Container(
                     width: 40,
@@ -115,7 +115,7 @@ class _QuickActionPopupSheetState extends State<QuickActionPopupSheet>
                 ),
                 const SizedBox(height: 20),
 
-                // â”€â”€ Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Header ─────────────────────────────────────────────────────
                 Row(
                   children: [
                     // Gold accent line
@@ -166,7 +166,7 @@ class _QuickActionPopupSheetState extends State<QuickActionPopupSheet>
 
                 const SizedBox(height: 20),
 
-                // â”€â”€ Option Cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Option Cards ───────────────────────────────────────────────
                 ...List.generate(widget.options.length, (i) {
                   final opt = widget.options[i];
                   return AnimatedBuilder(

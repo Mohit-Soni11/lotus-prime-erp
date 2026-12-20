@@ -171,7 +171,8 @@ extension _StockLotSaleReconciliationLegacyLots
             AND TRIM(COALESCE(hu.huid, '')) <> ''
         )
       GROUP BY s.id
-      HAVING available_units > 1 OR lot_units = 0
+      HAVING available_units > 1 OR (lot_units = 0 AND
+         (SELECT COUNT(*) FROM stock_item_units all_units WHERE all_units.stock_item_id=s.id)>1)
       ''',
       variables: [drift.Variable<String>(StockStatus.available.label)],
     ).get();

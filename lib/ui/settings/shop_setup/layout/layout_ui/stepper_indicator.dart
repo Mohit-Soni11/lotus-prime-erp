@@ -42,7 +42,7 @@ class StepperIndicator extends StatelessWidget {
           AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 300),
             style: LayoutStyles.stepTitle.copyWith(
-              // âœ… Updated: Uses 'textPlaceholder' instead of 'textDisabled'
+              // ✅ Updated: Uses 'textPlaceholder' instead of 'textDisabled'
               color: isActive
                   ? LayoutColors.textTitle
                   : (isCompleted
@@ -62,12 +62,12 @@ class StepperIndicator extends StatelessWidget {
             height: 2,
             width: isActive ? 20 : 0, // Grows when active
             decoration: BoxDecoration(
-              // âœ… Updated: Uses 'goldPrimary'
+              // ✅ Updated: Uses 'goldPrimary'
               color: LayoutColors.goldPrimary,
               borderRadius: BorderRadius.circular(2),
               boxShadow: isActive
                   ? [
-                      // âœ… Updated: Gold Glow
+                      // ✅ Updated: Gold Glow
                       BoxShadow(
                           color:
                               LayoutColors.goldPrimary.withValues(alpha: 0.6),

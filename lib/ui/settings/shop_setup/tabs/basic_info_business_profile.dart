@@ -124,7 +124,7 @@ extension _BasicInfoBusinessProfile on BasicInfoTabState {
     });
   }
 
-  // ðŸš€ UPGRADE: GRANULAR LISTENABLE BUILDERS
+  // 🚀 UPGRADE: GRANULAR LISTENABLE BUILDERS
   Widget _buildEnterpriseCard() {
     return ListenableBuilder(
         listenable:
@@ -169,7 +169,7 @@ extension _BasicInfoBusinessProfile on BasicInfoTabState {
                     nextFocus: taglineFocus,
                     brandColor: BasicInfoColors.brandDisplay,
                     onChanged: (val) {
-                      // ðŸš€ FIX: logic.markBrandDisplayTouched() removed from here!
+                      // 🚀 FIX: logic.markBrandDisplayTouched() removed from here!
                       if (logic.shouldSyncBrandDisplay) {
                         brandDisplayCtrl.text = val;
                       }

@@ -17,6 +17,7 @@ import '../../../models/sales_orders/sales_pos_models/sales_pos_models.dart';
 import '../../../logic/sales_orders/sales_pos/pos_billing_controller.dart';
 import 'pos_stock_lookup_field.dart'; //  Stock lookup field is used by this row.
 import 'shared_pos_components.dart';
+import 'pos_table_viewport.dart';
 import 'pos_invoice_unit_editor.dart';
 part 'pos_sale_item_row_metal_and_weight.dart';
 part 'pos_sale_item_row_charges.dart';
@@ -37,7 +38,8 @@ class _PurityData {
     }
   }
 
-  static String defaultFor(MetalType metal) => forMetal(metal).first;
+  static String defaultFor(MetalType metal) =>
+      metal == MetalType.silver ? '' : forMetal(metal).first;
 }
 
 class PosSaleItemRow extends StatefulWidget {
@@ -57,26 +59,17 @@ class PosSaleItemRow extends StatefulWidget {
 }
 
 class _PosSaleItemRowState extends State<PosSaleItemRow> {
-  void _updateView(VoidCallback change) => setState(change);
-
-  late String _selectedPurity;
-  late MetalType _lastMetal;
   late BillingMode _lastBillingMode;
   bool _isHovered = false;
 
   @override
   void initState() {
     super.initState();
-    _lastMetal = widget.item.metal;
     _lastBillingMode = widget.ctrl.billingMode;
-    final existing = widget.item.purityCtrl.text.trim();
-    final options = _PurityData.forMetal(_lastMetal);
-    _selectedPurity = options.contains(existing)
-        ? existing
-        : _PurityData.defaultFor(_lastMetal);
-
-    if (widget.ctrl.billingMode == BillingMode.retail && existing.isEmpty) {
-      widget.item.purityCtrl.text = _selectedPurity;
+    if (_lastBillingMode == BillingMode.retail &&
+        widget.item.metal != MetalType.silver &&
+        widget.item.purityCtrl.text.trim().isEmpty) {
+      widget.item.purityCtrl.text = _PurityData.defaultFor(widget.item.metal);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -104,7 +97,9 @@ class _PosSaleItemRowState extends State<PosSaleItemRow> {
     final isWholesale = mode == BillingMode.wholesale;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (isWholesale &&
+      if (widget.item.makingCtrl.text.trim().isEmpty) {
+        widget.item.resetMakingForSale(isWholesale: isWholesale);
+      } else if (isWholesale &&
           widget.item.makingChargeType == MakingChargeType.percentage) {
         widget.item.toggleMakingChargeType(isWholesale: true);
       }
@@ -119,23 +114,20 @@ class _PosSaleItemRowState extends State<PosSaleItemRow> {
   }
 
   void _onMetalChanged(MetalType newMetal) {
-    widget.item.updateMetal(newMetal);
-    if (widget.ctrl.billingMode == BillingMode.retail) {
-      setState(() {
-        _lastMetal = newMetal;
-        _selectedPurity = _PurityData.defaultFor(newMetal);
-        widget.item.purityCtrl.text = _selectedPurity;
-      });
-    } else {
-      setState(() => _lastMetal = newMetal);
+    final item = widget.item;
+    if (item.metal == newMetal) return;
+    final isWholesale = widget.ctrl.billingMode == BillingMode.wholesale;
+    item.updateMetal(newMetal);
+    if (!isWholesale) {
+      item.purityCtrl.text = _PurityData.defaultFor(newMetal);
     }
-    unawaited(widget.ctrl.applySaleItemMasterRate(widget.item, force: true));
+    if (item.makingCtrl.text.trim().isEmpty || item.makingFromMetalRateMaster) {
+      item.resetMakingForSale(isWholesale: isWholesale);
+    }
+    unawaited(widget.ctrl.applySaleItemMasterRate(item, force: true));
   }
 
   void _onPurityChanged(String value) {
-    if (_selectedPurity != value) {
-      setState(() => _selectedPurity = value);
-    }
     unawaited(widget.ctrl.applySaleItemMasterRate(widget.item));
   }
 
@@ -161,12 +153,6 @@ class _PosSaleItemRowState extends State<PosSaleItemRow> {
       child: ListenableBuilder(
         listenable: widget.item,
         builder: (context, _) {
-          if (widget.item.metal != _lastMetal) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _onMetalChanged(widget.item.metal);
-            });
-          }
-
           final metalColor = _metalColor(widget.item.metal);
           final isEven = widget.index % 2 == 0;
           final isWholesale = widget.ctrl.billingMode == BillingMode.wholesale;
@@ -188,142 +174,86 @@ class _PosSaleItemRowState extends State<PosSaleItemRow> {
                     bottom:
                         BorderSide(color: SalesPosColors.bodyBorder, width: 1)),
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                      flex: 1, child: _buildSNo(widget.index + 1, metalColor)),
-                  const SizedBox(width: 6),
-                  Expanded(flex: 3, child: _buildMetalDropdown(metalColor)),
-                  const SizedBox(width: 6),
-
+              child: PosTableViewport(
+                wholesale: isWholesale,
+                settlement: false,
+                cells: [
+                  _buildSNo(widget.index + 1, metalColor),
+                  _buildMetalDropdown(metalColor),
                   //  Description with autocomplete suggestions
-                  Expanded(
-                    flex: isWholesale ? 3 : 4,
-                    child: _DescriptionWithSuggestions(
+                  _DescriptionWithSuggestions(
+                    item: widget.item,
+                    ctrl: widget.ctrl,
+                    rowIndex: widget.index,
+                    onSubmitted: (_) => widget.item.pcsFocus.requestFocus(),
+                  ),
+                  _buildPcsField(isWholesale),
+                  if (!isWholesale) ...[
+                    _HuidWithSuggestions(
                       item: widget.item,
                       ctrl: widget.ctrl,
                       rowIndex: widget.index,
-                      onSubmitted: (_) => widget.item.pcsFocus.requestFocus(),
+                      onSubmitted: (_) async {
+                        await widget.ctrl.tryAutofillByHuid(widget.index);
+                        widget.item.purityFocus.requestFocus();
+                      },
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(flex: 2, child: _buildPcsField(isWholesale)),
-                  const SizedBox(width: 6),
-
-                  if (!isWholesale) ...[
-                    Expanded(
-                      flex: 3,
-                      child: _HuidWithSuggestions(
-                        item: widget.item,
-                        ctrl: widget.ctrl,
-                        rowIndex: widget.index,
-                        onSubmitted: (_) async {
-                          await widget.ctrl.tryAutofillByHuid(widget.index);
-                          widget.item.purityFocus.requestFocus();
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(flex: 2, child: _buildPurityDropdown(metalColor)),
-                    const SizedBox(width: 6),
+                    _buildPurityDropdown(metalColor),
                   ],
-
-                  Expanded(
-                    flex: 2,
-                    child: PosAtomicTextField(
-                      controller: widget.item.grossCtrl,
-                      hint: "0.000",
-                      isNumber: true,
-                      focusNode: widget.item.grossFocus,
-                      textInputAction: TextInputAction.next,
-                      onSubmitted: (_) => widget.item.lessFocus.requestFocus(),
-                    ),
+                  PosAtomicTextField(
+                    controller: widget.item.grossCtrl,
+                    hint: "0.000",
+                    isNumber: true,
+                    focusNode: widget.item.grossFocus,
+                    textInputAction: TextInputAction.next,
+                    onSubmitted: (_) => widget.item.lessFocus.requestFocus(),
                   ),
-                  const SizedBox(width: 6),
-
-                  Expanded(
-                    flex: isWholesale ? 3 : 2,
-                    child: isWholesale
-                        ? _buildLessField()
-                        : PosAtomicTextField(
-                            controller: widget.item.lessCtrl,
-                            hint: "0.000",
-                            isNumber: true,
-                            focusNode: widget.item.lessFocus,
-                            textInputAction: TextInputAction.next,
-                            onSubmitted: (_) =>
-                                widget.item.rateFocus.requestFocus(),
-                          ),
+                  isWholesale
+                      ? _buildLessField()
+                      : PosAtomicTextField(
+                          controller: widget.item.lessCtrl,
+                          hint: "0.000",
+                          isNumber: true,
+                          focusNode: widget.item.lessFocus,
+                          textInputAction: TextInputAction.next,
+                          onSubmitted: (_) =>
+                              widget.item.rateFocus.requestFocus(),
+                        ),
+                  _buildAutoCell(
+                    value: widget.item.netWt.toStringAsFixed(3),
+                    color: metalColor,
+                    align: TextAlign.center,
                   ),
-                  const SizedBox(width: 6),
-
-                  Expanded(
-                    flex: 2,
-                    child: _buildAutoCell(
-                      value: widget.item.netWt.toStringAsFixed(3),
+                  if (isWholesale) ...[
+                    _buildTunchField(metalColor),
+                    _buildAutoCell(
+                      value: widget.item.fineWt.toStringAsFixed(3),
                       color: metalColor,
                       align: TextAlign.center,
+                      isBold: true,
                     ),
-                  ),
-                  const SizedBox(width: 6),
-
-                  if (isWholesale) ...[
-                    Expanded(
-                      flex: 2,
-                      child: _buildTunchField(metalColor),
+                    _buildMakingField(isWholesale),
+                    _buildAutoCell(
+                      value:
+                          "Rs ${widget.item.wholesaleLabourAmt.toStringAsFixed(2)}",
+                      color: SalesPosColors.bodyTextMain,
+                      align: TextAlign.right,
+                      isBold: true,
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      flex: 2,
-                      child: _buildAutoCell(
-                        value: widget.item.fineWt.toStringAsFixed(3),
-                        color: metalColor,
-                        align: TextAlign.center,
-                        isBold: true,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      flex: 3,
-                      child: _buildMakingField(isWholesale),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      flex: 3,
-                      child: _buildAutoCell(
-                        value:
-                            "Rs ${widget.item.wholesaleLabourAmt.toStringAsFixed(2)}",
-                        color: SalesPosColors.bodyTextMain,
-                        align: TextAlign.right,
-                        isBold: true,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
                   ] else ...[
-                    Expanded(
-                      flex: 3,
-                      child: PosAtomicTextField(
-                        controller: widget.item.rateCtrl,
-                        hint: "Rate",
-                        isNumber: true,
-                        focusNode: widget.item.rateFocus,
-                        textInputAction: TextInputAction.next,
-                        onSubmitted: (_) =>
-                            widget.item.makingFocus.requestFocus(),
-                      ),
+                    PosAtomicTextField(
+                      controller: widget.item.rateCtrl,
+                      hint: "Rate",
+                      isNumber: true,
+                      focusNode: widget.item.rateFocus,
+                      textInputAction: TextInputAction.next,
+                      onSubmitted: (_) =>
+                          widget.item.makingFocus.requestFocus(),
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(flex: 3, child: _buildMakingField(isWholesale)),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      flex: 3,
-                      child: _buildSaleTotalCell(),
-                    ),
-                    const SizedBox(width: 6),
+                    _buildMakingField(isWholesale),
+                    _buildSaleTotalCell(),
                   ],
-
-                  Expanded(flex: 1, child: _buildDeleteBtn()),
+                  _buildDeleteBtn(),
                 ],
               ),
             ),

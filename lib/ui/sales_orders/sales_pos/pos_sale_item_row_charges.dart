@@ -58,30 +58,20 @@ extension _PosSaleItemRowCharges on _PosSaleItemRowState {
   }
 
   Widget _buildMakingField(bool isWholesale) {
-    String weightSymbol = widget.item.metal == MetalType.diamond ? "/ct" : "/g";
-    String symbol = "";
-    String hintText = "";
-
-    if (widget.item.makingChargeType == MakingChargeType.percentage) {
-      symbol = "%";
-      hintText = "Rate %";
-    } else if (widget.item.makingChargeType == MakingChargeType.perPiece) {
-      symbol = "/pc";
-      hintText = "Rate/pc";
-    } else if (widget.item.makingChargeType == MakingChargeType.perKg) {
-      symbol = "/kg";
-      hintText = "Rate/kg";
-    } else {
-      symbol = weightSymbol;
-      hintText = "Rate$weightSymbol";
-    }
+    final symbol = switch (widget.item.makingChargeType) {
+      MakingChargeType.percentage => '%',
+      MakingChargeType.perPiece => '/pc',
+      MakingChargeType.perKg => '/kg',
+      MakingChargeType.perGram =>
+        widget.item.metal == MetalType.diamond ? '/ct' : '/g',
+    };
 
     return Row(
       children: [
         Expanded(
           child: PosAtomicTextField(
             controller: widget.item.makingCtrl,
-            hint: hintText,
+            hint: 'Rate',
             isNumber: true,
             focusNode: widget.item.makingFocus,
             onSubmitted: (_) => widget.ctrl.addNewSaleItem(),

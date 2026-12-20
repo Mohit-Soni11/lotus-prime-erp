@@ -8,6 +8,7 @@
 
 import 'package:flutter/material.dart';
 import 'pos_table_viewport.dart';
+import 'pos_metal_total.dart';
 
 import '../../../theme/sales/sales_pos_theme/sales_pos_theme.dart';
 import '../../../models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
@@ -35,27 +36,23 @@ class PosTradeInTable extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildHeader(isWholesale),
-                if (ctrl.tradeInItems.isEmpty) ...[
-                  _buildColumnRow(isWholesale),
+                PosTableViewport(wholesale: isWholesale, settlement: true),
+                if (ctrl.tradeInItems.isEmpty)
                   _buildEmptyState(isWholesale)
-                ] else
-                  PosTableViewport(
-                      minWidth: 1030,
-                      child: Column(children: [
-                        _buildColumnRow(isWholesale),
-                        ListView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: ctrl.tradeInItems.length,
-                          itemBuilder: (context, index) {
-                            return PosTradeInRow(
-                              index: index,
-                              item: ctrl.tradeInItems[index],
-                              ctrl: ctrl,
-                            );
-                          },
-                        ),
-                      ])),
+                else
+                  ListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: ctrl.tradeInItems.length,
+                    itemBuilder: (context, index) {
+                      return PosTradeInRow(
+                        key: ObjectKey(ctrl.tradeInItems[index]),
+                        index: index,
+                        item: ctrl.tradeInItems[index],
+                        ctrl: ctrl,
+                      );
+                    },
+                  ),
                 _buildBottomSummary(isWholesale),
               ],
             ),
@@ -218,63 +215,6 @@ class PosTradeInTable extends StatelessWidget {
     );
   }
 
-  Widget _buildColumnRow(bool isWholesale) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: const BoxDecoration(
-        color: SalesPosColors.bodyBg,
-        border: Border(
-            bottom: BorderSide(color: SalesPosColors.bodyBorder, width: 1.5)),
-      ),
-      child: Row(
-        children: [
-          _h("#", flex: 1, center: true),
-          const SizedBox(width: 6),
-          _h("METAL", flex: 3),
-          const SizedBox(width: 6),
-          if (!isWholesale) ...[
-            _h("ITEM DESCRIPTION", flex: 4),
-            const SizedBox(width: 6),
-          ],
-          _h("GROSS", flex: isWholesale ? 4 : 2),
-          const SizedBox(width: 6),
-          _h("LESS", flex: isWholesale ? 4 : 2),
-          const SizedBox(width: 6),
-          _h("NET WT", flex: isWholesale ? 4 : 2),
-          const SizedBox(width: 6),
-          _h(isWholesale ? "TUNCH" : "PURITY", flex: isWholesale ? 4 : 2),
-          const SizedBox(width: 6),
-          _h("FINE WT", flex: isWholesale ? 4 : 2),
-          const SizedBox(width: 6),
-          if (!isWholesale) ...[
-            _h("RATE", flex: 3),
-            const SizedBox(width: 6),
-            _h("VALUE", flex: 3, right: true),
-            const SizedBox(width: 6),
-          ],
-          const Expanded(
-              child: Tooltip(
-                  message: 'Actions',
-                  child: Icon(Icons.more_horiz_rounded,
-                      size: 19, color: SalesPosColors.textDark))),
-        ],
-      ),
-    );
-  }
-
-  Widget _h(String t,
-      {required int flex, bool right = false, bool center = false}) {
-    return Expanded(
-        flex: flex,
-        child: Text(
-          t,
-          textAlign: right
-              ? TextAlign.right
-              : (center ? TextAlign.center : TextAlign.left),
-          style: SalesPosStyles.tableColumnHeader,
-        ));
-  }
-
   Widget _buildEmptyState(bool isWholesale) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 40),
@@ -314,6 +254,7 @@ class PosTradeInTable extends StatelessWidget {
   }
 
   Widget _buildBottomSummary(bool isWholesale) {
+    double silverNet = 0, silverNetValue = 0;
     double gFine = 0, sFine = 0, pFine = 0, dFine = 0;
     double gVal = 0, sVal = 0, pVal = 0, dVal = 0;
 
@@ -322,6 +263,11 @@ class PosTradeInTable extends StatelessWidget {
         gFine += item.fineWt;
         gVal += item.totalValue;
       } else if (item.metal == MetalType.silver) {
+        if (item.usesNetRate && !isWholesale) {
+          silverNet += item.netWt;
+          silverNetValue += item.totalValue;
+          continue;
+        }
         sFine += item.fineWt;
         sVal += item.totalValue;
       } else if (item.metal == MetalType.platinum) {
@@ -383,67 +329,27 @@ class PosTradeInTable extends StatelessWidget {
                 runSpacing: 10,
                 children: [
                   if (gFine > 0)
-                    _buildMetalTotalBox(
-                        "GOLD", gFine, gVal, SalesPosColors.brandGold,
+                    PosMetalTotal("GOLD", gFine, gVal, SalesPosColors.brandGold,
                         isGrams: true, isWholesale: isWholesale),
+                  if (silverNet > 0)
+                    PosMetalTotal('SILVER', silverNet, silverNetValue,
+                        SalesPosColors.brandSilver,
+                        isGrams: true, wtLabel: 'Net:'),
                   if (sFine > 0)
-                    _buildMetalTotalBox(
+                    PosMetalTotal(
                         "SILVER", sFine, sVal, SalesPosColors.brandSilver,
                         isGrams: true, isWholesale: isWholesale),
                   if (pFine > 0)
-                    _buildMetalTotalBox(
+                    PosMetalTotal(
                         "PLATINUM", pFine, pVal, SalesPosColors.brandPlatinum,
                         isGrams: true, isWholesale: isWholesale),
                   if (dFine > 0)
-                    _buildMetalTotalBox(
+                    PosMetalTotal(
                         "DIAMOND", dFine, dVal, SalesPosColors.brandDiamond,
                         isGrams: false, isWholesale: isWholesale),
                 ],
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMetalTotalBox(
-      String metalName, double fineWt, double totalVal, Color color,
-      {required bool isGrams, required bool isWholesale}) {
-    String unit = isGrams ? "g" : "ct";
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          border: Border.all(color: color.withValues(alpha: 0.3), width: 1.5),
-          borderRadius: BorderRadius.circular(8)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(isWholesale ? "$metalName INWARD" : "$metalName TOTAL",
-              style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: SalesPosStyles.fontCaption,
-                  color: color,
-                  letterSpacing: 0)),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text("Fine: ${fineWt.toStringAsFixed(3)} $unit",
-                  style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: SalesPosStyles.fontLabel,
-                      color: color.withValues(alpha: 0.9))),
-              if (!isWholesale) ...[
-                const SizedBox(width: 12),
-                Text("Rs ${totalVal.toStringAsFixed(2)}",
-                    style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: SalesPosStyles.fontValue,
-                        color: color)),
-              ],
-            ],
-          ),
         ],
       ),
     );

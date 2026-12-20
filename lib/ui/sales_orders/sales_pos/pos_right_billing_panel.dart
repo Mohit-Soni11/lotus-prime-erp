@@ -17,7 +17,9 @@ part 'billing_panel/charges_and_gst.dart';
 
 class PosRightBillingPanel extends StatefulWidget {
   final PosBillingController ctrl;
-  const PosRightBillingPanel({super.key, required this.ctrl});
+  final bool showPayable;
+  const PosRightBillingPanel(
+      {super.key, required this.ctrl, this.showPayable = true});
 
   @override
   State<PosRightBillingPanel> createState() => _PosRightBillingPanelState();
@@ -167,6 +169,7 @@ class _PosRightBillingPanelState extends State<PosRightBillingPanel> {
                 ),
                 _buildPanelDivider(),
                 PosBillingActionBar(
+                  showPayable: widget.showPayable,
                   ctrl: widget.ctrl,
                   isOpeningInvoicePreview: _openingInvoicePreview,
                   onGenerateInvoicePressed: _handleGenerateInvoicePressed,

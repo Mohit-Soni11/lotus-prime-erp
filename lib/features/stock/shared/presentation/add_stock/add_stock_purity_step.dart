@@ -69,7 +69,7 @@ class _AddStockPurityStepState extends State<AddStockPurityStep> {
     );
   }
 
-  // â”€â”€ MAIN PANEL â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── MAIN PANEL ─────────────────────────────────────────────────────────────
   Widget _buildMainPanel(AddStockController ctrl, StockMetalUiData ui) {
     return Container(
       decoration: AddStockStyles.cardWithAccent(ui.accent),
@@ -110,7 +110,7 @@ class _AddStockPurityStepState extends State<AddStockPurityStep> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${ui.title} â€” Stock Intake',
+                        '${ui.title} — Stock Intake',
                         style: GoogleFonts.manrope(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
@@ -266,7 +266,7 @@ class _AddStockPurityStepState extends State<AddStockPurityStep> {
     );
   }
 
-  // â”€â”€ SIDE PANEL â€” Smart Stock Summary â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── SIDE PANEL — Smart Stock Summary ───────────────────────────────────────
   Widget _buildSidePanel(AddStockController ctrl, StockMetalUiData ui) {
     return Container(
       decoration: AddStockStyles.cardDecoration,
@@ -392,7 +392,7 @@ class _AddStockPurityStepState extends State<AddStockPurityStep> {
           ),
           const SizedBox(height: 10),
           _guideline(
-            'Purity is locked at batch level â€” select carefully before proceeding.',
+            'Purity is locked at batch level — select carefully before proceeding.',
             ui.accent,
           ),
           _guideline(

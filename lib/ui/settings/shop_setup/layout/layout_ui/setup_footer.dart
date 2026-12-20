@@ -46,14 +46,14 @@ class SetupFooter extends StatelessWidget {
   Widget _buildTrustBadge() {
     return Row(
       children: [
-        // âœ… Updated: Uses 'textPlaceholder'
+        // ✅ Updated: Uses 'textPlaceholder'
         const Icon(Icons.lock_outline_rounded,
             color: LayoutColors.textPlaceholder, size: 16),
         const SizedBox(width: 8),
         Text(
           "Protected local configuration",
           style: GoogleFonts.inter(
-              // âœ… Updated: Uses 'textPlaceholder'
+              // ✅ Updated: Uses 'textPlaceholder'
               color: LayoutColors.textPlaceholder,
               fontSize: 12,
               fontWeight: FontWeight.w500),
@@ -66,7 +66,7 @@ class SetupFooter extends StatelessWidget {
     return Container(
       height: 46,
       decoration: BoxDecoration(
-        // âœ… Updated: Uses 'goldGradient'
+        // ✅ Updated: Uses 'goldGradient'
         gradient: isLoading ? null : LayoutColors.goldGradient,
         color: isLoading ? LayoutColors.cardSurface : null,
         borderRadius: BorderRadius.circular(8),
@@ -74,7 +74,7 @@ class SetupFooter extends StatelessWidget {
             ? []
             : [
                 BoxShadow(
-                  // âœ… Updated: Uses 'goldPrimary'
+                  // ✅ Updated: Uses 'goldPrimary'
                   color: LayoutColors.goldPrimary.withValues(alpha: 0.2),
                   blurRadius: 15,
                   offset: const Offset(0, 5),

@@ -129,12 +129,13 @@ extension _StockUnitMovements on _CheckoutStock {
       return;
     }
 
+    final soldAt = DateTime.now();
     final soldUnits = await _markStockUnitsSold(
       stockItemId: stockItemId,
       stockUnitId: stockUnitId,
       stockUnitCode: stockUnitCode,
       quantityToSell: quantityToSell,
-      soldAt: DateTime.now(),
+      soldAt: soldAt,
     );
     if (soldUnits.length < quantityToSell) {
       throw StateError(
@@ -142,6 +143,24 @@ extension _StockUnitMovements on _CheckoutStock {
       );
     }
 
+    final delta = _deltaFromRows(soldUnits, quantityToSell, -1);
+    if ((saleNetWeight + delta.netWeight).abs() > 0.0005) {
+      throw StateError('Sale net weight must match the selected stock units.');
+    }
+    if (quantityToSell > 1) {
+      for (final unit in soldUnits) {
+        await _db.customStatement("""
+          INSERT INTO stock_unit_status_events
+            (stock_unit_id,stock_item_id,unit_code,huid,batch_code,previous_status,new_status,reason,source_type,source_number,created_at)
+          SELECT id,stock_item_id,unit_code,huid,batch_code,'Available','Sold','POS sale','SALE_LINE',?,?
+          FROM stock_item_units WHERE id = ?
+        """, [
+          '$sourceId/$sourceLineNo',
+          soldAt.millisecondsSinceEpoch,
+          unit.read<int>('id')
+        ]);
+      }
+    }
     final remainingQty = stockRow.quantity - quantityToSell;
     await (_db.update(_db.stockItems)
           ..where((tbl) => tbl.id.equals(stockItemId)))
@@ -157,8 +176,7 @@ extension _StockUnitMovements on _CheckoutStock {
         updatedAt: Value(DateTime.now()),
       ),
     );
-    final now = DateTime.now();
-    final delta = _deltaFromRows(soldUnits, quantityToSell, -1);
+    final now = soldAt;
     await _insertStockMovement(
       stockRow: stockRow,
       movementType: 'SALE',

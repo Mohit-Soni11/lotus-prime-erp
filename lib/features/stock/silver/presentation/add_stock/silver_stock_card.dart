@@ -2,7 +2,7 @@
 // FILE        : silver_stock_card.dart
 // MODULE      : Stock & Inventory (Silver)
 // LAYER       : UI / Hub Card
-// DESCRIPTION : Hub screen card for Silver â€” navigates to SilverStockScreen.
+// DESCRIPTION : Hub screen card for Silver — navigates to SilverStockScreen.
 //               DO NOT put SilverStockScreen code here.
 // =============================================================================
 

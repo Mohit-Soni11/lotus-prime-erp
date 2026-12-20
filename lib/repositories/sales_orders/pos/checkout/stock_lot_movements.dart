@@ -26,6 +26,21 @@ extension _StockLotMovements on _CheckoutStock {
     final remainingQty = stockRow.quantity - quantityToSell;
     final now = DateTime.now();
     final isFullLotSale = quantityToSell >= stockRow.quantity;
+    // Never silently clamp an invoice to a different physical stock movement.
+    const tolerance = 0.0005;
+    final availableNet = lotUnit.read<double>('net_weight');
+    final availableGross = lotUnit.read<double>('gross_weight');
+    final availableLess = lotUnit.read<double>('less_weight');
+    final remainingNet = availableNet - saleNetWeight;
+    if (saleNetWeight <= 0 ||
+        remainingNet < -tolerance ||
+        saleGrossWeight > availableGross + tolerance ||
+        saleLessWeight > availableLess + tolerance ||
+        (isFullLotSale && remainingNet.abs() > tolerance) ||
+        (!isFullLotSale && remainingNet <= tolerance)) {
+      throw StateError(
+          'Check lot quantity and weight. Available: ${stockRow.quantity} units, ${availableNet.toStringAsFixed(3)} g net.');
+    }
     final delta = isFullLotSale
         ? _lotDelta(
             stockRow: stockRow,
@@ -76,6 +91,7 @@ extension _StockLotMovements on _CheckoutStock {
   Future<void> _restoreLotStock({
     required StockItem stockRow,
     required int quantityToRestore,
+    String? returnVoucher,
     required String sourceId,
     required String sourceNumber,
     required int sourceLineNo,
@@ -113,15 +129,17 @@ extension _StockLotMovements on _CheckoutStock {
     await _insertStockMovement(
       stockRow: stockRow,
       movementType: 'SALE_RESTORE',
-      sourceType: 'SALE',
-      sourceId: sourceId,
-      sourceNumber: sourceNumber,
+      sourceType: returnVoucher == null ? 'SALE' : 'SALES_RETURN',
+      sourceId: returnVoucher ?? sourceId,
+      sourceNumber: returnVoucher ?? sourceNumber,
       sourceLineNo: sourceLineNo,
       quantityDelta: quantityToRestore,
       grossWeightDelta: delta.grossWeight,
       netWeightDelta: delta.netWeight,
       fineWeightDelta: delta.fineWeight,
-      reason: 'Sale edit stock restore',
+      reason: returnVoucher == null
+          ? 'Sale edit stock restore'
+          : 'Sales return stock restore',
       occurredAt: now,
     );
   }

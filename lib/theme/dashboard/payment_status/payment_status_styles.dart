@@ -8,7 +8,7 @@ import 'payment_status_colors.dart';
 import '../../../models/dashboard/payment_bill_item.dart';
 
 class PaymentStatusStyles {
-  // â”€â”€ DIMENSIONS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── DIMENSIONS ────────────────────────────────────────────────────────────
   static const double cardBorderRadius = 20.0;
   static const double rowBorderRadius = 12.0;
   static const double avatarSize = 40.0;
@@ -19,7 +19,7 @@ class PaymentStatusStyles {
   static const EdgeInsets cardPadding = EdgeInsets.all(20.0);
   static const EdgeInsets rowPadding = EdgeInsets.all(14.0);
 
-  // â”€â”€ CARD DECORATION â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── CARD DECORATION ───────────────────────────────────────────────────────
   static BoxDecoration get cardDecoration => BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
@@ -41,7 +41,7 @@ class PaymentStatusStyles {
         ],
       );
 
-  // â”€â”€ BILL ROW DECORATION â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── BILL ROW DECORATION ───────────────────────────────────────────────────
   static BoxDecoration rowDecoration(PaymentStatus s,
       {bool isPressed = false}) {
     return BoxDecoration(
@@ -57,7 +57,7 @@ class PaymentStatusStyles {
     );
   }
 
-  // â”€â”€ AVATAR DECORATION â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── AVATAR DECORATION ─────────────────────────────────────────────────────
   static BoxDecoration avatarDecoration(PaymentStatus s) => BoxDecoration(
         shape: BoxShape.circle,
         color: PaymentStatusColors.accentDimFor(s),
@@ -66,7 +66,7 @@ class PaymentStatusStyles {
         ),
       );
 
-  // â”€â”€ BADGE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── BADGE ─────────────────────────────────────────────────────────────────
   static BoxDecoration badgeDecoration(PaymentStatus s) => BoxDecoration(
         color: PaymentStatusColors.badgeBgFor(s),
         borderRadius: BorderRadius.circular(badgeBorderRadius),
@@ -75,7 +75,7 @@ class PaymentStatusStyles {
         ),
       );
 
-  // â”€â”€ FILTER TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── FILTER TAB ────────────────────────────────────────────────────────────
   static BoxDecoration tabDecoration({required bool isActive}) => BoxDecoration(
         color: isActive
             ? PaymentStatusColors.tabActiveBg
@@ -86,13 +86,13 @@ class PaymentStatusStyles {
             : null,
       );
 
-  // â”€â”€ STAT CHIP â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── STAT CHIP ─────────────────────────────────────────────────────────────
   static const BoxDecoration statChipDecoration = BoxDecoration(
     color: PaymentStatusColors.statChipBg,
     borderRadius: BorderRadius.all(Radius.circular(8)),
   );
 
-  // â”€â”€ TEXT STYLES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── TEXT STYLES ───────────────────────────────────────────────────────────
   static const TextStyle headerStyle = TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w700,

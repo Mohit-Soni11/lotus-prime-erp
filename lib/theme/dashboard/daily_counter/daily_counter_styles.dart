@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'daily_counter_colors.dart';
 
 class DailyCounterStyles {
-  // â”€â”€ DIMENSIONS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── DIMENSIONS ────────────────────────────────────────────────────────────
   static const double cardBorderRadius = 20.0;
   static const double groupBorderRadius = 16.0;
   static const double innerBoxRadius = 12.0;
@@ -20,7 +20,7 @@ class DailyCounterStyles {
   static const EdgeInsets groupPadding = EdgeInsets.all(16.0);
   static const EdgeInsets boxPadding = EdgeInsets.all(14.0);
 
-  // â”€â”€ OUTER CARD DECORATION â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── OUTER CARD DECORATION ─────────────────────────────────────────────────
   static BoxDecoration get cardDecoration => BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
@@ -42,7 +42,7 @@ class DailyCounterStyles {
         ],
       );
 
-  // â”€â”€ GROUP CONTAINER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── GROUP CONTAINER ───────────────────────────────────────────────────────
   static BoxDecoration get groupDecoration => BoxDecoration(
         color: DailyCounterColors.groupBg,
         borderRadius: BorderRadius.circular(groupBorderRadius),
@@ -56,14 +56,14 @@ class DailyCounterStyles {
         ],
       );
 
-  // â”€â”€ INNER BOX DECORATION â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── INNER BOX DECORATION ──────────────────────────────────────────────────
   static BoxDecoration innerBox(Color accent) => BoxDecoration(
         color: accent.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(innerBoxRadius),
         border: Border.all(color: accent.withValues(alpha: 0.56)),
       );
 
-  // â”€â”€ ICON BOX â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── ICON BOX ──────────────────────────────────────────────────────────────
   static BoxDecoration iconBox(Color iconBg, Color accent) => BoxDecoration(
         color: iconBg,
         borderRadius: BorderRadius.circular(8),
@@ -74,14 +74,14 @@ class DailyCounterStyles {
         ],
       );
 
-  // â”€â”€ AMOUNT PILL â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── AMOUNT PILL ───────────────────────────────────────────────────────────
   static BoxDecoration amountPill(Color accent) => BoxDecoration(
         color: DailyCounterColors.amountBoxBg,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: accent.withValues(alpha: 0.52)),
       );
 
-  // â”€â”€ TEXT STYLES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── TEXT STYLES ───────────────────────────────────────────────────────────
   static const TextStyle headerStyle = TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w700,

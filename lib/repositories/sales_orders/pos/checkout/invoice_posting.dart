@@ -8,15 +8,28 @@ extension _InvoicePosting on PosCheckoutRepository {
       required String billNumber,
       required int? customerId,
       double laterReceipts = 0}) async {
+    if (invoice.tradeInItems.any((t) =>
+        t.invalidPurity ||
+        (invoice.billingMode == BillingMode.wholesale && t.usesNetRate))) {
+      throw StateError('Invalid customer metal purity.');
+    }
+    if (invoice.billingMode == BillingMode.wholesale &&
+        (invoice.saleItems.any((i) => i.fineWt <= 0) ||
+            (invoice.saleItems.isNotEmpty &&
+                invoice.tradeInItems.isEmpty &&
+                money.grossAmount <= 0))) {
+      throw StateError('Check wholesale purity and bhaw before posting.');
+    }
+    final lines = _invoiceLines(invoice, money);
     for (var index = 0; index < invoice.saleItems.length; index++) {
       final item = invoice.saleItems[index];
-      final lineTax = _lineTaxSnapshot(item, invoice, money);
+      final lineTax = lines[index];
       final itemName = item.descCtrl.text.trim().isNotEmpty
           ? item.descCtrl.text.trim()
           : item.metal.displayName;
       final stockUnitCost = await _stock._stockUnitCostForSaleItem(item);
       final stockProfitAmount =
-          stockUnitCost > 0 ? item.totalValue - stockUnitCost : 0.0;
+          stockUnitCost > 0 ? lineTax.gross - stockUnitCost : 0.0;
 
       await _db.into(_db.billItems).insert(
             BillItemsCompanion(
@@ -49,7 +62,7 @@ extension _InvoicePosting on PosCheckoutRepository {
                 _parseSafeNumber(item.makingCtrl.text),
               ),
               makingCharge: Value(item.makingAmt),
-              itemTotal: Value(item.totalValue),
+              itemTotal: Value(lineTax.gross),
               gstPricingModeSnapshot:
                   Value(invoice.gstPricingMode.storageValue),
               taxTreatmentSnapshot: Value(_dbTaxTreatment(invoice.billType)),
@@ -113,7 +126,7 @@ extension _InvoicePosting on PosCheckoutRepository {
               grossWeight: Value(_parseSafeNumber(item.grossCtrl.text)),
               lessWeight: Value(_parseSafeNumber(item.lessCtrl.text)),
               netWeight: Value(item.netWt),
-              purity: Value(_parseSafeNumber(item.purityCtrl.text)),
+              purity: Value(item.purityPercent),
               fineWeight: Value(item.fineWt),
               rate: Value(item.rate),
               lineAmount: Value(item.totalValue),

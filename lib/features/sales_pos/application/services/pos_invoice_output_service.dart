@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
-import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -15,10 +14,13 @@ import '../../../../models/sales_orders/sales_pos_models/pos_invoice_model.dart'
 
 class PosInvoiceOutputService {
   final LotusPdfPrintDispatcher _printDispatcher;
+  final Future<ShareResult> Function(ShareParams)? _share;
 
   const PosInvoiceOutputService({
     LotusPdfPrintDispatcher printDispatcher = const LotusPdfPrintDispatcher(),
-  }) : _printDispatcher = printDispatcher;
+    Future<ShareResult> Function(ShareParams)? share,
+  })  : _printDispatcher = printDispatcher,
+        _share = share;
 
   Future<bool> printPdf({
     required BuildContext context,
@@ -57,15 +59,10 @@ class PosInvoiceOutputService {
   }
 
   Future<void> openWhatsAppInvoice(PosInvoiceModel invoice) async {
-    if (invoice.customerMobile.isEmpty) return;
-
     final uri = buildWhatsAppUri(invoice);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-      return;
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      throw StateError('Could not open WhatsApp.');
     }
-
-    AppLogger.debug('Could not launch WhatsApp');
   }
 
   Future<bool> shareInvoicePdf({
@@ -75,9 +72,11 @@ class PosInvoiceOutputService {
     final bytes = await buildPdfBytes();
     final fileName = buildExportFileName(invoice);
     final pdfFile = await _writeTemporaryShareFile(fileName, bytes);
-    final result = await SharePlus.instance.share(
+    final share = _share ?? SharePlus.instance.share;
+    final result = await share(
       ShareParams(
         title: 'Share Invoice PDF',
+        text: buildShareMessage(invoice),
         subject: 'Invoice ${invoice.invoiceNumber}',
         files: [
           XFile(
@@ -90,18 +89,8 @@ class PosInvoiceOutputService {
       ),
     );
 
-    if (result.status != ShareResultStatus.dismissed) return true;
-
-    final shared = await Printing.sharePdf(
-      bytes: bytes,
-      filename: fileName,
-      subject: 'Invoice ${invoice.invoiceNumber}',
-    );
-
-    if (shared) return true;
-
-    await openWhatsAppInvoice(invoice);
-    return false;
+    // Closing the native sheet must never open another sheet or chat.
+    return result.status != ShareResultStatus.dismissed;
   }
 
   Future<File> _writeTemporaryShareFile(
@@ -113,7 +102,20 @@ class PosInvoiceOutputService {
 
   Uri buildWhatsAppUri(PosInvoiceModel invoice) {
     final phone = invoice.customerMobile.replaceAll(RegExp(r'\D'), '');
-    final cleanPhone = phone.length == 10 ? '91$phone' : phone;
+    final cleanPhone = switch (phone) {
+      _ when phone.startsWith('00') => phone.substring(2),
+      _ when phone.length == 11 && phone.startsWith('0') =>
+        '91${phone.substring(1)}',
+      _
+          when phone.length == 10 &&
+              !invoice.customerMobile.trimLeft().startsWith('+') =>
+        '91$phone',
+      _ => phone,
+    };
+    if (!RegExp(r'^[1-9][0-9]{7,14}$').hasMatch(cleanPhone) ||
+        RegExp(r'[^0-9+() .-]').hasMatch(invoice.customerMobile)) {
+      throw const FormatException('Check the customer mobile number.');
+    }
     return Uri.parse(
       'https://wa.me/$cleanPhone?text=${Uri.encodeComponent(buildShareMessage(invoice))}',
     );

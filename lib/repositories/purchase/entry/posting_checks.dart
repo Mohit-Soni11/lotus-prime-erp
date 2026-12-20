@@ -33,7 +33,7 @@ extension _PostingChecks on PurchaseEntryRepository {
     for (var index = 0; index < draft.items.length; index++) {
       final item = draft.items[index];
       final rowNo = index + 1;
-      final quantity = item.quantity > 0 ? item.quantity : 1;
+      final quantity = item.quantity;
       final huids = _normalizedHuids(item);
 
       if (item.description.trim().isEmpty) {

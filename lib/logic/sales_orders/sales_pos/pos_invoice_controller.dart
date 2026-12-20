@@ -229,7 +229,9 @@ class PosInvoiceController extends ChangeNotifier {
   Future<void> shareInvoicePdf() => _shareInvoicePdf();
 
   Future<void> openDirectWhatsAppChat() async {
-    await shareInvoicePdf();
+    final issued = invoice;
+    if (issued == null || !isIssuedPdfSaved) return;
+    await _outputService.openWhatsAppInvoice(issued);
   }
 
   Future<Uint8List?> buildExportPdfBytes() => _buildExportPdfBytes();

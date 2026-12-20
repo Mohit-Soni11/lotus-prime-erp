@@ -3,10 +3,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'layout_colors.dart';
 
 class LayoutStyles {
-  // --- ðŸ“ DIMENSIONS ---
+  // --- 📏 DIMENSIONS ---
   static const double headerHeight = 85.0;
 
-  // --- âœï¸ TYPOGRAPHY (Clean & Sharp) ---
+  // --- ✍️ TYPOGRAPHY (Clean & Sharp) ---
   // Thin, Spaced out, Uppercase looks expensive.
   static TextStyle get headerTitle => GoogleFonts.inter(
         fontSize: 16.0,
@@ -21,7 +21,7 @@ class LayoutStyles {
         letterSpacing: 0.5,
       );
 
-  // --- ðŸ“¦ CONTAINERS & DECORATIONS ---
+  // --- 📦 CONTAINERS & DECORATIONS ---
 
   // The "Floating Glass Panel" Effect
   static BoxDecoration glassPanelDecoration = BoxDecoration(
@@ -31,7 +31,7 @@ class LayoutStyles {
     ),
   );
 
-  // --- âŒ¨ï¸ MINIMALIST INPUT ---
+  // --- ⌨️ MINIMALIST INPUT ---
   static InputDecoration inputDecoration({
     required String hint,
     Widget? prefixIcon,
@@ -39,10 +39,10 @@ class LayoutStyles {
   }) {
     return InputDecoration(
       filled: true,
-      // âœ… Updated: Uses 'inputFill' from new LayoutColors
+      // ✅ Updated: Uses 'inputFill' from new LayoutColors
       fillColor: LayoutColors.inputFill,
       hintText: hint,
-      // âœ… Updated: Uses 'textPlaceholder'
+      // ✅ Updated: Uses 'textPlaceholder'
       hintStyle:
           GoogleFonts.inter(color: LayoutColors.textPlaceholder, fontSize: 13),
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
@@ -57,7 +57,7 @@ class LayoutStyles {
 
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        // âœ… Updated: Focus par Royal Gold Border
+        // ✅ Updated: Focus par Royal Gold Border
         borderSide:
             const BorderSide(color: LayoutColors.goldPrimary, width: 1.5),
       ),

@@ -78,8 +78,10 @@ class PosMetalPaymentAllocationCard extends StatelessWidget {
                   color: SalesPosColors.brandGold.withValues(alpha: 0.75),
                   width: 1.2),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              textStyle:
-                  const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+              textStyle: const TextStyle(
+                  fontFamily: 'Segoe UI',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w900),
             ),
             icon: Icon(manualMode ? Icons.tune_rounded : Icons.edit_rounded,
                 size: 18),
@@ -206,8 +208,8 @@ class _MetalSettlementRow extends StatelessWidget {
         const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
-            child:
-                _SettlementAmount(label: 'Net Bill', amount: allocation.netPayable),
+            child: _SettlementAmount(
+                label: 'Net Bill', amount: allocation.netPayable),
           ),
           const SizedBox(width: 8),
           Expanded(

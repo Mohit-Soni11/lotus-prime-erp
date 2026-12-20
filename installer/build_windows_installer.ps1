@@ -21,7 +21,7 @@ if (-not $appConfig.Contains(('appVersion = "{0}"' -f $appVersion)) -or
     -not $appConfig.Contains(('buildNumber = "{0}"' -f $appBuild))) {
     throw 'AppConfig and backup metadata must match the pubspec release.'
 }
-$installerBaseName = 'Lotus ERP installation'
+$installerBaseName = 'Lotus Installation'
 
 . (Join-Path $PSScriptRoot 'google_drive_build_config.ps1')
 $flutterBuildArguments = @('build', 'windows', '--release', '--no-pub')
@@ -115,7 +115,7 @@ try {
     $checksumFile = "$installer.sha256"
     Set-Content -LiteralPath $checksumFile -Value "$digest *$(Split-Path -Leaf $installer)" -Encoding Ascii
     $instructions = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'UPDATE-INSTRUCTIONS.txt') -Raw).Replace('{{VERSION}}', $appVersion)
-    Set-Content -LiteralPath (Join-Path $projectRoot "dist\Lotus ERP installation instructions.txt") -Value $instructions -Encoding UTF8
+    Set-Content -LiteralPath (Join-Path $projectRoot "dist\Lotus Installation instructions.txt") -Value $instructions -Encoding UTF8
     Write-Output "Installer: $installer"
     Write-Output "SHA256: $digest"
 } finally {

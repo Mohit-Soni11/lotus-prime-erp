@@ -10,10 +10,9 @@ class BasicInfoStyles {
   // 1. TYPOGRAPHY (Text Sizes)
   // ==========================================
   static const double szPageTitle = 24.0;
-  static const double szTitle20 =
-      20.0; // ðŸš€ UPGRADE: Extracted from UI Dialogs
+  static const double szTitle20 = 20.0; // 🚀 UPGRADE: Extracted from UI Dialogs
   static const double szHeader18 =
-      18.0; // ðŸš€ UPGRADE: Extracted from UI Headers
+      18.0; // 🚀 UPGRADE: Extracted from UI Headers
   static const double szPageSub = 14.0;
   static const double szSectionTitle = 16.0;
   static const double szSectionSub = 11.0;
@@ -42,15 +41,15 @@ class BasicInfoStyles {
 
   static const EdgeInsets padCardInternal = EdgeInsets.all(24.0);
   static const EdgeInsets padAll24 =
-      EdgeInsets.all(24.0); // ðŸš€ UPGRADE: Extracted
+      EdgeInsets.all(24.0); // 🚀 UPGRADE: Extracted
   static const EdgeInsets padAll20 =
-      EdgeInsets.all(20.0); // ðŸš€ UPGRADE: Extracted
+      EdgeInsets.all(20.0); // 🚀 UPGRADE: Extracted
 
   // Padding for small action buttons (Upload/Preview)
   static const EdgeInsets padActionBtn =
       EdgeInsets.symmetric(horizontal: 12, vertical: 8);
   static const EdgeInsets padDialogOption = EdgeInsets.symmetric(
-      horizontal: 16, vertical: 10); // ðŸš€ UPGRADE: Extracted
+      horizontal: 16, vertical: 10); // 🚀 UPGRADE: Extracted
 
   // ==========================================
   // 4. DECORATIONS (The Visual Layer)

@@ -3,7 +3,6 @@ part of '../../pos_invoice_preview_screen.dart';
 extension _PosInvoiceHubActions on _PosInvoicePreviewScreenState {
   Widget _buildActionFooter() {
     final isReady = _invCtrl.genState == InvoiceGenState.ready;
-    final hasPhone = _invCtrl.invoice?.customerMobile.isNotEmpty ?? false;
     final isFinalized = _invCtrl.isIssuedPdfSaved;
 
     return Container(
@@ -40,7 +39,7 @@ extension _PosInvoiceHubActions on _PosInvoicePreviewScreenState {
                   child: _InvoiceActionButton(
                     label: isFinalized ? 'Share PDF' : 'Finalize & Share',
                     icon: Icons.chat_bubble_rounded,
-                    onPressed: isReady && hasPhone && !_isFinalizingSale
+                    onPressed: isReady && !_isFinalizingSale
                         ? () => _shareInvoice()
                         : null,
                     accentColor: const Color(0xFF25D366),
@@ -146,9 +145,33 @@ extension _PosInvoiceHubActions on _PosInvoicePreviewScreenState {
       await _invCtrl.shareInvoicePdf();
     } catch (error) {
       if (!mounted) return;
+      final issued = _invCtrl.invoice;
+      final canMessage = _invCtrl.isIssuedPdfSaved &&
+          issued != null &&
+          issued.customerMobile.trim().isNotEmpty;
       AppFeedback.error(
         context,
-        message: 'Invoice PDF share failed. Please try again.',
+        duration: const Duration(seconds: 7),
+        message: canMessage
+            ? 'PDF sharing failed. Open WhatsApp with invoice details only?'
+            : 'Could not share this invoice. Check its status and try again.',
+        action: canMessage
+            ? AppFeedbackAction(
+                label: 'WhatsApp',
+                onPressed: () async {
+                  if (!mounted || _invCtrl.invoice != issued) return;
+                  try {
+                    await _invCtrl.openDirectWhatsAppChat();
+                  } catch (_) {
+                    if (mounted) {
+                      AppFeedback.error(context,
+                          message:
+                              'Check the customer number and WhatsApp connection.');
+                    }
+                  }
+                },
+              )
+            : null,
       );
     }
   }

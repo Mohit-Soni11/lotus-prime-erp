@@ -897,6 +897,11 @@ void main() {
         40000);
 
     final deliveredAt = DateTime(2026, 6, 21, 11, 30);
+    // Reject delivery before settlement and keep the promised pickup date.
+    await expectLater(
+        repository.markGirviDelivered(
+            loanId: loanId, deliveredAt: DateTime(2026, 6, 18)),
+        throwsArgumentError);
     final delivered = await repository.markGirviDelivered(
       loanId: loanId,
       deliveredAt: deliveredAt,
@@ -906,7 +911,7 @@ void main() {
 
     expect(delivered, isTrue);
     expect(loan!.status, GirviStatus.released.dbValue);
-    expect(loan.expectedDeliveryDate, deliveredAt);
+    expect(loan.expectedDeliveryDate, promisedPickup);
     expect(loan.deliveredAt, deliveredAt);
     expect(loan.releasedBy, 'Test Staff');
   });

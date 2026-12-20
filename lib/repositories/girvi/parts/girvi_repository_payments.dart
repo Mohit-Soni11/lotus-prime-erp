@@ -206,11 +206,16 @@ extension GirviRepositoryPayments on GirviRepository {
       if (GirviStatus.fromDb(loan.status) != GirviStatus.readyForDelivery) {
         throw StateError('Girvi must be fully settled before delivery');
       }
+      final settled = loan.releaseDate;
+      if (settled != null &&
+          deliveredAt
+              .isBefore(DateTime(settled.year, settled.month, settled.day))) {
+        throw ArgumentError('Delivery cannot precede settlement.');
+      }
       return updateLoan(
         loanId,
         GirviLoansCompanion(
           status: drift.Value(GirviStatus.released.dbValue),
-          expectedDeliveryDate: drift.Value(deliveredAt),
           deliveredAt: drift.Value(deliveredAt),
           releasedBy: drift.Value(deliveredBy ?? loan.releasedBy),
           updatedAt: drift.Value(DateTime.now()),

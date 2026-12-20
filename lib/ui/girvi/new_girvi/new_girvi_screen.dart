@@ -89,13 +89,13 @@ class _NewGirviScreenState extends State<NewGirviScreen>
     with TickerProviderStateMixin {
   void _updateView(VoidCallback change) => setState(change);
 
-  // â”€â”€ Controller â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Controller ────────────────────────────────────────────────────────────
   late final NewGirviController _ctrl;
   late final DateCardLogic _dateLogic;
   late final GirviDependencies _services;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
-  // â”€â”€ Text Controllers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Text Controllers ──────────────────────────────────────────────────────
   final _itemDescCtrl = TextEditingController();
   final _huidCtrl = TextEditingController();
   final _grossWtCtrl = TextEditingController();
@@ -117,7 +117,7 @@ class _NewGirviScreenState extends State<NewGirviScreen>
   String? _idProofImagePath;
   late final List<_PledgedItemDraft> _pledgedItems;
 
-  // â”€â”€ Focus Nodes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Focus Nodes ───────────────────────────────────────────────────────────
   final _itemDescFocus = FocusNode();
   final _huidFocus = FocusNode();
   final _grossWtFocus = FocusNode();
@@ -127,7 +127,7 @@ class _NewGirviScreenState extends State<NewGirviScreen>
   final _durationFocus = FocusNode();
   final _idProofNoFocus = FocusNode();
 
-  // â”€â”€ Animations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Animations ────────────────────────────────────────────────────────────
   static const int _sectionCount = 5;
   late final List<AnimationController> _sectionAnim;
   late final List<Animation<double>> _sectionFade;
@@ -163,7 +163,7 @@ class _NewGirviScreenState extends State<NewGirviScreen>
       });
     }
 
-    // Wire text â†’ controller
+    // Wire text → controller
     _grossWtCtrl
         .addListener(() => _ctrl.onGrossWeightChanged(_grossWtCtrl.text));
     _stoneWtCtrl
@@ -245,7 +245,7 @@ class _NewGirviScreenState extends State<NewGirviScreen>
     super.dispose();
   }
 
-  // â”€â”€ BUILD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── BUILD ─────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -279,7 +279,7 @@ class _NewGirviScreenState extends State<NewGirviScreen>
                 child: CustomScrollView(
                   physics: const BouncingScrollPhysics(),
                   slivers: [
-                    // â”€â”€ Ticket Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                    // ── Ticket Banner ──────────────────────────────────────────
                     SliverToBoxAdapter(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
@@ -291,7 +291,7 @@ class _NewGirviScreenState extends State<NewGirviScreen>
                       ),
                     ),
 
-                    // â”€â”€ Error Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                    // ── Error Banner ───────────────────────────────────────────
                     if (_ctrl.errorMessage != null)
                       SliverToBoxAdapter(
                         child: Padding(
@@ -300,7 +300,7 @@ class _NewGirviScreenState extends State<NewGirviScreen>
                         ),
                       ),
 
-                    // â”€â”€ Sections â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                    // ── Sections ───────────────────────────────────────────────
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
@@ -358,7 +358,7 @@ class _NewGirviScreenState extends State<NewGirviScreen>
         ),
       ),
 
-      // â”€â”€ Bottom Action Bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+      // ── Bottom Action Bar ─────────────────────────────────────────────────
     );
   }
 }

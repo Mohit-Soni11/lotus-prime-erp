@@ -378,7 +378,8 @@ void main() {
     expect(controller.errorMessage, isNull);
     expect(loan.status, GirviStatus.released.dbValue);
     expect(loan.deliveredAt, isNotNull);
-    expect(loan.expectedDeliveryDate, loan.deliveredAt);
+    expect(loan.expectedDeliveryDate, DateTime(2026, 9, 22));
+    expect(loan.deliveredAt!.isAfter(loan.expectedDeliveryDate!), isTrue);
   });
 }
 

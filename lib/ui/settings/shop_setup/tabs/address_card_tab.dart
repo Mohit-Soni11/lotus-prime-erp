@@ -2,7 +2,7 @@
 // FILE: address_card_tab.dart
 // TYPE: Presentation Layer (UI)
 // AUTHOR: Senior UI/UX Engineer & Enterprise Architect
-// DESCRIPTION: ðŸš€ UPGRADED: 100% Theme-Driven, Zero-Lag UI.
+// DESCRIPTION: 🚀 UPGRADED: 100% Theme-Driven, Zero-Lag UI.
 //              Controllers and Map elements moved to UI State safely.
 //              Strictly uses ListenableBuilder with decoupled Logic.
 //              [FINAL UPGRADE: Auto-Fill for Text, Map Coordinates & Chips]
@@ -17,7 +17,7 @@ import '../../../../logic/setting/shop_setup/tabs/address/address_logic.dart';
 part 'address_card_fields.dart';
 
 class AddressTab extends StatefulWidget {
-  // ðŸš€ NEW: Receive initial data from parent
+  // 🚀 NEW: Receive initial data from parent
   final Map<String, dynamic>? initialData;
 
   const AddressTab({super.key, this.initialData});
@@ -27,10 +27,10 @@ class AddressTab extends StatefulWidget {
 }
 
 class AddressTabState extends State<AddressTab> {
-  // ðŸš€ UPGRADE: Logic Engines
+  // 🚀 UPGRADE: Logic Engines
   late final AddressFormLogic formLogic;
 
-  // ðŸš€ UPGRADE: Controllers safely moved to UI State
+  // 🚀 UPGRADE: Controllers safely moved to UI State
   final TextEditingController addr1Ctrl = TextEditingController();
   final TextEditingController addr2Ctrl = TextEditingController();
   final TextEditingController cityCtrl = TextEditingController();
@@ -39,7 +39,7 @@ class AddressTabState extends State<AddressTab> {
   final TextEditingController countryCtrl =
       TextEditingController(text: "India");
 
-  // ðŸš€ UPGRADE: Focus Nodes strictly in UI Layer
+  // 🚀 UPGRADE: Focus Nodes strictly in UI Layer
   final FocusNode addr1Focus = FocusNode();
   final FocusNode addr2Focus = FocusNode();
   final FocusNode cityFocus = FocusNode();
@@ -51,14 +51,14 @@ class AddressTabState extends State<AddressTab> {
   final FocusNode branchOfficeFocus = FocusNode();
   final FocusNode warehouseFocus = FocusNode();
 
-  // ðŸš€ UPGRADE: Map Visual Elements in UI Layer
+  // 🚀 UPGRADE: Map Visual Elements in UI Layer
 
   @override
   void initState() {
     super.initState();
     formLogic = AddressFormLogic();
 
-    // ðŸš€ NEW: AUTO-FILL LOGIC FOR ADDRESS & MAP
+    // 🚀 NEW: AUTO-FILL LOGIC FOR ADDRESS & MAP
     if (widget.initialData != null && widget.initialData!.isNotEmpty) {
       addr1Ctrl.text = widget.initialData!['addr1']?.toString() ?? '';
       addr2Ctrl.text = widget.initialData!['addr2']?.toString() ?? '';
@@ -112,7 +112,7 @@ class AddressTabState extends State<AddressTab> {
         if (mounted) FocusScope.of(context).requestFocus(addr1Focus);
       });
     } else {
-      // ðŸš€ UPGRADE: Pure Validation Workflow
+      // 🚀 UPGRADE: Pure Validation Workflow
       List<String> errors = formLogic.validateAddress(
         addr1: addr1Ctrl.text,
         addr2: addr2Ctrl.text,

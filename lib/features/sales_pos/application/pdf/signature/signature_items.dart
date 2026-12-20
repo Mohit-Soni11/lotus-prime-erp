@@ -146,7 +146,8 @@ extension _SignatureItems on PosLotusSignatureInvoicePdfLayout {
   }
 
   pw.Widget _tradeInSection(PosInvoiceModel invoice) {
-    final rows = _visibleTradeInItems(invoice).asMap().entries.map((entry) {
+    final visibleItems = _visibleTradeInItems(invoice);
+    final rows = visibleItems.asMap().entries.map((entry) {
       final item = entry.value;
       return [
         '${entry.key + 1}',
@@ -154,7 +155,9 @@ extension _SignatureItems on PosLotusSignatureInvoicePdfLayout {
         _fallback(item.descCtrl.text, '${item.metal.displayName} Settlement'),
         _weight(item.grossCtrl.text),
         _weight(item.lessCtrl.text),
-        _weight(item.fineWt.toStringAsFixed(3)),
+        item.usesNetRate
+            ? 'Net ${_weight(item.netWt.toStringAsFixed(3))}'
+            : _weight(item.fineWt.toStringAsFixed(3)),
         PosInvoicePdfValueFormatter.ratePerGram(item.rate),
         _plainAmount(item.totalValue),
       ];
@@ -166,13 +169,15 @@ extension _SignatureItems on PosLotusSignatureInvoicePdfLayout {
         _sectionTitle('CUSTOMER METAL SETTLEMENT'),
         pw.SizedBox(height: 8),
         _simpleTable(
-          const [
+          [
             'S.No.',
             'Metal',
             'Description',
             'Gross',
             'Less',
-            'Fine',
+            visibleItems.any((item) => item.usesNetRate)
+                ? 'Net / Fine'
+                : 'Fine',
             'Rate',
             'Value'
           ],

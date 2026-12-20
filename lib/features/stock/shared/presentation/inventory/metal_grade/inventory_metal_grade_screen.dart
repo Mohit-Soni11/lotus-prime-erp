@@ -181,7 +181,7 @@ class _InventoryMetalGradeScreenState
             ),
           ),
           Text(
-            '${visibleGrades.length}/${grades.length} groups',
+            '${visibleGrades.length} of ${grades.length} ${grades.length == 1 ? 'group' : 'groups'}',
             style: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: FontWeight.w900,
@@ -190,7 +190,7 @@ class _InventoryMetalGradeScreenState
           ),
           const SizedBox(width: 12),
           Text(
-            '$liveCount live â€¢ $soldOutCount sold out',
+            '$liveCount live  |  $soldOutCount sold out',
             style: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: FontWeight.w800,

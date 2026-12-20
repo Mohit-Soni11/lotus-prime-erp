@@ -8,6 +8,7 @@
 
 import 'package:flutter/material.dart';
 import 'pos_table_viewport.dart';
+import 'pos_metal_total.dart';
 import 'package:flutter/services.dart';
 
 import '../../../theme/sales/sales_pos_theme/sales_pos_theme.dart';
@@ -43,27 +44,23 @@ class PosSaleItemsTable extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildHeader(),
-                  if (ctrl.saleItems.isEmpty) ...[
-                    _buildColumnRow(),
+                  PosTableViewport(
+                      wholesale: ctrl.billingMode == BillingMode.wholesale),
+                  if (ctrl.saleItems.isEmpty)
                     _buildEmptyState()
-                  ] else
-                    PosTableViewport(
-                        minWidth: 1260,
-                        child: Column(children: [
-                          _buildColumnRow(),
-                          ListView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: ctrl.saleItems.length,
-                            itemBuilder: (_, i) => PosSaleItemRow(
-                              // ObjectKey prevents state mix-up when rows deleted
-                              key: ObjectKey(ctrl.saleItems[i]),
-                              index: i,
-                              item: ctrl.saleItems[i],
-                              ctrl: ctrl,
-                            ),
-                          ),
-                        ])),
+                  else
+                    ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: ctrl.saleItems.length,
+                      itemBuilder: (_, i) => PosSaleItemRow(
+                        // ObjectKey prevents state mix-up when rows deleted
+                        key: ObjectKey(ctrl.saleItems[i]),
+                        index: i,
+                        item: ctrl.saleItems[i],
+                        ctrl: ctrl,
+                      ),
+                    ),
                   _buildBottomBar(),
                 ],
               ),
@@ -152,79 +149,6 @@ class PosSaleItemsTable extends StatelessWidget {
       ),
     );
   }
-
-  Widget _buildColumnRow() {
-    final isWholesale = ctrl.billingMode == BillingMode.wholesale;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: const BoxDecoration(
-        color: SalesPosColors.bodyBg,
-        border: Border(
-            bottom: BorderSide(color: SalesPosColors.bodyBorder, width: 1.5)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          _h("#", flex: 1, center: true),
-          const SizedBox(width: 6),
-          _h("METAL", flex: 3),
-          const SizedBox(width: 6),
-          _h("ITEM DESCRIPTION", flex: isWholesale ? 3 : 4),
-          const SizedBox(width: 6),
-          _h("QTY", flex: 2, center: true),
-          const SizedBox(width: 6),
-          if (!isWholesale) ...[
-            _h("HUID / SET", flex: 3),
-            const SizedBox(width: 6),
-            _h("PURITY", flex: 2, center: true),
-            const SizedBox(width: 6),
-          ],
-          _h("GR. WT", flex: 2),
-          const SizedBox(width: 6),
-          _h("LESS", flex: isWholesale ? 3 : 2),
-          const SizedBox(width: 6),
-          _h("NET WT", flex: 2, center: true),
-          const SizedBox(width: 6),
-          if (isWholesale) ...[
-            _h("TUNCH", flex: 2, center: true),
-            const SizedBox(width: 6),
-            _h("FINE WT", flex: 2, center: true),
-            const SizedBox(width: 6),
-            _h("LABOUR CHARGE", flex: 3),
-            const SizedBox(width: 6),
-            _h("MAKING AMT", flex: 3, right: true),
-            const SizedBox(width: 6),
-          ] else ...[
-            _h("RATE", flex: 3),
-            const SizedBox(width: 6),
-            _h("MAKING", flex: 3),
-            const SizedBox(width: 6),
-            _h("TOTAL", flex: 3, right: true),
-            const SizedBox(width: 6),
-          ],
-          const Expanded(
-              child: Tooltip(
-                  message: 'Actions',
-                  child: Icon(Icons.more_horiz_rounded,
-                      size: 19, color: SalesPosColors.textDark))),
-        ],
-      ),
-    );
-  }
-
-  Widget _h(String t,
-          {required int flex, bool right = false, bool center = false}) =>
-      Expanded(
-        flex: flex,
-        child: Text(
-          t,
-          textAlign: right
-              ? TextAlign.right
-              : (center ? TextAlign.center : TextAlign.left),
-          style: SalesPosStyles.tableColumnHeader,
-        ),
-      );
 
   Widget _buildEmptyState() {
     return Padding(
@@ -362,65 +286,23 @@ class PosSaleItemsTable extends StatelessWidget {
                 runSpacing: 10,
                 children: [
                   if (gVal > 0 || gWt > 0)
-                    _buildMetalTotalBox(
-                        "GOLD", gWt, gVal, SalesPosColors.brandGold,
+                    PosMetalTotal("GOLD", gWt, gVal, SalesPosColors.brandGold,
                         isGrams: true, wtLabel: wtLabel),
                   if (sVal > 0 || sWt > 0)
-                    _buildMetalTotalBox(
+                    PosMetalTotal(
                         "SILVER", sWt, sVal, SalesPosColors.brandSilver,
                         isGrams: true, wtLabel: wtLabel),
                   if (pVal > 0 || pWt > 0)
-                    _buildMetalTotalBox(
+                    PosMetalTotal(
                         "PLATINUM", pWt, pVal, SalesPosColors.brandPlatinum,
                         isGrams: true, wtLabel: wtLabel),
                   if (dVal > 0 || dWt > 0)
-                    _buildMetalTotalBox(
+                    PosMetalTotal(
                         "DIAMOND", dWt, dVal, SalesPosColors.brandDiamond,
                         isGrams: false, wtLabel: wtLabel),
                 ],
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMetalTotalBox(
-      String metalName, double wt, double totalVal, Color color,
-      {required bool isGrams, required String wtLabel}) {
-    String unit = isGrams ? "g" : "ct";
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          border: Border.all(color: color.withValues(alpha: 0.3), width: 1.5),
-          borderRadius: BorderRadius.circular(8)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text("$metalName TOTAL",
-              style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: SalesPosStyles.fontCaption,
-                  color: color,
-                  letterSpacing: 0)),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text("$wtLabel ${wt.toStringAsFixed(3)} $unit",
-                  style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: SalesPosStyles.fontCaption,
-                      color: color.withValues(alpha: 0.8))),
-              const SizedBox(width: 10),
-              Text("Rs ${totalVal.toStringAsFixed(2)}",
-                  style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: SalesPosStyles.fontBody,
-                      color: color)),
-            ],
-          ),
         ],
       ),
     );

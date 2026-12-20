@@ -2,7 +2,11 @@ part of '../pos_billing_controller.dart';
 
 extension _CartActions on PosBillingController {
   void _addNewSaleItem() {
-    var newItem = SaleItemModel();
+    final newItem = SaleItemModel(
+      makingChargeType: billingMode == BillingMode.retail
+          ? MakingChargeType.percentage
+          : MakingChargeType.perGram,
+    );
     newItem.addListener(_onChildItemChanged);
     newItem.purityCtrl.text = '24KT';
     saleItems.add(newItem);

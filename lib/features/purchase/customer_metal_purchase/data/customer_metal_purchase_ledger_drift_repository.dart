@@ -167,15 +167,44 @@ class DriftCustomerMetalPurchaseLedgerRepository
     );
   }
 
+  Future<void> _requireAvailable(List<CustomerMetalPurchaseEntry> selected,
+      {String? metal}) async {
+    final keys = <String>{};
+    final current = {
+      for (final entry in await fetchLedger())
+        _entryKey(entry.source, entry.id): entry
+    };
+    for (final entry in selected) {
+      final key = _entryKey(entry.source, entry.id);
+      final row = current[key];
+      if (!keys.add(key) ||
+          row == null ||
+          !entry.isAvailable ||
+          !row.isAvailable ||
+          row.sourceDocumentId != entry.sourceDocumentId ||
+          row.referenceNo != entry.referenceNo ||
+          row.metalType != entry.metalType ||
+          row.grossWeight != entry.grossWeight ||
+          row.fineWeight != entry.fineWeight ||
+          row.amount != entry.amount ||
+          (metal != null &&
+              row.metalType.toUpperCase() != metal.trim().toUpperCase())) {
+        throw StateError(
+            'Customer metal changed or already processed. Refresh and select available items of one metal.');
+      }
+    }
+  }
+
   @override
   Future<void> markReturned(CustomerMetalPurchaseEntry entry) async {
     await _ensureReturnTable();
     final now = DateTime.now().millisecondsSinceEpoch;
 
     await _db.transaction(() async {
+      await _requireAvailable([entry]);
       await _db.customStatement(
         '''
-      INSERT OR IGNORE INTO customer_metal_purchase_returns (
+      INSERT INTO customer_metal_purchase_returns (
         source,
         source_entry_id,
         reference_no,
@@ -213,8 +242,7 @@ class DriftCustomerMetalPurchaseLedgerRepository
     required List<CustomerMetalPurchaseEntry> entries,
   }) async {
     await _ensureMeltingTables();
-    final availableEntries =
-        entries.where((entry) => entry.isAvailable).toList();
+    final availableEntries = List<CustomerMetalPurchaseEntry>.of(entries);
     if (availableEntries.isEmpty) {
       throw ArgumentError('Select at least one available item.');
     }
@@ -236,6 +264,7 @@ class DriftCustomerMetalPurchaseLedgerRepository
     );
 
     await _db.transaction(() async {
+      await _requireAvailable(availableEntries, metal: metalType);
       await _db.customStatement(
         '''
         INSERT INTO customer_metal_melting_batches (
@@ -269,7 +298,7 @@ class DriftCustomerMetalPurchaseLedgerRepository
       for (final entry in availableEntries) {
         await _db.customStatement(
           '''
-          INSERT OR IGNORE INTO customer_metal_melting_batch_lines (
+          INSERT INTO customer_metal_melting_batch_lines (
             batch_id,
             batch_no,
             source,

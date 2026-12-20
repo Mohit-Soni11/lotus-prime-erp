@@ -12,7 +12,7 @@ import 'inventory_colors.dart';
 class InvStyles {
   InvStyles._();
 
-  // â”€â”€ SHELL / APP BAR â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── SHELL / APP BAR ───────────────────────────────────────────
   static TextStyle get shellTitle => GoogleFonts.inter(
         fontSize: 17,
         fontWeight: FontWeight.w700,
@@ -20,7 +20,7 @@ class InvStyles {
         letterSpacing: 0.8,
       );
 
-  // â”€â”€ PAGE TITLE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── PAGE TITLE ────────────────────────────────────────────────
   static TextStyle get pageTitle => GoogleFonts.manrope(
         fontSize: 22,
         fontWeight: FontWeight.w800,
@@ -34,7 +34,7 @@ class InvStyles {
         color: InvColors.textMuted,
       );
 
-  // â”€â”€ SUMMARY CARD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── SUMMARY CARD ─────────────────────────────────────────────
   static TextStyle get cardLabel => GoogleFonts.inter(
         fontSize: 13.5,
         fontWeight: FontWeight.w600,
@@ -67,7 +67,7 @@ class InvStyles {
         color: InvColors.textMuted,
       );
 
-  // â”€â”€ SECTION TITLE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── SECTION TITLE ─────────────────────────────────────────────
   static TextStyle get sectionTitle => GoogleFonts.manrope(
         fontSize: 14,
         fontWeight: FontWeight.w700,
@@ -75,7 +75,7 @@ class InvStyles {
         letterSpacing: 0.2,
       );
 
-  // â”€â”€ ITEM CARD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── ITEM CARD ────────────────────────────────────────────────
   static TextStyle get itemName => GoogleFonts.manrope(
         fontSize: 14,
         fontWeight: FontWeight.w700,
@@ -108,7 +108,7 @@ class InvStyles {
         color: InvColors.brandGold,
       );
 
-  // â”€â”€ FILTER CHIP TEXT STYLES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── FILTER CHIP TEXT STYLES ───────────────────────────────────
   static TextStyle get chipActiveText => GoogleFonts.inter(
         fontSize: 13,
         fontWeight: FontWeight.w700,
@@ -122,7 +122,7 @@ class InvStyles {
         color: InvColors.textMuted,
       );
 
-  // â”€â”€ METAL CHIP â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── METAL CHIP ───────────────────────────────────────────────
   static TextStyle metalChipText(Color color) => GoogleFonts.inter(
         fontSize: 13.5,
         fontWeight: FontWeight.w700,
@@ -130,7 +130,7 @@ class InvStyles {
         letterSpacing: 0.3,
       );
 
-  // â”€â”€ STATUS BADGE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── STATUS BADGE ─────────────────────────────────────────────
   static TextStyle statusBadgeText(Color color) => GoogleFonts.inter(
         fontSize: 13,
         fontWeight: FontWeight.w700,
@@ -138,9 +138,9 @@ class InvStyles {
         letterSpacing: 0.3,
       );
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════
   // DECORATIONS
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════
 
   static const BoxDecoration shellDecoration = BoxDecoration(
     color: InvColors.shellPanelBg,

@@ -17,7 +17,7 @@ class _GroupedList extends StatelessWidget {
   }
 }
 
-// â”€â”€ Date Group Header + rows â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Date Group Header + rows ──────────────────────────────────────────────────
 
 class _DateGroup extends StatelessWidget {
   final CashTransactionGroup group;
@@ -83,7 +83,7 @@ class _DateGroup extends StatelessWidget {
   }
 }
 
-// â”€â”€ Transaction Row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Transaction Row ───────────────────────────────────────────────────────────
 
 class _TxnRow extends StatefulWidget {
   final CashTransactionModel txn;
@@ -377,4 +377,4 @@ class _TxnRowState extends State<_TxnRow> with SingleTickerProviderStateMixin {
   }
 }
 
-// â”€â”€ Transaction Detail Bottom Sheet â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Transaction Detail Bottom Sheet ───────────────────────────────────────────

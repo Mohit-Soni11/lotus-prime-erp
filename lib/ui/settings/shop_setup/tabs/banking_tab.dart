@@ -4,7 +4,7 @@
 // AUTHOR: Senior UI/UX Engineer & System Architect
 // DESCRIPTION: 100% Zero-Lag UI using ValueNotifier. Zero hardcoded text.
 //              Strict memory management, granular rebuilds & synced controllers.
-//              ðŸš€ UPGRADED: Added Auto-Fill support for multiple Bank Accounts.
+//              🚀 UPGRADED: Added Auto-Fill support for multiple Bank Accounts.
 // -----------------------------------------------------------------------------
 
 import 'dart:io';
@@ -35,7 +35,7 @@ part 'banking/account_card.dart';
 // MAIN BANKING TAB
 // ==========================================
 class BankingTab extends StatefulWidget {
-  // ðŸš€ NEW: Receive initial data list from parent (Database)
+  // 🚀 NEW: Receive initial data list from parent (Database)
   final List<dynamic>? initialData;
 
   const BankingTab({super.key, this.initialData});
@@ -53,7 +53,7 @@ class BankingTabState extends State<BankingTab> {
     super.initState();
     logic = BankingLogic();
 
-    // ðŸš€ NEW: AUTO-FILL LOGIC FOR MULTIPLE BANK ACCOUNTS
+    // 🚀 NEW: AUTO-FILL LOGIC FOR MULTIPLE BANK ACCOUNTS
     // Database se aaye hue accounts ko Models mein convert karke ListNotifier mein daal do
     if (widget.initialData != null && widget.initialData!.isNotEmpty) {
       try {

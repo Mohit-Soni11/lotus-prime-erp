@@ -1,5 +1,47 @@
 part of '../pos_checkout_repository.dart';
 
+extension SaleLotRestoration on PosCheckoutRepository {
+  /// Called inside the return voucher transaction. Restore the original
+  /// movement, including fine metal when the invoice did not show purity.
+  Future<bool> restoreReturnedLot(
+      {required int stockId,
+      required int billId,
+      required int line,
+      required int quantity,
+      required double net,
+      required String voucher}) async {
+    if (!await _stock._isLotStockItem(stockId)) return false;
+    final movement = await _db.customSelect("""
+      SELECT quantity_delta, net_weight_delta FROM stock_movements
+      WHERE stock_item_id=? AND source_type='SALE' AND source_id=?
+      AND source_line_no=? AND movement_type='SALE' ORDER BY id DESC LIMIT 1
+    """, variables: [
+      Variable.withInt(stockId),
+      Variable.withString(billId.toString()),
+      Variable.withInt(line)
+    ]).getSingleOrNull();
+    if (movement == null) {
+      throw StateError('Missing original sale movement for this stock lot.');
+    }
+    if (movement.read<int>('quantity_delta') != -quantity ||
+        (movement.read<double>('net_weight_delta') + net).abs() > 0.0005) {
+      throw StateError(
+          'Verify the full lot line weight and quantity before restocking.');
+    }
+    final stockRow = await (_db.select(_db.stockItems)
+          ..where((s) => s.id.equals(stockId)))
+        .getSingle();
+    await _stock._restoreLotStock(
+        stockRow: stockRow,
+        quantityToRestore: quantity,
+        sourceId: billId.toString(),
+        sourceNumber: voucher,
+        sourceLineNo: line,
+        returnVoucher: voucher);
+    return true;
+  }
+}
+
 class _CheckoutStock {
   _CheckoutStock(this._db);
   final AppDatabase _db;
@@ -20,9 +62,9 @@ class _CheckoutStock {
         stockItemId: stockItemId,
         stockUnitId: item.linkedStockUnitId,
         stockUnitCode: item.linkedStockSku,
-        quantityToSell: await _unitsForItem(item),
+        quantityToSell: _unitsForQuantity(item.pcs),
         saleGrossWeight: _parseSafeNumber(item.grossCtrl.text),
-        saleLessWeight: _parseSafeNumber(item.lessCtrl.text),
+        saleLessWeight: item.totalLessWt,
         saleNetWeight: item.netWt,
         saleFineWeight: item.fineWt,
         saleLineAmount: item.totalValue,
@@ -49,20 +91,12 @@ class _CheckoutStock {
         stockItemId: stockItemId,
         stockUnitId: item.linkedStockUnitId,
         stockUnitCode: item.linkedStockSku,
-        quantityToRestore: await _unitsForBillItem(item),
+        quantityToRestore: _unitsForQuantity(item.quantity),
         sourceId: sourceId,
         sourceNumber: sourceNumber,
         sourceLineNo: item.lineNo,
       );
     }
-  }
-
-  Future<int> _unitsForItem(SaleItemModel item) async {
-    final stockItemId = item.linkedStockItemId;
-    if (stockItemId != null && await _isLotStockItem(stockItemId)) {
-      return _unitsForQuantity(item.pcs);
-    }
-    return _unitsForQuantity(item.pcs);
   }
 
   Future<double> _stockUnitCostForSaleItem(SaleItemModel item) async {
@@ -150,14 +184,6 @@ class _CheckoutStock {
         : originalMaking * soldQuantity / originalQuantity;
 
     return metalCost + makingCost;
-  }
-
-  Future<int> _unitsForBillItem(BillItem item) async {
-    final stockItemId = item.linkedStockItemId;
-    if (stockItemId != null && await _isLotStockItem(stockItemId)) {
-      return _unitsForQuantity(item.quantity);
-    }
-    return _unitsForQuantity(item.quantity);
   }
 
   int _unitsForQuantity(int quantity) {

@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.0.21"
+  #define AppVersion "1.0.22"
 #endif
 #ifndef ProductName
   #define ProductName "Lotus ERP"
@@ -18,7 +18,9 @@
 AppId={#ProductId}
 AppName={#ProductName}
 AppVersion={#AppVersion}
-AppVerName={#ProductName} {#AppVersion}
+VersionInfoVersion={#AppVersion}.0
+VersionInfoDescription=Lotus Installation - Version 1
+AppVerName={#ProductName} Version 1 ({#AppVersion})
 AppPublisher=Lotus ERP
 DefaultDirName={localappdata}\Programs\{#ProductName}
 DefaultGroupName={#ProductName}
@@ -33,7 +35,7 @@ OutputDir={#InstallerOutputDir}
 #ifdef InstallerBaseName
 OutputBaseFilename={#InstallerBaseName}
 #else
-OutputBaseFilename=Lotus-ERP-Setup-{#AppVersion}-x64
+OutputBaseFilename=Lotus Installation
 #endif
 Compression=lzma2
 SolidCompression=yes

@@ -205,15 +205,12 @@ extension _PosSaleItemRowMetalAndWeight on _PosSaleItemRowState {
               decoration: const InputDecoration(
                 border: InputBorder.none,
                 isDense: true,
-                contentPadding: EdgeInsets.only(left: 6, right: 2, bottom: 2),
+                contentPadding: EdgeInsets.only(left: 3, bottom: 2),
               ),
               onChanged: _onPurityChanged,
             ),
           ),
           PopupMenuButton<String>(
-            icon:
-                Icon(SalesPosIcons.dropdownArrow, color: metalColor, size: 20),
-            iconSize: 20,
             color: SalesPosColors.bodyPanelBg,
             position: PopupMenuPosition.under,
             padding: EdgeInsets.zero,
@@ -223,12 +220,10 @@ extension _PosSaleItemRowMetalAndWeight on _PosSaleItemRowState {
               side: const BorderSide(color: SalesPosColors.bodyBorder),
             ),
             onSelected: (String val) {
-              _updateView(() {
-                _selectedPurity = val;
-                widget.item.purityCtrl.text = val;
-                widget.item.purityCtrl.selection = TextSelection.fromPosition(
-                    TextPosition(offset: val.length));
-              });
+              widget.item.purityCtrl.value = TextEditingValue(
+                text: val,
+                selection: TextSelection.collapsed(offset: val.length),
+              );
               unawaited(
                 widget.ctrl.applySaleItemMasterRate(
                   widget.item,
@@ -249,6 +244,11 @@ extension _PosSaleItemRowMetalAndWeight on _PosSaleItemRowState {
                       ),
                     ))
                 .toList(),
+            child: SizedBox(
+                width: 26,
+                height: 36,
+                child: Icon(SalesPosIcons.dropdownArrow,
+                    color: metalColor, size: 20)),
           ),
         ],
       ),

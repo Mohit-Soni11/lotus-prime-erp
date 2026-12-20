@@ -51,7 +51,7 @@ Set-Content -LiteralPath (Join-Path $payload 'flutter_windows.dll') -Value 'fixt
 Set-Content -LiteralPath (Join-Path $payload 'data\icudtl.dat') -Value 'fixture assets'
 $guardWindow = $null
 try {
-    $oldSetup = Invoke-Package '1.0.1'
+    $oldSetup = Invoke-Package '1.0.1' 'Lotus-ERP-Setup-1.0.1-x64'
     Assert-Condition ((Invoke-Setup $oldSetup 'initial.log' $true) -eq 0) 'Initial test install failed.'
     New-Item -ItemType Directory -Path (Join-Path $dataDir 'attachments'), (Join-Path $dataDir 'empty-folder'), $settingsDir -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $dataDir 'business.sqlite') -Value 'synthetic database fixture'
@@ -59,7 +59,7 @@ try {
     Set-Content -LiteralPath (Join-Path $settingsDir 'preferences.json') -Value '{"fixture":true}'
     $dataHash = (Get-FileHash -LiteralPath (Join-Path $dataDir 'business.sqlite')).Hash
     $settingsHash = (Get-FileHash -LiteralPath (Join-Path $settingsDir 'preferences.json')).Hash
-    $newSetup = Invoke-Package '1.0.2' 'Lotus ERP installation'
+    $newSetup = Invoke-Package '1.0.2' 'Lotus Installation'
 
     Set-Content -LiteralPath $backupRoot -Value 'block backup directory creation'
     Assert-Condition ((Invoke-Setup $newSetup 'blocked-backup.log' $false) -ne 0) 'Setup continued after backup failure.'

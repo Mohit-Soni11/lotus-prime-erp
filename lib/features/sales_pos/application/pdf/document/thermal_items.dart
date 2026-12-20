@@ -239,8 +239,10 @@ extension _ThermalItems on _PosInvoicePdfDocumentBuilder {
           fontSize,
         ),
         _thermalKeyValue(
-          'Purity / Fine',
-          '${_formatCompactNumber(item.purityPercent)}% / ${_formatWeightText(item.fineWt.toStringAsFixed(3))}',
+          item.usesNetRate ? 'Net rate weight' : 'Purity / Fine',
+          item.usesNetRate
+              ? _formatWeightText(item.netWt.toStringAsFixed(3))
+              : '${_formatCompactNumber(item.purityPercent)}% / ${_formatWeightText(item.fineWt.toStringAsFixed(3))}',
           fontSize,
         ),
         _thermalKeyValue(

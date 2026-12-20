@@ -15,6 +15,7 @@ import '../../../models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 import '../../../models/sales_orders/sales_pos_models/sales_pos_models.dart';
 import '../../../logic/sales_orders/sales_pos/pos_billing_controller.dart';
 import 'shared_pos_components.dart';
+import 'pos_table_viewport.dart';
 
 class PosTradeInRow extends StatefulWidget {
   final int index;
@@ -41,9 +42,6 @@ class _PosTradeInRowState extends State<PosTradeInRow> {
     super.initState();
     _currentMetal = widget.item.metal;
 
-    if (widget.item.purityCtrl.text.isEmpty) {
-      widget.item.purityCtrl.text = "100";
-    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(widget.ctrl.applyTradeInMasterBuyRate(widget.item));
@@ -54,12 +52,6 @@ class _PosTradeInRowState extends State<PosTradeInRow> {
     setState(() {
       _currentMetal = newMetal;
       widget.item.updateMetal(newMetal);
-
-      if (newMetal == MetalType.silver) {
-        widget.item.purityCtrl.clear();
-      } else if (widget.item.purityCtrl.text.isEmpty) {
-        widget.item.purityCtrl.text = "100";
-      }
     });
     unawaited(widget.ctrl.applyTradeInMasterBuyRate(widget.item, force: true));
   }
@@ -69,7 +61,7 @@ class _PosTradeInRowState extends State<PosTradeInRow> {
       case MetalType.gold:
         return SalesPosColors.goldInk;
       case MetalType.silver:
-        return SalesPosColors.brandSilver;
+        return SalesPosColors.textDark;
       case MetalType.platinum:
         return SalesPosColors.brandPlatinum;
       case MetalType.diamond:
@@ -103,87 +95,56 @@ class _PosTradeInRowState extends State<PosTradeInRow> {
                   bottom:
                       BorderSide(color: SalesPosColors.bodyBorder, width: 1)),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                    flex: 1, child: _buildSNo(widget.index + 1, metalColor)),
-                const SizedBox(width: 6),
-                Expanded(flex: 3, child: _buildMetalDropdown(metalColor)),
-                const SizedBox(width: 6),
+            child: PosTableViewport(
+              wholesale: isWholesale,
+              settlement: true,
+              cells: [
+                _buildSNo(widget.index + 1, metalColor),
+                _buildMetalDropdown(metalColor),
                 if (!isWholesale) ...[
-                  Expanded(
-                    flex: 4,
-                    child: PosAtomicTextField(
-                      controller: widget.item.descCtrl,
-                      hint: "Description",
-                      focusNode: widget.item.firstFieldFocus,
-                    ),
+                  PosAtomicTextField(
+                    controller: widget.item.descCtrl,
+                    hint: "Description",
+                    focusNode: widget.item.firstFieldFocus,
                   ),
-                  const SizedBox(width: 6),
                 ],
-                Expanded(
-                  flex: isWholesale ? 4 : 2,
-                  child: PosAtomicTextField(
-                      controller: widget.item.grossCtrl,
-                      hint: "0.000",
-                      isNumber: true,
-                      focusNode:
-                          isWholesale ? widget.item.firstFieldFocus : null),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  flex: isWholesale ? 4 : 2,
-                  child: PosAtomicTextField(
-                      controller: widget.item.lessCtrl,
-                      hint: "0.000",
-                      isNumber: true),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  flex: isWholesale ? 4 : 2,
-                  child: _buildAutoCell(
-                      value: widget.item.netWt.toStringAsFixed(3),
-                      color: metalColor,
-                      align: TextAlign.left),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                    flex: isWholesale ? 4 : 2,
-                    child: _buildCleanPurityInput(metalColor, isWholesale)),
-                const SizedBox(width: 6),
-                Expanded(
-                  flex: isWholesale ? 4 : 2,
-                  child: _buildAutoCell(
-                      value: widget.item.fineWt.toStringAsFixed(3),
-                      color: metalColor,
-                      align: TextAlign.left,
-                      isBold: true),
-                ),
-                const SizedBox(width: 6),
+                PosAtomicTextField(
+                    controller: widget.item.grossCtrl,
+                    hint: "0.000",
+                    isNumber: true,
+                    focusNode:
+                        isWholesale ? widget.item.firstFieldFocus : null),
+                PosAtomicTextField(
+                    controller: widget.item.lessCtrl,
+                    hint: "0.000",
+                    isNumber: true),
+                _buildAutoCell(
+                    value: widget.item.netWt.toStringAsFixed(3),
+                    color: metalColor,
+                    align: TextAlign.left),
+                _buildCleanPurityInput(metalColor, isWholesale),
+                _buildAutoCell(
+                    value: widget.item.usesNetRate
+                        ? '-'
+                        : widget.item.fineWt.toStringAsFixed(3),
+                    color: metalColor,
+                    align: TextAlign.left,
+                    isBold: true),
                 if (!isWholesale) ...[
-                  Expanded(
-                    flex: 3,
-                    child: PosAtomicTextField(
-                      controller: widget.item.rateCtrl,
-                      hint: "Rate",
-                      isNumber: true,
-                      onSubmitted: (_) => widget.ctrl.addTradeInItem(),
-                    ),
+                  PosAtomicTextField(
+                    controller: widget.item.rateCtrl,
+                    hint: "Rate",
+                    isNumber: true,
+                    onSubmitted: (_) => widget.ctrl.addTradeInItem(),
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    flex: 3,
-                    child: _buildAutoCell(
-                      value: "Rs ${widget.item.totalValue.toStringAsFixed(2)}",
-                      color: SalesPosColors.bodyTextMain,
-                      align: TextAlign.right,
-                      isBold: true,
-                    ),
+                  _buildAutoCell(
+                    value: "Rs ${widget.item.totalValue.toStringAsFixed(2)}",
+                    color: SalesPosColors.bodyTextMain,
+                    align: TextAlign.right,
+                    isBold: true,
                   ),
-                  const SizedBox(width: 6),
                 ],
-                Expanded(flex: 1, child: _buildDeleteBtn()),
+                _buildDeleteBtn(),
               ],
             ),
           ),
@@ -228,8 +189,10 @@ class _PosTradeInRowState extends State<PosTradeInRow> {
           value: _currentMetal,
           isExpanded: true,
           icon: Icon(SalesPosIcons.dropdownArrow, color: metalColor, size: 22),
-          style: SalesPosStyles.inputText
-              .copyWith(color: metalColor, fontSize: SalesPosStyles.fontBody),
+          style: SalesPosStyles.inputText.copyWith(
+              fontFamily: 'Segoe UI',
+              color: metalColor,
+              fontSize: SalesPosStyles.fontBody),
           dropdownColor: SalesPosColors.bodyPanelBg,
           items: MetalType.values
               .map((type) => DropdownMenuItem<MetalType>(
@@ -269,7 +232,7 @@ class _PosTradeInRowState extends State<PosTradeInRow> {
           contentPadding: const EdgeInsets.symmetric(vertical: 11),
           hintText: isWholesale ? "Tunch" : (isSilver ? "Opt." : "%"),
           hintStyle: SalesPosStyles.subTitleMuted
-              .copyWith(color: metalColor.withValues(alpha: 0.50)),
+              .copyWith(color: SalesPosColors.textDark),
         ),
       ),
     );
@@ -285,24 +248,26 @@ class _PosTradeInRowState extends State<PosTradeInRow> {
     if (align == TextAlign.right) containerAlign = Alignment.centerRight;
 
     return Container(
-      height: 38,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      alignment: containerAlign,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Text(
-        value,
-        textAlign: align,
-        style: SalesPosStyles.inputText.copyWith(
-            color: color,
-            fontSize:
-                isBold ? SalesPosStyles.fontInput : SalesPosStyles.fontBody,
-            fontFeatures: const [FontFeature.tabularFigures()]),
-      ),
-    );
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        alignment: containerAlign,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            textAlign: align,
+            style: SalesPosStyles.inputText.copyWith(
+                color: color,
+                fontSize:
+                    isBold ? SalesPosStyles.fontInput : SalesPosStyles.fontBody,
+                fontFeatures: const [FontFeature.tabularFigures()]),
+          ),
+        ));
   }
 
   Widget _buildDeleteBtn() {

@@ -7,13 +7,13 @@ import 'package:flutter/material.dart';
 import 'settings_colors.dart';
 
 class SettingsStyles {
-  // â”€â”€ Layout â”€â”€
+  // ── Layout ──
   static const EdgeInsets pagePadding =
       EdgeInsets.symmetric(horizontal: 36, vertical: 32);
   static const EdgeInsets cardPadding = EdgeInsets.all(24);
   static const double cardRadius = 18.0;
 
-  // â”€â”€ Header â”€â”€
+  // ── Header ──
   static const TextStyle headerTitle = TextStyle(
     fontSize: 28,
     fontWeight: FontWeight.w800,
@@ -28,14 +28,14 @@ class SettingsStyles {
     letterSpacing: 0.2,
   );
 
-  // â”€â”€ Category Label â”€â”€
+  // ── Category Label ──
   static const TextStyle categoryLabel = TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w700,
     letterSpacing: 1.6,
   );
 
-  // â”€â”€ Card Title â€” bigger & bolder â”€â”€
+  // ── Card Title — bigger & bolder ──
   static const TextStyle cardTitle = TextStyle(
     fontSize: 16,
     fontWeight: FontWeight.w700,
@@ -43,7 +43,7 @@ class SettingsStyles {
     letterSpacing: -0.2,
   );
 
-  // â”€â”€ Card Subtitle â€” larger for readability â”€â”€
+  // ── Card Subtitle — larger for readability ──
   static const TextStyle cardSubtitle = TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w400,
@@ -51,7 +51,7 @@ class SettingsStyles {
     height: 1.55,
   );
 
-  // â”€â”€ Card Decoration (normal state) â”€â”€
+  // ── Card Decoration (normal state) ──
   static BoxDecoration get cardDecoration => BoxDecoration(
         gradient: SettingsColors.cardGradient,
         borderRadius: BorderRadius.circular(cardRadius),
@@ -65,7 +65,7 @@ class SettingsStyles {
         ],
       );
 
-  // â”€â”€ Icon Box â”€â”€
+  // ── Icon Box ──
   static BoxDecoration iconBox(Color accentColor) => BoxDecoration(
         color: accentColor.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(14),
@@ -73,7 +73,7 @@ class SettingsStyles {
             Border.all(color: accentColor.withValues(alpha: 0.25), width: 1),
       );
 
-  // â”€â”€ Header Icon Box â”€â”€
+  // ── Header Icon Box ──
   static BoxDecoration get headerIconBox => BoxDecoration(
         color: SettingsColors.accentGoldLight,
         borderRadius: BorderRadius.circular(16),
@@ -83,7 +83,7 @@ class SettingsStyles {
         ),
       );
 
-  // â”€â”€ Options Pill â”€â”€
+  // ── Options Pill ──
   static BoxDecoration get optionsPill => BoxDecoration(
         color: SettingsColors.accentGoldLight,
         borderRadius: BorderRadius.circular(20),

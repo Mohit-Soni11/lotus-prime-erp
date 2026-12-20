@@ -1,7 +1,7 @@
-LOTUS ERP {{VERSION}} - INSTALLATION / UPDATE
+LOTUS ERP VERSION 1 ({{VERSION}}) - INSTALLATION / UPDATE
 
 NEW COMPUTER
-1. Open Lotus ERP installation.exe and complete setup.
+1. Open Lotus Installation.exe and complete setup.
 2. Launch Lotus ERP and choose Create Company to register the first owner.
    This option appears only when the Windows user has no existing owner account.
 3. Verify the email from Lotus ERP. Sign in online using that email address.
@@ -9,7 +9,7 @@ NEW COMPUTER
 EXISTING INSTALLATION
 1. Close Lotus ERP with the window's X button. Updating does not require
    closing your business day. Do not uninstall the existing application.
-2. Open Lotus ERP installation.exe under the same Windows account.
+2. Open Lotus Installation.exe under the same Windows account.
 3. Click Next, then Update. Setup uses the existing installation folder.
 4. Setup first backs up and verifies existing data, attachments and settings.
    If the backup fails or Lotus ERP is still open, installation stops.

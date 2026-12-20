@@ -1,3 +1,4 @@
+import 'package:lotus_erp/models/sales_orders/sales_pos_models/pos_hold_bill_model.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -143,7 +144,67 @@ void main() {
     item.dispose();
   });
 
-  test('old silver exchange does not treat blank purity as pure silver', () {
+  test('silver Payal calculates by net or fine weight, including after park',
+      () {
+    final row = TradeInItemModel();
+    addTearDown(row.dispose);
+    row.updateMetal(pos.MetalType.silver);
+    row.grossCtrl.text = '50';
+    row.rateCtrl.text = '40';
+    expect(row.purityCtrl.text, isEmpty);
+    expect(row.totalValue, 2000);
+    final restored = PosHoldTradeInSnapshot.capture(row).restore();
+    addTearDown(restored.dispose);
+    expect(restored.totalValue, 2000);
+    row.purityCtrl.text = '35';
+    expect(row.fineWt, 17.5);
+    expect(row.totalValue, 700);
+    row.lessCtrl.text = '5';
+    expect(row.totalValue, 630);
+    row.purityCtrl.clear();
+    expect(row.totalValue, 1800);
+    row.purityCtrl.text = '0';
+    expect(row.totalValue, 0);
+    row.purityCtrl.clear();
+    expect(row.totalValue, 1800);
+    row.updateMetal(pos.MetalType.gold);
+    row.purityCtrl.clear();
+    expect(row.totalValue, 0);
+  });
+
+  test('silver without purity saves the net value and no invented fine weight',
+      () async {
+    final sale = SaleItemModel(metal: pos.MetalType.silver)
+      ..grossCtrl.text = '30'
+      ..rateCtrl.text = '100'
+      ..descCtrl.text = 'New silver';
+    final row = TradeInItemModel(metal: pos.MetalType.silver)
+      ..grossCtrl.text = '50'
+      ..rateCtrl.text = '40'
+      ..descCtrl.text = 'Payal';
+    addTearDown(sale.dispose);
+    addTearDown(row.dispose);
+    final result = await repository.finalizeSale(
+        invoice: _invoice(
+            invoiceNumber: 'SILVER-1',
+            saleItems: [sale],
+            tradeInItems: [row],
+            cashPaid: 1000),
+        customerId: null);
+    final saved = await (db.select(db.billTradeInItems)
+          ..where((r) => r.billId.equals(result.billId)))
+        .getSingle();
+    final bill = await db.select(db.bills).getSingle();
+    expect(saved.lineAmount, 2000);
+    expect(saved.netWeight, 50);
+    expect(saved.fineWeight, 0);
+    expect(saved.purity, 0);
+    expect(bill.tradeInDeduction, 2000);
+    expect(bill.finalAmount, 1000);
+    expect(bill.paymentStatus, 'PAID');
+  });
+
+  test('old silver can use a direct net rate without asserting a purity', () {
     final item = TradeInItemModel(metal: pos.MetalType.silver);
     item.grossCtrl.text = '10';
     item.lessCtrl.text = '0';
@@ -151,7 +212,7 @@ void main() {
     item.purityCtrl.clear();
 
     expect(item.fineWt, 0);
-    expect(item.totalValue, 0);
+    expect(item.totalValue, 1000);
 
     item.purityCtrl.text = '92.5';
     expect(item.fineWt, 9.25);
@@ -360,8 +421,10 @@ void main() {
   test(
     'finalizeSale maps each linked stock movement to its bill item line number',
     () async {
-      final firstStockId = await _insertStockItem(db, sku: 'GOLD-LINE-001');
-      final secondStockId = await _insertStockItem(db, sku: 'GOLD-LINE-002');
+      final firstStockId =
+          await _insertStockItem(db, sku: 'GOLD-LINE-001', weight: 8);
+      final secondStockId =
+          await _insertStockItem(db, sku: 'GOLD-LINE-002', weight: 12);
       final firstItem = _saleItem(
         stockItemId: firstStockId,
         sku: 'GOLD-LINE-001',
@@ -569,7 +632,8 @@ void main() {
   test(
     'finalizeSale saves and reloads invoice HSN code snapshot',
     () async {
-      final stockId = await _insertStockItem(db, sku: 'GOLD-HSN-001');
+      final stockId =
+          await _insertStockItem(db, sku: 'GOLD-HSN-001', weight: 5);
       final saleItem = _saleItem(
         stockItemId: stockId,
         sku: 'GOLD-HSN-001',
@@ -602,7 +666,8 @@ void main() {
   );
 
   test('invoice unit name survives save and printable reload', () async {
-    final stockId = await _insertStockItem(db, sku: 'GOLD-UNIT-NAME-001');
+    final stockId =
+        await _insertStockItem(db, sku: 'GOLD-UNIT-NAME-001', weight: 5);
     final saleItem = _saleItem(
       stockItemId: stockId,
       sku: 'GOLD-UNIT-NAME-001',
@@ -641,7 +706,8 @@ void main() {
   test(
     'fetchPrintableSaleItems preserves three decimal jewellery weights',
     () async {
-      final stockId = await _insertStockItem(db, sku: 'GOLD-PRECISION-001');
+      final stockId =
+          await _insertStockItem(db, sku: 'GOLD-PRECISION-001', weight: 0.759);
       final saleItem = _saleItem(
         stockItemId: stockId,
         sku: 'GOLD-PRECISION-001',
@@ -897,7 +963,8 @@ void main() {
     () async {
       final accountId = await _insertPrimaryBankAccount(db);
       final firstStockId = await _insertStockItem(db, sku: 'GOLD-RING-001');
-      final secondStockId = await _insertStockItem(db, sku: 'GOLD-RING-002');
+      final secondStockId =
+          await _insertStockItem(db, sku: 'GOLD-RING-002', weight: 8);
 
       final firstItem = _saleItem(
         stockItemId: firstStockId,
@@ -1031,8 +1098,10 @@ void main() {
   test(
     'updateSale blocks returned bills and preserves original invoice items',
     () async {
-      final firstStockId = await _insertStockItem(db, sku: 'GOLD-LOCK-001');
-      final secondStockId = await _insertStockItem(db, sku: 'GOLD-LOCK-002');
+      final firstStockId =
+          await _insertStockItem(db, sku: 'GOLD-LOCK-001', weight: 8);
+      final secondStockId =
+          await _insertStockItem(db, sku: 'GOLD-LOCK-002', weight: 12);
       final firstItem = _saleItem(
         stockItemId: firstStockId,
         sku: 'GOLD-LOCK-001',
@@ -1086,7 +1155,7 @@ void main() {
       );
 
       final replacementStockId =
-          await _insertStockItem(db, sku: 'GOLD-LOCK-REPLACEMENT');
+          await _insertStockItem(db, sku: 'GOLD-LOCK-REPLACEMENT', weight: 5);
       final replacementItem = _saleItem(
         stockItemId: replacementStockId,
         sku: 'GOLD-LOCK-REPLACEMENT',
@@ -1135,8 +1204,10 @@ void main() {
   test(
     'fetchPrintableSaleItems recovers returned lines missing from bill items',
     () async {
-      final firstStockId = await _insertStockItem(db, sku: 'GOLD-RECOVER-001');
-      final secondStockId = await _insertStockItem(db, sku: 'GOLD-RECOVER-002');
+      final firstStockId =
+          await _insertStockItem(db, sku: 'GOLD-RECOVER-001', weight: 8);
+      final secondStockId =
+          await _insertStockItem(db, sku: 'GOLD-RECOVER-002', weight: 12);
       final firstItem = _saleItem(
         stockItemId: firstStockId,
         sku: 'GOLD-RECOVER-001',
@@ -1512,7 +1583,8 @@ Future<int> _insertPrimaryBankAccount(AppDatabase db) {
       );
 }
 
-Future<int> _insertStockItem(AppDatabase db, {required String sku}) async {
+Future<int> _insertStockItem(AppDatabase db,
+    {required String sku, double weight = 10}) async {
   final stockItemId = await db.into(db.stockItems).insert(
         StockItemsCompanion.insert(
           sku: sku,
@@ -1521,8 +1593,8 @@ Future<int> _insertStockItem(AppDatabase db, {required String sku}) async {
           subCategory: 'Ring',
           metalType: const drift.Value('Gold'),
           purity: const drift.Value('22KT'),
-          grossWeight: const drift.Value(10),
-          netWeight: const drift.Value(10),
+          grossWeight: drift.Value(weight),
+          netWeight: drift.Value(weight),
           quantity: const drift.Value(1),
           status: drift.Value(stock.StockStatus.available.label),
           isActive: const drift.Value(true),
@@ -1567,13 +1639,13 @@ Future<int> _insertStockItem(AppDatabase db, {required String sku}) async {
       const drift.Variable<String>('Ladies'),
       const drift.Variable<String>('Gold Ring'),
       drift.Variable<String>(sku),
-      const drift.Variable<double>(10),
+      drift.Variable<double>(weight),
       const drift.Variable<double>(0),
-      const drift.Variable<double>(10),
+      drift.Variable<double>(weight),
       const drift.Variable<double>(91.6),
-      const drift.Variable<double>(9.16),
+      drift.Variable<double>(weight * 0.916),
       const drift.Variable<double>(0),
-      const drift.Variable<double>(9.16),
+      drift.Variable<double>(weight * 0.916),
       const drift.Variable<double>(6000),
       const drift.Variable<double>(0),
       const drift.Variable<double>(60000),

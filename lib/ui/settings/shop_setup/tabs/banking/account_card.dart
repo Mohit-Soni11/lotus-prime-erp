@@ -62,7 +62,7 @@ class _BankAccountCardState extends State<BankAccountCard> {
 
     _isLocked = true;
 
-    // ðŸš€ NEW: Initial data load hone par QR image ko bhi initialize kar do agar hai toh
+    // 🚀 NEW: Initial data load hone par QR image ko bhi initialize kar do agar hai toh
     if (_currentData.qrImagePath != null &&
         _currentData.qrImagePath!.isNotEmpty) {
       _qrImageFile = File(_currentData.qrImagePath!);

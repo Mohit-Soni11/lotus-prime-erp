@@ -12,7 +12,25 @@ extension _StockLookup on PosBillingController {
       return;
     }
     final term = query.toLowerCase().trim();
+    void refreshSilverRate() {
+      if (_isDisposed ||
+          billingMode != BillingMode.retail ||
+          metal != MetalType.silver ||
+          rowIndex < 0 ||
+          rowIndex >= saleItems.length) {
+        return;
+      }
+      final item = saleItems[rowIndex];
+      if (item.metal == metal &&
+          item.purityCtrl.text.trim().isEmpty &&
+          !item.hasLinkedStock &&
+          item.descCtrl.text == query) {
+        unawaited(applySaleItemMasterRate(item));
+      }
+    }
+
     if (term.isEmpty) {
+      refreshSilverRate();
       _descriptionSuggestions = [];
       _descSuggestionRowIndex = -1;
       notifyListeners();
@@ -20,6 +38,7 @@ extension _StockLookup on PosBillingController {
     }
     _descSearchTimer = Timer(const Duration(milliseconds: 220), () async {
       try {
+        refreshSilverRate();
         _descriptionSuggestions = await _stockLookupRepo.searchByDescription(
           query: term,
           metal: metal,
@@ -178,7 +197,12 @@ extension _StockLookup on PosBillingController {
       item.pcsCtrl.text = item.unitProfile.defaultPieceCount.toString();
       item.purityCtrl.text = _displayPurityForSuggestion(suggestion);
       item.clearMasterRateIfOwned();
-      item.makingCtrl.clear();
+      if (billingMode == BillingMode.retail &&
+          suggestion.metal == MetalType.silver) {
+        item.rateCtrl.clear();
+      }
+      item.resetMakingForSale(
+          isWholesale: billingMode == BillingMode.wholesale);
       final shouldAutofillWeight =
           _shouldAutofillWeightForStockSuggestion(suggestion);
       item.applyStockReferenceSnapshot(
@@ -191,6 +215,7 @@ extension _StockLookup on PosBillingController {
         stockUnitId: suggestion.stockUnitId,
         stockUnitCost: suggestion.unitCost,
         sku: suggestion.sku,
+        category: suggestion.categoryLabel,
       );
       activeRowIndex = rowIndex;
     } finally {
@@ -223,6 +248,10 @@ extension _StockLookup on PosBillingController {
   }
 
   String _displayPurityForSuggestion(PosStockLookupModel suggestion) {
+    if (billingMode == BillingMode.retail &&
+        suggestion.metal == MetalType.silver) {
+      return '';
+    }
     final raw = suggestion.purity.trim().toUpperCase();
     return switch (raw.replaceAll(' ', '')) {
       '75' ||

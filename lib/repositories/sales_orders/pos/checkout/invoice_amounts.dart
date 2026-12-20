@@ -43,63 +43,98 @@ _PosInvoiceMoneySnapshot _moneySnapshot(PosInvoiceModel invoice,
   );
 }
 
-_PosLineTaxSnapshot _lineTaxSnapshot(
-  SaleItemModel item,
-  PosInvoiceModel invoice,
-  _PosInvoiceMoneySnapshot money,
-) {
-  final metalAllocation = invoice.billingMode == BillingMode.wholesale
-      ? null
-      : invoice.metalPaymentAllocations
-          .where((allocation) => allocation.metal == item.metal)
-          .firstOrNull;
-  final metalGross = invoice.saleItems
-      .where((line) => line.metal == item.metal)
-      .fold(0.0, (sum, line) => sum + line.totalValue);
-  final metalRatio = _allocationRatio(
-    scopedGross: item.totalValue,
-    invoiceGross: metalGross,
-  );
-  final ratio = _allocationRatio(
-    scopedGross: item.totalValue,
-    invoiceGross: money.grossAmount,
-  );
-  final scopedTaxable = metalAllocation == null
-      ? money.taxableAmount * ratio
-      : invoice.gstPricingMode == GstPricingMode.inclusive
-          ? metalGross -
-              metalAllocation.discountAmount -
-              metalAllocation.gstAmount
-          : metalGross - metalAllocation.discountAmount;
-  final taxable = _roundMoney(
-      metalAllocation == null ? scopedTaxable : scopedTaxable * metalRatio);
-  final scopedGst = metalAllocation?.gstAmount ?? money.totalGst * ratio;
-  final lineGst =
-      _roundMoney(metalAllocation == null ? scopedGst : scopedGst * metalRatio);
-  final cgst = _isInterStateSupply(invoice) ? 0.0 : _roundMoney(lineGst / 2);
-  final sgst = _isInterStateSupply(invoice) ? 0.0 : _roundMoney(lineGst - cgst);
-  final igst = _isInterStateSupply(invoice) ? lineGst : 0.0;
-  final totalGst = _roundMoney(cgst + sgst + igst);
-  final gstRate = taxable.abs() <= 0.005 ? 0.0 : (totalGst / taxable) * 100;
-
-  return _PosLineTaxSnapshot(
-    taxableAmount: taxable,
-    gstRate: _roundMoney(gstRate),
-    cgst: cgst,
-    sgst: sgst,
-    igst: igst,
-    totalGst: totalGst,
-    invoiceValue: _roundMoney(taxable + totalGst),
-  );
+// Allocate integer paise once per bill. Every component must balance to the
+// header, including when a group has several identical fractional lines.
+List<double> _splitAmount(double total, List<double> weights) {
+  if (weights.isEmpty) return const [];
+  final basis = weights.fold(0.0, (a, b) => a + b);
+  final target = (total * 100).round();
+  var allocated = 0;
+  var running = 0.0;
+  return List.generate(weights.length, (i) {
+    running += weights[i];
+    final next = i == weights.length - 1
+        ? target
+        : (target * (basis == 0 ? (i + 1) / weights.length : running / basis))
+            .round();
+    final amount = (next - allocated) / 100;
+    allocated = next;
+    return amount;
+  });
 }
 
-double _allocationRatio({
-  required double scopedGross,
-  required double invoiceGross,
-}) {
-  if (scopedGross <= 0.005) return 0;
-  if (invoiceGross.abs() <= 0.005) return 1;
-  return scopedGross / invoiceGross;
+List<_PosLineTaxSnapshot> _invoiceLines(
+    PosInvoiceModel invoice, _PosInvoiceMoneySnapshot money) {
+  final items = invoice.saleItems;
+  if (items.isEmpty) return const [];
+  final wholesale = invoice.billingMode == BillingMode.wholesale;
+  final gross = List<double>.filled(items.length, 0);
+  final taxBasis = List<double>.filled(items.length, 0);
+  final taxableBasis = List<double>.filled(items.length, 0);
+  for (final metal in items.map((i) => i.metal).toSet()) {
+    final indexes = [
+      for (var i = 0; i < items.length; i++)
+        if (items[i].metal == metal) i
+    ];
+    final lines = indexes.map((i) => items[i]).toList();
+    final allocation = invoice.metalPaymentAllocations
+        .where((a) => a.metal == metal)
+        .firstOrNull;
+    final retailGross = lines.fold(0.0, (s, i) => s + i.totalValue);
+    final groupGross = wholesale
+        ? (items.every((i) => i.metal == metal)
+            ? money.grossAmount
+            : allocation?.grossAmount)
+        : retailGross;
+    if (groupGross == null) {
+      throw StateError('Refresh wholesale metal totals before billing.');
+    }
+    final making = lines.fold(0.0, (s, i) => s + i.wholesaleLabourAmt);
+    final metalValues = wholesale
+        ? _splitAmount(groupGross - making, lines.map((i) => i.fineWt).toList())
+        : const <double>[];
+    final weights = [
+      for (var j = 0; j < lines.length; j++)
+        wholesale
+            ? _roundMoney(metalValues[j] + lines[j].wholesaleLabourAmt)
+            : lines[j].totalValue
+    ];
+    final groupTax = allocation?.gstAmount ??
+        (money.grossAmount == 0
+            ? 0.0
+            : money.totalGst * groupGross / money.grossAmount);
+    final discount = allocation?.discountAmount ??
+        (money.grossAmount == 0
+            ? 0.0
+            : money.discountAmount * groupGross / money.grossAmount);
+    final groupTaxable = groupGross -
+        discount -
+        (invoice.gstPricingMode == GstPricingMode.inclusive ? groupTax : 0.0);
+    for (var j = 0; j < indexes.length; j++) {
+      final i = indexes[j];
+      final ratio = groupGross == 0 ? 0.0 : weights[j] / groupGross;
+      gross[i] = weights[j];
+      taxBasis[i] = groupTax * ratio;
+      taxableBasis[i] = groupTaxable * ratio;
+    }
+  }
+  final taxable = _splitAmount(money.taxableAmount, taxableBasis);
+  final taxes = _splitAmount(money.totalGst, taxBasis);
+  final central = _splitAmount(money.cgst, taxes);
+  return List.generate(items.length, (i) {
+    final tax = taxes[i];
+    final igst = money.igst == 0 ? 0.0 : tax;
+    return _PosLineTaxSnapshot(
+        gross: gross[i],
+        taxableAmount: taxable[i],
+        gstRate:
+            taxable[i].abs() <= 0.005 ? 0 : _roundMoney(tax / taxable[i] * 100),
+        cgst: central[i],
+        sgst: _roundMoney(tax - igst - central[i]),
+        igst: igst,
+        totalGst: tax,
+        invoiceValue: _roundMoney(taxable[i] + tax));
+  });
 }
 
 bool _isInterStateSupply(PosInvoiceModel invoice) {
@@ -179,7 +214,9 @@ class _PosInvoiceMoneySnapshot {
 }
 
 class _PosLineTaxSnapshot {
+  final double gross;
   const _PosLineTaxSnapshot({
+    required this.gross,
     required this.taxableAmount,
     required this.gstRate,
     required this.cgst,

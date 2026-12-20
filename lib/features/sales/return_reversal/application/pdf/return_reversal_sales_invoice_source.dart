@@ -361,7 +361,10 @@ TradeInItemModel _tradeInItemFromBillTradeInItem(
   item.descCtrl.text = row.itemDescription;
   item.grossCtrl.text = _compactNumber(row.grossWeight);
   item.lessCtrl.text = _compactNumber(row.lessWeight);
-  item.purityCtrl.text = _compactNumber(row.purity);
+  item.purityCtrl.text =
+      item.metal == MetalType.silver && row.purity == 0 && row.lineAmount > 0
+          ? ''
+          : _compactNumber(row.purity);
   item.rateCtrl.text = _compactNumber(row.rate);
   return item;
 }

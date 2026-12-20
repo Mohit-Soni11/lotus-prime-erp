@@ -22,9 +22,9 @@ class PosGstClassificationCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: SalesPosColors.bodyBg,
+        color: SalesPosColors.bodyPanelBg,
         border: Border.all(
-          color: SalesPosColors.brandGold.withValues(alpha: 0.35),
+          color: SalesPosColors.invoiceOutline,
           width: 1.5,
         ),
         borderRadius: BorderRadius.circular(8),
@@ -35,7 +35,7 @@ class PosGstClassificationCard extends StatelessWidget {
           const Text(
             'GST CLASSIFICATION',
             style: TextStyle(
-              fontSize: SalesPosStyles.fontCaption,
+              fontSize: SalesPosStyles.fontLabel,
               fontWeight: FontWeight.w900,
               color: SalesPosColors.bodyTextMain,
               letterSpacing: 0,
@@ -60,32 +60,36 @@ class _ClassificationLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: SalesPosColors.brandGold.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(7),
-            border: Border.all(
-              color: SalesPosColors.brandGold.withValues(alpha: 0.35),
-            ),
-          ),
-          child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 150),
-              child: Text(
-                line.code,
-                softWrap: true,
-                style: const TextStyle(
-                  fontSize: SalesPosStyles.fontCaption,
-                  fontWeight: FontWeight.w900,
-                  color: SalesPosColors.brandGold,
-                  letterSpacing: 0,
+        Flexible(
+            flex: 4,
+            fit: FlexFit.loose,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: SalesPosColors.invoiceOutline.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(
+                  color: SalesPosColors.invoiceOutline,
                 ),
-              )),
-        ),
+              ),
+              child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160),
+                  child: Text(
+                    line.code,
+                    softWrap: true,
+                    style: const TextStyle(
+                      fontSize: SalesPosStyles.fontLabel,
+                      fontWeight: FontWeight.w900,
+                      color: SalesPosColors.bodyTextMain,
+                      letterSpacing: 0,
+                    ),
+                  )),
+            )),
         const SizedBox(width: 10),
         Expanded(
+          flex: 6,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -102,7 +106,7 @@ class _ClassificationLine extends StatelessWidget {
               Text(
                 line.subtitle,
                 style: const TextStyle(
-                  fontSize: SalesPosStyles.fontCaption,
+                  fontSize: SalesPosStyles.fontLabel,
                   fontWeight: FontWeight.w800,
                   color: SalesPosColors.bodyTextMuted,
                   letterSpacing: 0,
@@ -112,15 +116,18 @@ class _ClassificationLine extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          line.taxLabel,
-          style: const TextStyle(
-            fontSize: SalesPosStyles.fontCaption,
-            fontWeight: FontWeight.w900,
-            color: SalesPosColors.success,
-            letterSpacing: 0,
-          ),
-        ),
+        Flexible(
+            flex: 2,
+            child: Text(
+              line.taxLabel,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontSize: SalesPosStyles.fontLabel,
+                fontWeight: FontWeight.w900,
+                color: SalesPosColors.successInk,
+                letterSpacing: 0,
+              ),
+            )),
       ],
     );
   }

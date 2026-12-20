@@ -166,7 +166,7 @@ extension _ReturnReversalStockPostingLedger on ReturnReversalDriftRepository {
             : sourceLine.linkedStockSku.trim(),
         _metalDisplayName(sourceLine.metalType),
         sourceLine.description,
-        1,
+        sourceLine.quantity,
         returnLine.receivedNetWeight,
         returnLine.receivedNetWeight,
         sourceLine.displayFineWeight *

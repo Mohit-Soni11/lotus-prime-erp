@@ -67,7 +67,8 @@ extension _StockLotReconciliation on _CheckoutStock {
 
     final availableCount = summary.read<int>('available_count');
     final availableLotCount = summary.read<int>('available_lot_count');
-    if (availableCount == 1 && availableLotCount == 1) {
+    if (availableCount == 1 &&
+        (availableLotCount == 1 || summary.read<int>('unit_count') == 1)) {
       return stockRow;
     }
 

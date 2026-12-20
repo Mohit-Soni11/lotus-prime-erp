@@ -13,7 +13,7 @@ extension _ProfessionalPhotoWidgetPhotoActions
         return;
       }
 
-      // ðŸš€ UPGRADE: Safe Platform Check
+      // 🚀 UPGRADE: Safe Platform Check
       bool isDesktopOrWeb = kIsWeb ||
           (!kIsWeb &&
               (Platform.isWindows || Platform.isMacOS || Platform.isLinux));
@@ -253,7 +253,7 @@ extension _ProfessionalPhotoWidgetPhotoActions
                             : null,
                         image: DecorationImage(
                             image: _getSafeImageProvider(
-                                tempImage), // ðŸš€ UPGRADE: Web-Safe
+                                tempImage), // 🚀 UPGRADE: Web-Safe
                             fit: BoxFit.cover),
                         border: Border.all(
                             color: BasicInfoColors.goldAccent, width: 3),
@@ -357,7 +357,7 @@ extension _ProfessionalPhotoWidgetPhotoActions
           color: BasicInfoColors.overlayDark,
           child: Center(
             child: Hero(
-              tag: _dynamicHeroTag, // ðŸš€ UPGRADE: Dynamic Tag
+              tag: _dynamicHeroTag, // 🚀 UPGRADE: Dynamic Tag
               child: Container(
                 width: 300,
                 height: 300,
@@ -371,7 +371,7 @@ extension _ProfessionalPhotoWidgetPhotoActions
                         : null,
                     image: DecorationImage(
                         image: _getSafeImageProvider(
-                            _selectedImage!), // ðŸš€ UPGRADE: Web-Safe
+                            _selectedImage!), // 🚀 UPGRADE: Web-Safe
                         fit: BoxFit.cover),
                     boxShadow: const [
                       BoxShadow(

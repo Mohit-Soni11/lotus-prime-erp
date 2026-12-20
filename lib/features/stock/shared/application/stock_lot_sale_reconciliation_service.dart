@@ -46,7 +46,11 @@ final class StockLotSaleReconciliationService {
           SUM(COALESCE(bi.gross_weight, 0.0)) AS sold_gross_weight,
           SUM(COALESCE(bi.less_weight, 0.0)) AS sold_less_weight,
           SUM(COALESCE(bi.net_weight, 0.0)) AS sold_net_weight,
-          SUM(COALESCE(bi.fine_weight, 0.0)) AS sold_fine_weight
+          SUM(COALESCE(NULLIF(bi.fine_weight,0),
+            (SELECT ABS(m.fine_weight_delta) FROM stock_movements m
+              WHERE m.stock_item_id=bi.linked_stock_item_id AND m.source_type='SALE'
+              AND m.movement_type='SALE' AND m.source_id=CAST(bi.bill_id AS TEXT)
+              AND m.source_line_no=bi.line_no ORDER BY m.id DESC LIMIT 1),0.0)) AS sold_fine_weight
         FROM bill_items bi
         INNER JOIN bills b ON b.id = bi.bill_id
         WHERE bi.linked_stock_item_id IS NOT NULL
@@ -54,6 +58,8 @@ final class StockLotSaleReconciliationService {
         GROUP BY bi.linked_stock_item_id
       ) sales ON sales.stock_item_id = s.id
       WHERE LOWER(COALESCE(u.unit_code, '')) LIKE '%lot%'
+        AND NOT EXISTS (SELECT 1 FROM stock_movements m WHERE m.stock_item_id=s.id
+          AND m.source_type='SALES_RETURN')
         AND TRIM(COALESCE(u.huid, '')) = ''
         AND pvi.id IS NOT NULL
         AND NOT EXISTS (
@@ -92,6 +98,11 @@ final class StockLotSaleReconciliationService {
     final soldNet = _readDouble(row, 'sold_net_weight');
     final soldFine = _readDouble(row, 'sold_fine_weight');
 
+    if ((originalNet - soldNet - _readDouble(row, 'current_net_weight')).abs() <
+            0.0005 &&
+        availableQuantity == row.read<int>('current_quantity')) {
+      return;
+    }
     final availableGross = _positiveDouble(originalGross - soldGross);
     final availableLess = _positiveDouble(originalLess - soldLess);
     final availableNet = _positiveDouble(originalNet - soldNet);
@@ -174,6 +185,9 @@ final class StockLotSaleReconciliationService {
         AND bi.line_no = sm.source_line_no
       INNER JOIN bills b ON b.id = bi.bill_id
       WHERE sm.movement_type = 'SALE'
+        AND ABS(sm.net_weight_delta + bi.net_weight) > 0.0005
+        AND bi.fine_weight>0
+        AND NOT EXISTS (SELECT 1 FROM stock_movements r WHERE r.stock_item_id=sm.stock_item_id AND r.source_type='SALES_RETURN')
         AND sm.source_type = 'SALE'
         AND UPPER(COALESCE(b.status, 'ACTIVE')) <> 'VOID'
       ''',

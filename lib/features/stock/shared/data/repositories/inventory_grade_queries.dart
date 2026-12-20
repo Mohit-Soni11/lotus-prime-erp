@@ -163,7 +163,7 @@ const String _inventorySoldWeightJoin = '''
 LEFT JOIN (
   SELECT
     source.stock_item_id,
-    COALESCE(bill_weight.sold_net_weight, movement_weight.sold_net_weight, 0.0) AS sold_net_weight,
+    COALESCE(movement_weight.sold_net_weight, bill_weight.sold_net_weight, 0.0) AS sold_net_weight,
     COALESCE(reconcile_weight.reconciled_net_weight, 0.0) AS reconciled_net_weight,
     CASE
       WHEN movement_weight.stock_item_id IS NOT NULL

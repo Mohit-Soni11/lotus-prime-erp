@@ -226,7 +226,8 @@ extension _PosLotusEconomyInvoicePdfLayoutItems
   }
 
   pw.Widget _tradeInSection(PosInvoiceModel invoice) {
-    final rows = _visibleTradeInItems(invoice).asMap().entries.map((entry) {
+    final visibleItems = _visibleTradeInItems(invoice);
+    final rows = visibleItems.asMap().entries.map((entry) {
       final item = entry.value;
       return [
         '${entry.key + 1}',
@@ -234,7 +235,9 @@ extension _PosLotusEconomyInvoicePdfLayoutItems
         _fallback(item.descCtrl.text, '${item.metal.displayName} Settlement'),
         _weight(item.grossCtrl.text),
         _weight(item.lessCtrl.text),
-        _weight(item.fineWt.toStringAsFixed(3)),
+        item.usesNetRate
+            ? 'Net ${_weight(item.netWt.toStringAsFixed(3))}'
+            : _weight(item.fineWt.toStringAsFixed(3)),
         PosInvoicePdfValueFormatter.ratePerGram(item.rate),
         _amount(item.totalValue),
       ];
@@ -246,13 +249,15 @@ extension _PosLotusEconomyInvoicePdfLayoutItems
         _sectionBar('CUSTOMER METAL SETTLEMENT', 'Exchange or purchase entry'),
         pw.SizedBox(height: 4),
         _table(
-          const [
+          [
             '#',
             'Metal',
             'Description',
             'Gross',
             'Less',
-            'Fine',
+            visibleItems.any((item) => item.usesNetRate)
+                ? 'Net / Fine'
+                : 'Fine',
             'Rate',
             'Value'
           ],

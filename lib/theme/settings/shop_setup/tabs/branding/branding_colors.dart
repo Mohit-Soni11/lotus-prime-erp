@@ -25,7 +25,7 @@ class BrandingColors {
   static const Color borderLight = LotusColors.label;
   static const Color shadowSubtle = Color(0x0A000000);
 
-  // ðŸš€ UPGRADE: Extracted Hardcoded Opacities from UI
+  // 🚀 UPGRADE: Extracted Hardcoded Opacities from UI
   static Color goldAccentLight = goldAccent.withValues(alpha: 0.1);
   static Color borderLockedState = textHint.withValues(alpha: 0.3);
   static Color borderActiveState = statusActiveText.withValues(alpha: 0.3);

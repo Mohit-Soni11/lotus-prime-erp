@@ -7,10 +7,12 @@ export 'pos_metal_payment_allocation_card.dart';
 
 class PosAmountPayableCard extends StatelessWidget {
   final double amount;
+  final double? balanceDue;
 
   const PosAmountPayableCard({
     super.key,
     required this.amount,
+    this.balanceDue,
   });
 
   @override
@@ -20,46 +22,54 @@ class PosAmountPayableCard extends StatelessWidget {
         isRefundPayable ? const Color(0xFF05634B) : const Color(0xFF804604);
     final label = isRefundPayable ? 'REFUND PAYABLE' : 'AMOUNT PAYABLE';
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color:
-            isRefundPayable ? const Color(0xFFE4F5EE) : const Color(0xFFFFEBC0),
-        border: Border.all(color: accent.withValues(alpha: 0.72), width: 1.5),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-              child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: SalesPosStyles.fontCaption,
-                  fontWeight: FontWeight.w900,
-                  color: isRefundPayable ? accent : SalesPosColors.bodyTextMain,
-                  letterSpacing: 0,
-                ),
-              ),
-              const SizedBox(height: 6),
+    final remaining = balanceDue;
+    final change = remaining != null && remaining < -0.005;
+    final settled = remaining != null && remaining.abs() <= 0.005;
+    Widget value(String label, double value, Color color) => Expanded(
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+              FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, style: SalesPosStyles.captionStrong)),
+              const SizedBox(height: 5),
               FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    '${isRefundPayable ? '- ' : ''}Rs ${amount.abs().toStringAsFixed(2)}',
-                    style:
-                        SalesPosStyles.grandTotalText.copyWith(color: accent),
-                  )),
-            ],
-          )),
-        ],
-      ),
-    );
+                      '${value < 0 ? '- ' : ''}Rs ${value.abs().toStringAsFixed(2)}',
+                      style: SalesPosStyles.grandTotalText
+                          .copyWith(color: color))),
+            ]));
+    return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+            color: isRefundPayable
+                ? const Color(0xFFE4F5EE)
+                : const Color(0xFFFFEBC0),
+            border:
+                Border.all(color: accent.withValues(alpha: 0.72), width: 1.5),
+            borderRadius: BorderRadius.circular(12)),
+        child: Row(children: [
+          value(label, amount, accent),
+          if (remaining != null) ...[
+            const SizedBox(
+                height: 46,
+                width: 24,
+                child: VerticalDivider(color: Color(0xFFB69453), thickness: 1)),
+            value(
+                change
+                    ? 'CHANGE / CREDIT'
+                    : settled
+                        ? 'BALANCE'
+                        : 'BALANCE DUE',
+                remaining.abs(),
+                change || settled
+                    ? SalesPosColors.successInk
+                    : const Color(0xFF931F12)),
+          ]
+        ]));
   }
 }
 

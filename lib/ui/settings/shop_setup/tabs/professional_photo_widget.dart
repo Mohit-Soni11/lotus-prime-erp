@@ -2,12 +2,12 @@
 // FILE: professional_photo_widget.dart
 // TYPE: Presentation Layer (UI Component)
 // AUTHOR: Senior UI/UX Engineer & System Architect
-// DESCRIPTION: ðŸš€ UPGRADED: Fixed Platform crashes on Web. Added unique
+// DESCRIPTION: 🚀 UPGRADED: Fixed Platform crashes on Web. Added unique
 //              dynamic Hero Tags. Added Web-safe Blob Image Provider.
 // -----------------------------------------------------------------------------
 
 import 'dart:io';
-import 'package:flutter/foundation.dart'; // ðŸš€ UPGRADE: For kIsWeb
+import 'package:flutter/foundation.dart'; // 🚀 UPGRADE: For kIsWeb
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:crop_your_image/crop_your_image.dart';
@@ -56,7 +56,7 @@ class _ProfessionalPhotoUploadSystemState
   late bool _isLocked;
   bool _isProcessing = false;
 
-  // ðŸš€ UPGRADE: Dynamic Hero Tag to prevent collisions
+  // 🚀 UPGRADE: Dynamic Hero Tag to prevent collisions
   late String _dynamicHeroTag;
 
   @override
@@ -74,7 +74,7 @@ class _ProfessionalPhotoUploadSystemState
     _dynamicHeroTag = "${widget.heroTag}_${UniqueKey().toString()}";
   }
 
-  // ðŸš€ UPGRADE: Web-Safe Image Provider
+  // 🚀 UPGRADE: Web-Safe Image Provider
   // XFile returns a blob URL on the web, which FileImage cannot read.
   ImageProvider _getSafeImageProvider(File file) {
     if (kIsWeb) {
@@ -175,7 +175,7 @@ class _ProfessionalPhotoUploadSystemState
               Opacity(
                 opacity: (_isLocked && !hasImage) ? 0.6 : 1.0,
                 child: Hero(
-                  tag: _dynamicHeroTag, // ðŸš€ UPGRADE: Dynamic Tag
+                  tag: _dynamicHeroTag, // 🚀 UPGRADE: Dynamic Tag
                   child: Container(
                     width: BasicInfoStyles.imgUploadSize,
                     height: BasicInfoStyles.imgUploadSize,
@@ -192,7 +192,7 @@ class _ProfessionalPhotoUploadSystemState
                         image: hasImage
                             ? DecorationImage(
                                 image: _getSafeImageProvider(
-                                    _selectedImage!), // ðŸš€ UPGRADE: Web-Safe
+                                    _selectedImage!), // 🚀 UPGRADE: Web-Safe
                                 fit: BoxFit.cover)
                             : null,
                         boxShadow: hasImage && !_isLocked

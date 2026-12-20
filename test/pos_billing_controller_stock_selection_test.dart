@@ -61,7 +61,7 @@ void main() {
     controller.dispose();
   });
 
-  test('70 percent silver stock selects the 700 jewellery rate grade', () {
+  test('retail silver keeps the invoice purity blank and stock linked', () {
     final controller = PosBillingController();
     final item = SaleItemModel(metal: MetalType.silver);
     controller.saleItems.add(item);
@@ -88,7 +88,9 @@ void main() {
       ),
     );
 
-    expect(item.purityCtrl.text, '700');
+    expect(item.purityCtrl.text, isEmpty);
+    expect(item.linkedStockUnitId, 20);
+    expect(item.grossCtrl.text, '10');
     controller.dispose();
   });
 

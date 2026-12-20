@@ -1,3 +1,7 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/features/sales_pos/application/services/pos_invoice_output_service.dart';
 import 'package:lotus_erp/models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
@@ -53,6 +57,39 @@ void main() {
       expect(message, contains('Dear Reyansh Soni,'));
       expect(message, contains('*Invoice No:* POS-001'));
       expect(message, contains('*Total Amount:* Rs 107320.00'));
+    });
+
+    test('normalizes Indian trunk prefixes and international access codes', () {
+      for (final phone in [
+        '09304479436',
+        '0091 93044 79436',
+        '+91-9304479436'
+      ]) {
+        expect(service.buildWhatsAppUri(_invoice(customerMobile: phone)).path,
+            '/919304479436');
+      }
+      for (final phone in ['', 'XXX', '123', '9304479436 ext 9']) {
+        expect(() => service.buildWhatsAppUri(_invoice(customerMobile: phone)),
+            throwsFormatException);
+      }
+    });
+
+    test('cancel stops after one PDF share with invoice text', () async {
+      var calls = 0;
+      final output = PosInvoiceOutputService(share: (params) async {
+        calls++;
+        expect(params.text, contains('POS-001'));
+        final file = File(params.files!.single.path);
+        expect(await file.readAsBytes(), [1, 2, 3]);
+        await file.delete();
+        await file.parent.delete();
+        return const ShareResult('', ShareResultStatus.dismissed);
+      });
+      final result = await output.shareInvoicePdf(
+          invoice: _invoice(),
+          buildPdfBytes: () async => Uint8List.fromList([1, 2, 3]));
+      expect(result, isFalse);
+      expect(calls, 1);
     });
 
     test('keeps an international mobile number unchanged', () {

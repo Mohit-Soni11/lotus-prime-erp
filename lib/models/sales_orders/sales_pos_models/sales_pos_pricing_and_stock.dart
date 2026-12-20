@@ -141,6 +141,7 @@ extension _SalesPosPricingAndStock on SaleItemModel {
   void _runAttachStockReference({
     required int stockItemId,
     required String sku,
+    required String category,
     int? stockUnitId,
     double stockUnitCost = 0.0,
     double stockSnapshotNetWeight = 0.0,
@@ -149,11 +150,13 @@ extension _SalesPosPricingAndStock on SaleItemModel {
     final didChange = _linkedStockItemId != stockItemId ||
         _linkedStockUnitId != stockUnitId ||
         _linkedStockSku != normalizedSku ||
+        _linkedStockCategory != category ||
         _linkedStockUnitCost != stockUnitCost ||
         _linkedStockSnapshotNetWeight != stockSnapshotNetWeight;
     _linkedStockItemId = stockItemId;
     _linkedStockUnitId = stockUnitId;
     _linkedStockSku = normalizedSku;
+    _linkedStockCategory = category;
     _linkedStockUnitCost = stockUnitCost;
     _linkedStockSnapshotNetWeight = stockSnapshotNetWeight;
     if (didChange) {
@@ -167,6 +170,7 @@ extension _SalesPosPricingAndStock on SaleItemModel {
     required double lessWeight,
     required int stockItemId,
     required String sku,
+    required String category,
     int? stockUnitId,
     double stockUnitCost = 0.0,
   }) {
@@ -182,6 +186,7 @@ extension _SalesPosPricingAndStock on SaleItemModel {
         stockSnapshotNetWeight:
             (grossWeight - lessWeight).clamp(0.0, double.infinity).toDouble(),
         sku: sku,
+        category: category,
       );
     } finally {
       _isApplyingStockReferenceSnapshot = false;
@@ -198,6 +203,7 @@ extension _SalesPosPricingAndStock on SaleItemModel {
     _linkedStockItemId = null;
     _linkedStockUnitId = null;
     _linkedStockSku = null;
+    _linkedStockCategory = '';
     _linkedStockUnitCost = 0.0;
     _linkedStockSnapshotNetWeight = 0.0;
     _publishChange();

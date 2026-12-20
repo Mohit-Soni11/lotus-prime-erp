@@ -1,6 +1,6 @@
 // -----------------------------------------------------------------------------
 // FILE: supplier_list_styles.dart
-// MODULE: Supplier â†’ Supplier List
+// MODULE: Supplier → Supplier List
 // -----------------------------------------------------------------------------
 
 import 'package:flutter/material.dart';
@@ -22,7 +22,7 @@ class SupplierListStyles {
   static const EdgeInsets chipPadding =
       EdgeInsets.symmetric(horizontal: 16, vertical: 8);
 
-  // â”€â”€ TYPOGRAPHY (Updated to Premium Style) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── TYPOGRAPHY (Updated to Premium Style) ────────────────────────────────
   static TextStyle get appBarTitle => GoogleFonts.inter(
         fontSize: 18, // Changed to 18
         fontWeight: FontWeight.w700,
@@ -118,7 +118,7 @@ class SupplierListStyles {
         color: SupplierListColors.bodyTextMuted,
       );
 
-  // â”€â”€ DECORATIONS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── DECORATIONS ──────────────────────────────────────────────────────────
   static BoxDecoration get cardDecoration => BoxDecoration(
         color: SupplierListColors.bodyPanelBg,
         borderRadius: BorderRadius.circular(cardBorderRadius),

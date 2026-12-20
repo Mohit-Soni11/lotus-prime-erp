@@ -24,6 +24,8 @@ double _purityLabelToPercent(String label) {
     '999': 99.9,
     '925': 92.5,
     '800': 80.0,
+    '750': 75.0,
+    '700': 70.0,
     '950PT': 95.0,
     '900PT': 90.0,
     '850PT': 85.0,
@@ -37,8 +39,18 @@ double _purityLabelToPercent(String label) {
   final cleaned = label.trim().toUpperCase();
   if (map.containsKey(cleaned)) return map[cleaned]!;
   // User typed raw percentage (e.g. "91.67" or "75")
-  final raw = _parseSafeNumber(label);
-  return raw.clamp(0.0, 100.0);
+  final explicitPercent = cleaned.endsWith('%');
+  final raw = _parseSafeNumber(explicitPercent
+      ? cleaned.substring(0, cleaned.length - 1).trim()
+      : cleaned);
+  if (raw <= 100) return raw;
+  if (!explicitPercent &&
+      raw >= 100 &&
+      raw <= 999 &&
+      raw == raw.roundToDouble()) {
+    return raw / 10;
+  }
+  return 0;
 }
 
 String _formatMasterInput(double value) {
@@ -62,6 +74,7 @@ class SaleItemModel extends ChangeNotifier {
   int? _linkedStockItemId;
   int? _linkedStockUnitId;
   String? _linkedStockSku;
+  String _linkedStockCategory = '';
   double _linkedStockUnitCost = 0.0;
   double _linkedStockSnapshotNetWeight = 0.0;
   bool _isApplyingSmartQuantity = false;
@@ -198,6 +211,7 @@ class SaleItemModel extends ChangeNotifier {
   int? get linkedStockItemId => _linkedStockItemId;
   int? get linkedStockUnitId => _linkedStockUnitId;
   String? get linkedStockSku => _linkedStockSku;
+  String get linkedStockCategory => _linkedStockCategory;
   double get linkedStockUnitCost => _linkedStockUnitCost;
   double get linkedStockSnapshotNetWeight => _linkedStockSnapshotNetWeight;
   bool get hasLinkedStock => _linkedStockItemId != null;
@@ -372,12 +386,23 @@ class SaleItemModel extends ChangeNotifier {
 
   void toggleLessWeightType() => _runToggleLessWeightType();
 
+  void resetMakingForSale({required bool isWholesale}) {
+    makingCtrl.clear();
+    _makingFromMetalRateMaster = false;
+    _makingSourceLabel = null;
+    _makingChargeType = !isWholesale && metal == MetalType.gold
+        ? MakingChargeType.percentage
+        : MakingChargeType.perGram;
+    _publishChange();
+  }
+
   void toggleMakingChargeType({required bool isWholesale}) =>
       _runToggleMakingChargeType(isWholesale: isWholesale);
 
   void attachStockReference({
     required int stockItemId,
     required String sku,
+    String category = '',
     int? stockUnitId,
     double stockUnitCost = 0.0,
     double stockSnapshotNetWeight = 0.0,
@@ -385,6 +410,7 @@ class SaleItemModel extends ChangeNotifier {
       _runAttachStockReference(
           stockItemId: stockItemId,
           sku: sku,
+          category: category,
           stockUnitId: stockUnitId,
           stockUnitCost: stockUnitCost,
           stockSnapshotNetWeight: stockSnapshotNetWeight);
@@ -395,6 +421,7 @@ class SaleItemModel extends ChangeNotifier {
     required double lessWeight,
     required int stockItemId,
     required String sku,
+    String category = '',
     int? stockUnitId,
     double stockUnitCost = 0.0,
   }) =>
@@ -404,6 +431,7 @@ class SaleItemModel extends ChangeNotifier {
           lessWeight: lessWeight,
           stockItemId: stockItemId,
           sku: sku,
+          category: category,
           stockUnitId: stockUnitId,
           stockUnitCost: stockUnitCost);
 

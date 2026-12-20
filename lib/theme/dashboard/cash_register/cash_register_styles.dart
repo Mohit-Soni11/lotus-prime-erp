@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'cash_register_colors.dart';
 
 class CashRegisterStyles {
-  // â”€â”€ DIMENSIONS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── DIMENSIONS ────────────────────────────────────────────────────────────
   static const double cardBorderRadius = 20.0;
   static const double blockBorderRadius = 12.0;
   static const double footerRadius = 16.0;
@@ -16,7 +16,7 @@ class CashRegisterStyles {
   static const EdgeInsets cardPadding = EdgeInsets.all(20.0);
   static const EdgeInsets blockPadding = EdgeInsets.all(14.0);
 
-  // â”€â”€ CARD DECORATION â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── CARD DECORATION ───────────────────────────────────────────────────────
   static BoxDecoration get cardDecoration => BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
@@ -38,14 +38,14 @@ class CashRegisterStyles {
         ],
       );
 
-  // â”€â”€ OPENING BALANCE ROW â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── OPENING BALANCE ROW ───────────────────────────────────────────────────
   static BoxDecoration get openingDecoration => BoxDecoration(
         color: CashRegisterColors.openingBg,
         borderRadius: BorderRadius.circular(blockBorderRadius),
         border: Border.all(color: CashRegisterColors.openingBorder),
       );
 
-  // â”€â”€ RECEIVED / PAID BLOCKS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── RECEIVED / PAID BLOCKS ────────────────────────────────────────────────
   static BoxDecoration receivedDecoration = BoxDecoration(
     color: CashRegisterColors.receivedBg,
     borderRadius: BorderRadius.circular(blockBorderRadius),
@@ -58,9 +58,9 @@ class CashRegisterStyles {
     border: Border.all(color: CashRegisterColors.paidBorder),
   );
 
-  // â”€â”€ REPORT BUTTON â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── REPORT BUTTON ─────────────────────────────────────────────────────────
 
-  // â”€â”€ FOOTER (Net Cash) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── FOOTER (Net Cash) ─────────────────────────────────────────────────────
   static BoxDecoration get footerDecoration => BoxDecoration(
         color: CashRegisterColors.footerBg,
         borderRadius: BorderRadius.circular(footerRadius),
@@ -73,7 +73,7 @@ class CashRegisterStyles {
         ],
       );
 
-  // â”€â”€ TEXT STYLES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── TEXT STYLES ───────────────────────────────────────────────────────────
   static const TextStyle headerTitleStyle = TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w700,
