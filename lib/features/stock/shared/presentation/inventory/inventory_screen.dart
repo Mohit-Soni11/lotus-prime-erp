@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show QueryRow, Variable;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -13,10 +12,10 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import 'package:lotus_erp/core/pdf/lotus_pdf_theme.dart';
-import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/stock/shared/application/inventory_controller.dart';
 import 'package:lotus_erp/features/stock/shared/application/inventory_weight_reconciliation_service.dart';
-import 'package:lotus_erp/features/stock/shared/application/stock_lot_sale_reconciliation_service.dart';
+import '../../application/inventory_grade_controller.dart';
+import '../../data/repositories/inventory_grade_repository.dart';
 import 'package:lotus_erp/features/stock/shared/domain/models/stock_item/stock_enums.dart';
 import 'package:lotus_erp/features/stock/shared/presentation/add_stock/stock_metal_ui.dart';
 import 'package:lotus_erp/features/stock/shared/presentation/inventory/metal_hub/inventory_metal_summary_grid.dart';
@@ -36,10 +35,18 @@ part 'metal_grade/batch_detail/inventory_batch_helpers.dart';
 part 'metal_grade/inventory_silver_breakdown_section.dart';
 part 'metal_grade/inventory_grade_summary_card.dart';
 part 'metal_grade/inventory_metal_grade_models.dart';
-part 'metal_grade/inventory_metal_grade_queries.dart';
 part 'metal_grade/inventory_metal_grade_screen.dart';
 part 'screen_body/inventory_body.dart';
 part 'sections/inventory_detail_sections.dart';
+part 'metal_grade/inventory_grade_detail_batch_filters.dart';
+part 'metal_grade/inventory_grade_detail_item_summary.dart';
+part 'metal_grade/batch_detail/inventory_batch_dossier_overview.dart';
+part 'metal_grade/inventory_metal_grade_header.dart';
+part 'metal_grade/inventory_silver_breakdown_section_companies.dart';
+part 'metal_grade/inventory_grade_summary_card_availability.dart';
+part 'metal_grade/batch_detail/inventory_batch_list_metrics.dart';
+part 'metal_grade/batch_detail/inventory_batch_pdf_components.dart';
+part 'metal_grade/inventory_grade_item_summary_quantity_units.dart';
 
 class InventoryScreen extends StatefulWidget {
   final VoidCallback? onBack;
@@ -66,13 +73,12 @@ class _InventoryScreenState extends State<InventoryScreen>
   late final List<Animation<double>> _sectionFade;
   late final List<Animation<Offset>> _sectionSlide;
 
-  final AppDatabase _db = AppDatabase();
   bool _openedInitialTarget = false;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = InventoryController(_db);
+    _ctrl = InventoryController.standard();
     _ctrl.addListener(_rebuild);
 
     _sectionAnim = List.generate(

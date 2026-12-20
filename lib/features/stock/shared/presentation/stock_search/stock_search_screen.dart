@@ -11,7 +11,6 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import 'package:lotus_erp/constants/app_routes.dart';
-import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/stock/shared/application/stock_lifecycle_controller.dart';
 import 'package:lotus_erp/features/stock/shared/application/stock_sale_restore_controller.dart';
 import 'package:lotus_erp/features/stock/shared/application/stock_search_controller.dart';
@@ -29,6 +28,8 @@ part 'widgets/stock_search_history_widgets.dart';
 part 'widgets/stock_search_lifecycle_widgets.dart';
 part 'widgets/stock_search_shared_widgets.dart';
 part 'widgets/stock_search_widgets.dart';
+part 'widgets/stock_search_lifecycle_dossier_actions.dart';
+part 'widgets/stock_search_shared_status.dart';
 
 class StockSearchScreen extends StatefulWidget {
   final VoidCallback? onBack;
@@ -45,7 +46,7 @@ class _StockSearchScreenState extends State<StockSearchScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = StockSearchController(AppDatabase());
+    _controller = StockSearchController.standard();
     _controller.addListener(_rebuild);
     _controller.load();
   }

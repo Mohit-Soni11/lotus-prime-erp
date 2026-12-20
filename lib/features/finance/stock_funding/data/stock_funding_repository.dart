@@ -6,7 +6,7 @@ import '../../../../models/finance/bank_book/bank_book_enums.dart' as bank;
 import '../../../../models/finance/cash_book/cash_book_enums.dart';
 import '../../../../models/purchase/purchase_enums/purchase_enums.dart';
 import '../../../../repositories/reports/day_book_money_repository.dart';
-import '../../transactions/domain/services/finance_transaction_numbering.dart';
+import 'package:lotus_erp/features/finance/transactions/data/finance_transaction_numbering.dart';
 import '../domain/stock_funding_models.dart';
 
 class StockFundingRepository {

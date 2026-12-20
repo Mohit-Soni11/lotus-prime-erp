@@ -2,7 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:intl/intl.dart';
 
 import '../../database/db/app_database.dart';
-import '../../features/finance/transactions/domain/services/finance_transaction_numbering.dart';
+import 'package:lotus_erp/features/finance/transactions/data/finance_transaction_numbering.dart';
 import '../../models/finance/cash_book/cash_book_enums.dart';
 import '../../models/reports/day_book/day_book_balance_verification.dart';
 import 'day_book_balance_adjustment_posting.dart';

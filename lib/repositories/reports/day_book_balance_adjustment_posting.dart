@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../database/db/app_database.dart';
-import '../../features/finance/transactions/domain/services/finance_transaction_numbering.dart';
+import 'package:lotus_erp/features/finance/transactions/data/finance_transaction_numbering.dart';
 import '../../models/finance/cash_book/cash_book_enums.dart';
 
 /// Writes the physical-count adjustment into the same source used by Expense

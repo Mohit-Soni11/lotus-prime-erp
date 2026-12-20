@@ -9,7 +9,6 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
-import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/print_templates/domain/print_template_registry.dart';
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/data/customer_metal_purchase_ledger_drift_repository.dart';
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/domain/entities/customer_metal_purchase_entry.dart';
@@ -237,9 +236,7 @@ class CustomerMetalPurchaseLedgerActions {
     }
 
     try {
-      final repository = DriftCustomerMetalPurchaseLedgerRepository(
-        AppDatabase(),
-      );
+      final repository = DriftCustomerMetalPurchaseLedgerRepository.standard();
       return await repository.fetchVoucherDetail(entry.sourceDocumentId);
     } catch (_) {
       return null;

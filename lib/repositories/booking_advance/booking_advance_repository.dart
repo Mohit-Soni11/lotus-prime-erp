@@ -23,82 +23,8 @@ import 'package:lotus_erp/repositories/purchase/purchase_entry_repository.dart';
 import 'booking_advance_financial_posting.dart';
 
 part 'booking_advance_repository_helpers.dart';
-
-class EditableBookingAdvance {
-  const EditableBookingAdvance({
-    required this.order,
-    required this.customer,
-    required this.advances,
-    this.paymentAmounts = const {},
-  });
-
-  final SalesOrder order;
-  final Customer? customer;
-  final List<OrderAdvance> advances;
-  final Map<String, double> paymentAmounts;
-}
-
-class BookingAdvanceLineDraft {
-  const BookingAdvanceLineDraft({
-    required this.itemName,
-    required this.metalType,
-    required this.purity,
-    required this.approxWeight,
-    required this.bookingType,
-    required this.lockedRate,
-    required this.deliveryDate,
-    required this.notes,
-    required this.advanceAmount,
-    required this.rateOnDate,
-  });
-
-  final String itemName;
-  final String metalType;
-  final String purity;
-  final double approxWeight;
-  final String bookingType;
-  final double lockedRate;
-  final DateTime? deliveryDate;
-  final String? notes;
-  final double advanceAmount;
-  final double rateOnDate;
-}
-
-class BookingAdvanceScrapMetalDraft {
-  const BookingAdvanceScrapMetalDraft({
-    required this.itemName,
-    required this.metalType,
-    required this.grossWeight,
-    required this.lessWeight,
-    required this.netWeight,
-    required this.purity,
-    required this.fineWeight,
-    required this.rate,
-    required this.amount,
-  });
-
-  final String itemName;
-  final String metalType;
-  final double grossWeight;
-  final double lessWeight;
-  final double netWeight;
-  final double purity;
-  final double fineWeight;
-  final double rate;
-  final double amount;
-}
-
-class SavedBookingAdvanceDocument {
-  const SavedBookingAdvanceDocument({
-    required this.bookingNo,
-    required this.orderIds,
-  });
-
-  final String bookingNo;
-  final List<int> orderIds;
-}
-
-typedef BookingAdvancePostedMoney = ({double cash, double upi, double card});
+part 'booking_advance_posting.dart';
+part 'booking_advance_models.dart';
 
 class BookingAdvanceRepository {
   final AppDatabase _db;
@@ -280,12 +206,13 @@ class BookingAdvanceRepository {
     required double totalAdvance,
     required double goldRate,
     required bool isGst,
-  }) async {
-    final document = await saveBookingDocument(
-      customerId: customerId,
-      lines: [
-        BookingAdvanceLineDraft(
+  }) =>
+      _runSaveNewBooking(
+          customerId: customerId,
+          customerName: customerName,
+          customerMobile: customerMobile,
           itemName: itemName,
+          itemDesc: itemDesc,
           metalType: metalType,
           purity: purity,
           approxWeight: approxWeight,
@@ -293,13 +220,9 @@ class BookingAdvanceRepository {
           lockedRate: lockedRate,
           deliveryDate: deliveryDate,
           notes: notes,
-          advanceAmount: totalAdvance,
-          rateOnDate: goldRate,
-        ),
-      ],
-    );
-    return document.orderIds.single;
-  }
+          totalAdvance: totalAdvance,
+          goldRate: goldRate,
+          isGst: isGst);
 
   Future<SavedBookingAdvanceDocument> saveBookingDocument({
     required int customerId,
@@ -310,248 +233,16 @@ class BookingAdvanceRepository {
     double cardReceived = 0,
     int? upiBankAccountId,
     int? cardBankAccountId,
-  }) async {
-    if (lines.isEmpty) {
-      throw ArgumentError.value(lines, 'lines', 'No booking lines to save.');
-    }
-    final lineCents = [
-      for (final line in lines) RupeePrecision.paise(line.advanceAmount)
-    ];
-    final totalCents = lineCents.fold<int>(0, (sum, n) => sum + n);
-    final metalCents = scrapLines.fold<int>(
-        0, (sum, line) => sum + RupeePrecision.paise(line.amount));
-    if (lines.any((line) => line.advanceAmount < 0) ||
-        scrapLines.any((line) =>
-            line.amount < 0 || (line.amount > 0 && line.netWeight <= 0.005))) {
-      throw StateError('Invalid booking advance or metal credit.');
-    }
-    final cashCents =
-        RupeePrecision.paise(cashReceived ?? (totalCents - metalCents) / 100);
-    final upiCents = RupeePrecision.paise(upiReceived);
-    final cardCents = RupeePrecision.paise(cardReceived);
-    if (totalCents < 0 ||
-        metalCents < 0 ||
-        cashCents < 0 ||
-        upiCents < 0 ||
-        cardCents < 0 ||
-        cashCents + upiCents + cardCents + metalCents != totalCents) {
-      throw StateError(
-          'Advance payment modes and metal credit must equal the saved advance.');
-    }
-
-    final shopCode = await resolveShopDocumentCode();
-    final yearToken = getCurrentDocumentYearToken();
-    final settings = await fetchBillingSettings();
-
-    return _db.transaction(() async {
-      final customer = await (_db.select(_db.customers)
-            ..where((row) => row.id.equals(customerId)))
-          .getSingleOrNull();
-      if (customer == null) throw StateError('Booking customer was not found.');
-      final remaining = List.of(lineCents);
-      List<int> take(int amount) {
-        final amounts = allocateReceipt(amount, remaining);
-        for (var i = 0; i < remaining.length; i++) {
-          remaining[i] -= amounts[i];
-        }
-        return amounts;
-      }
-
-      final cashParts = take(cashCents);
-      final upiParts = take(upiCents);
-      final cardParts = take(cardCents);
-      if (remaining.any((n) => n < 0) ||
-          remaining.fold<int>(0, (a, b) => a + b) != metalCents) {
-        throw StateError('Booking payments do not reconcile.');
-      }
-      final posting = BookingAdvanceFinancialPosting(_db);
-      final firstSequence = await getNextBookingSequence(
-        shopCode: shopCode,
-        yearToken: yearToken,
-        documentPrefix: settings.documentPrefix,
-      );
-      final orderIds = <int>[];
-      final orderNos = <String>[];
-
-      for (var index = 0; index < lines.length; index++) {
-        final line = lines[index];
-        final orderNo = formatBookingNumber(
-          shopCode: shopCode,
-          yearToken: yearToken,
-          sequence: firstSequence + index,
-          documentPrefix: settings.documentPrefix,
-        );
-        final orderId = await _db.into(_db.salesOrders).insert(
-              SalesOrdersCompanion.insert(
-                orderNo: orderNo,
-                customerId: customerId,
-                itemName: line.itemName,
-                metalType: Value(line.metalType),
-                purity: Value(line.purity),
-                approxWeight: Value(line.approxWeight),
-                bookingType: Value(line.bookingType),
-                lockedRate: Value(line.lockedRate),
-                status: const Value('PENDING'),
-                deliveryDate: Value(line.deliveryDate),
-                notes: Value(line.notes),
-              ),
-            );
-
-        if (lineCents[index] > 0) {
-          final paymentDate = DateTime.now();
-          final receiptId = await _db.into(_db.orderAdvances).insert(
-                OrderAdvancesCompanion.insert(
-                  orderId: orderId,
-                  amountPaid: Value(lineCents[index] / 100),
-                  rateOnDate: Value(line.rateOnDate),
-                  paymentDate: Value(paymentDate),
-                ),
-              );
-          await _db.customStatement('''
-            INSERT INTO booking_receipt_splits
-              (receipt_id, booking_no, cash_paise, upi_paise, card_paise, metal_paise)
-            VALUES (?, ?, ?, ?, ?, ?)
-          ''', [
-            receiptId,
-            orderNos.isEmpty ? orderNo : orderNos.first,
-            cashParts[index],
-            upiParts[index],
-            cardParts[index],
-            remaining[index]
-          ]);
-          await posting.post(
-            receiptId: receiptId,
-            orderNo: orderNo,
-            customerName: customer.name,
-            date: paymentDate,
-            cash: cashParts[index] / 100,
-            upi: upiParts[index] / 100,
-            card: cardParts[index] / 100,
-            upiBankAccountId: upiBankAccountId,
-            cardBankAccountId: cardBankAccountId,
-          );
-        }
-
-        orderIds.add(orderId);
-        orderNos.add(orderNo);
-      }
-
-      final bookingNo = orderNos.length == 1
-          ? orderNos.single
-          : '${orderNos.first} +${orderNos.length - 1}';
-      if (scrapLines.isNotEmpty) {
-        await _postBookingScrapMetalPurchase(
+  }) =>
+      _runSaveBookingDocument(
           customerId: customerId,
-          bookingNo: orderNos.first,
+          lines: lines,
           scrapLines: scrapLines,
-          shopCode: shopCode,
-          yearToken: yearToken,
-        );
-      }
-      AppLogger.debug(
-        'Booking saved: $bookingNo | Lines: ${orderIds.length}',
-      );
-      return SavedBookingAdvanceDocument(
-        bookingNo: bookingNo,
-        orderIds: List<int>.unmodifiable(orderIds),
-      );
-    });
-  }
-
-  Future<void> _postBookingScrapMetalPurchase({
-    required int customerId,
-    required String bookingNo,
-    required List<BookingAdvanceScrapMetalDraft> scrapLines,
-    required String shopCode,
-    required String yearToken,
-  }) async {
-    final validLines = scrapLines
-        .where((line) => line.netWeight > 0.005 && line.amount > 0.005)
-        .toList(growable: false);
-    if (validLines.isEmpty) return;
-
-    final customer = await (_db.select(_db.customers)
-          ..where((table) => table.id.equals(customerId)))
-        .getSingleOrNull();
-    final total = validLines.fold<int>(
-            0, (sum, line) => sum + RupeePrecision.paise(line.amount)) /
-        100;
-    final purchaseRepository = PurchaseEntryRepository(db: _db);
-    final sequence = await purchaseRepository.getNextSequence(
-      voucherPrefix: shopCode,
-      documentCode: 'BKM',
-      yearToken: yearToken,
-    );
-    final voucherNo =
-        '$shopCode-BKM-$yearToken-${sequence.toString().padLeft(4, '0')}';
-
-    final result = await purchaseRepository.savePurchase(
-      PurchaseVoucherDraft(
-        sequenceNo: sequence,
-        voucherNo: voucherNo,
-        supplierInvoiceNo: bookingNo,
-        source: PurchaseSource.fromCustomer,
-        entryOrigin: PurchaseVoucherOrigin.bookingAdvanceMetal,
-        taxType: PurchaseTaxType.normal,
-        discountType: PurchaseDiscountType.flatAmount,
-        discountValue: 0,
-        discountAmount: 0,
-        grossAmount: total,
-        taxableAmount: total,
-        gstAmount: 0,
-        cgstAmount: 0,
-        sgstAmount: 0,
-        grandTotal: total,
-        cashPaid: 0,
-        upiPaid: 0,
-        bankPaid: 0,
-        cardPaid: 0,
-        totalPaid: total,
-        balanceDue: 0,
-        paymentMeta: 'BOOKING_ADVANCE_METAL|$bookingNo',
-        party: PurchaseVoucherPartyDraft(
-          customerId: customerId,
-          name: customer?.name ?? 'Walk-in Customer',
-          mobile: customer?.mobile,
-          city: customer == null ? null : customerAddressForBooking(customer),
-          panNumber: customer?.panNumber,
-          gstNumber: customer?.gstNumber,
-        ),
-        items: [
-          for (final line in validLines)
-            PurchaseVoucherItemDraft(
-              metal: _purchaseMetalTypeFor(line.metalType),
-              description: line.itemName.trim().isEmpty
-                  ? '${line.metalType} Booking Advance Metal'
-                  : line.itemName.trim(),
-              grossWeight: line.grossWeight,
-              lessWeight: line.lessWeight,
-              netWeight: line.netWeight,
-              purity: line.purity,
-              fineWeight: line.fineWeight,
-              rate: line.rate,
-              lineAmount: RupeePrecision.round(line.amount),
-              subCategory: 'Booking Advance Metal',
-            ),
-        ],
-      ),
-    );
-
-    if (result == null) {
-      throw StateError(
-        purchaseRepository.lastErrorMessage ??
-            'Booking scrap metal purchase could not be posted.',
-      );
-    }
-  }
-
-  PurchaseMetalType _purchaseMetalTypeFor(String value) {
-    final normalized = value.trim().toUpperCase();
-    if (normalized.contains('SILVER')) return PurchaseMetalType.silver;
-    if (normalized.contains('PLATINUM')) return PurchaseMetalType.platinum;
-    if (normalized.contains('DIAMOND')) return PurchaseMetalType.diamond;
-    return PurchaseMetalType.gold;
-  }
+          cashReceived: cashReceived,
+          upiReceived: upiReceived,
+          cardReceived: cardReceived,
+          upiBankAccountId: upiBankAccountId,
+          cardBankAccountId: cardBankAccountId);
 
   Future<EditableBookingAdvance?> fetchEditableBooking(int orderId) async {
     final order = await (_db.select(_db.salesOrders)

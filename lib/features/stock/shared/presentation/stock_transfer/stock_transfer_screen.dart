@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/stock/shared/application/stock_transfer_controller.dart';
 import 'package:lotus_erp/features/stock/shared/data/repositories/stock_transfer_repository.dart';
 import 'package:lotus_erp/features/stock/shared/presentation/stock_transfer/app_bar/stock_transfer_app_bar.dart';
@@ -23,7 +22,7 @@ class _StockTransferScreenState extends State<StockTransferScreen> {
   void initState() {
     super.initState();
     _controller = StockTransferController(
-      StockTransferRepository(AppDatabase()),
+      StockTransferRepository.standard(),
     );
     _controller.addListener(_rebuild);
     _controller.load();

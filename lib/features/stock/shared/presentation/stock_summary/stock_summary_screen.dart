@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/stock/shared/application/stock_summary_controller.dart';
 import 'package:lotus_erp/features/stock/shared/domain/models/market_refill/market_refill_models.dart';
 import 'package:lotus_erp/features/stock/shared/domain/models/stock_item/stock_enums.dart';
@@ -19,6 +18,8 @@ part 'widgets/stock_summary_recent_movement_panel.dart';
 part 'widgets/stock_summary_shared_widgets.dart';
 part 'widgets/stock_summary_silver_item_type_panel.dart';
 part 'widgets/stock_summary_widgets.dart';
+part 'widgets/stock_summary_metal_cards.dart';
+part 'widgets/stock_summary_silver_item_type_panel_companies.dart';
 
 class StockSummaryScreen extends StatefulWidget {
   final VoidCallback? onBack;
@@ -36,7 +37,7 @@ class _StockSummaryScreenState extends State<StockSummaryScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = StockSummaryController(AppDatabase());
+    _controller = StockSummaryController.standard();
     _controller.addListener(_rebuild);
     _controller.load();
   }

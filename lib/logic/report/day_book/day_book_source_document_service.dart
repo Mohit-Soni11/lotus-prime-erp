@@ -7,6 +7,9 @@ import '../../../database/db/app_database.dart';
 import '../../../models/reports/day_book/day_book_money_flow.dart';
 
 class DayBookSourceDocumentService {
+  factory DayBookSourceDocumentService.standard() =>
+      DayBookSourceDocumentService(AppDatabase());
+
   const DayBookSourceDocumentService(this._db,
       {IssuedInvoiceArchive archive = const IssuedInvoiceArchive()})
       : _archive = archive;

@@ -1,10 +1,9 @@
 import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:drift/drift.dart' show Variable;
 
 import '../../../constants/app_routes.dart';
-import '../../../database/db/app_database.dart';
+import 'package:lotus_erp/repositories/finance/bank_book/bank_source_repository.dart';
 import '../../../models/finance/bank_book/bank_account_model.dart';
 
 class BankBookSourceNavigation {
@@ -47,7 +46,7 @@ class BankBookSourceNavigation {
   }) async {
     final reference = referenceId?.split('#').first.trim();
     if (reference == null) return;
-    final db = AppDatabase();
+    final sources = BankSourceRepository();
     String? path;
     try {
       switch (referenceType?.toUpperCase()) {
@@ -55,9 +54,7 @@ class BankBookSourceNavigation {
         case 'SALE':
         case 'CUSTOMER_CHANGE':
         case 'CUSTOMER_REFUND_PAYABLE':
-          final bill = await (db.select(db.bills)
-                ..where((row) => row.billNo.equals(reference)))
-              .getSingleOrNull();
+          final bill = await sources.bill(reference);
           if (profileOnly) {
             if (bill?.customerId case final customerId?) {
               path = RoutePaths.customerProfileFor(customerId);
@@ -67,9 +64,7 @@ class BankBookSourceNavigation {
           }
         case 'ORDER':
         case 'BOOKING_ADVANCE':
-          final order = await (db.select(db.salesOrders)
-                ..where((row) => row.orderNo.equals(reference)))
-              .getSingleOrNull();
+          final order = await sources.order(reference);
           if (order != null) {
             path = Uri(
               path: RoutePaths.customerProfileFor(order.customerId),
@@ -82,9 +77,7 @@ class BankBookSourceNavigation {
           final loanId = int.tryParse(match?.group(1) ?? '');
           if (loanId != null) {
             if (profileOnly) {
-              final loan = await (db.select(db.girviLoans)
-                    ..where((row) => row.id.equals(loanId)))
-                  .getSingleOrNull();
+              final loan = await sources.loan(loanId);
               if (loan != null) {
                 path = Uri(
                   path: RoutePaths.customerProfileFor(loan.customerId),
@@ -97,9 +90,7 @@ class BankBookSourceNavigation {
           }
         case 'GIRVI_RECOVERY':
           final ticket = reference.replaceFirst('GIRVI-RECOVERY-', '');
-          final loan = await (db.select(db.girviLoans)
-                ..where((row) => row.ticketNo.equals(ticket)))
-              .getSingleOrNull();
+          final loan = await sources.loanByTicket(ticket);
           if (loan != null) {
             path = profileOnly
                 ? RoutePaths.customerProfileFor(loan.customerId)
@@ -118,15 +109,12 @@ class BankBookSourceNavigation {
             ).toString();
           }
         case 'PURCHASE':
-          final row = await db.customSelect(
-            'SELECT id, source_type, supplier_id, customer_id FROM purchase_vouchers WHERE voucher_no = ? LIMIT 1',
-            variables: [Variable.withString(reference)],
-          ).getSingleOrNull();
+          final row = await sources.purchase(reference);
           if (row != null) {
-            final voucherId = row.read<int>('id');
-            final supplierId = row.readNullable<int>('supplier_id');
-            final customerId = row.readNullable<int>('customer_id');
-            if (row.read<String>('source_type') == 'CUSTOMER') {
+            final voucherId = row.id;
+            final supplierId = row.supplierId;
+            final customerId = row.customerId;
+            if (row.sourceType == 'CUSTOMER') {
               if (customerId != null && profileOnly) {
                 path = RoutePaths.customerProfileFor(customerId);
               } else if (!profileOnly) {

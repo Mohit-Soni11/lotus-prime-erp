@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/stock/shared/application/low_stock_alert_controller.dart';
 import 'package:lotus_erp/features/stock/shared/data/repositories/low_stock_alert_repository.dart';
 import 'package:lotus_erp/features/stock/shared/presentation/low_stock_alert/app_bar/low_stock_alert_app_bar.dart';
@@ -25,7 +24,7 @@ class _LowStockAlertScreenState extends State<LowStockAlertScreen> {
   void initState() {
     super.initState();
     _controller = LowStockAlertController(
-      LowStockAlertRepository(AppDatabase()),
+      LowStockAlertRepository.standard(),
     );
     _controller.addListener(_rebuild);
     _controller.load();

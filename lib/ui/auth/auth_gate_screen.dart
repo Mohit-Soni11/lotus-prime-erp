@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/dashboard/app/uv.dart';
-import 'services/auth_session_controller.dart';
+import 'package:lotus_erp/features/authentication/application/auth_session_controller.dart';
 
 class AuthGateScreen extends StatelessWidget {
   const AuthGateScreen({super.key});

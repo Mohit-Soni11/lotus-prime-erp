@@ -10,7 +10,7 @@ import 'package:drift/drift.dart';
 import 'package:intl/intl.dart';
 
 import 'package:lotus_erp/database/db/app_database.dart';
-import 'package:lotus_erp/features/finance/transactions/domain/services/finance_transaction_numbering.dart';
+import 'package:lotus_erp/features/finance/transactions/data/finance_transaction_numbering.dart';
 import '../../models/finance/bank_book/bank_book_enums.dart' as bank;
 import '../../models/finance/cash_book/cash_book_enums.dart';
 import '../../models/finance/expense/expense_model.dart';

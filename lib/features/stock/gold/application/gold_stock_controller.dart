@@ -17,8 +17,13 @@ import 'package:lotus_erp/repositories/setting/metal_rate/metal_rate_repository.
 
 import 'package:lotus_erp/features/stock/gold/domain/models/gold_item_model.dart';
 import 'package:lotus_erp/features/stock/gold/domain/models/gold_quantity_unit.dart';
+part 'gold_stock_voucher.dart';
+part 'gold_stock_batch.dart';
+part 'gold_stock_rates.dart';
 
 class GoldStockController extends AddStockController {
+  void _publishChange() => notifyListeners();
+
   String _goldBatchCode = '';
   DateTime _goldBatchCreatedAt = DateTime.now();
   final AppDatabase _rateDb = AppDatabase();
@@ -254,69 +259,7 @@ class GoldStockController extends AddStockController {
   @override
   bool get hasAnyInput => super.hasAnyInput || enteredGoldRows.isNotEmpty;
 
-  String? validateGoldRow(GoldItemModel row) {
-    if (!row.hasAnyInput) {
-      return null;
-    }
-    if (row.categoryLabel.isEmpty) {
-      return 'Category is required';
-    }
-    if (row.itemName.isEmpty) {
-      return 'Item name is required';
-    }
-    if (row.itemName.length < 2) {
-      return 'Item name must be at least 2 characters';
-    }
-    if (row.enteredQuantity < 1) {
-      return '${row.quantityUnitLabel} quantity must be at least 1';
-    }
-    if (row.quantityUnit == GoldQuantityUnit.packet &&
-        row.piecesPerPacket < 1) {
-      return 'Pieces per packet must be at least 1';
-    }
-    if (row.grossWeight <= 0) {
-      return 'Gross weight must be greater than 0';
-    }
-    if (row.lessWeight < 0) {
-      return 'Less weight cannot be negative';
-    }
-    if (row.lessWeight > row.grossWeight) {
-      return 'Less weight cannot exceed gross weight';
-    }
-    if (row.purityLabel.isEmpty) {
-      return 'Base purity is required';
-    }
-    if (row.basePurityPercent <= 0 || row.basePurityPercent > 100) {
-      return 'Actual purity must be between 0 and 100';
-    }
-    if (row.wastagePercent < 0) {
-      return 'Wastage cannot be negative';
-    }
-    if (row.purchaseRate <= 0) {
-      return 'Gold daily rate is missing. Update Gold jewellery rate first.';
-    }
-    if (row.makingValue < 0) {
-      return 'Making charge cannot be negative';
-    }
-    if (row.huidTrackingEnabled && row.stockPieces > 12) {
-      return 'For HUID stock, keep one item row up to 12 pieces. Use separate rows for large HUID lots.';
-    }
-    final huids = row.huidValues;
-    if (row.huidTrackingEnabled && huids.length != row.stockPieces) {
-      return 'Enter one HUID for each physical piece or switch this row to Bulk stock';
-    }
-    final invalidHuid = huids.any((value) => value.length != 6);
-    if (invalidHuid) {
-      return 'HUID must be exactly 6 characters';
-    }
-    if (huids.length > row.stockPieces) {
-      return 'HUID count cannot exceed pieces';
-    }
-    if (huids.toSet().length != huids.length) {
-      return 'Duplicate HUID found in the same item row';
-    }
-    return null;
-  }
+  String? validateGoldRow(GoldItemModel row) => _runValidateGoldRow(row);
 
   @override
   Future<String?> validateCustomBatch(List<StockRowEntry> rowsToSave) async {
@@ -352,13 +295,6 @@ class GoldStockController extends AddStockController {
     return saved;
   }
 
-  Future<bool> _isCurrentBatchAlreadyPosted() async {
-    return StockBatchPostingGuard.isVoucherPosted(
-      db: _rateDb,
-      batchCode: batchCode,
-    );
-  }
-
   @override
   Future<PurchaseVoucherDraft?> buildPurchaseVoucherDraft(
     List<StockRowEntry> rowsToSave,
@@ -370,129 +306,7 @@ class GoldStockController extends AddStockController {
     final snapshot = valuationSnapshot;
     final sequenceNo = await getNextPurchaseSequence();
     await _ensureCurrentBatchCodeIsAvailable();
-    final invoiceCategory = _supplierInvoicePolicy.categoryFor(
-      gstEnabled: gstEnabled,
-    );
-    final creditStatus = _supplierInvoicePolicy.creditStatusFor(
-      gstEnabled: gstEnabled,
-    );
-    final supplierName = supplierDisplayName.trim().isNotEmpty
-        ? supplierDisplayName.trim()
-        : supplierNameCtrl.text.trim();
-
-    return PurchaseVoucherDraft(
-      sequenceNo: sequenceNo,
-      voucherNo: batchCode,
-      supplierInvoiceNo: supplierInvoiceNumberCtrl.text.trim().isEmpty
-          ? null
-          : supplierInvoiceNumberCtrl.text.trim(),
-      source: PurchaseSource.fromSupplier,
-      entryOrigin: PurchaseVoucherOrigin.addStock,
-      taxType: gstEnabled ? PurchaseTaxType.gst : PurchaseTaxType.normal,
-      discountType: PurchaseDiscountType.flatAmount,
-      discountValue: 0,
-      discountAmount: 0,
-      grossAmount: invoiceSummary.itemSnapshotAmount,
-      taxableAmount: snapshot.subtotalAmount,
-      gstAmount: snapshot.gstAmount,
-      cgstAmount: gstEnabled ? snapshot.gstAmount / 2 : 0,
-      sgstAmount: gstEnabled ? snapshot.gstAmount / 2 : 0,
-      grandTotal: snapshot.totalAmount,
-      cashPaid: 0,
-      bankPaid: 0,
-      cardPaid: 0,
-      totalPaid: 0,
-      balanceDue: 0,
-      ratePerKg: snapshot.ratePerBase,
-      paymentMeta: jsonEncode({
-        'stockIntakeOnly': true,
-        'purchaseCategory': invoiceCategory.storageValue,
-        'purchaseCategoryLabel': invoiceCategory.label,
-        'inputCreditStatus': creditStatus.storageValue,
-        'inputCreditStatusLabel': creditStatus.label,
-        'supplierInvoiceNo': supplierInvoiceNumberCtrl.text.trim(),
-        'supplierBillAttachmentPath': _billPhotoPath,
-        'supplierBillAttachmentRequired': gstEnabled,
-        'gstRatePercent': snapshot.gstPercent,
-      }),
-      party: PurchaseVoucherPartyDraft(
-        supplierId: linkedSupplier?.id ?? sessionSupplierId,
-        name: supplierName.isEmpty ? 'Walk-in Supplier' : supplierName,
-        mobile: supplierMobileCtrl.text.trim().isEmpty
-            ? null
-            : supplierMobileCtrl.text.trim(),
-        city: supplierRegionCtrl.text.trim().isEmpty
-            ? null
-            : supplierRegionCtrl.text.trim(),
-        panNumber: supplierPanCtrl.text.trim().isEmpty
-            ? null
-            : supplierPanCtrl.text.trim(),
-        gstNumber: supplierGstCtrl.text.trim().isEmpty
-            ? null
-            : supplierGstCtrl.text.trim(),
-        contactName: linkedSupplier?.contactPersonName,
-      ),
-      items: rowsToSave
-          .map(
-            (row) => PurchaseVoucherItemDraft(
-              metal: PurchaseMetalType.gold,
-              description: row.itemName.trim(),
-              segmentLabel: row.segmentLabel.trim(),
-              quantity: row.quantity,
-              grossWeight: row.grossWeight,
-              lessWeight: row.lessWeight,
-              netWeight: row.netWeight,
-              purity: row.resolveTouch(selectedPurityBasePercent),
-              fineWeight: _roundGoldWeight(
-                row.fineWeight(selectedPurityBasePercent),
-              ),
-              wastagePercent: row.wastagePercent,
-              wastageFineWeight: _roundGoldWeight(
-                row.wastageFineWeight,
-              ),
-              valuationFineWeight: _roundGoldWeight(
-                row.valuationFine(selectedPurityBasePercent),
-              ),
-              rate: snapshot.ratePerGram > 0
-                  ? snapshot.ratePerGram
-                  : row.purchaseRate,
-              makingTotal: row.labourAmount(
-                    metalAmount: row.netWeight * row.purchaseRate,
-                    fallbackTouch: selectedPurityBasePercent,
-                  ) *
-                  row.quantity,
-              lineAmount: row.totalCostValue,
-              subCategory: row.subCategoryLabel.trim().isEmpty
-                  ? row.subCategory.label
-                  : row.subCategoryLabel.trim(),
-              huid: row.huid.trim().isEmpty
-                  ? null
-                  : row.huid.trim().toUpperCase(),
-              huids: row.huids
-                  .map((value) => value.trim().toUpperCase())
-                  .where((value) => value.isNotEmpty)
-                  .toList(growable: false),
-              hsnCode: row.hsnCode.trim().isEmpty
-                  ? defaultHsnCode
-                  : row.hsnCode.trim(),
-              labourCharge: row.makingCharges,
-              labourType: row.makingChargesType,
-              purityLabel: resolvedPurityStorageLabel(row),
-              effectiveRatePerGram: snapshot.ratePerGram > 0
-                  ? snapshot.ratePerGram
-                  : row.purchaseRate,
-              gstRate: snapshot.gstPercent,
-              quantityMode: row.quantityMode,
-              packetCount: row.packetCount,
-              piecesPerPacket: row.piecesPerPacket,
-              weightsAreLineTotals: true,
-              stockTrackingMode: row.huids.isEmpty
-                  ? PurchaseStockTrackingMode.lot
-                  : PurchaseStockTrackingMode.unit,
-            ),
-          )
-          .toList(growable: false),
-    );
+    return _draftForRows(rowsToSave, snapshot, sequenceNo);
   }
 
   @override
@@ -508,23 +322,6 @@ class GoldStockController extends AddStockController {
     _addGoldModel(requestFocus: requestFocus);
   }
 
-  void _addGoldModel({bool requestFocus = false}) {
-    final id = DateTime.now().microsecondsSinceEpoch.toString();
-    final model = GoldItemModel(
-      id: id,
-      initialPurityLabel: '',
-      initialWastagePercent: 0.0,
-      initialPurchaseRate: _activeInvoiceRatePerGram,
-      initialPieces: 1,
-    );
-    model.addListener(notifyListeners);
-    _goldRows.add(model);
-    if (requestFocus) {
-      _pendingGoldFocusId = id;
-    }
-    notifyListeners();
-  }
-
   @override
   void removeRow(String rowId) {
     final index = _goldRows.indexWhere((row) => row.id == rowId);
@@ -533,7 +330,7 @@ class GoldStockController extends AddStockController {
     }
 
     final model = _goldRows[index];
-    model.removeListener(notifyListeners);
+    model.removeListener(_publishChange);
     _goldRows.removeAt(index);
 
     if (_activeGoldRowId == rowId) {
@@ -563,55 +360,10 @@ class GoldStockController extends AddStockController {
 
   bool shouldRequestGoldFocus(String id) => _pendingGoldFocusId == id;
 
-  void clearGoldFocusRequest(String id) {
-    if (_pendingGoldFocusId == id) {
-      _pendingGoldFocusId = null;
-    }
-  }
+  void clearGoldFocusRequest(String id) => _runClearGoldFocusRequest(id);
 
-  void _handleValuationChanged() {
-    _syncGstRateToRows();
-    if (!_syncGoldRowRatesWithValuation()) {
-      notifyListeners();
-    }
-  }
-
-  void _syncGstRateToRows() {
-    final nextRate = valuation.configuredGstPercent;
-    if (gstRate == nextRate) return;
-    gstRate = nextRate;
-  }
-
-  bool _syncGoldRowRatesWithValuation() {
-    final ratePerGram = valuation.ratePerGram;
-    if (ratePerGram <= 0) {
-      return false;
-    }
-
-    var changed = false;
-    for (final row in _goldRows) {
-      changed =
-          row.applyPurchaseRate(ratePerGram, onlyIfEmpty: false) || changed;
-    }
-    return changed;
-  }
-
-  void completeRowAndAdvanceGold(String rowId) {
-    final index = _goldRows.indexWhere((row) => row.id == rowId);
-    if (index == -1) {
-      return;
-    }
-
-    for (var i = index + 1; i < _goldRows.length; i++) {
-      if (!_goldRows[i].hasAnyInput) {
-        _pendingGoldFocusId = _goldRows[i].id;
-        notifyListeners();
-        return;
-      }
-    }
-
-    _addGoldModel(requestFocus: true);
-  }
+  void completeRowAndAdvanceGold(String rowId) =>
+      _runCompleteRowAndAdvanceGold(rowId);
 
   @override
   void resetAllRows() {
@@ -619,17 +371,8 @@ class GoldStockController extends AddStockController {
     notifyListeners();
   }
 
-  void prepareAdditionalItemsAfterSave() {
-    _currentBatchPosted = false;
-    _startNewBatchIdentity(notify: false);
-    supplierInvoiceNumberCtrl.clear();
-    _billPhotoPath = null;
-    valuation.reset();
-    _clearGoldRows();
-    _addGoldModel(requestFocus: true);
-    _loadGoldRateSnapshot();
-    notifyListeners();
-  }
+  void prepareAdditionalItemsAfterSave() =>
+      _runPrepareAdditionalItemsAfterSave();
 
   @override
   void resetForNewBatch() {
@@ -643,193 +386,16 @@ class GoldStockController extends AddStockController {
     _loadGoldRateSnapshot();
   }
 
-  void _startNewBatchIdentity({bool notify = true}) {
-    _goldBatchCreatedAt = DateTime.now();
-    _goldBatchCode = GoldBatchCodeGenerator.previewCode(_goldBatchCreatedAt);
-    _refreshBatchCode();
-    if (notify) {
-      notifyListeners();
-    }
-  }
-
-  Future<void> _refreshBatchCode() async {
-    _isLoadingBatchCode = true;
-    notifyListeners();
-    try {
-      final nextCode = await _batchCodeGenerator.nextCodeFor(
-        _goldBatchCreatedAt,
-      );
-      if (nextCode.trim().isNotEmpty) {
-        _goldBatchCode = nextCode;
-      }
-    } finally {
-      _isLoadingBatchCode = false;
-      notifyListeners();
-    }
-  }
-
-  Future<void> _ensureCurrentBatchCodeIsAvailable() async {
-    final nextCode = await _batchCodeGenerator.nextAvailableCodeFor(
-      _goldBatchCreatedAt,
-      _goldBatchCode,
-    );
-    if (_goldBatchCode == nextCode) {
-      return;
-    }
-    _goldBatchCode = nextCode;
-    notifyListeners();
-  }
-
-  void _clearGoldRows() {
-    for (final row in _goldRows) {
-      row.removeListener(notifyListeners);
-      row.disposeAll();
-    }
-    _goldRows.clear();
-    _pendingGoldFocusId = null;
-    _activeGoldRowId = null;
-  }
-
   @override
   void dispose() {
     supplierInvoiceNumberCtrl.dispose();
     valuation.removeListener(_handleValuationChanged);
     valuation.dispose();
     for (final row in _goldRows) {
-      row.removeListener(notifyListeners);
+      row.removeListener(_publishChange);
       row.disposeAll();
     }
     _goldRows.clear();
     super.dispose();
-  }
-
-  Future<void> _loadGoldRateSnapshot() async {
-    _isLoadingGoldRate = true;
-    notifyListeners();
-
-    try {
-      final masterProfile =
-          await MetalRateRepository().loadProfile(MetalRateMetal.gold);
-      final masterRate = _gold24kMarketRatePer10g(masterProfile);
-
-      if (masterRate > 0) {
-        _goldRatePer10g = masterRate;
-        _goldRateDate = masterProfile.updatedAt;
-      } else {
-        _goldRatePer10g = 0.0;
-        _goldRateDate = null;
-      }
-
-      valuation.setRatePerBase(_goldRatePer10g);
-
-      for (final row in _goldRows) {
-        row.applyPurchaseRate(_activeInvoiceRatePerGram, onlyIfEmpty: false);
-      }
-    } catch (_) {
-      _goldRatePer10g = 0.0;
-      _goldRateDate = null;
-    }
-
-    _isLoadingGoldRate = false;
-    notifyListeners();
-  }
-
-  String _normaliseGoldRateKey(String value) {
-    final normalized = value.trim().toUpperCase().replaceAll('KT', 'K');
-    if (normalized.isEmpty) {
-      return '22K';
-    }
-    final karatMatch = RegExp(r'\b(\d{1,2})\s*K\b').firstMatch(normalized);
-    if (karatMatch != null) {
-      return '${karatMatch.group(1)!}K';
-    }
-    final hallmarkMatch =
-        RegExp(r'\b(999|916|833|750|585|375)\b').firstMatch(normalized);
-    if (hallmarkMatch != null) {
-      return switch (hallmarkMatch.group(1)!) {
-        '999' => '24K',
-        '916' => '22K',
-        '833' => '20K',
-        '750' => '18K',
-        '585' => '14K',
-        '375' => '9K',
-        _ => normalized,
-      };
-    }
-    final percentMatch =
-        RegExp(r'(\d{1,3}(?:\.\d+)?)\s*%').firstMatch(normalized);
-    if (percentMatch != null) {
-      final percent = double.tryParse(percentMatch.group(1) ?? '');
-      if (percent != null) {
-        if (percent >= 99.5) return '24K';
-        if ((percent - 91.6).abs() <= 0.4) return '22K';
-        if ((percent - 83.3).abs() <= 0.4) return '20K';
-        if ((percent - 75.0).abs() <= 0.4) return '18K';
-        if ((percent - 58.5).abs() <= 0.4) return '14K';
-        if ((percent - 37.5).abs() <= 0.4) return '9K';
-        return percent.toStringAsFixed(2);
-      }
-    }
-    return normalized.replaceAll(' ', '');
-  }
-
-  double _gold24kMarketRatePer10g(MetalRateProfile profile) {
-    if (profile.physicalMarketRatePer10g > 0) {
-      return profile.physicalMarketRatePer10g;
-    }
-
-    for (final plan in profile.purityPlans) {
-      if (_normaliseGoldRateKey(plan.label) == '24K' &&
-          plan.manualDisplayRatePer10g > 0) {
-        return plan.manualDisplayRatePer10g;
-      }
-    }
-
-    if (profile.marketRatePer10g > 0) {
-      return profile.marketRatePer10g;
-    }
-    if (profile.mcxRatePer10g > 0) {
-      return profile.mcxRatePer10g;
-    }
-    return profile.marketBaseRatePer10g;
-  }
-
-  StockSubCategory _mapGoldSubCategory(String categoryLabel) {
-    final normalized = categoryLabel.trim().toLowerCase();
-    if (normalized.contains('anklet') || normalized.contains('payal')) {
-      return StockSubCategory.anklet;
-    }
-    if (normalized.contains('chain')) {
-      return StockSubCategory.chain;
-    }
-    if (normalized.contains('bracelet')) {
-      return StockSubCategory.bracelet;
-    }
-    if (normalized.contains('bichhiya') || normalized.contains('toe ring')) {
-      return StockSubCategory.ring;
-    }
-    if (normalized.contains('ring')) {
-      return StockSubCategory.ring;
-    }
-    if (normalized.contains('bangle') || normalized.contains('kada')) {
-      return StockSubCategory.bangle;
-    }
-    if (normalized.contains('pendant') || normalized.contains('locket')) {
-      return StockSubCategory.pendant;
-    }
-    if (normalized.contains('necklace') || normalized.contains('set')) {
-      return StockSubCategory.necklace;
-    }
-    if (normalized.contains('earring') || normalized.contains('jhumka')) {
-      return StockSubCategory.earring;
-    }
-    return StockSubCategory.other;
-  }
-
-  double _roundGoldWeight(double value) {
-    if (value <= 0) {
-      return 0.0;
-    }
-    return (value * 1000).roundToDouble() / 1000.0;
   }
 }

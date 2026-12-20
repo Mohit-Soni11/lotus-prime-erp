@@ -16,6 +16,9 @@ class StockSaleRestoreResult {
 }
 
 class StockSaleRestoreController {
+  factory StockSaleRestoreController.standard() =>
+      StockSaleRestoreController(AppDatabase());
+
   final AppDatabase _db;
 
   StockSaleRestoreController(this._db);

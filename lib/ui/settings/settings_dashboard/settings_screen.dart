@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../constants/app_routes.dart';
-import 'package:lotus_erp/database/db/app_database.dart';
 
 import '../../../theme/settings/settings_dashboard/settings_theme.dart';
 import 'data/settings_data.dart';
@@ -79,8 +78,7 @@ class SettingsScreen extends StatelessWidget {
         Navigator.of(context, rootNavigator: true).push(
           PageRouteBuilder(
             fullscreenDialog: true,
-            pageBuilder: (_, animation, __) =>
-                TaxGstHubScreen(database: AppDatabase()),
+            pageBuilder: (_, animation, __) => const TaxGstHubScreen(),
             transitionsBuilder: (_, animation, __, child) => FadeTransition(
               opacity: CurvedAnimation(
                 parent: animation,

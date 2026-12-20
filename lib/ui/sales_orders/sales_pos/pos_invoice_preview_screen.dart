@@ -26,6 +26,10 @@ part 'invoice_hub/parts/pos_invoice_hub_actions.dart';
 part 'invoice_hub/parts/pos_invoice_hub_controls.dart';
 part 'invoice_hub/parts/pos_invoice_hub_header.dart';
 part 'invoice_hub/parts/pos_invoice_hub_preview.dart';
+part 'invoice_hub/parts/print_controls/document_format.dart';
+part 'invoice_hub/parts/print_controls/print_options.dart';
+part 'invoice_hub/parts/print_controls/print_widgets.dart';
+part 'invoice_hub/parts/print_controls/format_picker.dart';
 
 class PosInvoicePreviewScreen extends StatefulWidget {
   final PosBillingController billingCtrl;

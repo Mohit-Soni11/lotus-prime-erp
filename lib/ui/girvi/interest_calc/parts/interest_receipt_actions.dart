@@ -42,8 +42,7 @@ extension InterestReceiptActions on _InterestCalcScreenState {
   Future<Uint8List?> _buildStoredGirviDocumentSetPdf(
     GirviLoanWithCustomer data,
   ) async {
-    final draft =
-        await CustomerProfileRepository(db: _db).fetchGirviInvoiceDraft(
+    final draft = await _services.profiles.fetchGirviInvoiceDraft(
       customerId: data.loan.customerId,
       loanId: data.loan.id,
     );

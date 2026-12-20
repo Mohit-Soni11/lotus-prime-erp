@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../services/password_policy.dart';
+import 'package:lotus_erp/features/authentication/domain/password_policy.dart';
 import 'auth_field_validator.dart';
 import 'company_email_verification_section.dart';
 import 'company_registration_input.dart';

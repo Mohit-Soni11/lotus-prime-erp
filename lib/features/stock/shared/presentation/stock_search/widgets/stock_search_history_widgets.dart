@@ -17,8 +17,7 @@ class _UnitMovementHistorySectionState
   @override
   void initState() {
     super.initState();
-    _historyFuture =
-        StockUnitHistoryController(AppDatabase()).loadFor(widget.item);
+    _historyFuture = StockUnitHistoryController.standard().loadFor(widget.item);
   }
 
   @override

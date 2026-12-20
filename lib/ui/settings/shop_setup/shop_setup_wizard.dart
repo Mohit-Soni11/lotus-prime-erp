@@ -33,7 +33,7 @@ import 'tabs/banking_tab.dart';
 import 'tabs/branding_tab.dart';
 import '../../../core/logging/app_logger.dart';
 import 'package:lotus_erp/core/feedback/app_feedback.dart';
-import '../../auth/services/auth_service.dart';
+import 'package:lotus_erp/features/authentication/application/auth_service.dart';
 import 'services/registration_shop_profile_prefill.dart';
 
 class ShopSetupWizard extends StatefulWidget {

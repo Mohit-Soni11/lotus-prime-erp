@@ -2,6 +2,9 @@ import 'package:drift/drift.dart' show OrderingTerm, QueryRow, Variable;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
+import 'package:lotus_erp/features/settings/metal_cost_analyser/data/metal_cost_overview_repository.dart';
+import 'package:lotus_erp/repositories/finance/bank_book/bank_source_repository.dart';
+import 'package:lotus_erp/features/stock/shared/data/repositories/inventory_grade_repository.dart';
 import 'package:lotus_erp/features/stock/shared/application/stock_lot_sale_reconciliation_service.dart';
 import 'package:lotus_erp/features/stock/shared/application/stock_summary_controller.dart';
 import 'package:lotus_erp/features/stock/shared/domain/models/stock_item/stock_enums.dart'
@@ -60,6 +63,38 @@ void main() {
     final stockItem = await _stockByVoucher(db, 'GS-E2E-HUID-0001');
     final unitsBeforeSale = await _stockUnits(db, stockItem.id);
 
+    final sources = BankSourceRepository(database: db);
+    expect(await sources.purchase('GS-E2E-HUID-0001'), isNotNull);
+    expect(await sources.purchase('missing'), isNull);
+    final costs = MetalCostOverviewRepository(database: db);
+    final beforeSale = await costs.load();
+    expect(beforeSale.availableUnits, 1);
+    expect(beforeSale.soldUnits, 0);
+
+    final inventory = InventoryGradeRepository(db);
+    final grade = (await inventory.summaries(stock.StockCategory.gold)).single;
+    final batch = (await inventory.summaries(
+      stock.StockCategory.gold,
+      batchCode: 'gs-e2e-huid-0001',
+    ))
+        .single;
+    expect(batch.gradeLabel, grade.gradeLabel);
+    expect(batch.availableUnits, 1);
+    expect(batch.netWeight, closeTo(12, 0.001));
+    expect(grade.availableInfo.single.netWeight, batch.netWeight);
+    expect(batch.stockValue, grade.stockValue);
+    expect(
+        await inventory.summaries(stock.StockCategory.gold,
+            batchCode: "missing' OR 1=1 --"),
+        isEmpty);
+    final piece = (await inventory.units(
+            stock.StockCategory.gold, grade.gradeLabel,
+            sourceBatchCode: 'GS-E2E-HUID-0001'))
+        .single;
+    expect(piece.stockItemId, stockItem.id);
+    expect(piece.huidList, 'GJ1234, GJ5678');
+    expect(piece.availableNetWeight, grade.netWeight);
+
     expect(stockItem.quantity, 1);
     expect(unitsBeforeSale, hasLength(1));
     expect(unitsBeforeSale.single.read<String>('huid'), 'GJ1234');
@@ -82,6 +117,7 @@ void main() {
     final saleItem = _goldSaleItem(
       stockItemId: stockItem.id,
       stockUnitId: unitsBeforeSale.first.read<int>('id'),
+      stockUnitCost: piece.unitCost,
       sku: stockItem.sku,
       description: 'Hallmark Gold Jhumka',
       pieces: 1,
@@ -94,7 +130,7 @@ void main() {
     expect(saleItem.unitShortName, 'PAIR');
     expect(saleItem.huidControllers, hasLength(2));
 
-    await posRepository.finalizeSale(
+    final issued = await posRepository.finalizeSale(
       invoice: _invoice(
         invoiceNumber: 'INV-GOLD-E2E-0001',
         saleItems: [saleItem],
@@ -105,6 +141,16 @@ void main() {
 
     final updatedStock = await _stockById(db, stockItem.id);
     final unitsAfterSale = await _stockUnits(db, stockItem.id);
+    final soldGrade =
+        (await inventory.summaries(stock.StockCategory.gold)).single;
+    expect(soldGrade.availableUnits, 0);
+    expect(soldGrade.soldUnits, 1);
+    expect(soldGrade.availableInfo, isEmpty);
+    expect((await sources.bill(issued.invoiceNumber))?.id, issued.billId);
+    final afterSale = await costs.load();
+    expect(afterSale.availableUnits, 0);
+    expect(afterSale.soldUnits, 1);
+    expect(afterSale.soldCost, closeTo(beforeSale.availableCost, 0.01));
     final movements = await _movementsFor(db, stockItem.id);
 
     expect(updatedStock.quantity, 0);
@@ -524,6 +570,7 @@ SaleItemModel _goldSaleItem({
   required String purity,
   required double rate,
   int? stockUnitId,
+  double stockUnitCost = 0,
 }) {
   final item = SaleItemModel(metal: pos.MetalType.gold);
   item.descCtrl.text = description;
@@ -537,6 +584,7 @@ SaleItemModel _goldSaleItem({
   item.attachStockReference(
     stockItemId: stockItemId,
     stockUnitId: stockUnitId,
+    stockUnitCost: stockUnitCost,
     sku: sku,
   );
   return item;

@@ -21,6 +21,7 @@ part 'voucher_hub/parts/return_reversal_voucher_hub_format_widgets.dart';
 part 'voucher_hub/parts/return_reversal_voucher_hub_print_widgets.dart';
 part 'voucher_hub/parts/return_reversal_voucher_hub_header.dart';
 part 'voucher_hub/parts/return_reversal_voucher_hub_preview.dart';
+part 'voucher_hub/parts/return_reversal_voucher_hub_print_options.dart';
 
 class ReturnReversalVoucherPreviewScreen extends StatefulWidget {
   final ReturnReversalController controller;

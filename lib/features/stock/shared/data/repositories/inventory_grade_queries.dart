@@ -1,4 +1,4 @@
-part of '../inventory_screen.dart';
+part of 'inventory_grade_repository.dart';
 
 const String _inventoryLotUnitExpression = '''
 lower(COALESCE(u.unit_code, '')) LIKE '%lot%'
@@ -226,3 +226,50 @@ LEFT JOIN (
   ) reconcile_weight ON reconcile_weight.stock_item_id = source.stock_item_id
 ) sm ON sm.stock_item_id = s.id
 ''';
+
+String _inventoryPrimaryGroupExpression(StockCategory metal) {
+  if (metal == StockCategory.gold) {
+    return '''
+      CASE
+        WHEN u.purity_percent > 0 THEN
+          CASE CAST(ROUND(u.purity_percent * 24.0 / 100.0) AS INTEGER)
+            WHEN 24 THEN '24KT (99.9%)'
+            WHEN 22 THEN '22KT (91.6%)'
+            WHEN 18 THEN '18KT (75%)'
+            WHEN 14 THEN '14KT (58.5%)'
+            WHEN 9 THEN '9KT (37.5%)'
+            ELSE CAST(CAST(ROUND(u.purity_percent * 24.0 / 100.0) AS INTEGER) AS TEXT) || 'KT (' || printf('%.1f', u.purity_percent) || '%)'
+          END
+        ELSE COALESCE(NULLIF(TRIM(s.purity), ''), 'Custom Grade')
+      END
+    ''';
+  }
+
+  if (metal == StockCategory.silver) {
+    return '''
+      CASE
+        WHEN NULLIF(TRIM(COALESCE(u.item_type, s.sub_category, '')), '') IS NOT NULL THEN
+          'item|GROUP|' || lower(TRIM(COALESCE(u.item_type, s.sub_category, ''))) || '|UNIT|' || ($_inventorySummaryUnitLabelExpression)
+        WHEN NULLIF(TRIM(COALESCE(u.item_name, s.item_name, '')), '') IS NOT NULL THEN
+          'item|GROUP|' || lower(TRIM(COALESCE(u.item_name, s.item_name, ''))) || '|UNIT|' || ($_inventorySummaryUnitLabelExpression)
+        ELSE 'item|GROUP|Silver Item|UNIT|' || ($_inventorySummaryUnitLabelExpression)
+      END
+    ''';
+  }
+
+  return '''
+    COALESCE(
+      NULLIF(TRIM(s.purity), ''),
+      CASE
+        WHEN u.purity_percent > 0 THEN printf('%.2f%%', u.purity_percent)
+        ELSE 'Custom Grade'
+      END
+    )
+  ''';
+}
+
+String _inventoryFallbackGroupLabel(StockCategory metal) {
+  if (metal == StockCategory.gold) return 'Custom Gold Grade';
+  if (metal == StockCategory.silver) return 'Silver Item';
+  return 'Custom Grade';
+}

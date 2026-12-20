@@ -12,6 +12,7 @@ part 'booking_invoice_command_format.dart';
 part 'booking_invoice_command_header.dart';
 part 'booking_invoice_command_printing.dart';
 part 'booking_invoice_command_shared.dart';
+part 'booking_invoice_command_printing_mode_picker.dart';
 
 class BookingInvoiceCommandPanel extends StatelessWidget {
   const BookingInvoiceCommandPanel({

@@ -31,6 +31,8 @@ END
 ''';
 
 class InventoryController extends ChangeNotifier {
+  factory InventoryController.standard() => InventoryController(AppDatabase());
+
   final AppDatabase _db;
 
   InventoryController(this._db);

@@ -20,6 +20,7 @@ import 'package:lotus_erp/models/sales_orders/sales_pos_models/pos_invoice_model
 
 part 'return_reversal_voucher_document_data.dart';
 part 'return_reversal_voucher_document_layout.dart';
+part 'return_reversal_voucher_document_layout_settlement.dart';
 
 final ShopPrintInformationRepository _shopProfileRepository =
     ShopPrintInformationRepository();

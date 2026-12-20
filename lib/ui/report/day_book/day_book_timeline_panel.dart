@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
 
 import '../../../constants/app_routes.dart';
-import '../../../database/db/app_database.dart';
 import '../../../logic/report/day_book/day_book_source_document_service.dart';
 import '../../../models/reports/day_book/day_book_document.dart';
 import '../../../models/reports/day_book/day_book_models.dart';
@@ -164,7 +163,7 @@ class _TimelineRow extends StatelessWidget {
     final entry = record.money;
     if (entry == null) return;
     try {
-      final bytes = await DayBookSourceDocumentService(AppDatabase())
+      final bytes = await DayBookSourceDocumentService.standard()
           .readOriginalSalePdf(entry);
       if (bytes == null) {
         if (context.mounted) {
@@ -187,7 +186,7 @@ class _TimelineRow extends StatelessWidget {
     final destination = _destination;
     final money = record.money;
     final hasPdf = money != null &&
-        DayBookSourceDocumentService(AppDatabase()).supportsOriginalPdf(money);
+        DayBookSourceDocumentService.standard().supportsOriginalPdf(money);
     return ListTile(
       dense: true,
       contentPadding: EdgeInsets.zero,

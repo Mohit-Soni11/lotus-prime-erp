@@ -229,7 +229,7 @@ pw.Widget _girviAppendixHeader({
             _girviHeaderMetric('Invoice No.', draft.ticketNo, profile),
             _girviHeaderMetric(
               'Customer',
-              GirviInvoicePdfService._fallback(
+              _fallback(
                 draft.customerName,
                 'Walk-in Customer',
               ),

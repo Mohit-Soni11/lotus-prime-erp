@@ -39,9 +39,7 @@ extension InterestPaymentActions on _InterestCalcScreenState {
 
   Future<bool> _chooseCollectionBankIfNeeded() async {
     if (_ctrl.paymentMode == GirviPaymentMode.cash) return true;
-    final accounts = (await _db.select(_db.bankAccounts).get())
-        .where((account) => account.isActive)
-        .toList(growable: false);
+    final accounts = await _services.lookups.activeBanks();
     if (!mounted) return false;
     if (accounts.isEmpty) {
       AppFeedback.show(

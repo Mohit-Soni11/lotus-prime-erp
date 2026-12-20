@@ -5,6 +5,8 @@ import '../../../features/sales_pos/domain/services/pos_number_formatter.dart';
 import '../../../features/sales_pos/domain/services/pos_number_parser.dart';
 import '../../../features/sales_pos/domain/services/pos_weight_math.dart';
 import '../sales_pos_enums/sales_pos_enums.dart';
+part 'sales_pos_pricing_and_stock.dart';
+part 'sales_pos_trade_in.dart';
 
 double _parseSafeNumber(String text) {
   return PosNumberParser.parseNonNegative(text);
@@ -48,6 +50,8 @@ double _roundWeight3(double value) {
 }
 
 class SaleItemModel extends ChangeNotifier {
+  void _publishChange() => notifyListeners();
+
   static const int _maxPieceWiseHuidSlots = 12;
 
   MetalType _metal;
@@ -186,7 +190,8 @@ class SaleItemModel extends ChangeNotifier {
   PosItemUnitProfile get unitProfile => _unitProfile;
   String get unitDisplayName => _unitProfile.displayName;
   String get unitShortName => _unitProfile.shortName;
-  String get invoiceUnitLabel => _invoiceUnitLabelOverride ?? _unitProfile.shortName;
+  String get invoiceUnitLabel =>
+      _invoiceUnitLabelOverride ?? _unitProfile.shortName;
   String? get invoiceUnitLabelOverride => _invoiceUnitLabelOverride;
   List<PosItemUnitProfile> get availableUnitProfiles =>
       PosItemUnitProfile.invoiceOptionsForMetal(_metal);
@@ -320,7 +325,8 @@ class SaleItemModel extends ChangeNotifier {
 
   void setInvoiceUnitLabel(String? label) {
     final normalized = label?.trim().replaceAll(RegExp(r'\s+'), ' ');
-    final next = normalized == null || normalized.isEmpty ||
+    final next = normalized == null ||
+            normalized.isEmpty ||
             normalized.toUpperCase() == _unitProfile.shortName
         ? null
         : normalized;
@@ -339,142 +345,35 @@ class SaleItemModel extends ChangeNotifier {
     setHuidValues(_splitHuidText(value));
   }
 
-  void setHuidValues(List<String> values) {
-    _clearStockReferenceOnManualEdit();
-    final normalizedValues = values
-        .map((value) => value.trim())
-        .where((value) => value.isNotEmpty)
-        .toList(growable: false);
-    _syncHuidInputsWithPieceCount();
-    final controllers = huidControllers;
-    for (var index = 0; index < controllers.length; index++) {
-      final text =
-          index < normalizedValues.length ? normalizedValues[index] : '';
-      if (controllers[index].text != text) {
-        controllers[index].text = text;
-      }
-    }
-    if (controllers.length == 1 && normalizedValues.length > 1) {
-      huidCtrl.text = normalizedValues.join(', ');
-    }
-    notifyListeners();
-  }
+  void setHuidValues(List<String> values) => _runSetHuidValues(values);
 
   bool applyMasterRate({
     required double rate,
     required String sourceLabel,
     bool force = false,
-  }) {
-    if (rate <= 0) {
-      return false;
-    }
-    final hasManualRate =
-        rateCtrl.text.trim().isNotEmpty && !_rateFromMetalRateMaster;
-    if (hasManualRate && !force) {
-      return false;
-    }
+  }) =>
+      _runApplyMasterRate(rate: rate, sourceLabel: sourceLabel, force: force);
 
-    final formatted = _formatMasterInput(rate);
-    _isApplyingMasterRate = true;
-    rateCtrl.text = formatted;
-    rateCtrl.selection = TextSelection.collapsed(offset: formatted.length);
-    _isApplyingMasterRate = false;
-
-    _rate = rate;
-    _rateFromMetalRateMaster = true;
-    _rateSourceLabel = sourceLabel;
-    notifyListeners();
-    return true;
-  }
-
-  void clearMasterRateIfOwned() {
-    if (!_rateFromMetalRateMaster) {
-      return;
-    }
-    _isApplyingMasterRate = true;
-    rateCtrl.clear();
-    _isApplyingMasterRate = false;
-    _rate = 0.0;
-    _rateFromMetalRateMaster = false;
-    _rateSourceLabel = null;
-    notifyListeners();
-  }
+  void clearMasterRateIfOwned() => _runClearMasterRateIfOwned();
 
   bool applyMasterMaking({
     required double makingPercent,
     required double makingPerGram,
     required String sourceLabel,
     bool force = false,
-  }) {
-    if (makingPercent <= 0 && makingPerGram <= 0) {
-      return false;
-    }
-    final hasManualMaking =
-        makingCtrl.text.trim().isNotEmpty && !_makingFromMetalRateMaster;
-    if (hasManualMaking && !force) {
-      return false;
-    }
+  }) =>
+      _runApplyMasterMaking(
+          makingPercent: makingPercent,
+          makingPerGram: makingPerGram,
+          sourceLabel: sourceLabel,
+          force: force);
 
-    final usePerGram = makingPerGram > 0;
-    _makingChargeType =
-        usePerGram ? MakingChargeType.perGram : MakingChargeType.percentage;
-    final value = usePerGram ? makingPerGram : makingPercent;
-    final formatted = _formatMasterInput(value);
+  void clearMasterMakingIfOwned() => _runClearMasterMakingIfOwned();
 
-    _isApplyingMasterMaking = true;
-    makingCtrl.text = formatted;
-    makingCtrl.selection = TextSelection.collapsed(offset: formatted.length);
-    _isApplyingMasterMaking = false;
+  void toggleLessWeightType() => _runToggleLessWeightType();
 
-    _makingInput = value;
-    _makingFromMetalRateMaster = true;
-    _makingSourceLabel = sourceLabel;
-    notifyListeners();
-    return true;
-  }
-
-  void clearMasterMakingIfOwned() {
-    if (!_makingFromMetalRateMaster) {
-      return;
-    }
-    _isApplyingMasterMaking = true;
-    makingCtrl.clear();
-    _isApplyingMasterMaking = false;
-    _makingInput = 0.0;
-    _makingFromMetalRateMaster = false;
-    _makingSourceLabel = null;
-    notifyListeners();
-  }
-
-  void toggleLessWeightType() {
-    _isLessPerPiece = !_isLessPerPiece;
-    notifyListeners();
-  }
-
-  void toggleMakingChargeType({required bool isWholesale}) {
-    _makingFromMetalRateMaster = false;
-    _makingSourceLabel = null;
-    if (isWholesale) {
-      // Wholesale: Only perGram -> perKg -> perPiece
-      if (_makingChargeType == MakingChargeType.perGram) {
-        _makingChargeType = MakingChargeType.perKg;
-      } else if (_makingChargeType == MakingChargeType.perKg) {
-        _makingChargeType = MakingChargeType.perPiece;
-      } else {
-        _makingChargeType = MakingChargeType.perGram;
-      }
-    } else {
-      // Retail: Only perGram -> perPiece -> percentage
-      if (_makingChargeType == MakingChargeType.perGram) {
-        _makingChargeType = MakingChargeType.perPiece;
-      } else if (_makingChargeType == MakingChargeType.perPiece) {
-        _makingChargeType = MakingChargeType.percentage;
-      } else {
-        _makingChargeType = MakingChargeType.perGram;
-      }
-    }
-    notifyListeners();
-  }
+  void toggleMakingChargeType({required bool isWholesale}) =>
+      _runToggleMakingChargeType(isWholesale: isWholesale);
 
   void attachStockReference({
     required int stockItemId,
@@ -482,22 +381,13 @@ class SaleItemModel extends ChangeNotifier {
     int? stockUnitId,
     double stockUnitCost = 0.0,
     double stockSnapshotNetWeight = 0.0,
-  }) {
-    final normalizedSku = sku.trim();
-    final didChange = _linkedStockItemId != stockItemId ||
-        _linkedStockUnitId != stockUnitId ||
-        _linkedStockSku != normalizedSku ||
-        _linkedStockUnitCost != stockUnitCost ||
-        _linkedStockSnapshotNetWeight != stockSnapshotNetWeight;
-    _linkedStockItemId = stockItemId;
-    _linkedStockUnitId = stockUnitId;
-    _linkedStockSku = normalizedSku;
-    _linkedStockUnitCost = stockUnitCost;
-    _linkedStockSnapshotNetWeight = stockSnapshotNetWeight;
-    if (didChange) {
-      notifyListeners();
-    }
-  }
+  }) =>
+      _runAttachStockReference(
+          stockItemId: stockItemId,
+          sku: sku,
+          stockUnitId: stockUnitId,
+          stockUnitCost: stockUnitCost,
+          stockSnapshotNetWeight: stockSnapshotNetWeight);
 
   void applyStockReferenceSnapshot({
     required List<String> huids,
@@ -507,134 +397,17 @@ class SaleItemModel extends ChangeNotifier {
     required String sku,
     int? stockUnitId,
     double stockUnitCost = 0.0,
-  }) {
-    _isApplyingStockReferenceSnapshot = true;
-    try {
-      setHuidValues(huids);
-      grossCtrl.text = PosNumberFormatter.weight(grossWeight);
-      lessCtrl.text = PosNumberFormatter.weight(lessWeight);
-      attachStockReference(
-        stockItemId: stockItemId,
-        stockUnitId: stockUnitId,
-        stockUnitCost: stockUnitCost,
-        stockSnapshotNetWeight:
-            (grossWeight - lessWeight).clamp(0.0, double.infinity).toDouble(),
-        sku: sku,
-      );
-    } finally {
-      _isApplyingStockReferenceSnapshot = false;
-    }
-  }
+  }) =>
+      _runApplyStockReferenceSnapshot(
+          huids: huids,
+          grossWeight: grossWeight,
+          lessWeight: lessWeight,
+          stockItemId: stockItemId,
+          sku: sku,
+          stockUnitId: stockUnitId,
+          stockUnitCost: stockUnitCost);
 
-  void clearStockReference() {
-    if (_linkedStockItemId == null &&
-        _linkedStockUnitId == null &&
-        _linkedStockSku == null &&
-        _linkedStockUnitCost <= 0) {
-      return;
-    }
-    _linkedStockItemId = null;
-    _linkedStockUnitId = null;
-    _linkedStockSku = null;
-    _linkedStockUnitCost = 0.0;
-    _linkedStockSnapshotNetWeight = 0.0;
-    notifyListeners();
-  }
-
-  void _clearStockReferenceOnManualEdit() {
-    if (_isApplyingStockReferenceSnapshot) {
-      return;
-    }
-    clearStockReference();
-  }
-
-  void _applySmartUnitFromDescription({bool notify = true}) {
-    if (_unitProfileManuallySet) {
-      return;
-    }
-    final next = PosItemUnitProfile.infer(
-      metal: _metal,
-      itemName: descCtrl.text,
-    );
-    if (next.code == _unitProfile.code) {
-      return;
-    }
-
-    _applyUnitProfile(next, notify: notify);
-  }
-
-  void _applyUnitProfile(
-    PosItemUnitProfile next, {
-    bool notify = true,
-  }) {
-    if (next.code == _unitProfile.code) {
-      _syncHuidInputsWithPieceCount();
-      if (notify) {
-        notifyListeners();
-      }
-      return;
-    }
-
-    final previousDefaultPieces = _unitProfile.defaultPieceCount;
-    _unitProfile = next;
-    final canApplyDefaultQuantity = !_quantityManuallyChanged ||
-        pcsCtrl.text.trim().isEmpty ||
-        _pcs == previousDefaultPieces;
-
-    if (canApplyDefaultQuantity) {
-      _isApplyingSmartQuantity = true;
-      pcsCtrl.text = next.defaultPieceCount.toString();
-      pcsCtrl.selection = TextSelection.collapsed(offset: pcsCtrl.text.length);
-      _isApplyingSmartQuantity = false;
-      _quantityManuallyChanged = false;
-      _pcs = next.defaultPieceCount;
-    }
-    _syncHuidInputsWithPieceCount();
-    if (notify) {
-      notifyListeners();
-    }
-  }
-
-  void _syncHuidInputsWithPieceCount() {
-    final targetCount = huidSlotCount;
-    final existingValues = huidValues;
-    while (_extraHuidCtrls.length < targetCount - 1) {
-      final controller = TextEditingController();
-      _extraHuidCtrls.add(controller);
-      _extraHuidFocusNodes.add(FocusNode());
-    }
-    while (_extraHuidCtrls.length > targetCount - 1) {
-      final controller = _extraHuidCtrls.removeLast();
-      controller.dispose();
-      _extraHuidFocusNodes.removeLast().dispose();
-    }
-    _applyHuidValuesToVisibleInputs(existingValues);
-  }
-
-  void _applyHuidValuesToVisibleInputs(List<String> values) {
-    if (values.isEmpty) return;
-    final controllers = huidControllers;
-    if (controllers.length == 1 && values.length > 1) {
-      if (huidCtrl.text != values.join(', ')) {
-        huidCtrl.text = values.join(', ');
-      }
-      return;
-    }
-    for (var index = 0; index < controllers.length; index++) {
-      final nextText = index < values.length ? values[index] : '';
-      if (controllers[index].text != nextText) {
-        controllers[index].text = nextText;
-      }
-    }
-  }
-
-  List<String> _splitHuidText(String value) {
-    return value
-        .split(RegExp(r'[,;/\s]+'))
-        .map((part) => part.trim())
-        .where((part) => part.isNotEmpty)
-        .toList(growable: false);
-  }
+  void clearStockReference() => _runClearStockReference();
 
   @override
   void dispose() {
@@ -661,150 +434,6 @@ class SaleItemModel extends ChangeNotifier {
     lessFocus.dispose();
     rateFocus.dispose();
     makingFocus.dispose();
-    super.dispose();
-  }
-}
-
-class TradeInItemModel extends ChangeNotifier {
-  MetalType _metal;
-
-  final TextEditingController descCtrl = TextEditingController();
-  final TextEditingController grossCtrl = TextEditingController();
-  final TextEditingController lessCtrl = TextEditingController();
-  final TextEditingController purityCtrl = TextEditingController();
-  final TextEditingController rateCtrl = TextEditingController();
-
-  final FocusNode firstFieldFocus = FocusNode();
-
-  // --- CACHED NUMERIC STATES ---
-  double _grossWt = 0.0;
-  double _lessWt = 0.0;
-  double _purity = 100.0;
-  double _rate = 0.0;
-  bool _isApplyingMasterRate = false;
-  bool _rateFromMetalRateMaster = false;
-  String? _rateSourceLabel;
-
-  TradeInItemModel({
-    MetalType metal = MetalType.gold,
-  }) : _metal = metal {
-    purityCtrl.text = "100";
-
-    //  Value equality listeners
-    grossCtrl.addListener(() {
-      final val = _parseSafeNumber(grossCtrl.text);
-      if (_grossWt != val) {
-        _grossWt = val;
-        notifyListeners();
-      }
-    });
-
-    lessCtrl.addListener(() {
-      final val = _parseSafeNumber(lessCtrl.text);
-      if (_lessWt != val) {
-        _lessWt = val;
-        notifyListeners();
-      }
-    });
-
-    purityCtrl.addListener(() {
-      final val = _parseSafeNumber(purityCtrl.text);
-      if (_purity != val) {
-        _purity = val;
-        notifyListeners();
-      }
-    });
-
-    rateCtrl.addListener(() {
-      final val = _parseSafeNumber(rateCtrl.text);
-      if (_rate != val) {
-        _rate = val;
-        if (!_isApplyingMasterRate) {
-          _rateFromMetalRateMaster = false;
-          _rateSourceLabel = null;
-        }
-        notifyListeners();
-      }
-    });
-  }
-
-  MetalType get metal => _metal;
-  double get netWt => (_grossWt - _lessWt).clamp(0.0, double.infinity);
-  double get rate => _rate;
-  double get purityPercent => _purity;
-  bool get rateFromMetalRateMaster => _rateFromMetalRateMaster;
-  String? get rateSourceLabel => _rateSourceLabel;
-
-  double get fineWt {
-    return _roundWeight3(netWt * (_purity / 100));
-  }
-
-  double get totalValue {
-    return fineWt * _rate;
-  }
-
-  void updateMetal(MetalType newMetal) {
-    if (_metal != newMetal) {
-      _metal = newMetal;
-
-      // Smart Auto-fill for UX
-      if (newMetal == MetalType.silver) {
-        purityCtrl.clear();
-      } else if (purityCtrl.text.isEmpty) {
-        purityCtrl.text = "100";
-      }
-      notifyListeners();
-    }
-  }
-
-  bool applyMasterRate({
-    required double rate,
-    required String sourceLabel,
-    bool force = false,
-  }) {
-    if (rate <= 0) {
-      return false;
-    }
-    final hasManualRate =
-        rateCtrl.text.trim().isNotEmpty && !_rateFromMetalRateMaster;
-    if (hasManualRate && !force) {
-      return false;
-    }
-
-    final formatted = _formatMasterInput(rate);
-    _isApplyingMasterRate = true;
-    rateCtrl.text = formatted;
-    rateCtrl.selection = TextSelection.collapsed(offset: formatted.length);
-    _isApplyingMasterRate = false;
-
-    _rate = rate;
-    _rateFromMetalRateMaster = true;
-    _rateSourceLabel = sourceLabel;
-    notifyListeners();
-    return true;
-  }
-
-  void clearMasterRateIfOwned() {
-    if (!_rateFromMetalRateMaster) {
-      return;
-    }
-    _isApplyingMasterRate = true;
-    rateCtrl.clear();
-    _isApplyingMasterRate = false;
-    _rate = 0.0;
-    _rateFromMetalRateMaster = false;
-    _rateSourceLabel = null;
-    notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    descCtrl.dispose();
-    grossCtrl.dispose();
-    lessCtrl.dispose();
-    purityCtrl.dispose();
-    rateCtrl.dispose();
-    firstFieldFocus.dispose();
     super.dispose();
   }
 }

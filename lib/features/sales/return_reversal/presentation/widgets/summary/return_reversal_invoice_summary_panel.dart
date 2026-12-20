@@ -13,6 +13,8 @@ import 'package:lotus_erp/theme/sales/sales_pos_theme/sales_pos_theme.dart';
 part 'return_reversal_summary_metrics.dart';
 part 'return_reversal_summary_settlement.dart';
 part 'return_reversal_summary_actions.dart';
+part 'return_reversal_summary_metrics_selected_items.dart';
+part 'return_reversal_summary_settlement_readiness.dart';
 
 class ReturnReversalInvoiceSummaryPanel extends StatelessWidget {
   final ReturnReversalController controller;

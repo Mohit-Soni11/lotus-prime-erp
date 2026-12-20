@@ -9,7 +9,6 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import 'package:lotus_erp/core/pdf/lotus_pdf_theme.dart';
-import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/stock/shared/application/market_refill_report_controller.dart';
 import 'package:lotus_erp/features/stock/shared/data/repositories/market_refill_report_repository.dart';
 import 'package:lotus_erp/features/stock/shared/domain/models/market_refill/market_refill_models.dart';
@@ -19,6 +18,7 @@ part 'widgets/market_refill_report_widgets.dart';
 part 'widgets/market_refill_purchase_list_widgets.dart';
 part 'widgets/market_refill_shared_widgets.dart';
 part 'market_refill_purchase_pdf.dart';
+part 'widgets/market_refill_shared_icons_and_badges.dart';
 
 class MarketRefillReportScreen extends StatefulWidget {
   final VoidCallback? onBack;
@@ -37,7 +37,7 @@ class _MarketRefillReportScreenState extends State<MarketRefillReportScreen> {
   void initState() {
     super.initState();
     _controller = MarketRefillReportController(
-      MarketRefillReportRepository(AppDatabase()),
+      MarketRefillReportRepository.standard(),
     );
     _controller.addListener(_rebuild);
     _controller.load();

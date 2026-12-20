@@ -9,6 +9,9 @@ import 'package:lotus_erp/repositories/reports/day_book_stock_movement_repositor
 import 'business_day_repository.dart';
 
 class BusinessDayClosingPeriodRepository {
+  factory BusinessDayClosingPeriodRepository.standard() =>
+      BusinessDayClosingPeriodRepository(AppDatabase());
+
   const BusinessDayClosingPeriodRepository(this.db);
 
   final AppDatabase db;

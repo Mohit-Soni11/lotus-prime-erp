@@ -14,7 +14,6 @@ import '../../constants/app_routes.dart';
 import '../../theme/dashboard/app/uv.dart';
 import 'sidebar/custom_sidebar.dart';
 import 'application_exit_flow.dart';
-import '../../database/db/app_database.dart';
 import '../../features/business_day/data/business_day_repository.dart';
 import '../../core/logging/app_logger.dart';
 
@@ -41,7 +40,7 @@ class _AppShellState extends State<AppShell> {
 
   Future<void> _recordBusinessOpening() async {
     try {
-      await BusinessDayRepository(AppDatabase()).activeDay(DateTime.now());
+      await BusinessDayRepository.standard().activeDay(DateTime.now());
     } catch (error) {
       AppLogger.error('Business opening could not be recorded: $error');
     }

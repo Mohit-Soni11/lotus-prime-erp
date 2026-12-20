@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:lotus_erp/core/domain/units/jewellery_unit_resolver.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
@@ -16,8 +15,15 @@ import 'package:lotus_erp/repositories/supplier/supplier_repository.dart';
 import 'package:lotus_erp/theme/stock/add_stock/add_stock_theme.dart';
 
 export 'package:lotus_erp/features/stock/shared/application/add_stock_models.dart';
+part 'stock_entry/batch_defaults.dart';
+part 'stock_entry/batch_supplier.dart';
+part 'stock_entry/row_actions.dart';
+part 'stock_entry/batch_validation.dart';
+part 'stock_entry/batch_save.dart';
+part 'stock_entry/metal_defaults.dart';
 
 class AddStockController extends ChangeNotifier {
+  void _notifyStockChanged() => notifyListeners();
   final AppDatabase _db = AppDatabase();
   late final SupplierRepository _supplierRepo;
   late final PurchaseEntryRepository _purchaseRepo;
@@ -48,43 +54,8 @@ class AddStockController extends ChangeNotifier {
 
   bool get canProceedFromPurity => _purityDisplay.trim().isNotEmpty;
 
-  List<String> get purityOptions {
-    switch (_selectedMetal) {
-      case StockCategory.gold:
-        return [
-          '24KT (999)',
-          '22KT (916)',
-          '18KT (750)',
-          '14KT (585)',
-          '9KT (375)',
-          'Custom',
-        ];
-      case StockCategory.silver:
-        return ['999 (Pure)', '925 (Sterling)', '800', '700', 'Custom'];
-      case StockCategory.platinum:
-        return ['950 Platinum', '900 Platinum', '850 Platinum', 'Custom'];
-      case StockCategory.diamond:
-        return ['Solitaire', 'Studded', 'Fancy', 'Custom'];
-      case StockCategory.antique:
-      case StockCategory.other:
-        return ['Standard', 'Custom'];
-    }
-  }
-
-  String get defaultHsnCode {
-    switch (_selectedMetal) {
-      case StockCategory.gold:
-      case StockCategory.silver:
-      case StockCategory.platinum:
-        return JewelleryHsn.h7113.code;
-      case StockCategory.diamond:
-        return JewelleryHsn.h7116.code;
-      case StockCategory.antique:
-      case StockCategory.other:
-        return JewelleryHsn.h7117.code;
-    }
-  }
-
+  List<String> get purityOptions => _selectedMetal._purityOptions;
+  String get defaultHsnCode => _selectedMetal._defaultHsnCode;
   String get batchCode {
     final now = DateTime.now();
     final prefix = _selectedMetal.label.length >= 3
@@ -265,115 +236,7 @@ class AddStockController extends ChangeNotifier {
     await reloadSuppliers();
   }
 
-  Future<void> _loadPurityStockSummary() async {
-    _isLoadingStockSummary = true;
-    notifyListeners();
-
-    try {
-      final items = await (_db.select(_db.stockItems)
-            ..where(
-              (t) =>
-                  t.category.equals(_selectedMetal.label) &
-                  t.status.equals(StockStatus.available.label),
-            ))
-          .get();
-
-      final Map<String, double> summary = {};
-      for (final item in items) {
-        final purity = (item.purity?.trim().isEmpty ?? true)
-            ? 'Unspecified'
-            : item.purity!;
-        final netWt = item.netWeight * item.quantity;
-        summary[purity] = (summary[purity] ?? 0) + netWt;
-      }
-
-      _purityStockSummary = Map.fromEntries(
-        summary.entries.toList()..sort((a, b) => b.value.compareTo(a.value)),
-      );
-    } catch (_) {
-      _purityStockSummary = {};
-    }
-
-    _isLoadingStockSummary = false;
-    notifyListeners();
-  }
-
-  Future<void> _loadGoldRateSnapshot() async {
-    _isLoadingGoldRates = true;
-    notifyListeners();
-
-    try {
-      final masterProfile =
-          await MetalRateRepository().loadProfile(MetalRateMetal.gold);
-      final masterRates = <String, double>{};
-      for (final plan in masterProfile.purityPlans) {
-        final key = AddStockPurityUtils.normaliseRateKey(plan.label);
-        final rate = plan.manualDisplayRatePer10g > 0
-            ? plan.manualDisplayRatePer10g
-            : masterProfile.marketParityRateFor(plan);
-        if (key.isNotEmpty && rate > 0) {
-          masterRates[key] = rate;
-        }
-      }
-
-      _goldRateByPurityPer10g = masterRates;
-      _gold24kRatePer10g = masterRates['24K'] ?? 0.0;
-      _gold22kRatePer10g = masterRates['22K'] ?? 0.0;
-      _gold18kRatePer10g = masterRates['18K'] ?? 0.0;
-      _gold14kRatePer10g = masterRates['14K'] ?? 0.0;
-      _gold9kRatePer10g = masterRates['9K'] ?? 0.0;
-      _goldRateDate = masterProfile.updatedAt;
-    } catch (_) {
-      _gold24kRatePer10g = 0.0;
-      _gold22kRatePer10g = 0.0;
-      _gold18kRatePer10g = 0.0;
-      _gold14kRatePer10g = 0.0;
-      _gold9kRatePer10g = 0.0;
-      _goldRateByPurityPer10g = {};
-      _goldRateDate = null;
-    }
-
-    if (_manualGold24kRatePer10g == null || _manualGold24kRatePer10g! <= 0) {
-      gold24kManualCtrl.text =
-          AddStockPurityUtils.formatRateText(_gold24kRatePer10g);
-    }
-
-    _isLoadingGoldRates = false;
-    notifyListeners();
-  }
-
-  Future<void> reloadSuppliers() async {
-    _suppliers = await _supplierRepo.getAllSuppliers();
-    notifyListeners();
-  }
-
-  void _emitChange({bool clearMessages = true}) {
-    if (clearMessages) {
-      _errorMessage = null;
-      _successMessage = null;
-    }
-    notifyListeners();
-  }
-
-  StockRowEntry _buildEmptyRow() {
-    final row = StockRowEntry(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      hsnCode: defaultHsnCode,
-    );
-
-    if (_sameForAll) {
-      row.supplierId = _sessionSupplierId;
-      row.supplierName = _sessionSupplierName;
-    }
-
-    if (_selectedMetal == StockCategory.gold) {
-      row.touchPercent = selectedPurityBasePercent;
-      row.gstRate = _gstEnabled ? gstRate : 0.0;
-      row.makingChargesType = MakingChargesType.perGram;
-    }
-
-    return row;
-  }
+  Future<void> reloadSuppliers() => _reloadSuppliers();
 
   void nextStep() {
     if (!canProceedFromPurity) {
@@ -425,127 +288,24 @@ class AddStockController extends ChangeNotifier {
     }
   }
 
-  void setSessionSupplier(SupplierListItemModel? supplier) {
-    _sessionSupplierId = supplier?.id;
-    _sessionSupplierName = supplier?.displayName ?? '';
-    _isApplyingSupplierProfile = true;
-    supplierNameCtrl.text = _sessionSupplierName;
-    supplierMobileCtrl.text = supplier?.mobile ?? '';
-    supplierGstCtrl.text = supplier?.gstNumber ?? '';
-    _isApplyingSupplierProfile = false;
+  void setSessionSupplier(SupplierListItemModel? supplier) =>
+      _setSessionSupplier(supplier);
 
-    if (_sameForAll) {
-      for (final row in _rows) {
-        row.supplierId = _sessionSupplierId;
-        row.supplierName = _sessionSupplierName;
-      }
-    }
+  void setSessionSupplierText(String value) => _setSessionSupplierText(value);
 
-    if (supplier == null) {
-      _linkedSupplier = null;
-      supplierRegionCtrl.clear();
-      supplierPanCtrl.clear();
-      _emitChange();
-      return;
-    }
+  void updateSupplierMobileText(String value) =>
+      _updateSupplierMobileText(value);
 
-    _emitChange();
-    _hydrateSelectedSupplier(supplier.id);
-  }
+  void clearSessionSupplier({bool clearFields = true}) =>
+      _clearSessionSupplier(clearFields: clearFields);
 
-  Future<void> _hydrateSelectedSupplier(int supplierId) async {
-    final fullSupplier = await _supplierRepo.getById(supplierId);
-    if (_sessionSupplierId != supplierId) {
-      return;
-    }
+  void setSameForAll(bool value) => _setSameForAll(value);
 
-    _linkedSupplier = fullSupplier;
-    if (fullSupplier != null) {
-      _isApplyingSupplierProfile = true;
-      supplierNameCtrl.text = fullSupplier.businessName;
-      supplierMobileCtrl.text = fullSupplier.mobile;
-      supplierRegionCtrl.text = fullSupplier.state ?? '';
-      supplierPanCtrl.text = fullSupplier.panNumber ?? '';
-      supplierGstCtrl.text = fullSupplier.gstNumber ?? '';
-      _isApplyingSupplierProfile = false;
-      _sessionSupplierName = fullSupplier.businessName;
-      _applyBatchSupplierToRows();
-    }
-    notifyListeners();
-  }
+  void setRowSupplier(String rowId, SupplierListItemModel? supplier) =>
+      _setRowSupplier(rowId, supplier);
 
-  void setSessionSupplierText(String value) {
-    _sessionSupplierId = null;
-    _sessionSupplierName = value.trimLeft();
-    if (supplierNameCtrl.text != value) {
-      supplierNameCtrl.text = value;
-    }
-    _linkedSupplier = null;
-    supplierRegionCtrl.clear();
-    supplierPanCtrl.clear();
-    supplierGstCtrl.clear();
-    _applyBatchSupplierToRows();
-    _emitChange();
-  }
-
-  void updateSupplierMobileText(String value) {
-    if (_linkedSupplier != null && value.trim() != _linkedSupplier!.mobile) {
-      _sessionSupplierId = null;
-      _linkedSupplier = null;
-      supplierRegionCtrl.clear();
-      supplierPanCtrl.clear();
-      supplierGstCtrl.clear();
-      _applyBatchSupplierToRows();
-    }
-    _emitChange();
-  }
-
-  void clearSessionSupplier({bool clearFields = true}) {
-    _sessionSupplierId = null;
-    _sessionSupplierName = '';
-    _linkedSupplier = null;
-    if (clearFields) {
-      supplierMobileCtrl.clear();
-      supplierNameCtrl.clear();
-      supplierRegionCtrl.clear();
-      supplierPanCtrl.clear();
-      supplierGstCtrl.clear();
-    }
-    _applyBatchSupplierToRows();
-    _emitChange();
-  }
-
-  void _applyBatchSupplierToRows() {
-    if (!_sameForAll) {
-      return;
-    }
-    for (final row in _rows) {
-      row.supplierId = _sessionSupplierId;
-      row.supplierName = _sessionSupplierName;
-    }
-  }
-
-  void setSameForAll(bool value) {
-    _sameForAll = value;
-    if (value) {
-      _applyBatchSupplierToRows();
-    }
-    _emitChange();
-  }
-
-  void setRowSupplier(String rowId, SupplierListItemModel? supplier) {
-    final row = _rows.firstWhere((entry) => entry.id == rowId);
-    row.supplierId = supplier?.id;
-    row.supplierName = supplier?.displayName ?? '';
-    _emitChange();
-  }
-
-  void setRowSupplierText(String rowId, String value) {
-    final row = _rows.firstWhere((entry) => entry.id == rowId);
-    row.supplierId = null;
-    row.supplierName = value.trimLeft();
-    _emitChange();
-  }
+  void setRowSupplierText(String rowId, String value) =>
+      _setRowSupplierText(rowId, value);
 
   void toggleGst(bool value) {
     _gstEnabled = value;
@@ -555,262 +315,92 @@ class AddStockController extends ChangeNotifier {
     _emitChange(clearMessages: false);
   }
 
-  void addRow({bool requestFocus = false}) {
-    final newRow = _buildEmptyRow();
-    _rows.add(newRow);
-    if (requestFocus) {
-      _pendingFocusRowId = newRow.id;
-    }
-    _emitChange();
-  }
+  void addRow({bool requestFocus = false}) =>
+      _addRow(requestFocus: requestFocus);
 
-  void completeRowAndAdvance(String rowId) {
-    final currentIndex = _rows.indexWhere((row) => row.id == rowId);
-    if (currentIndex == -1) {
-      return;
-    }
-
-    for (var index = currentIndex + 1; index < _rows.length; index++) {
-      if (!_rows[index].hasAnyInput) {
-        _pendingFocusRowId = _rows[index].id;
-        _emitChange(clearMessages: false);
-        return;
-      }
-    }
-
-    final newRow = _buildEmptyRow();
-    _rows.insert(currentIndex + 1, newRow);
-    _pendingFocusRowId = newRow.id;
-    _emitChange();
-  }
+  void completeRowAndAdvance(String rowId) => _completeRowAndAdvance(rowId);
 
   bool shouldRequestFocus(String rowId) => _pendingFocusRowId == rowId;
 
-  void clearFocusRequest(String rowId) {
-    if (_pendingFocusRowId == rowId) {
-      _pendingFocusRowId = null;
-    }
-  }
+  void clearFocusRequest(String rowId) => _clearFocusRequest(rowId);
 
-  void setManual24kRate(String value) {
-    final normalized = value.replaceAll(',', '').trim();
-
-    if (normalized.isEmpty) {
-      _manualGold24kRatePer10g = null;
-      _emitChange(clearMessages: false);
-      return;
-    }
-
-    final parsed = double.tryParse(normalized);
-    if (parsed == null || parsed <= 0) {
-      _manualGold24kRatePer10g = null;
-      _emitChange(clearMessages: false);
-      return;
-    }
-
-    _manualGold24kRatePer10g = parsed;
-    _emitChange(clearMessages: false);
-  }
+  void setManual24kRate(String value) => _setManual24kRate(value);
 
   void setActiveRow(String rowId) {
     _activeRowId = rowId;
   }
 
-  void removeActiveRow() {
-    if (_rows.length <= 1) {
-      return;
-    }
+  void removeActiveRow() => _removeActiveRow();
 
-    final targetRowId =
-        _activeRowId != null && _rows.any((row) => row.id == _activeRowId)
-            ? _activeRowId!
-            : _rows.last.id;
+  void removeRow(String rowId) => _removeRow(rowId);
 
-    removeRow(targetRowId);
-  }
+  void updateItemName(String rowId, String value) =>
+      _updateItemName(rowId, value);
 
-  void removeRow(String rowId) {
-    if (_rows.length <= 1) {
-      return;
-    }
-    _rows.removeWhere((row) => row.id == rowId);
-    if (_rows.isEmpty) {
-      final fallbackRow = _buildEmptyRow();
-      _rows.add(fallbackRow);
-      _activeRowId = fallbackRow.id;
-    } else if (_activeRowId == rowId) {
-      _activeRowId = _rows.last.id;
-    }
-    if (_pendingFocusRowId == rowId) {
-      _pendingFocusRowId = null;
-    }
-    _emitChange();
-  }
+  void updateDescription(String rowId, String value) =>
+      _updateDescription(rowId, value);
 
-  void updateItemName(String rowId, String value) {
-    final row = _rows.firstWhere((row) => row.id == rowId);
-    row.itemName = value;
-    _inferRowUnit(row);
-    _emitChange();
-  }
+  void updateSubCategory(String rowId, StockSubCategory value) =>
+      _updateSubCategory(rowId, value);
 
-  void updateDescription(String rowId, String value) {
-    _rows.firstWhere((row) => row.id == rowId).description = value;
-    _emitChange();
-  }
+  void updateQuantityUnit(String rowId, JewelleryUnit unit) =>
+      _updateQuantityUnit(rowId, unit);
 
-  void updateSubCategory(String rowId, StockSubCategory value) {
-    final row = _rows.firstWhere((row) => row.id == rowId);
-    row.subCategory = value;
-    _inferRowUnit(row);
-    _emitChange();
-  }
+  void updatePiecesPerPacket(String rowId, String value) =>
+      _updatePiecesPerPacket(rowId, value);
 
-  void updateQuantityUnit(String rowId, JewelleryUnit unit) {
-    final row = _rows.firstWhere((row) => row.id == rowId);
-    if (row.unit == unit && row.quantityModeManuallySet) return;
-    if (row.unit == unit) {
-      row.quantityModeManuallySet = true;
-      _emitChange();
-      return;
-    }
-    row.quantityMode = unit.storageCode;
-    row.quantityModeManuallySet = true;
-    row.packetCount = unit == JewelleryUnit.packet ? row.quantity : 0;
-    row.piecesPerPacket = unit == JewelleryUnit.pair
-        ? 2
-        : unit == JewelleryUnit.packet
-            ? 0
-            : 1;
-    _emitChange();
-  }
+  void updateHuid(String rowId, String value) => _updateHuid(rowId, value);
 
-  void updatePiecesPerPacket(String rowId, String value) {
-    final row = _rows.firstWhere((row) => row.id == rowId);
-    row.piecesPerPacket = int.tryParse(value) ?? 0;
-    _emitChange();
-  }
+  void updateGrossWeight(String rowId, String value) =>
+      _updateGrossWeight(rowId, value);
 
-  void _inferRowUnit(StockRowEntry row) {
-    if (row.quantityModeManuallySet) return;
-    final unit = JewelleryUnitResolver.infer(
-      itemName: row.itemName,
-      category: row.subCategory.label,
-    );
-    if (unit == row.unit) return;
-    row.quantityMode = unit.storageCode;
-    row.packetCount = unit == JewelleryUnit.packet ? row.quantity : 0;
-    row.piecesPerPacket = unit == JewelleryUnit.pair
-        ? 2
-        : unit == JewelleryUnit.packet
-            ? 0
-            : 1;
-  }
-
-  void updateHuid(String rowId, String value) {
-    _rows.firstWhere((row) => row.id == rowId).huid =
-        value.trim().toUpperCase();
-    _emitChange();
-  }
-
-  void updateGrossWeight(String rowId, String value) {
-    _rows.firstWhere((row) => row.id == rowId).grossWeight =
-        double.tryParse(value) ?? 0.0;
-    _emitChange();
-  }
-
-  void updateStoneWeight(String rowId, String value) {
-    _rows.firstWhere((row) => row.id == rowId).stoneWeight =
-        double.tryParse(value) ?? 0.0;
-    _emitChange();
-  }
+  void updateStoneWeight(String rowId, String value) =>
+      _updateStoneWeight(rowId, value);
 
   void updateLessWeight(String rowId, String value) {
     updateStoneWeight(rowId, value);
   }
 
-  void updateTouchPercent(String rowId, String value) {
-    _rows.firstWhere((row) => row.id == rowId).touchPercent =
-        double.tryParse(value) ?? 0.0;
-    _emitChange();
-  }
+  void updateTouchPercent(String rowId, String value) =>
+      _updateTouchPercent(rowId, value);
 
-  void updateStoneValue(String rowId, String value) {
-    _rows.firstWhere((row) => row.id == rowId).stoneValue =
-        double.tryParse(value) ?? 0.0;
-    _emitChange();
-  }
+  void updateStoneValue(String rowId, String value) =>
+      _updateStoneValue(rowId, value);
 
-  void updateStoneType(String rowId, StoneType value) {
-    _rows.firstWhere((row) => row.id == rowId).stoneType = value;
-    _emitChange();
-  }
+  void updateStoneType(String rowId, StoneType value) =>
+      _updateStoneType(rowId, value);
 
-  void updateStoneCarats(String rowId, String value) {
-    _rows.firstWhere((row) => row.id == rowId).stoneCarats =
-        double.tryParse(value) ?? 0.0;
-    _emitChange();
-  }
+  void updateStoneCarats(String rowId, String value) =>
+      _updateStoneCarats(rowId, value);
 
-  void updateStonePieces(String rowId, String value) {
-    _rows.firstWhere((row) => row.id == rowId).stonePieces =
-        int.tryParse(value) ?? 0;
-    _emitChange();
-  }
+  void updateStonePieces(String rowId, String value) =>
+      _updateStonePieces(rowId, value);
 
-  void updatePurchaseRate(String rowId, String value) {
-    _rows.firstWhere((row) => row.id == rowId).purchaseRate =
-        double.tryParse(value) ?? 0.0;
-    _emitChange();
-  }
+  void updatePurchaseRate(String rowId, String value) =>
+      _updatePurchaseRate(rowId, value);
 
-  void updateMakingCharges(String rowId, String value) {
-    _rows.firstWhere((row) => row.id == rowId).makingCharges =
-        double.tryParse(value) ?? 0.0;
-    _emitChange();
-  }
+  void updateMakingCharges(String rowId, String value) =>
+      _updateMakingCharges(rowId, value);
 
-  void updateMakingType(String rowId, MakingChargesType value) {
-    _rows.firstWhere((row) => row.id == rowId).makingChargesType = value;
-    _emitChange();
-  }
+  void updateMakingType(String rowId, MakingChargesType value) =>
+      _updateMakingType(rowId, value);
 
-  void updateMrp(String rowId, String value) {
-    _rows.firstWhere((row) => row.id == rowId).mrp =
-        double.tryParse(value) ?? 0.0;
-    _emitChange();
-  }
+  void updateMrp(String rowId, String value) => _updateMrp(rowId, value);
 
-  void updateGstRate(String rowId, String value) {
-    _rows.firstWhere((row) => row.id == rowId).gstRate =
-        double.tryParse(value) ?? 0.0;
-    _emitChange();
-  }
+  void updateGstRate(String rowId, String value) =>
+      _updateGstRate(rowId, value);
 
-  void updateQuantity(String rowId, String value) {
-    final row = _rows.firstWhere((row) => row.id == rowId);
-    row.quantity = int.tryParse(value) ?? 0;
-    row.packetCount = row.unit == JewelleryUnit.packet ? row.quantity : 0;
-    _emitChange();
-  }
+  void updateQuantity(String rowId, String value) =>
+      _updateQuantity(rowId, value);
 
-  void updateLocation(String rowId, String value) {
-    _rows.firstWhere((row) => row.id == rowId).location = value;
-    _emitChange();
-  }
+  void updateLocation(String rowId, String value) =>
+      _updateLocation(rowId, value);
 
-  void updateHsnCode(String rowId, String value) {
-    _rows.firstWhere((row) => row.id == rowId).hsnCode = value.trim();
-    _emitChange();
-  }
+  void updateHsnCode(String rowId, String value) =>
+      _updateHsnCode(rowId, value);
 
-  void applyPresetHsn(String rowId, JewelleryHsn? hsn) {
-    if (hsn == null) {
-      return;
-    }
-    _rows.firstWhere((row) => row.id == rowId).hsnCode = hsn.code;
-    _emitChange();
-  }
+  void applyPresetHsn(String rowId, JewelleryHsn? hsn) =>
+      _applyPresetHsn(rowId, hsn);
 
   double touchOf(StockRowEntry row) =>
       row.resolveTouch(selectedPurityBasePercent);
@@ -818,107 +408,25 @@ class AddStockController extends ChangeNotifier {
   double fineWeightOf(StockRowEntry row) =>
       row.fineWeight(selectedPurityBasePercent);
 
-  double metalAmount(StockRowEntry row) {
-    if (_selectedMetal != StockCategory.gold) {
-      return row.costPrice;
-    }
-    if (pureGoldRatePerGram <= 0) {
-      return selectedPurityRatePerGram > 0
-          ? row.netWeight * selectedPurityRatePerGram
-          : 0.0;
-    }
-    return fineWeightOf(row) * pureGoldRatePerGram;
-  }
+  double metalAmount(StockRowEntry row) => _metalAmount(row);
 
-  double labourAmount(StockRowEntry row) {
-    return row.labourAmount(
-      metalAmount: metalAmount(row),
-      fallbackTouch: selectedPurityBasePercent,
-    );
-  }
+  double labourAmount(StockRowEntry row) => _labourAmount(row);
 
   double rowSubtotal(StockRowEntry row) => metalAmount(row) + labourAmount(row);
 
-  double rowGstAmount(StockRowEntry row) {
-    if (!_gstEnabled) {
-      return 0.0;
-    }
-    final appliedRate = row.gstRate > 0 ? row.gstRate : gstRate;
-    return rowSubtotal(row) * (appliedRate / 100.0);
-  }
+  double rowGstAmount(StockRowEntry row) => _rowGstAmount(row);
 
   double rowTotalAmount(StockRowEntry row) =>
       rowSubtotal(row) + rowGstAmount(row);
 
-  double effectiveRatePerGram(StockRowEntry row) {
-    if (row.netWeight <= 0) {
-      return 0.0;
-    }
-    return metalAmount(row) / row.netWeight;
-  }
+  double effectiveRatePerGram(StockRowEntry row) => _effectiveRatePerGram(row);
 
-  String composedPurityLabel(StockRowEntry row) {
-    final shortLabel = selectedPurityShortLabel.isEmpty
-        ? purityDisplay.trim()
-        : selectedPurityShortLabel;
-    final touch = touchOf(row);
-    final touchLabel = touch == touch.roundToDouble()
-        ? touch.round().toString()
-        : touch.toStringAsFixed(2);
+  String composedPurityLabel(StockRowEntry row) => _composedPurityLabel(row);
 
-    if (shortLabel.isEmpty) {
-      return '$touchLabel% Touch';
-    }
-    return '$shortLabel • $touchLabel% Touch';
-  }
+  String resolvedPurityStorageLabel(StockRowEntry row) =>
+      _resolvedPurityStorageLabel(row);
 
-  String resolvedPurityStorageLabel(StockRowEntry row) {
-    final baseLabel = row.purityLabel.trim().isNotEmpty
-        ? row.purityLabel.trim()
-        : _purityDisplay.trim();
-    if (baseLabel.isEmpty) {
-      return '';
-    }
-
-    if (_selectedMetal != StockCategory.silver) {
-      return baseLabel;
-    }
-
-    final touch = row.resolveTouch(selectedPurityBasePercent);
-    if (AddStockRowValidator.purityMatchesTouch(
-      purityLabel: baseLabel,
-      touch: touch,
-    )) {
-      return baseLabel;
-    }
-
-    final touchLabel = touch == touch.roundToDouble()
-        ? touch.round().toString()
-        : touch.toStringAsFixed(2);
-    return '$baseLabel • $touchLabel% Touch';
-  }
-
-  String? validateRow(StockRowEntry row) {
-    return AddStockRowValidator.validate(
-      row: row,
-      selectedMetal: _selectedMetal,
-      selectedPurityBasePercent: selectedPurityBasePercent,
-      purityDisplay: _purityDisplay,
-    );
-  }
-
-  Future<String?> _validateBeforeSave() async {
-    return AddStockSaveGuard.validateBeforeSave(
-      db: _db,
-      canProceedFromPurity: canProceedFromPurity,
-      rowsToSave: enteredRows,
-      selectedMetal: _selectedMetal,
-      hasSessionSupplier: _sessionSupplierId != null,
-      hasActiveRateSnapshot: hasActiveRateSnapshot,
-      validateRow: validateRow,
-      validateCustomBatch: validateCustomBatch,
-    );
-  }
+  String? validateRow(StockRowEntry row) => _validateRow(row);
 
   @protected
   Future<String?> validateCustomBatch(List<StockRowEntry> rowsToSave) async {
@@ -943,113 +451,11 @@ class AddStockController extends ChangeNotifier {
     return '${rowsToSave.length} ${_selectedMetal.label} item${rowsToSave.length > 1 ? 's' : ''} saved under voucher ${result.voucherNo}.';
   }
 
-  String _purchaseSaveFailureMessage(String fallback) {
-    final detail = _purchaseRepo.lastErrorMessage?.trim();
-    if (detail == null || detail.isEmpty) {
-      return fallback;
-    }
-    return '$fallback Detail: $detail';
-  }
+  Future<bool> saveAll() => _saveAll();
 
-  Future<bool> saveAll() async {
-    if (_isSaving) {
-      return false;
-    }
+  void resetAllRows() => _resetAllRows();
 
-    _isSaving = true;
-    _errorMessage = null;
-    _successMessage = null;
-    notifyListeners();
-
-    try {
-      final validationError = await _validateBeforeSave();
-      if (validationError != null) {
-        _errorMessage = validationError;
-        _isSaving = false;
-        notifyListeners();
-        return false;
-      }
-
-      final rowsToSave = enteredRows;
-
-      final purchaseDraft = await buildPurchaseVoucherDraft(rowsToSave);
-      if (purchaseDraft != null) {
-        final result = await _purchaseRepo.savePurchase(purchaseDraft);
-        if (result == null) {
-          _errorMessage = _purchaseSaveFailureMessage(
-            '${_selectedMetal.label} stock batch could not be saved. Please review the rows and try again.',
-          );
-          _isSaving = false;
-          notifyListeners();
-          return false;
-        }
-
-        _successMessage = buildPurchaseSuccessMessage(result, rowsToSave);
-        _isSaving = false;
-        notifyListeners();
-        return true;
-      }
-
-      final result = await DirectStockIntakeRepository(_db).save(
-        metal: _selectedMetal,
-        rows: rowsToSave,
-        purityLabel: resolvedPurityStorageLabel,
-        fallbackTouch: selectedPurityBasePercent,
-        defaultHsnCode: defaultHsnCode,
-      );
-      _successMessage =
-          '${result.itemCount} item${result.itemCount == 1 ? '' : 's'} saved in batch ${result.batchCode}.';
-      _isSaving = false;
-      notifyListeners();
-      return true;
-    } catch (error) {
-      _errorMessage = 'Save failed: $error';
-      _isSaving = false;
-      notifyListeners();
-      return false;
-    }
-  }
-
-  void resetAllRows() {
-    _rows
-      ..clear()
-      ..add(_buildEmptyRow());
-    _pendingFocusRowId = null;
-    _activeRowId = null;
-    _errorMessage = null;
-    _successMessage = null;
-    _step = _purityDisplay.trim().isEmpty
-        ? AddStockStep.purity
-        : AddStockStep.items;
-    notifyListeners();
-  }
-
-  void resetForNewBatch() {
-    _sessionSupplierId = null;
-    _sessionSupplierName = '';
-    _sameForAll = true;
-    _linkedSupplier = null;
-    supplierMobileCtrl.clear();
-    supplierNameCtrl.clear();
-    supplierRegionCtrl.clear();
-    supplierPanCtrl.clear();
-    supplierGstCtrl.clear();
-    _gstEnabled = false;
-    _purityDisplay = '';
-    _isCustomPurity = false;
-    _rows
-      ..clear()
-      ..add(_buildEmptyRow());
-    _pendingFocusRowId = null;
-    _activeRowId = null;
-    _manualGold24kRatePer10g = null;
-    gold24kManualCtrl.text =
-        AddStockPurityUtils.formatRateText(_gold24kRatePer10g);
-    _errorMessage = null;
-    _successMessage = null;
-    _step = AddStockStep.purity;
-    notifyListeners();
-  }
+  void resetForNewBatch() => _resetForNewBatch();
 
   @override
   void dispose() {

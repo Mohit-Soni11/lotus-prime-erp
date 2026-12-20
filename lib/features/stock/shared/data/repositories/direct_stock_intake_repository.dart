@@ -18,6 +18,29 @@ class DirectStockIntakeRepository {
 
   final AppDatabase _db;
 
+  Future<Map<String, double>> availableWeightByPurity(
+      StockCategory metal) async {
+    final items = await (_db.select(_db.stockItems)
+          ..where(
+            (t) =>
+                t.category.equals(metal.label) &
+                t.status.equals(StockStatus.available.label),
+          ))
+        .get();
+
+    final Map<String, double> summary = {};
+    for (final item in items) {
+      final purity =
+          (item.purity?.trim().isEmpty ?? true) ? 'Unspecified' : item.purity!;
+      final netWt = item.netWeight * item.quantity;
+      summary[purity] = (summary[purity] ?? 0) + netWt;
+    }
+
+    return Map.fromEntries(
+      summary.entries.toList()..sort((a, b) => b.value.compareTo(a.value)),
+    );
+  }
+
   Future<DirectStockBatchResult> save({
     required StockCategory metal,
     required List<StockRowEntry> rows,

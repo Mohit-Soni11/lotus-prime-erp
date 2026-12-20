@@ -1,4 +1,4 @@
-import '../../../ui/auth/services/auth_service.dart';
+import 'package:lotus_erp/features/authentication/application/auth_service.dart';
 
 class DayBookCloseAuthorization {
   DayBookCloseAuthorization({

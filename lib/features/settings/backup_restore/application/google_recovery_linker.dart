@@ -1,4 +1,4 @@
-import 'package:lotus_erp/ui/auth/services/auth_service.dart';
+import 'package:lotus_erp/features/authentication/application/auth_service.dart';
 
 import '../data/google_drive_auth.dart';
 

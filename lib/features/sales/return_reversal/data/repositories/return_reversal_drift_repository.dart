@@ -20,6 +20,8 @@ part 'return_reversal_posting_guards.dart';
 part 'return_reversal_stock_posting.dart';
 part 'return_reversal_ledger_posting.dart';
 part 'return_reversal_repository_utilities.dart';
+part 'return_reversal_source_queries_advance_bookings.dart';
+part 'return_reversal_stock_posting_ledger.dart';
 
 const _maxVoucherPostAttempts = 3;
 const _weightTolerance = 0.0001;
@@ -27,6 +29,9 @@ const _valuationService = ReturnReversalValuationService();
 const _sourceSnapshotPolicy = ReturnReversalSourceSnapshotPolicy();
 
 class ReturnReversalDriftRepository implements ReturnReversalRepository {
+  factory ReturnReversalDriftRepository.standard() =>
+      ReturnReversalDriftRepository(AppDatabase());
+
   final AppDatabase _database;
 
   const ReturnReversalDriftRepository(this._database);

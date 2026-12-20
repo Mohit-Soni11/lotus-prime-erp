@@ -19,10 +19,14 @@ import '../../repositories/setting/billing_setup/girvi_billing_repo.dart';
 import 'girvi_invoice_document_store.dart';
 import 'girvi_invoice_pdf_service.dart';
 import 'package:lotus_erp/core/logging/app_logger.dart';
+part 'girvi_invoice_hub_display_settings.dart';
+part 'girvi_invoice_hub_document_actions.dart';
 
 enum GirviInvoiceHubState { idle, generating, ready, error }
 
 class GirviInvoiceHubController extends ChangeNotifier {
+  void _publishChange() => notifyListeners();
+
   GirviInvoiceHubController({
     required this.draft,
     required Future<bool> Function() onFinalize,
@@ -245,299 +249,42 @@ class GirviInvoiceHubController extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool getMetalCustomizationValue(String metal, String key) {
-    final settings = getMetalSettings(metal);
-    switch (key) {
-      case 'serial':
-        return settings.showSerialNumber;
-      case 'metal':
-        return settings.showMetal;
-      case 'item':
-        return settings.showItemName;
-      case 'pieces':
-        return settings.showPieces;
-      case 'huid':
-        return settings.showHuid;
-      case 'purity':
-        return settings.showPurity;
-      case 'gross':
-        return settings.showGrossWeight;
-      case 'less':
-        return settings.showLessWeight;
-      case 'net':
-        return settings.showNetWeight;
-      case 'photos':
-        return settings.showItemPhotos;
-      default:
-        return false;
-    }
-  }
+  bool getMetalCustomizationValue(String metal, String key) =>
+      _runGetMetalCustomizationValue(metal, key);
 
-  bool getCombinedCustomizationValue(String key) {
-    final metals = presentMetals;
-    if (metals.isEmpty) return false;
-    return metals.every((metal) => getMetalCustomizationValue(metal, key));
-  }
+  bool getCombinedCustomizationValue(String key) =>
+      _runGetCombinedCustomizationValue(key);
 
   Future<void> setMetalCustomization(
     String metal,
     String key,
     bool value,
-  ) async {
-    final current = getMetalSettings(metal);
-    final updated = _updateMetalSetting(current, key, value);
-    if (updated == null) return;
-    invoiceSettings = invoiceSettings.withMetalSettings(metal, updated);
-    await generatePreview();
-  }
+  ) =>
+      _runSetMetalCustomization(metal, key, value);
 
-  Future<void> setCombinedCustomization(String key, bool value) async {
-    final metals = presentMetals;
-    if (metals.isEmpty) return;
-    var updatedModel = invoiceSettings;
-    for (final metal in metals) {
-      final updated = _updateMetalSetting(
-        updatedModel.settingsForMetal(metal),
-        key,
-        value,
-      );
-      if (updated != null) {
-        updatedModel = updatedModel.withMetalSettings(metal, updated);
-      }
-    }
-    invoiceSettings = updatedModel;
-    await generatePreview();
-  }
+  Future<void> setCombinedCustomization(String key, bool value) =>
+      _runSetCombinedCustomization(key, value);
 
-  GirviInvoiceFieldSettings? _updateMetalSetting(
-    GirviInvoiceFieldSettings current,
-    String key,
-    bool value,
-  ) {
-    switch (key) {
-      case 'serial':
-        return current.copyWith(showSerialNumber: value);
-      case 'metal':
-        return current.copyWith(showMetal: value);
-      case 'item':
-        return current.copyWith(showItemName: value);
-      case 'pieces':
-        return current.copyWith(showPieces: value);
-      case 'huid':
-        return current.copyWith(showHuid: value);
-      case 'purity':
-        return current.copyWith(showPurity: value);
-      case 'gross':
-        return current.copyWith(showGrossWeight: value);
-      case 'less':
-        return current.copyWith(showLessWeight: value);
-      case 'net':
-        return current.copyWith(showNetWeight: value);
-      case 'photos':
-        return current.copyWith(showItemPhotos: value);
-      default:
-        return null;
-    }
-  }
+  bool getDocumentCustomizationValue(String key) =>
+      _runGetDocumentCustomizationValue(key);
 
-  bool getDocumentCustomizationValue(String key) {
-    switch (key) {
-      case 'customerMobile':
-        return invoiceSettings.showCustomerMobile;
-      case 'customerCity':
-        return invoiceSettings.showCustomerCity;
-      case 'loanAmount':
-        return invoiceSettings.showLoanAmount;
-      case 'interestRate':
-        return invoiceSettings.showInterestRate;
-      case 'duration':
-        return invoiceSettings.showDuration;
-      case 'startDate':
-        return invoiceSettings.showStartDate;
-      case 'maturityDate':
-        return invoiceSettings.showMaturityDate;
-      case 'disbursement':
-        return invoiceSettings.showDisbursementDetails;
-      case 'kycDetails':
-        return invoiceSettings.showKycDetails;
-      case 'kycPhoto':
-        return invoiceSettings.showKycPhoto;
-      case 'notes':
-        return invoiceSettings.showNotes;
-      case 'terms':
-        return invoiceSettings.printTermsAndConditions;
-      case 'declaration':
-        return invoiceSettings.printCustomerDeclaration;
-      case 'footer':
-        return invoiceSettings.printFooterMessage;
-      default:
-        return false;
-    }
-  }
+  Future<void> setDocumentCustomization(String key, bool value) =>
+      _runSetDocumentCustomization(key, value);
 
-  Future<void> setDocumentCustomization(String key, bool value) async {
-    switch (key) {
-      case 'customerMobile':
-        invoiceSettings = invoiceSettings.copyWith(showCustomerMobile: value);
-        break;
-      case 'customerCity':
-        invoiceSettings = invoiceSettings.copyWith(showCustomerCity: value);
-        break;
-      case 'loanAmount':
-        invoiceSettings = invoiceSettings.copyWith(showLoanAmount: value);
-        break;
-      case 'interestRate':
-        invoiceSettings = invoiceSettings.copyWith(showInterestRate: value);
-        break;
-      case 'duration':
-        invoiceSettings = invoiceSettings.copyWith(showDuration: value);
-        break;
-      case 'startDate':
-        invoiceSettings = invoiceSettings.copyWith(showStartDate: value);
-        break;
-      case 'maturityDate':
-        invoiceSettings = invoiceSettings.copyWith(showMaturityDate: value);
-        break;
-      case 'disbursement':
-        invoiceSettings =
-            invoiceSettings.copyWith(showDisbursementDetails: value);
-        break;
-      case 'kycDetails':
-        invoiceSettings = invoiceSettings.copyWith(showKycDetails: value);
-        break;
-      case 'kycPhoto':
-        invoiceSettings = invoiceSettings.copyWith(showKycPhoto: value);
-        break;
-      case 'notes':
-        invoiceSettings = invoiceSettings.copyWith(showNotes: value);
-        break;
-      case 'terms':
-        invoiceSettings =
-            invoiceSettings.copyWith(printTermsAndConditions: value);
-        break;
-      case 'declaration':
-        invoiceSettings =
-            invoiceSettings.copyWith(printCustomerDeclaration: value);
-        break;
-      case 'footer':
-        invoiceSettings = invoiceSettings.copyWith(printFooterMessage: value);
-        break;
-      default:
-        return;
-    }
-    await generatePreview();
-  }
+  Future<void> restoreMetalSavedSetup(String metal) =>
+      _runRestoreMetalSavedSetup(metal);
 
-  Future<void> restoreMetalSavedSetup(String metal) async {
-    try {
-      final saved = await _settingsLoader();
-      invoiceSettings = invoiceSettings.withMetalSettings(
-        metal,
-        saved.settingsForMetal(metal),
-      );
-      await generatePreview();
-    } catch (error) {
-      errorMessage = 'Saved Girvi billing setup could not be loaded.';
-      AppLogger.debug(
-        'GirviInvoiceHubController.restoreMetalSavedSetup error: $error',
-      );
-      notifyListeners();
-    }
-  }
+  Future<void> restoreCombinedSavedSetup() => _runRestoreCombinedSavedSetup();
 
-  Future<void> restoreCombinedSavedSetup() async {
-    try {
-      final saved = await _settingsLoader();
-      var updated = invoiceSettings;
-      for (final metal in presentMetals) {
-        updated = updated.withMetalSettings(
-          metal,
-          saved.settingsForMetal(metal),
-        );
-      }
-      invoiceSettings = updated;
-      await generatePreview();
-    } catch (error) {
-      errorMessage = 'Saved Girvi billing setup could not be loaded.';
-      AppLogger.debug(
-        'GirviInvoiceHubController.restoreCombinedSavedSetup error: $error',
-      );
-      notifyListeners();
-    }
-  }
+  Future<void> restoreDocumentSavedSetup() => _runRestoreDocumentSavedSetup();
 
-  Future<void> restoreDocumentSavedSetup() async {
-    try {
-      final saved = await _settingsLoader();
-      invoiceSettings = invoiceSettings.copyWith(
-        showCustomerMobile: saved.showCustomerMobile,
-        showCustomerCity: saved.showCustomerCity,
-        showLoanAmount: saved.showLoanAmount,
-        showInterestRate: saved.showInterestRate,
-        showDuration: saved.showDuration,
-        showStartDate: saved.showStartDate,
-        showMaturityDate: saved.showMaturityDate,
-        showDisbursementDetails: saved.showDisbursementDetails,
-        showKycDetails: saved.showKycDetails,
-        showKycPhoto: saved.showKycPhoto,
-        showNotes: saved.showNotes,
-        printTermsAndConditions: saved.printTermsAndConditions,
-        printCustomerDeclaration: saved.printCustomerDeclaration,
-        printFooterMessage: saved.printFooterMessage,
-        termsAndConditions: saved.termsAndConditions,
-        termsAndConditionsHindi: saved.termsAndConditionsHindi,
-        customerDeclaration: saved.customerDeclaration,
-        customerDeclarationHindi: saved.customerDeclarationHindi,
-        footerMessage: saved.footerMessage,
-      );
-      await generatePreview();
-    } catch (error) {
-      errorMessage = 'Saved Girvi receipt setup could not be loaded.';
-      AppLogger.debug(
-        'GirviInvoiceHubController.restoreDocumentSavedSetup error: $error',
-      );
-      notifyListeners();
-    }
-  }
+  Future<bool> saveInvoiceDisplaySetup() => _runSaveInvoiceDisplaySetup();
 
-  Future<bool> saveInvoiceDisplaySetup() async {
-    try {
-      final modelToSave = invoiceSettings;
-      final saved = await _settingsSaver(modelToSave);
-      if (!saved) {
-        errorMessage = 'Girvi invoice display setup could not be saved.';
-        notifyListeners();
-        return false;
-      }
-      invoiceSettings = modelToSave;
-      _settingsLoaded = true;
-      errorMessage = null;
-      notifyListeners();
-      return true;
-    } catch (error) {
-      errorMessage = 'Girvi invoice display setup could not be saved.';
-      AppLogger.debug(
-        'GirviInvoiceHubController.saveInvoiceDisplaySetup error: $error',
-      );
-      notifyListeners();
-      return false;
-    }
-  }
+  Future<void> switchFormat(GirviInvoiceFormat format) =>
+      _runSwitchFormat(format);
 
-  Future<void> switchFormat(GirviInvoiceFormat format) async {
-    if (isFinalized) return;
-    if (selectedFormat == format) return;
-    selectedFormat = format;
-    await generatePreview();
-  }
-
-  Future<void> switchTemplate(String templateId) async {
-    if (isFinalized) return;
-    final resolvedTemplateId = _resolveTemplateId(templateId);
-    if (selectedTemplateId == resolvedTemplateId) return;
-    selectedTemplateId = resolvedTemplateId;
-    await generatePreview();
-  }
+  Future<void> switchTemplate(String templateId) =>
+      _runSwitchTemplate(templateId);
 
   Future<void> updatePrintOptions({
     required int copies,
@@ -554,213 +301,14 @@ class GirviInvoiceHubController extends ChangeNotifier {
     await generatePreview();
   }
 
-  Future<bool> finalizeIfNeeded() async {
-    if (isIssuedPdfSaved) return true;
-    if (isFinalizing) return false;
+  Future<bool> finalizeIfNeeded() => _runFinalizeIfNeeded();
 
-    isFinalizing = true;
-    errorMessage = null;
-    notifyListeners();
-    try {
-      if (!isFinalized) isFinalized = await _onFinalize();
-      if (!isFinalized) {
-        errorMessage = 'Girvi ticket could not be saved.';
-      } else {
-        _invoiceSnapshotSaved = await _saveFinalizedInvoiceSnapshot();
-        if (!_invoiceSnapshotSaved) {
-          errorMessage =
-              'Ticket saved, but its original PDF was not saved. Retry to save the PDF.';
-        }
-      }
-      return isFinalized && _invoiceSnapshotSaved;
-    } catch (error) {
-      errorMessage = 'Girvi ticket could not be saved.';
-      AppLogger.debug(
-          'GirviInvoiceHubController.finalizeIfNeeded error: $error');
-      return false;
-    } finally {
-      isFinalizing = false;
-      notifyListeners();
-    }
-  }
+  Future<LotusPdfPrintResult> printInvoice([BuildContext? context]) =>
+      _runPrintInvoice(context);
 
-  Future<bool> _saveFinalizedInvoiceSnapshot() async {
-    try {
-      if (!_settingsLoaded) await _loadSavedSettings();
-      _shopPrintState ??= await _loadShopPrintState();
-      if (!_brandingLoaded) await _loadShopBranding();
-      final bytes = pdfBytes ?? await _buildPdfBytes();
-      final loanId = draft.loanId ?? await _finalizedLoanIdResolver?.call();
-      final savedFile = await _documentStore.saveInvoice(
-        loanId: loanId,
-        ticketNo: draft.ticketNo,
-        bytes: bytes,
-      );
-      if (savedFile == null) return false;
-      final issuedBytes = await _documentStore.readInvoice(
-        loanId: loanId,
-        ticketNo: draft.ticketNo,
-      );
-      if (issuedBytes == null || !listEquals(issuedBytes, bytes)) return false;
-      _issuedPdfBytes = issuedBytes;
-      pdfBytes = issuedBytes;
-      return true;
-    } catch (error) {
-      AppLogger.debug(
-        'GirviInvoiceHubController: invoice snapshot was not saved: $error',
-      );
-      return false;
-    }
-  }
+  Future<Uint8List?> buildPrintPdfBytes() => _runBuildPrintPdfBytes();
 
-  Future<LotusPdfPrintResult> printInvoice([BuildContext? context]) async {
-    if (!await finalizeIfNeeded()) return LotusPdfPrintResult.failed;
-    final bytes = await buildPrintPdfBytes();
-    if (bytes == null) return LotusPdfPrintResult.failed;
-    if (context == null) {
-      final printed = await Printing.layoutPdf(
-        name: _fileName,
-        onLayout: (_) async => bytes,
-      );
-      return printed
-          ? LotusPdfPrintResult.printed
-          : LotusPdfPrintResult.cancelled;
-    }
-    if (!context.mounted) return LotusPdfPrintResult.cancelled;
+  Future<bool> shareInvoicePdf() => _runShareInvoicePdf();
 
-    return _printDispatcher.dispatch(
-      context: context,
-      bytes: bytes,
-      documentName: _documentName,
-      outputFileName: _fileName,
-      printerPickerTitle: 'Select Girvi Invoice Printer',
-      virtualSaveDialogTitle: 'Save Girvi Print Output As',
-      usePrinterSettings: usePrinterDriverSettings,
-      colorMode: printColorMode,
-    );
-  }
-
-  Future<Uint8List?> buildPrintPdfBytes() async {
-    if (!await finalizeIfNeeded()) return null;
-    return _issuedPdfBytes;
-  }
-
-  Future<bool> shareInvoicePdf() async {
-    if (!await finalizeIfNeeded()) return false;
-    final bytes = _issuedPdfBytes;
-    if (bytes == null) return false;
-
-    isSharing = true;
-    errorMessage = null;
-    notifyListeners();
-    try {
-      final shareFile = await _writeTemporaryShareFile(_fileName, bytes);
-      final result = await SharePlus.instance.share(
-        ShareParams(
-          title: 'Share Girvi Invoice PDF',
-          subject: 'Girvi Invoice ${draft.ticketNo}',
-          text: _shareMessage,
-          files: [
-            XFile(
-              shareFile.path,
-              mimeType: 'application/pdf',
-              name: _fileName,
-            ),
-          ],
-          fileNameOverrides: [_fileName],
-        ),
-      );
-      if (result.status != ShareResultStatus.dismissed) return true;
-
-      return Printing.sharePdf(
-        bytes: bytes,
-        filename: _fileName,
-        subject: 'Girvi Invoice ${draft.ticketNo}',
-      );
-    } catch (error) {
-      errorMessage = 'Invoice PDF could not be shared.';
-      AppLogger.debug(
-          'GirviInvoiceHubController.shareInvoicePdf error: $error');
-      return false;
-    } finally {
-      isSharing = false;
-      notifyListeners();
-    }
-  }
-
-  Future<String?> exportPdf() async {
-    if (!await finalizeIfNeeded()) return null;
-    final bytes = _issuedPdfBytes;
-    if (bytes == null) return null;
-    isExporting = true;
-    notifyListeners();
-    try {
-      final selectedPath = await FilePicker.platform.saveFile(
-        dialogTitle: 'Export Girvi Invoice PDF',
-        fileName: _fileName,
-        type: FileType.custom,
-        allowedExtensions: const ['pdf'],
-        lockParentWindow: true,
-      );
-      if (selectedPath == null) return null;
-
-      final outputPath = selectedPath.toLowerCase().endsWith('.pdf')
-          ? selectedPath
-          : '$selectedPath.pdf';
-      await File(outputPath).writeAsBytes(bytes, flush: true);
-      return outputPath;
-    } catch (error) {
-      errorMessage = 'Invoice PDF could not be exported.';
-      AppLogger.debug('GirviInvoiceHubController.exportPdf error: $error');
-      return null;
-    } finally {
-      isExporting = false;
-      notifyListeners();
-    }
-  }
-
-  Future<Uint8List> _buildPdfBytes() {
-    return _pdfService.build(
-      draft: printableDraft,
-      format: selectedFormat,
-      settings: invoiceSettings,
-      branding: invoiceBranding,
-      templateId: selectedTemplateId,
-      copies: printCopies,
-      duplicateStamp: includeDuplicateStamp,
-    );
-  }
-
-  Future<File> _writeTemporaryShareFile(
-      String fileName, Uint8List bytes) async {
-    return AppTemporaryFiles().writeShare(fileName, bytes);
-  }
-
-  String get _documentName => 'Girvi Invoice ${draft.ticketNo}';
-
-  String get _fileName {
-    final safeTicket = draft.ticketNo.replaceAll(RegExp(r'[^A-Za-z0-9-]'), '_');
-    return 'girvi_invoice_$safeTicket.pdf';
-  }
-
-  String get _shareMessage {
-    final customer = draft.customerName.trim().isEmpty
-        ? 'Customer'
-        : draft.customerName.trim();
-    return [
-      'Dear $customer,',
-      '',
-      'Your Girvi invoice is attached.',
-      'Invoice No: ${draft.ticketNo}',
-      'Loan Amount: Rs ${draft.loanAmount.toStringAsFixed(2)}',
-    ].join('\n');
-  }
-
-  String _resolveTemplateId(String templateId) {
-    final template = PrintTemplateRegistry.byId(templateId);
-    if (template.supports(PrintTemplateDocumentType.girviReceipt)) {
-      return template.id;
-    }
-    return PrintTemplateRegistry.defaultTemplateId;
-  }
+  Future<String?> exportPdf() => _runExportPdf();
 }

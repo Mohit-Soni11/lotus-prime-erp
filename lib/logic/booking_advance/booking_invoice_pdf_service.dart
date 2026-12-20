@@ -20,6 +20,7 @@ import '../../models/setting/billing_setup/booking_advance_billing_model.dart';
 import '../../repositories/booking_advance/booking_advance_repository.dart';
 
 part 'booking_invoice_pdf_builders.dart';
+part 'booking_invoice_pdf_builders_thermal.dart';
 
 class BookingInvoicePrintOptions {
   const BookingInvoicePrintOptions({

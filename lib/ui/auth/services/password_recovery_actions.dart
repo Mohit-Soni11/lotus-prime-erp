@@ -1,5 +1,1 @@
-import 'auth_result.dart';
-
-abstract interface class PasswordRecoveryActions {
-  Future<AuthResult> sendPasswordResetEmail(String email);
-}
+export 'package:lotus_erp/features/authentication/domain/password_recovery_actions.dart';

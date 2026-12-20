@@ -24,6 +24,9 @@ class StockLifecycleSchema {
 }
 
 class StockLifecycleController {
+  factory StockLifecycleController.standard() =>
+      StockLifecycleController(AppDatabase());
+
   final AppDatabase _db;
 
   StockLifecycleController(this._db);

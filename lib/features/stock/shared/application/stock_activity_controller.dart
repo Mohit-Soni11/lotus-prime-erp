@@ -1,3 +1,4 @@
+import '../data/mappers/stock_activity_mapper.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/foundation.dart';
 
@@ -61,6 +62,9 @@ END
 ''';
 
 class StockActivityController extends ChangeNotifier {
+  factory StockActivityController.standard() =>
+      StockActivityController(AppDatabase());
+
   final AppDatabase _db;
 
   StockActivityController(this._db);
@@ -218,14 +222,14 @@ class StockActivityController extends ChangeNotifier {
         soldWeight: summaryRow.read<double>('sold_weight'),
       );
       _metalSummaries = metalRows
-          .map(StockMetalActivitySummary.fromRow)
+          .map(mapStockMetalActivitySummary)
           .where((summary) => summary.hasMovement)
           .toList(growable: false);
       _breakdownSummaries = breakdownRows
-          .map(StockActivityBreakdownSummary.fromRow)
+          .map(mapStockActivityBreakdownSummary)
           .where((summary) => summary.hasMovement)
           .toList(growable: false);
-      _records = rows.map(StockActivityRecord.fromRow).toList();
+      _records = rows.map(mapStockActivityRecord).toList();
     } catch (error) {
       _summary = StockActivitySummary.empty();
       _metalSummaries = const [];

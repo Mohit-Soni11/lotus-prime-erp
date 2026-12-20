@@ -1,13 +1,13 @@
 part of '../../inventory_screen.dart';
 
 class _InventoryBatchDossierScreen extends StatefulWidget {
-  final AppDatabase db;
+  final InventoryWeightReconciliationService reconciliation;
   final StockCategory metal;
   final _InventoryGradeSummary grade;
   final _InventoryBatchGroup batch;
 
   const _InventoryBatchDossierScreen({
-    required this.db,
+    required this.reconciliation,
     required this.metal,
     required this.grade,
     required this.batch,
@@ -180,7 +180,7 @@ class _InventoryBatchDossierScreenState
           fineWeightDelta: delta * purityFactor,
         );
       }).toList(growable: false);
-      await InventoryWeightReconciliationService(widget.db).closeBatchVariance(
+      await widget.reconciliation.closeBatchVariance(
         batchCode: widget.batch.batchCode,
         lines: lines,
         reason: reason,

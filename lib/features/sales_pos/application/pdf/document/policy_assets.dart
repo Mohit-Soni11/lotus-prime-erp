@@ -1,0 +1,212 @@
+part of '../pos_invoice_pdf_builder.dart';
+
+extension _PolicyAssets on _PosInvoicePdfDocumentBuilder {
+  Future<void> _warmPolicyText(
+    List<PosInvoiceModel> invoices,
+    PdfPageFormat pageFormat,
+  ) async {
+    final isStandard = PrintTemplateRegistry.byId(options.templateId).id ==
+        PrintTemplateRegistry.lotusStandard.id;
+    final policyEntries = invoices
+        .expand((invoice) => PosInvoicePolicyCopy.entries(
+              invoice: invoice,
+              scopeService: scopeService,
+              metalPrintSettings: options.metalPrintSettings,
+            ))
+        .toList(growable: false);
+    final lines = policyEntries
+        .expand((entry) => isStandard &&
+                (entry.body == GoldInvoicePolicyCopy.text ||
+                    entry.body == SilverInvoicePolicyCopy.text)
+            ? const <String>[]
+            : PosInvoicePolicyCopy.lines(entry.body))
+        .followedBy(_footerTextLines(invoices))
+        .followedBy(_policyPageShopNames(invoices))
+        .followedBy(_shopPrintTextLines(invoices))
+        .toSet();
+
+    await textRenderer.warmPolicyLines(
+      lines,
+      specs: [
+        PosInvoicePdfTextSpec(
+          fontSize: _PosInvoicePdfDocumentBuilder._pdfPolicyBodySize,
+          color: _PosInvoicePdfDocumentBuilder._pdfTextColor,
+          bold: true,
+          maxWidth: _fallbackPolicyBodyWidth(pageFormat),
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 12.6,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 456,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 12.0,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 456,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 8.3,
+          color: PdfColors.black,
+          bold: false,
+          maxWidth: 470,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 10.8,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 360,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 10.2,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 500,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 10.7,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 500,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 10.3,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 500,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 9.8,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 500,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 10.2,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 360,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 9.8,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 220,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: _PosInvoicePdfDocumentBuilder._pdfLabelSize,
+          color: PdfColors.black,
+          bold: false,
+          maxWidth: 360,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 9,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 360,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 11.6,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 390,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 12.8,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 390,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 10.2,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 430,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 7.2,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: 430,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 7.4,
+          color: PdfColors.black,
+          bold: false,
+          maxWidth: 130,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 6.8,
+          color: PdfColors.black,
+          bold: false,
+          maxWidth: 96,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 8,
+          color: PdfColor.fromInt(0xFF111827),
+          bold: false,
+          maxWidth: 500,
+        ),
+        const PosInvoicePdfTextSpec(
+          fontSize: 8.4,
+          color: PdfColors.black,
+          bold: false,
+          maxWidth: 500,
+        ),
+      ],
+    );
+    if (isStandard) {
+      await PosLotusStandardPolicyPdfLayout.warm(textRenderer, policyEntries);
+    }
+  }
+
+  Iterable<String> _footerTextLines(List<PosInvoiceModel> invoices) sync* {
+    for (final invoice in invoices) {
+      for (final metal in scopeService.collectMetals(invoice)) {
+        final config = options.metalPrintSettings[metal] ?? BillSettings();
+        if (!config.printFooterMessage) continue;
+        yield* PosInvoicePolicyCopy.lines(
+          config.footerMessage,
+          keepBlankLines: false,
+        );
+      }
+    }
+  }
+
+  Iterable<String> _policyPageShopNames(List<PosInvoiceModel> invoices) {
+    return invoices.map((invoice) {
+      final printName = invoice.printShopName.trim();
+      return printName.isEmpty ? invoice.shopName.trim() : printName;
+    }).where((name) => name.isNotEmpty);
+  }
+
+  Iterable<String> _shopPrintTextLines(List<PosInvoiceModel> invoices) sync* {
+    for (final invoice in invoices) {
+      yield* PosInvoiceShopPrintBlocks.printableTextLines(invoice);
+    }
+  }
+
+  double _fallbackPolicyBodyWidth(PdfPageFormat pageFormat) {
+    return pageFormat.width - 56;
+  }
+
+  PdfPageFormat _pageFormatFor(PrintFormat format) {
+    switch (format) {
+      case PrintFormat.a4:
+        return PdfPageFormat.a4;
+      case PrintFormat.thermal3inch:
+        return const PdfPageFormat(
+          80 * PdfPageFormat.mm,
+          250 * PdfPageFormat.mm,
+          marginAll: 4 * PdfPageFormat.mm,
+        );
+      case PrintFormat.thermal2inch:
+        return const PdfPageFormat(
+          57 * PdfPageFormat.mm,
+          250 * PdfPageFormat.mm,
+          marginAll: 3 * PdfPageFormat.mm,
+        );
+    }
+  }
+}

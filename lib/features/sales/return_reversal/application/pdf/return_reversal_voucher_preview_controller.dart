@@ -18,6 +18,7 @@ import 'package:lotus_erp/features/sales/return_reversal/application/return_reve
 import 'package:lotus_erp/features/sales/return_reversal/domain/models/return_reversal_source_document.dart';
 import 'package:lotus_erp/models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 import 'package:lotus_erp/models/sales_orders/sales_pos_models/pos_invoice_model.dart';
+part 'return_reversal_voucher_preview_rendering.dart';
 
 enum ReturnReversalVoucherGenState {
   idle,
@@ -413,82 +414,6 @@ class ReturnReversalVoucherPreviewController extends ChangeNotifier {
     return file.path;
   }
 
-  Future<Uint8List?> _latestBytes() async {
-    if (pdfBytes == null || genState != ReturnReversalVoucherGenState.ready) {
-      await generateVoucher();
-    }
-    return pdfBytes;
-  }
-
-  void _handleDeskStateChanged() {
-    _normalizeSelectedOutputDocument();
-    _normalizeSelectedInvoiceMetal();
-    final currentIds =
-        supportedTemplates.map((template) => template.id).toSet();
-    if (!currentIds.contains(selectedTemplateId)) {
-      selectedTemplateId = supportedTemplates.first.id;
-    }
-    generateVoucher();
-  }
-
-  void _normalizeSelectedTemplate() {
-    final currentIds =
-        supportedTemplates.map((template) => template.id).toSet();
-    if (!currentIds.contains(selectedTemplateId)) {
-      selectedTemplateId = supportedTemplates.first.id;
-    }
-  }
-
-  void _normalizeSelectedOutputDocument() {
-    if (!isOutputDocumentEnabled(selectedOutputDocument)) {
-      selectedOutputDocument = ReturnReversalOutputDocumentKind.returnVoucher;
-    }
-    if (!availableOutputDocuments.contains(selectedOutputDocument)) {
-      selectedOutputDocument = ReturnReversalOutputDocumentKind.returnVoucher;
-    }
-  }
-
-  void _normalizeSelectedInvoiceMetal() {
-    if (!showsInvoiceMetalScope) {
-      selectedInvoiceMetal = null;
-      return;
-    }
-    final metals = availableInvoiceMetals;
-    if (selectedInvoiceMetal != null &&
-        !metals.contains(selectedInvoiceMetal)) {
-      selectedInvoiceMetal = null;
-    }
-    if (metals.length <= 1) {
-      selectedInvoiceMetal = metals.isEmpty ? null : metals.first;
-    }
-  }
-
-  Future<Uint8List> _buildSelectedDocumentBytes() {
-    return switch (selectedOutputDocument) {
-      ReturnReversalOutputDocumentKind.returnVoucher =>
-        ReturnReversalVoucherPdfService.buildVoucherBytes(
-          state: deskController.state,
-          options: options,
-        ),
-      ReturnReversalOutputDocumentKind.originalSalesInvoice =>
-        ReturnReversalSalesInvoicePdfService.buildInvoiceBytes(
-          state: deskController.state,
-          options: options,
-          mode: ReturnReversalSalesInvoiceCopyMode.original,
-          activeMetal: selectedInvoiceMetal,
-          includeAllMetals: selectedInvoiceMetal == null,
-        ),
-      ReturnReversalOutputDocumentKind.updatedSalesInvoice =>
-        ReturnReversalSalesInvoicePdfService.buildInvoiceBytes(
-          state: deskController.state,
-          options: options,
-          mode: ReturnReversalSalesInvoiceCopyMode.updatedAfterReturn,
-          activeMetal: selectedInvoiceMetal,
-          includeAllMetals: selectedInvoiceMetal == null,
-        ),
-    };
-  }
-
   Future<Uint8List> buildIssuedVoucherPdfBytes() {
     final voucherType = documentKind.printTemplateDocumentType;
     final selectedTemplate = PrintTemplateRegistry.byId(selectedTemplateId);
@@ -499,33 +424,6 @@ class ReturnReversalVoucherPreviewController extends ChangeNotifier {
       state: deskController.state,
       options: options.copyWith(templateId: voucherTemplateId),
     );
-  }
-
-  String get _pdfBaseName {
-    final sourceNo =
-        deskController.state.selectedSourceDocument?.documentNo ?? 'DRAFT';
-    final voucherNo = deskController.state.lastProcessResult?.voucherNo ??
-        deskController.state.selectedSourceDocument?.reversalVoucherNo;
-    final documentNo =
-        (voucherNo?.trim().isNotEmpty ?? false) ? voucherNo!.trim() : sourceNo;
-    final title = selectedOutputDocumentShortLabel;
-    return '${title}_$documentNo'.replaceAll(' ', '_');
-  }
-
-  MetalType _metalFromSource(String value) {
-    return switch (value.trim().toUpperCase()) {
-      'SILVER' => MetalType.silver,
-      'PLATINUM' => MetalType.platinum,
-      'DIAMOND' => MetalType.diamond,
-      _ => MetalType.gold,
-    };
-  }
-
-  String get _pdfFileName {
-    final sanitized = _pdfBaseName.replaceAll(RegExp(r'[\\/:*?"<>|]+'), '-');
-    return sanitized.toLowerCase().endsWith('.pdf')
-        ? sanitized
-        : '$sanitized.pdf';
   }
 
   @override

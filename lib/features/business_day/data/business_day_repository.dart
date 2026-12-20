@@ -12,6 +12,9 @@ import 'package:lotus_erp/models/setting/metal_rate/metal_rate_model.dart';
 /// ends one signed-in session; only legacy/finalised finance-day closures lock
 /// a historical date permanently.
 class BusinessDayRepository {
+  factory BusinessDayRepository.standard() =>
+      BusinessDayRepository(AppDatabase());
+
   final AppDatabase db;
   const BusinessDayRepository(this.db);
 

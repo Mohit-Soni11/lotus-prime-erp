@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/stock/shared/application/stock_activity_controller.dart';
 import 'package:lotus_erp/features/stock/shared/domain/models/stock_activity/stock_activity_models.dart';
 import 'package:lotus_erp/theme/stock/inventory/inventory_theme.dart';
@@ -30,7 +29,7 @@ class _StockActivityScreenState extends State<StockActivityScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = StockActivityController(AppDatabase());
+    _controller = StockActivityController.standard();
     _controller.addListener(_rebuild);
     _controller.load();
   }

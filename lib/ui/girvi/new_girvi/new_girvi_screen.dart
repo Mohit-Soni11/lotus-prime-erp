@@ -1,3 +1,4 @@
+import 'package:lotus_erp/logic/girvi/girvi_dependencies.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -57,6 +58,16 @@ part 'parts/new_girvi_loan_terms_widgets.dart';
 part 'parts/new_girvi_disbursement_bank_picker.dart';
 part 'parts/new_girvi_ledger_cells.dart';
 part 'parts/new_girvi_pledged_media_widgets.dart';
+part 'parts/new_girvi_invoice_summary_payments.dart';
+part 'parts/new_girvi_invoice_summary_receipt.dart';
+part 'new_girvi_loan_draft.dart';
+part 'new_girvi_attachments_and_payment.dart';
+part 'parts/new_girvi_pledged_items_draft.dart';
+part 'parts/new_girvi_actions_saved_ticket.dart';
+part 'parts/new_girvi_header_layout_ticket.dart';
+part 'parts/new_girvi_pledged_media_totals.dart';
+part 'parts/new_girvi_pledge_header.dart';
+part 'parts/new_girvi_ledger_cells_inputs.dart';
 
 class NewGirviScreen extends StatefulWidget {
   final int? editLoanId;
@@ -76,10 +87,12 @@ class NewGirviScreen extends StatefulWidget {
 
 class _NewGirviScreenState extends State<NewGirviScreen>
     with TickerProviderStateMixin {
+  void _updateView(VoidCallback change) => setState(change);
+
   // â”€â”€ Controller â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   late final NewGirviController _ctrl;
   late final DateCardLogic _dateLogic;
-  late final AppDatabase _db;
+  late final GirviDependencies _services;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
   // â”€â”€ Text Controllers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -125,8 +138,8 @@ class _NewGirviScreenState extends State<NewGirviScreen>
   @override
   void initState() {
     super.initState();
-    _db = widget.database ?? AppDatabase();
-    _ctrl = NewGirviController(_db);
+    _services = GirviDependencies(database: widget.database);
+    _ctrl = _services.entryController();
     _dateLogic = DateCardLogic();
     _dateLogic.init();
     _pledgedItems = [];
@@ -188,439 +201,6 @@ class _NewGirviScreenState extends State<NewGirviScreen>
       _loanAmtCtrl,
       _ctrl.loanAmount > 0 ? _formatSmartNumber(_ctrl.loanAmount) : '',
     );
-  }
-
-  void _applyLoadedGirviToForm(GirviLoanDetails details) {
-    final loan = details.loan;
-
-    for (final item in _pledgedItems) {
-      item.dispose();
-    }
-    _pledgedItems.clear();
-
-    for (final itemDetails in details.items) {
-      final draft = _createPledgedItemDraft(itemDetails.item.serialNo);
-      _pledgedItems.add(draft);
-      _populatePledgedDraft(draft, itemDetails);
-    }
-
-    _setControllerTextIfChanged(_idProofNoCtrl, loan.idProofNumber ?? '');
-    _setControllerTextIfChanged(_notesCtrl, loan.notes ?? '');
-    _setControllerTextIfChanged(
-      _interestCtrl,
-      loan.interestRate > 0 ? _formatSmartNumber(loan.interestRate) : '',
-    );
-    _setControllerTextIfChanged(
-      _durationCtrl,
-      loan.durationMonths > 0 ? loan.durationMonths.toString() : '',
-    );
-    _setControllerTextIfChanged(
-      _loanAmtCtrl,
-      loan.loanAmount > 0 ? _formatSmartNumber(loan.loanAmount) : '',
-    );
-    _idProofImagePath = loan.idProofImagePath;
-
-    for (final controller in _disbursementControllers) {
-      _setControllerTextIfChanged(controller, '');
-    }
-    for (final disbursement in details.disbursements) {
-      final mode = GirviPaymentMode.fromDb(disbursement.mode);
-      if (!_visibleDisbursementModes.contains(mode)) continue;
-      _setControllerTextIfChanged(
-        _disbursementControllerFor(mode),
-        _formatSmartNumber(disbursement.amount),
-      );
-      if (disbursement.bankAccountId case final bankId?) {
-        _selectedDisbursementBankIds[mode] = bankId;
-      }
-    }
-
-    _syncPledgedItemsToController();
-    _syncPrimaryDisbursementMode();
-    _itemPhotoPath = _firstAttachedItemPhoto();
-    if (mounted) setState(() {});
-  }
-
-  void _populatePledgedDraft(
-    _PledgedItemDraft draft,
-    GirviLoanItemDetails details,
-  ) {
-    final item = details.item;
-    final metal = MetalType.fromDb(item.metalType);
-    draft.metalType = metal;
-
-    final matchedPurity = _matchPurityText(metal, item.purity);
-    if (matchedPurity == null) {
-      draft.purity = MetalPurity.other;
-      _setControllerTextIfChanged(draft.customPurityCtrl, item.purity);
-    } else {
-      draft.purity = matchedPurity;
-      _setControllerTextIfChanged(
-          draft.customPurityCtrl, matchedPurity.shortLabel);
-    }
-
-    _setControllerTextIfChanged(draft.descriptionCtrl, item.itemName);
-    _setControllerTextIfChanged(draft.piecesCtrl, item.pieces.toString());
-    _setControllerTextIfChanged(draft.huidCtrl, item.huidNumber ?? '');
-    _setControllerTextIfChanged(
-      draft.grossCtrl,
-      item.grossWeight > 0 ? _formatSmartNumber(item.grossWeight) : '',
-    );
-    _setControllerTextIfChanged(
-      draft.lessCtrl,
-      item.lessWeight > 0 ? _formatSmartNumber(item.lessWeight) : '',
-    );
-    draft.photoPaths
-      ..clear()
-      ..addAll(details.photos.map((photo) => photo.filePath));
-  }
-
-  _PledgedItemDraft _createPledgedItemDraft(int serialNo) {
-    return _PledgedItemDraft(
-      serialNo: serialNo,
-      onChanged: _onPledgedItemChanged,
-    );
-  }
-
-  void _onPledgedItemChanged() {
-    _syncPledgedItemsToController();
-    if (mounted) setState(() {});
-  }
-
-  void _addPledgedItem() {
-    if (!mounted) return;
-    late final _PledgedItemDraft item;
-    setState(() {
-      item = _createPledgedItemDraft(_pledgedItems.length + 1);
-      _pledgedItems.add(item);
-    });
-    _syncPledgedItemsToController();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      item.descriptionFocus.requestFocus();
-    });
-  }
-
-  void _removePledgedItem(_PledgedItemDraft item) {
-    if (!mounted) return;
-    setState(() {
-      _pledgedItems.remove(item);
-      for (var i = 0; i < _pledgedItems.length; i++) {
-        _pledgedItems[i].serialNo = i + 1;
-      }
-    });
-    item.dispose();
-    _syncPledgedItemsToController();
-  }
-
-  void _addPledgedItemPhotoPaths(_PledgedItemDraft item, List<String> paths) {
-    if (!mounted) return;
-    setState(() => item.photoPaths.addAll(paths));
-    _syncPledgedItemsToController();
-  }
-
-  void _removePledgedItemPhotoPath(_PledgedItemDraft item, String path) {
-    if (!mounted) return;
-    setState(() => item.photoPaths.remove(path));
-    _syncPledgedItemsToController();
-  }
-
-  void _clearPledgedItemPhotos(_PledgedItemDraft item) {
-    if (!mounted) return;
-    setState(() => item.photoPaths.clear());
-    _syncPledgedItemsToController();
-  }
-
-  void _resetPledgedItems() {
-    for (final item in _pledgedItems) {
-      item.dispose();
-    }
-    _pledgedItems.clear();
-    _syncPledgedItemsToController();
-    if (mounted) setState(() {});
-  }
-
-  void _syncPledgedItemsToController() {
-    if (_pledgedItems.isEmpty) {
-      _setControllerTextIfChanged(_grossWtCtrl, '');
-      _setControllerTextIfChanged(_stoneWtCtrl, '');
-      _setControllerTextIfChanged(_loanAmtCtrl, '');
-      _setControllerTextIfChanged(_itemDescCtrl, '');
-      _setControllerTextIfChanged(_huidCtrl, '');
-      _itemPhotoPath = null;
-      _ctrl.clearStructuredItems();
-      return;
-    }
-
-    final totalGross =
-        _pledgedItems.fold<double>(0, (sum, item) => sum + item.grossWeight);
-    final totalLess =
-        _pledgedItems.fold<double>(0, (sum, item) => sum + item.lessWeight);
-    final totalPieces =
-        _pledgedItems.fold<int>(0, (sum, item) => sum + item.itemCount);
-    final first = _pledgedItems.first;
-
-    _setControllerTextIfChanged(
-      _grossWtCtrl,
-      totalGross > 0 ? _formatSmartNumber(totalGross) : '',
-    );
-    _setControllerTextIfChanged(
-      _stoneWtCtrl,
-      totalLess > 0 ? _formatSmartNumber(totalLess) : '',
-    );
-    _setControllerTextIfChanged(_itemDescCtrl, _combinedItemDescription());
-    _setControllerTextIfChanged(_huidCtrl, _combinedHuidNumbers());
-    _itemPhotoPath = _firstAttachedItemPhoto();
-
-    _ctrl.syncStructuredItems(
-      itemCount: totalPieces,
-      grossWeight: totalGross,
-      stoneWeight: totalLess,
-      metalType: first.metalType,
-      metalPurity: first.purity,
-    );
-  }
-
-  void _setControllerTextIfChanged(
-    TextEditingController controller,
-    String value,
-  ) {
-    if (controller.text == value) return;
-    controller.text = value;
-  }
-
-  String _combinedItemDescription() {
-    final lines = <String>[];
-    for (final item in _pledgedItems) {
-      final description = item.descriptionCtrl.text.trim();
-      final title = description.isEmpty ? 'Pledged item' : description;
-      final pieceLabel =
-          item.itemCount == 1 ? '1 piece' : '${item.itemCount} pieces';
-      lines.add(
-        'Serial Number ${item.serialNo} - $title | '
-        '${item.metalType.displayName} | ${item.purityLabel} | '
-        '$pieceLabel | Net Weight ${_formatSmartWeight(item.netWeight)}',
-      );
-    }
-    return lines.join('\n');
-  }
-
-  String _combinedHuidNumbers() {
-    return _pledgedItems
-        .map((item) => item.huidCtrl.text.trim())
-        .where((value) => value.isNotEmpty)
-        .join(', ');
-  }
-
-  String? _firstAttachedItemPhoto() {
-    for (final item in _pledgedItems) {
-      final paths = item.validPhotoPaths;
-      if (paths.isNotEmpty) return paths.first;
-    }
-    return null;
-  }
-
-  void _onControllerUpdate() {
-    if (_loanAmtFocus.hasFocus || _loanAmtCtrl.text.trim().isNotEmpty) return;
-    final ctrlVal =
-        _ctrl.loanAmount > 0 ? _formatSmartNumber(_ctrl.loanAmount) : '';
-    if (_loanAmtCtrl.text != ctrlVal) {
-      _loanAmtCtrl.text = ctrlVal;
-    }
-  }
-
-  void _setItemPhotoPath(String? path) {
-    if (!mounted) return;
-    setState(() => _itemPhotoPath = path);
-  }
-
-  void _setIdProofImagePath(String? path) {
-    if (!mounted) return;
-    setState(() => _idProofImagePath = path);
-  }
-
-  void _onSummaryTextChanged() {
-    if (mounted) setState(() {});
-  }
-
-  void _handleBackNavigation() {
-    if (widget.onBack != null) {
-      widget.onBack!();
-      return;
-    }
-    Navigator.of(context).maybePop();
-  }
-
-  List<TextEditingController> get _disbursementControllers => [
-        _cashDisbursementCtrl,
-        _upiDisbursementCtrl,
-        _bankDisbursementCtrl,
-      ];
-
-  TextEditingController _disbursementControllerFor(GirviPaymentMode mode) {
-    switch (mode) {
-      case GirviPaymentMode.cash:
-        return _cashDisbursementCtrl;
-      case GirviPaymentMode.upi:
-        return _upiDisbursementCtrl;
-      case GirviPaymentMode.bankTransfer:
-      case GirviPaymentMode.neft:
-        return _bankDisbursementCtrl;
-      case GirviPaymentMode.cheque:
-        throw UnsupportedError('Cheque is unavailable for new Girvi tickets.');
-    }
-  }
-
-  double _parseAmount(TextEditingController controller) {
-    return double.tryParse(controller.text.trim().replaceAll(',', '')) ?? 0.0;
-  }
-
-  double _disbursementAmountFor(GirviPaymentMode mode) =>
-      _parseAmount(_disbursementControllerFor(mode));
-
-  double get _totalDisbursementAmount =>
-      _disbursementControllers.fold(0.0, (sum, c) => sum + _parseAmount(c));
-
-  double get _remainingDisbursementAmount =>
-      (_ctrl.loanAmount - _totalDisbursementAmount);
-
-  String get _disbursementSummaryLabel {
-    final parts = <String>[];
-    for (final mode in _visibleDisbursementModes) {
-      final amount = _disbursementAmountFor(mode);
-      if (amount > 0) {
-        parts.add(
-            '${_disbursementModeLabel(mode)} ${_formatSmartMoney(amount)}');
-      }
-    }
-    if (parts.isEmpty) return _ctrl.disbursementMode.displayName;
-    return parts.join(' + ');
-  }
-
-  String _disbursementModeLabel(GirviPaymentMode mode) {
-    switch (mode) {
-      case GirviPaymentMode.cash:
-        return 'Cash';
-      case GirviPaymentMode.upi:
-        return 'UPI';
-      case GirviPaymentMode.bankTransfer:
-        return 'Bank Transfer';
-      case GirviPaymentMode.cheque:
-        return 'Cheque';
-      case GirviPaymentMode.neft:
-        return 'Bank Transfer';
-    }
-  }
-
-  IconData _disbursementModeIcon(GirviPaymentMode mode) {
-    switch (mode) {
-      case GirviPaymentMode.cash:
-        return GirviIcons.cash;
-      case GirviPaymentMode.upi:
-        return GirviIcons.upi;
-      case GirviPaymentMode.bankTransfer:
-      case GirviPaymentMode.neft:
-        return GirviIcons.bank;
-      case GirviPaymentMode.cheque:
-        return Icons.receipt_long_outlined;
-    }
-  }
-
-  Color _disbursementModeColor(GirviPaymentMode mode) {
-    switch (mode) {
-      case GirviPaymentMode.cash:
-        return GirviColors.success;
-      case GirviPaymentMode.upi:
-        return GirviColors.info;
-      case GirviPaymentMode.bankTransfer:
-      case GirviPaymentMode.neft:
-        return GirviColors.purple;
-      case GirviPaymentMode.cheque:
-        return GirviColors.warning;
-    }
-  }
-
-  List<GirviPaymentMode> get _visibleDisbursementModes => const [
-        GirviPaymentMode.cash,
-        GirviPaymentMode.upi,
-        GirviPaymentMode.bankTransfer,
-      ];
-
-  void _onDisbursementAmountChanged() {
-    _syncPrimaryDisbursementMode();
-    if (_needsDisbursementBank &&
-        !_bankAccountsLoaded &&
-        !_bankAccountsLoading) {
-      unawaited(_loadDisbursementBankAccounts());
-    }
-    if (mounted) setState(() {});
-  }
-
-  bool get _needsDisbursementBank =>
-      _disbursementAmountFor(GirviPaymentMode.upi) > 0 ||
-      _disbursementAmountFor(GirviPaymentMode.bankTransfer) > 0;
-
-  Future<void> _loadDisbursementBankAccounts() async {
-    if (_bankAccountsLoading) return;
-    setState(() {
-      _bankAccountsLoading = true;
-      _bankAccountsError = null;
-    });
-    try {
-      final accounts = (await _db.select(_db.bankAccounts).get())
-          .where((account) => account.isActive)
-          .toList()
-        ..sort((a, b) => a.accountName.compareTo(b.accountName));
-      if (!mounted) return;
-      final activeIds = accounts.map((account) => account.id).toSet();
-      setState(() {
-        _activeDisbursementBanks = accounts;
-        _bankAccountsLoaded = true;
-        _bankAccountsLoading = false;
-        _selectedDisbursementBankIds.removeWhere(
-          (_, bankId) => !activeIds.contains(bankId),
-        );
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _bankAccountsLoading = false;
-        _bankAccountsLoaded = true;
-        _bankAccountsError = 'Bank accounts could not be loaded.';
-      });
-    }
-  }
-
-  void _selectDisbursementBank(GirviPaymentMode mode, int? bankId) {
-    setState(() {
-      if (bankId == null) {
-        _selectedDisbursementBankIds.remove(mode);
-      } else {
-        _selectedDisbursementBankIds[mode] = bankId;
-      }
-    });
-  }
-
-  void _syncPrimaryDisbursementMode() {
-    for (final mode in _visibleDisbursementModes) {
-      if (_disbursementAmountFor(mode) > 0) {
-        if (_ctrl.disbursementMode != mode) _ctrl.setDisbursementMode(mode);
-        return;
-      }
-    }
-  }
-
-  void _activateDisbursementMode(GirviPaymentMode mode) {
-    final controller = _disbursementControllerFor(mode);
-    if (_parseAmount(controller) <= 0 && _ctrl.loanAmount > 0) {
-      final remaining = _remainingDisbursementAmount;
-      final fill = remaining > 0
-          ? remaining
-          : (_totalDisbursementAmount <= 0 ? _ctrl.loanAmount : 0.0);
-      if (fill > 0) controller.text = _formatSmartNumber(fill);
-    }
-    _ctrl.setDisbursementMode(mode);
-    if (mounted) setState(() {});
   }
 
   @override

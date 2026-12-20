@@ -9,8 +9,7 @@ extension _GirviInvoicePdfDetailSections on GirviInvoicePdfService {
     for (final item in draft.items) {
       if (!settings.settingsForMetal(item.metal).showItemPhotos) continue;
       for (final path in item.photoPaths) {
-        final normalizedPath =
-            GirviInvoicePdfService._existingLocalImagePath(path);
+        final normalizedPath = _existingLocalImagePath(path);
         if (normalizedPath.isEmpty) continue;
         final file = File(normalizedPath);
         if (!file.existsSync()) continue;

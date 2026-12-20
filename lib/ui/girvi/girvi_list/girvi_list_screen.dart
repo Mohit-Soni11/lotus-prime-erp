@@ -1,3 +1,4 @@
+import 'package:lotus_erp/logic/girvi/girvi_dependencies.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -13,7 +14,6 @@ import '../../../logic/girvi/girvi_invoice_hub_controller.dart';
 import '../../../models/customer/defaulter_model.dart';
 import '../../../models/girvi/girvi_enums.dart';
 import '../../../models/girvi/girvi_loan_model.dart';
-import '../../../repositories/customer/customer_profile_repository.dart';
 import '../../../theme/girvi/girvi_theme.dart';
 import 'girvi_ledger_money_formatter.dart';
 import '../shared/girvi_pdf_preview_dialog.dart';
@@ -48,7 +48,7 @@ class GirviListScreen extends StatefulWidget {
 
 class _GirviListScreenState extends State<GirviListScreen>
     with SingleTickerProviderStateMixin {
-  late final AppDatabase _db;
+  late final GirviDependencies _services;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _ticketRegisterFocusNode = FocusNode(
     debugLabel: 'Girvi ticket register keyboard navigation',
@@ -68,8 +68,8 @@ class _GirviListScreenState extends State<GirviListScreen>
   @override
   void initState() {
     super.initState();
-    _db = widget.database ?? AppDatabase();
-    _controller = GirviListController(_db);
+    _services = GirviDependencies(database: widget.database);
+    _controller = _services.listController();
     _fadeController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 360),
@@ -274,8 +274,7 @@ class _GirviListScreenState extends State<GirviListScreen>
               item.loan.girviStatus == GirviStatus.auctioned ||
               item.loan.deliveredAt != null;
       if (!needsLifecycleStamp) return savedBytes;
-      final draft =
-          await CustomerProfileRepository(db: _db).fetchGirviInvoiceDraft(
+      final draft = await _services.profiles.fetchGirviInvoiceDraft(
         customerId: item.loan.customerId,
         loanId: item.loan.id,
       );
@@ -292,8 +291,7 @@ class _GirviListScreenState extends State<GirviListScreen>
     if (item.loan.invoiceGenerated) {
       throw StateError('The original issued invoice PDF is unavailable.');
     }
-    final draft =
-        await CustomerProfileRepository(db: _db).fetchGirviInvoiceDraft(
+    final draft = await _services.profiles.fetchGirviInvoiceDraft(
       customerId: item.loan.customerId,
       loanId: item.loan.id,
     );

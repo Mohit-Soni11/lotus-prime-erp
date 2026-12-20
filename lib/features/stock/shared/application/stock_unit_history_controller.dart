@@ -1,3 +1,4 @@
+import '../data/mappers/stock_unit_history_mapper.dart';
 import 'package:drift/drift.dart' as drift;
 
 import 'package:lotus_erp/database/db/app_database.dart';
@@ -6,6 +7,9 @@ import 'package:lotus_erp/features/stock/shared/domain/models/stock_search/stock
 import 'package:lotus_erp/features/stock/shared/domain/models/stock_search/stock_unit_history_models.dart';
 
 class StockUnitHistoryController {
+  factory StockUnitHistoryController.standard() =>
+      StockUnitHistoryController(AppDatabase());
+
   final AppDatabase _db;
 
   StockUnitHistoryController(this._db);
@@ -90,7 +94,7 @@ class StockUnitHistoryController {
     ).get();
 
     final events = rows
-        .map(StockUnitHistoryEvent.fromRow)
+        .map(mapStockUnitHistoryEvent)
         .where((event) => event.occurredAt != null)
         .toList(growable: false);
 

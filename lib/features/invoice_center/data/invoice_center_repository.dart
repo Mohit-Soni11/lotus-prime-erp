@@ -10,6 +10,9 @@ abstract interface class InvoiceCenterRepository {
 }
 
 class DriftInvoiceCenterRepository implements InvoiceCenterRepository {
+  factory DriftInvoiceCenterRepository.standard() =>
+      DriftInvoiceCenterRepository(AppDatabase());
+
   DriftInvoiceCenterRepository(this._db);
 
   final AppDatabase _db;

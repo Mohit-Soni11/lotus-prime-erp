@@ -25,6 +25,8 @@ part 'parts/girvi_invoice_setup_card.dart';
 part 'parts/girvi_invoice_template_picker.dart';
 part 'parts/girvi_shop_print_profile_drawer.dart';
 part 'parts/girvi_invoice_hub_preview.dart';
+part 'parts/girvi_invoice_hub_print_settings.dart';
+part 'parts/girvi_invoice_hub_control_print_settings.dart';
 
 enum GirviInvoiceHubResult { saved, printed, savedPrintOutput }
 

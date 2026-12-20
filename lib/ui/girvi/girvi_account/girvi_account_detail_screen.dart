@@ -1,3 +1,4 @@
+import 'package:lotus_erp/logic/girvi/girvi_dependencies.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -14,7 +15,6 @@ import '../../../logic/girvi/girvi_invoice_document_store.dart';
 import '../../../logic/girvi/girvi_document_set_service.dart';
 import '../../../logic/girvi/girvi_recovery_pdf_stamp_service.dart';
 import '../../../logic/girvi/girvi_notice_pdf_service.dart';
-import '../../../logic/girvi/notice_pdf/notice_item_photo_resolver.dart';
 import '../../../models/girvi/girvi_account_lifecycle_summary.dart';
 import '../../../models/girvi/girvi_account_pdf_catalog.dart';
 import '../../../models/girvi/girvi_enums.dart';
@@ -24,9 +24,7 @@ import '../../../models/girvi/girvi_recovery_disposition.dart';
 import '../../../models/girvi/girvi_notice_action_model.dart';
 import '../../../models/girvi/girvi_notice_branding_snapshot.dart';
 import '../../../models/girvi/girvi_notice_review_period.dart';
-import '../../../repositories/customer/customer_profile_repository.dart';
 import '../../../repositories/girvi/girvi_details_repository.dart';
-import '../../../repositories/girvi/girvi_invoice_branding_repository.dart';
 import '../../../theme/girvi/girvi_theme.dart';
 import '../shared/girvi_shared_widgets.dart';
 import '../shared/girvi_pdf_preview_dialog.dart';
@@ -46,6 +44,7 @@ part 'parts/girvi_account_pledged_photos.dart';
 part 'parts/girvi_account_pledged_item_row.dart';
 part 'parts/girvi_account_pledged_specs.dart';
 part 'parts/girvi_account_action_widgets.dart';
+part 'parts/girvi_account_detail_pledged_items.dart';
 
 class GirviAccountDetailScreen extends StatefulWidget {
   final int loanId;
@@ -67,7 +66,7 @@ class GirviAccountDetailScreen extends StatefulWidget {
 }
 
 class _GirviAccountDetailScreenState extends State<GirviAccountDetailScreen> {
-  final AppDatabase _db = AppDatabase();
+  final _services = GirviDependencies();
   late final GirviAccountDetailController _controller;
 
   final NumberFormat _moneyFormat = NumberFormat('#,##,##0', 'en_IN');
@@ -83,7 +82,7 @@ class _GirviAccountDetailScreenState extends State<GirviAccountDetailScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = GirviAccountDetailController(_db)..load(widget.loanId);
+    _controller = _services.accountController()..load(widget.loanId);
   }
 
   @override

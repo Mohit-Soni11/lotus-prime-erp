@@ -1,3 +1,4 @@
+import 'package:lotus_erp/logic/girvi/girvi_dependencies.dart';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -8,7 +9,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import 'package:lotus_erp/core/printing/lotus_pdf_print_dispatcher.dart';
-import 'package:lotus_erp/database/db/app_database.dart';
 import '../../../features/print_templates/domain/print_template_registry.dart';
 import '../../../features/print_templates/data/print_template_repository.dart';
 import '../../../logic/girvi/interest_entry/girvi_interest_entry_controller.dart';
@@ -20,8 +20,6 @@ import '../../../models/girvi/girvi_enums.dart';
 import '../../../models/girvi/girvi_invoice_draft.dart';
 import '../../../models/girvi/girvi_loan_model.dart';
 import '../../../models/finance/bank_book/bank_account_model.dart';
-import '../../../repositories/customer/customer_profile_repository.dart';
-import '../../../repositories/girvi/girvi_repository.dart';
 import '../../../theme/girvi/girvi_theme.dart';
 import '../shared/girvi_shared_widgets.dart';
 import '../shared/girvi_pdf_preview_dialog.dart';
@@ -44,6 +42,7 @@ part 'parts/interest_release_settlement_widgets.dart';
 part 'parts/interest_shared_atoms.dart';
 part 'parts/interest_entry_pills.dart';
 part 'parts/interest_ticket_row.dart';
+part 'parts/interest_document_actions_template_tile.dart';
 
 class InterestCalcScreen extends StatefulWidget {
   final VoidCallback? onBack;
@@ -61,7 +60,7 @@ class InterestCalcScreen extends StatefulWidget {
 
 class _InterestCalcScreenState extends State<InterestCalcScreen>
     with SingleTickerProviderStateMixin {
-  final AppDatabase _db = AppDatabase();
+  final _services = GirviDependencies();
   late final GirviInterestEntryController _ctrl;
 
   final _searchCtrl = TextEditingController();
@@ -83,7 +82,7 @@ class _InterestCalcScreenState extends State<InterestCalcScreen>
   @override
   void initState() {
     super.initState();
-    _ctrl = GirviInterestEntryController(_db)..addListener(_syncFields);
+    _ctrl = _services.interestController()..addListener(_syncFields);
 
     _fadeCtrl = AnimationController(
       vsync: this,

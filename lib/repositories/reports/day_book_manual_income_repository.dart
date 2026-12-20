@@ -3,7 +3,7 @@ import 'package:drift/drift.dart';
 import '../../core/logging/app_logger.dart';
 import '../../database/db/app_database.dart';
 import '../../features/finance/ledger/data/finance_day_closure_repository.dart';
-import '../../features/finance/transactions/domain/services/finance_transaction_numbering.dart';
+import 'package:lotus_erp/features/finance/transactions/data/finance_transaction_numbering.dart';
 import '../../models/finance/bank_book/bank_book_enums.dart' as bank;
 import '../../models/finance/cash_book/cash_book_enums.dart';
 import '../../models/finance/bank_book/bank_account_model.dart';

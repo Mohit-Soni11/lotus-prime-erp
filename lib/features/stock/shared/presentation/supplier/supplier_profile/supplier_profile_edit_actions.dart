@@ -2,8 +2,7 @@ part of 'supplier_profile_screen.dart';
 
 extension _SupplierProfileEditActions on _SupplierProfileScreenState {
   Future<void> _showEditDialog(SupplierProfileModel profile) async {
-    final supplier =
-        await SupplierRepository(AppDatabase()).getById(profile.id);
+    final supplier = await SupplierRepository.standard().getById(profile.id);
     if (!mounted) return;
     if (supplier == null) {
       AppFeedback.show(context,

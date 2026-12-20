@@ -1,7 +1,6 @@
 import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../database/db/app_database.dart';
 import '../../../../features/sales_pos/domain/services/pos_number_formatter.dart';
 import '../../../../features/sales_pos/domain/services/pos_number_parser.dart';
 import '../../../../features/stock/shared/domain/models/supplier/supplier_model.dart';
@@ -65,7 +64,7 @@ class _PosAdvanceQuickStockDialogState
     _huidCtrl = TextEditingController(text: item.primaryHuidText.trim());
     _supplierCtrl.addListener(_clearSupplierSelectionWhenEdited);
     _suppliersFuture =
-        SupplierRepository(AppDatabase()).getAllSuppliers().catchError(
+        SupplierRepository.standard().getAllSuppliers().catchError(
               (_) => const <SupplierListItemModel>[],
             );
   }

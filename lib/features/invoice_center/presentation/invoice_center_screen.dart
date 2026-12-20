@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
-import 'package:lotus_erp/database/db/app_database.dart';
 
 import '../application/invoice_center_controller.dart';
 import '../application/invoice_center_document_service.dart';
@@ -49,7 +48,7 @@ class _InvoiceCenterScreenState extends State<InvoiceCenterScreen>
     _ownsController = widget.controller == null;
     _controller = widget.controller ??
         InvoiceCenterController(
-          repository: DriftInvoiceCenterRepository(AppDatabase()),
+          repository: DriftInvoiceCenterRepository.standard(),
           pageSize: 8,
           initialMonth: widget.initialMonth,
         );

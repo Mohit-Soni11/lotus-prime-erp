@@ -50,6 +50,10 @@ part 'parts/contact_recovery_notice_dispatch.dart';
 part 'parts/contact_recovery_delivery.dart';
 part 'parts/contact_recovery_account_documents.dart';
 part 'parts/contact_recovery_notice_documents.dart';
+part 'parts/documents/notice_card.dart';
+part 'parts/documents/notice_preview.dart';
+part 'parts/documents/notice_actions.dart';
+part 'parts/contact_recovery_case_card_case_details.dart';
 
 class ContactRecoveryScreen extends StatefulWidget {
   final VoidCallback? onBack;

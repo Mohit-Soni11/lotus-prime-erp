@@ -21,6 +21,10 @@ part 'layout/assets.dart';
 part 'layout/lotus_standard.dart';
 part 'layout/lotus_standard_interest_receipt.dart';
 part 'layout/lotus_standard_release_receipt.dart';
+part 'layout/policy_clauses.dart';
+part 'layout/policy_body.dart';
+part 'layout/panels_signature_proof.dart';
+part 'layout/footers_legal_text.dart';
 
 const _lotusDetailDangerTextColor = PdfColor.fromInt(0xFFB91C1C);
 

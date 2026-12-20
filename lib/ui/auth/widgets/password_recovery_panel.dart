@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../services/auth_result.dart';
-import '../services/password_recovery_actions.dart';
+import 'package:lotus_erp/features/authentication/domain/auth_result.dart';
+import 'package:lotus_erp/features/authentication/domain/password_recovery_actions.dart';
 import 'luxury_auth_palette.dart';
 
 enum _RecoveryStep { email, link }

@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:lotus_erp/constants/app_routes.dart';
-import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/application/customer_metal_purchase_ledger_models.dart';
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/data/customer_metal_purchase_ledger_drift_repository.dart';
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/domain/entities/customer_metal_purchase_entry.dart';
@@ -51,7 +50,7 @@ class _CustomerMetalCheckoutReportScreenState
   void initState() {
     super.initState();
     _repository = widget.repository ??
-        DriftCustomerMetalPurchaseLedgerRepository(AppDatabase());
+        DriftCustomerMetalPurchaseLedgerRepository.standard();
     final now = DateTime.now();
     _selectedYear = now.year;
     _selectedMonth = now.month;

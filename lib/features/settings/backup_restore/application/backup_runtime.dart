@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:io';
-import '../../../../../ui/auth/services/auth_result.dart';
-import '../../../../../ui/auth/services/auth_service.dart';
-import '../../../../../ui/auth/services/auth_session_controller.dart';
-import '../../../../../ui/auth/services/local_session_store.dart';
+import 'package:lotus_erp/features/authentication/domain/auth_result.dart';
+import 'package:lotus_erp/features/authentication/application/auth_service.dart';
+import 'package:lotus_erp/features/authentication/application/auth_session_controller.dart';
+import 'package:lotus_erp/features/authentication/data/local_session_store.dart';
 import '../data/backup_http_transport.dart';
 import '../data/backup_locations.dart';
 import '../data/backup_restore_service.dart';

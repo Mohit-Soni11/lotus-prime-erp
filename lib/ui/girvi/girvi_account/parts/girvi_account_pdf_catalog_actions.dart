@@ -122,8 +122,7 @@ extension _GirviAccountPdfCatalogActions on _GirviAccountDetailScreenState {
       return _buildFormalNoticePdf(account);
     }
 
-    final draft =
-        await CustomerProfileRepository(db: _db).fetchGirviInvoiceDraft(
+    final draft = await _services.profiles.fetchGirviInvoiceDraft(
       customerId: account.loan.customerId,
       loanId: account.loan.id,
     );
@@ -151,8 +150,7 @@ extension _GirviAccountPdfCatalogActions on _GirviAccountDetailScreenState {
     if (notice.brandingSnapshot != null && approvedBranding == null) {
       throw StateError('The saved notice shop profile is invalid.');
     }
-    final branding = approvedBranding ??
-        await GirviInvoiceBrandingRepository(db: _db).fetch();
+    final branding = approvedBranding ?? await _services.branding.fetch();
     final usesDeliveryPeriod =
         noticeText.contains('after receiving this notice');
     return GirviNoticePdfService().buildStoredNotice(
@@ -170,8 +168,7 @@ extension _GirviAccountPdfCatalogActions on _GirviAccountDetailScreenState {
             ).inDays
           : null,
       branding: branding,
-      itemPhotoPath:
-          await NoticeItemPhotoResolver(_db).resolve(account.loan.id),
+      itemPhotoPath: await _services.photos.resolve(account.loan.id),
       logoBytes: GirviNoticeBrandingSnapshot.assetBytes(
         notice.brandingSnapshot,
         'logoBytes',

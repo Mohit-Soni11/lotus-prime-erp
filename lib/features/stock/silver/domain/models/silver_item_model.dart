@@ -1,44 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:lotus_erp/core/domain/units/jewellery_unit_resolver.dart';
 import 'package:lotus_erp/features/stock/shared/domain/models/stock_item/stock_enums.dart';
-
-enum SilverQuantityMode {
-  pieces('PIECES', 'PCS', 'Pieces', 1),
-  packet('PACKET', 'PACK', 'Packet', 1),
-  pair('PAIR', 'PAIR', 'Pair', 2),
-  set('SET', 'SET', 'Set', 1),
-  lot('LOT', 'LOT', 'Lot', 1);
-
-  final String modeCode;
-  final String shortCode;
-  final String label;
-  final int stockPiecesPerUnit;
-
-  const SilverQuantityMode(
-    this.modeCode,
-    this.shortCode,
-    this.label,
-    this.stockPiecesPerUnit,
-  );
-
-  static SilverQuantityMode infer({
-    required String category,
-    required String itemName,
-  }) {
-    return switch (JewelleryUnitResolver.infer(
-      category: category,
-      itemName: itemName,
-    )) {
-      JewelleryUnit.pair => SilverQuantityMode.pair,
-      JewelleryUnit.set => SilverQuantityMode.set,
-      JewelleryUnit.packet => SilverQuantityMode.packet,
-      JewelleryUnit.lot => SilverQuantityMode.lot,
-      JewelleryUnit.pieces => SilverQuantityMode.pieces,
-    };
-  }
-}
+part 'silver_item_model_quantity_rules.dart';
+part 'silver_quantity_mode.dart';
 
 class SilverItemModel extends ChangeNotifier {
+  void _publishChange() => notifyListeners();
+
   static const List<String> categoryPresets = [
     'Anklet / Payal',
     'Bichhiya / Toe Ring',
@@ -295,14 +263,6 @@ class SilverItemModel extends ChangeNotifier {
       lessPerPieceWeight > 0 ||
       makingValue > 0;
 
-  bool get _hasMeaningfulPiecesInput {
-    final raw = piecesCtrl.text.trim();
-    if (raw.isEmpty) {
-      return false;
-    }
-    return enteredQuantity != 1;
-  }
-
   void applyPurchaseRate(double rate, {bool onlyIfEmpty = true}) {
     if (rate <= 0) {
       return;
@@ -529,90 +489,5 @@ class SilverItemModel extends ChangeNotifier {
     makingFocus.dispose();
 
     dispose();
-  }
-
-  void _fieldChanged() {
-    _applySmartQuantityMode();
-    notifyListeners();
-  }
-
-  void _piecesFieldChanged() {
-    syncHuidInputsWithPieces();
-    _refreshFineRoundOff();
-    notifyListeners();
-  }
-
-  void _applySmartQuantityMode() {
-    if (_quantityModeManuallySet) {
-      return;
-    }
-    final inferred = SilverQuantityMode.infer(
-      category: categoryLabel,
-      itemName: itemName,
-    );
-    if (huidTrackingEnabled &&
-        (inferred == SilverQuantityMode.packet ||
-            inferred == SilverQuantityMode.lot)) {
-      return;
-    }
-    if (quantityMode == inferred) {
-      return;
-    }
-    quantityMode = inferred;
-    quantityModeCtrl.text = inferred.shortCode;
-    if (inferred == SilverQuantityMode.packet &&
-        piecesPerPacketCtrl.text.trim().isEmpty) {
-      piecesPerPacketCtrl.text = '2';
-    }
-    if (inferred != SilverQuantityMode.packet) {
-      piecesPerPacketCtrl.clear();
-    }
-    syncHuidInputsWithPieces();
-    _refreshFineRoundOff();
-  }
-
-  void _weightPurityFieldChanged() {
-    _refreshFineRoundOff();
-    notifyListeners();
-  }
-
-  double _purityLabelToPercent(String rawPurity) {
-    final value = rawPurity.trim().toUpperCase();
-    if (value.isEmpty) {
-      return 0.0;
-    }
-
-    final hallmarkMatch = RegExp(r'\b(999|925|800|700)\b').firstMatch(value);
-    if (hallmarkMatch != null) {
-      final code = double.tryParse(hallmarkMatch.group(1) ?? '');
-      if (code != null) {
-        return code / 10.0;
-      }
-    }
-
-    final percentMatch = RegExp(r'(\d+(?:\.\d+)?)\s*%?').firstMatch(value);
-    if (percentMatch != null) {
-      final parsed = double.tryParse(percentMatch.group(1) ?? '');
-      if (parsed != null) {
-        return parsed > 100 ? parsed / 10.0 : parsed;
-      }
-    }
-
-    return 0.0;
-  }
-
-  double _parseNumeric(String raw) {
-    final normalized = raw.replaceAll(',', '').trim();
-    return double.tryParse(normalized) ?? 0.0;
-  }
-
-  int _parseWholeNumber(String raw) {
-    final normalized = raw.replaceAll(',', '').trim();
-    return int.tryParse(normalized) ?? 0;
-  }
-
-  String _formatDecimal(double value, {int maxFraction = 2}) {
-    final fixed = value.toStringAsFixed(maxFraction);
-    return fixed.replaceFirst(RegExp(r'\.?0+$'), '');
   }
 }

@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/feedback/app_feedback.dart';
 import '../../database/local_database/shop_database_helper.dart';
-import 'services/auth_service.dart';
-import 'services/auth_session_controller.dart';
-import 'services/company_google_enrollment.dart';
+import 'package:lotus_erp/features/authentication/application/auth_service.dart';
+import 'package:lotus_erp/features/authentication/application/auth_session_controller.dart';
+import 'package:lotus_erp/features/authentication/application/company_google_enrollment.dart';
 import 'widgets/auth_brand_panel.dart';
 import 'widgets/company_creation_panel.dart';
 import 'widgets/company_registration_input.dart';

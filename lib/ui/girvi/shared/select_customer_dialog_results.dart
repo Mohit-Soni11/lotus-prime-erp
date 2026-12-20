@@ -1,0 +1,438 @@
+part of 'select_customer_dialog.dart';
+
+class _CustomerResultTile extends StatefulWidget {
+  final Customer customer;
+  final String address;
+  final VoidCallback onTap;
+
+  const _CustomerResultTile({
+    required this.customer,
+    required this.address,
+    required this.onTap,
+  });
+
+  @override
+  State<_CustomerResultTile> createState() => _CustomerResultTileState();
+}
+
+class _CustomerResultTileState extends State<_CustomerResultTile> {
+  bool _hovered = false;
+
+  void _setHovered(bool value) {
+    if (_hovered == value) return;
+    setState(() => _hovered = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final customer = widget.customer;
+    final name = customer.name.trim();
+    final initial = name.isEmpty ? '?' : name.substring(0, 1).toUpperCase();
+    final city = (customer.city ?? '').trim();
+    final address = widget.address.trim();
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => _setHovered(true),
+      onExit: (_) => _setHovered(false),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: widget.onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: _hovered ? GirviColors.bodyBg : GirviColors.cardBg,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: _hovered
+                    ? GirviColors.brandGold.withValues(alpha: 0.34)
+                    : GirviColors.cardBorder,
+              ),
+              boxShadow: _hovered
+                  ? [
+                      BoxShadow(
+                        color: GirviColors.shadowLight.withValues(alpha: 0.9),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: GirviColors.inputBg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: GirviColors.cardBorder,
+                    ),
+                  ),
+                  child: Text(
+                    initial,
+                    style: GoogleFonts.manrope(
+                      color: GirviColors.textDark,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              name.isEmpty ? 'Unnamed Customer' : name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.manrope(
+                                color: GirviColors.textDark,
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          if (city.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            _CustomerMetaPill(label: city),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 6,
+                        children: [
+                          _CustomerMetaLine(
+                            icon: Icons.call_outlined,
+                            text: customer.mobile.trim().isEmpty
+                                ? 'Mobile not saved'
+                                : customer.mobile.trim(),
+                          ),
+                          _CustomerMetaLine(
+                            icon: Icons.location_on_outlined,
+                            text:
+                                address.isEmpty ? 'Address not saved' : address,
+                            expanded: true,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: GirviColors.textMuted,
+                  size: 22,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomerMetaLine extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final bool expanded;
+
+  const _CustomerMetaLine({
+    required this.icon,
+    required this.text,
+    this.expanded = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Row(
+      mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        Icon(icon, color: GirviColors.textMuted, size: 15),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              color: GirviColors.textDark,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              height: 1.25,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    return expanded
+        ? ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: content,
+          )
+        : content;
+  }
+}
+
+class _CustomerMetaPill extends StatelessWidget {
+  final String label;
+
+  const _CustomerMetaPill({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 160),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: GirviColors.inputBg,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: GirviColors.cardBorder),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: GoogleFonts.inter(
+          color: GirviColors.textDark,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomerLoadingCard extends StatelessWidget {
+  const _CustomerLoadingCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Container(
+        width: 380,
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          color: GirviColors.bodyBg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: GirviColors.cardBorder),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(
+              width: 34,
+              height: 34,
+              child: CircularProgressIndicator(
+                color: GirviColors.brandGold,
+                strokeWidth: 3,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Loading Customers',
+              style: GoogleFonts.manrope(
+                color: GirviColors.textDark,
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Please wait while the customer register is being prepared.',
+              textAlign: TextAlign.center,
+              style: GirviStyles.caption.copyWith(fontSize: 12.5),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NoCustomerFoundCard extends StatelessWidget {
+  final String query;
+  final VoidCallback onAdd;
+
+  const _NoCustomerFoundCard({
+    required this.query,
+    required this.onAdd,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasQuery = query.trim().isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Container(
+        width: 420,
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          color: GirviColors.bodyBg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: GirviColors.cardBorder),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: GirviColors.brandGoldLight,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: GirviColors.brandGold.withValues(alpha: 0.25),
+                ),
+              ),
+              child: const Icon(
+                Icons.person_search_rounded,
+                color: GirviColors.brandGold,
+                size: 26,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Customer Not Found',
+              style: GoogleFonts.manrope(
+                color: GirviColors.textDark,
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              hasQuery
+                  ? 'No registered profile matched "$query". Create the customer profile before starting this Girvi loan.'
+                  : 'Search by name, mobile, city or address, or create a new customer profile.',
+              textAlign: TextAlign.center,
+              style: GirviStyles.caption.copyWith(fontSize: 12.5),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              height: 42,
+              child: ElevatedButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
+                label: const Text('Add New Customer'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: GirviColors.brandGold,
+                  foregroundColor: GirviColors.shellBg,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  textStyle: GoogleFonts.inter(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomerLoadErrorCard extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _CustomerLoadErrorCard({
+    required this.message,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Container(
+        width: 420,
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          color: GirviColors.bodyBg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: GirviColors.danger.withValues(alpha: 0.22)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: GirviColors.danger.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: GirviColors.danger.withValues(alpha: 0.18),
+                ),
+              ),
+              child: const Icon(
+                Icons.sync_problem_rounded,
+                color: GirviColors.danger,
+                size: 26,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Customer List Unavailable',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.manrope(
+                color: GirviColors.textDark,
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: GirviStyles.caption.copyWith(fontSize: 12.5),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              height: 42,
+              child: OutlinedButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh_rounded, size: 17),
+                label: const Text('Retry'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: GirviColors.textDark,
+                  side: BorderSide(
+                    color: GirviColors.danger.withValues(alpha: 0.28),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  textStyle: GoogleFonts.inter(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
