@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'package:path/path.dart' as p;
+import '../data/backup_cipher.dart';
+import '../data/backup_file_safety.dart';
 
 import '../data/backup_archive_service.dart';
 import '../data/backup_locations.dart';
@@ -11,6 +14,7 @@ import '../domain/backup_record.dart';
 class BackupJobLocations {
   BackupJobLocations(BackupLocations locations)
       : rootPath = locations.root.path,
+        protectedFolders = locations.protectedFolders,
         legacyIssuedInvoicesPath = locations.legacyIssuedInvoicesPath,
         resources = [
           for (final resource in locations.resources)
@@ -18,11 +22,13 @@ class BackupJobLocations {
         ];
 
   final String rootPath;
+  final List<String> protectedFolders;
   final String? legacyIssuedInvoicesPath;
   final List<(String, String, int?)> resources;
 
   BackupLocations materialize() => BackupLocations(
         root: Directory(rootPath),
+        protectedFolders: protectedFolders,
         legacyIssuedInvoicesPath: legacyIssuedInvoicesPath,
         resources: [
           for (final (id, path, schemaVersion) in resources)
@@ -33,35 +39,63 @@ class BackupJobLocations {
 
 class CreateLocalBackupJob {
   CreateLocalBackupJob(BackupLocations locations, this.folder, this.preferences,
-      {this.key})
+      {this.key, this.previous})
       : locations = BackupJobLocations(locations);
 
   final BackupJobLocations locations;
   final String folder;
+  final BackupRecord? previous;
   final String? key;
   final Map<String, Object> preferences;
 
   Future<BackupRecord> call() =>
       BackupArchiveService(locations.materialize(), key: key)
-          .create(folder, preferences);
+          .create(folder, preferences, previous: previous);
 }
 
 class VerifyLocalBackupJob {
-  VerifyLocalBackupJob(BackupLocations locations, this.filePath, {this.key})
+  VerifyLocalBackupJob(BackupLocations locations, this.filePath,
+      {this.key, this.encryptedOnly = false})
       : locations = BackupJobLocations(locations);
 
   final BackupJobLocations locations;
   final String filePath;
   final String? key;
 
-  Future<VerifiedBackup> call() =>
-      BackupArchiveService(locations.materialize(), key: key)
-          .verify(File(filePath));
+  final bool encryptedOnly;
+
+  Future<VerifiedBackup> call() async {
+    final paths = locations.materialize();
+    await requireNoLinks(paths.work.path);
+    await paths.work.create(recursive: true);
+    final scratch = await paths.work.createTemp('preview-');
+    try {
+      // The source can be removable media. Hash and inspect the same bytes.
+      final copy = await File(filePath)
+          .copy(p.join(scratch.path, 'archive.lotusbackup'));
+      if (encryptedOnly && !await BackupCipher.protected(copy)) {
+        throw StateError(
+            'Select an encrypted .lotusbackup file from your original PC.');
+      }
+      final digest = await backupFileHash(copy);
+      final checked = await BackupArchiveService(paths, key: key).verify(copy);
+      return VerifiedBackup(checked.directory, checked.manifest,
+          sourceDigest: digest);
+    } finally {
+      await deleteBackupEntity(scratch.path);
+    }
+  }
 }
 
 class PrepareLocalRestoreJob {
   PrepareLocalRestoreJob(BackupLocations locations, this.filePath,
-      {this.key, this.recoveryKey, this.expectedId})
+      {this.key,
+      this.recoveryKey,
+      this.expectedId,
+      this.expectedHash,
+      this.syncId,
+      this.currentFingerprint,
+      this.emptyOnly = false})
       : locations = BackupJobLocations(locations);
 
   final BackupJobLocations locations;
@@ -70,11 +104,20 @@ class PrepareLocalRestoreJob {
 
   final String? recoveryKey;
   final String? expectedId;
+  final String? expectedHash;
+  final String? syncId;
+  final String? currentFingerprint;
+  final bool emptyOnly;
   Future<void> call() => BackupRestoreService(
         locations.materialize(),
         SharedBusinessPreferences(),
         clearSession: () async {},
         key: key,
       ).prepare(File(filePath),
-          recoveryKey: recoveryKey, expectedId: expectedId);
+          recoveryKey: recoveryKey,
+          expectedId: expectedId,
+          expectedHash: expectedHash,
+          syncId: syncId,
+          currentFingerprint: currentFingerprint,
+          emptyOnly: emptyOnly);
 }

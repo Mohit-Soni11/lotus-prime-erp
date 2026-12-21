@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import '../data/backup_locations.dart';
+import '../../../../core/storage/company_workspace.dart';
 
 class BackupStartupException implements Exception {
   const BackupStartupException(this.message);
@@ -16,7 +17,11 @@ class BackupApplicationLease {
   Future<void> acquire(BackupLocations locations,
       {bool waitForPrevious = false}) async {
     await locations.root.create(recursive: true);
-    final file = await File(p.join(locations.root.path, 'application.lock'))
+    final root = CompanyWorkspace.active.secondary &&
+            p.basename(locations.root.path) == CompanyWorkspace.active.selected
+        ? locations.root.parent.parent
+        : locations.root;
+    final file = await File(p.join(root.path, 'application.lock'))
         .open(mode: FileMode.append);
     final deadline = DateTime.now().add(const Duration(seconds: 60));
     while (true) {

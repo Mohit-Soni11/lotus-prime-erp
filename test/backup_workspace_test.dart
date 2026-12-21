@@ -11,6 +11,7 @@ import 'package:lotus_erp/features/settings/backup_restore/domain/backup_schedul
 import 'package:lotus_erp/features/settings/backup_restore/domain/backup_record.dart';
 import 'package:lotus_erp/features/settings/backup_restore/domain/google_drive_client.dart';
 import 'package:lotus_erp/features/settings/backup_restore/presentation/backup_history_panel.dart';
+import 'package:lotus_erp/features/settings/backup_restore/presentation/backup_exit_dialog.dart';
 import 'package:lotus_erp/features/settings/backup_restore/presentation/backup_restore_screen.dart';
 import 'package:lotus_erp/features/settings/backup_restore/presentation/backup_workspace_app_bar.dart';
 import 'package:lotus_erp/features/settings/backup_restore/presentation/backup_workspace_theme.dart';
@@ -58,6 +59,43 @@ Future<void> _pump(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+      'exit shows configured destinations and cancel keeps the app open',
+      (tester) async {
+    late (BackupFixture, BackupCoordinator) data;
+    await tester.runAsync(() async {
+      data = await _controller();
+    });
+    addTearDown(() async {
+      data.$2.dispose();
+      await data.$1.directory.delete(recursive: true);
+    });
+    bool? result;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Builder(
+                builder: (context) => TextButton(
+                    onPressed: () async {
+                      result = await showDialog<bool>(
+                          context: context,
+                          builder: (_) =>
+                              BackupExitDialog(controller: data.$2));
+                    },
+                    child: const Text('Exit'))))));
+    for (final drive in [false, true]) {
+      data.$2.settings = data.$2.settings!.copyWith(googleDriveEnabled: drive);
+      await tester.tap(find.text('Exit'));
+      await tester.pumpAndSettle();
+      expect(find.text('Local Backup & Close'), findsOneWidget);
+      expect(find.text('Local + Drive & Close'),
+          drive ? findsOneWidget : findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(result, isFalse);
+      expect(data.$2.records, isEmpty);
+    }
+  });
+
   testWidgets('owner can access backup protection at narrow window widths',
       (tester) async {
     late (BackupFixture, BackupCoordinator) data;

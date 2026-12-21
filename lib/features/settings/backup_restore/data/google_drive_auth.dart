@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../../core/storage/company_workspace.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -18,8 +19,8 @@ abstract interface class BackupSecretStore {
 class SecureBackupSecretStore implements BackupSecretStore {
   const SecureBackupSecretStore();
   static const _storage = FlutterSecureStorage();
-  String _key(String key) =>
-      'lotus_erp.${kReleaseMode ? 'production' : 'development'}.backup.$key';
+  String _key(String key) => CompanyWorkspace.active.scoped(
+      'lotus_erp.${kReleaseMode ? 'production' : 'development'}.backup.$key');
   @override
   Future<String?> read(String key) => _storage.read(key: _key(key));
   @override

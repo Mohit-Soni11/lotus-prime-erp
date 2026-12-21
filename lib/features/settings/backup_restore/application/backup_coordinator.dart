@@ -13,6 +13,7 @@ import '../domain/backup_record.dart';
 import 'backup_isolate_jobs.dart';
 import '../../../finance/ledger/data/ledger_reconciliation.dart';
 import 'google_recovery_linker.dart';
+import 'windows_backup_task.dart';
 
 class BackupCoordinator extends ChangeNotifier {
   BackupCoordinator(
@@ -22,6 +23,9 @@ class BackupCoordinator extends ChangeNotifier {
       required this.drive,
       required this.restore,
       required this.requireOwner,
+      this.requireLocalOwner,
+      this.requireRestoreOwner,
+      this.requireUploadOwner,
       this.recoveryLinker,
       this.keyProvider});
   final Future<String> Function()? keyProvider;
@@ -37,6 +41,15 @@ class BackupCoordinator extends ChangeNotifier {
   final GoogleDriveBackupService drive;
   final BackupRestoreService restore;
   final Future<void> Function() requireOwner;
+  final Future<void> Function()? requireLocalOwner;
+  final Future<void> Function()? requireRestoreOwner;
+  final Future<void> Function()? requireUploadOwner;
+  int get pendingUploads => records
+      .where((entry) =>
+          entry.cloudError != null &&
+          entry.driveId == null &&
+          entry.localPath != null)
+      .length;
   final GoogleRecoveryLinker? recoveryLinker;
   bool recoveryLinked = false;
   bool get companyDriveConnected =>
@@ -46,6 +59,14 @@ class BackupCoordinator extends ChangeNotifier {
   List<BackupRecord> cloudRecords = [];
   bool busy = false;
   bool initialized = false;
+  bool runsWhenClosed = false;
+  Future<void> setBackgroundSchedule(bool enabled) =>
+      _operation('Updating Windows Task Scheduler', () async {
+        await requireOwner();
+        if (enabled) await keyProvider!();
+        await WindowsBackupTask.configure(locations, enabled);
+        runsWhenClosed = enabled;
+      });
   bool restorePending = false;
   bool signingIn = false;
   String phase = '';
@@ -53,6 +74,7 @@ class BackupCoordinator extends ChangeNotifier {
   double? progress;
   bool _disposed = false;
   DateTime? _cloudRetryAfter;
+  String? _lastFailedUpload;
 
   void _emit() {
     if (!_disposed) notifyListeners();
@@ -73,6 +95,14 @@ class BackupCoordinator extends ChangeNotifier {
             'Google Drive connection could not be loaded. Local backup is still available; reconnect Google Drive when ready.';
       }
       restorePending = await restore.pending.exists();
+      if (WindowsBackupTask.supported && keyProvider != null) {
+        try {
+          runsWhenClosed = await WindowsBackupTask.enabled(locations);
+        } catch (_) {
+          error =
+              'Windows background scheduling is unavailable. In-app backup is still available.';
+        }
+      }
       initialized = true;
     });
   }
@@ -192,52 +222,85 @@ class BackupCoordinator extends ChangeNotifier {
   static Future<LedgerReview> _runReview(String business, String shop) =>
       Isolate.run(() => LedgerReconciliation.review(business, shop));
 
-  Future<void> backupNow() =>
-      _operation('Creating a verified local backup', () async {
+  Future<void> backupNow() async {
+    await _saveBackup();
+  }
+
+  Future<BackupRecord> backupForExit(
+          {required bool uploadNow, String? folder}) =>
+      _saveBackup(
+          closing: true, deferDrive: !uploadNow, overrideFolder: folder);
+
+  Future<BackupRecord> _saveBackup(
+      {bool closing = false,
+      bool deferDrive = false,
+      String? overrideFolder}) async {
+    late BackupRecord saved;
+    await _operation('Creating a verified local backup', () async {
+      final destination = settings!;
+      final keepLocal = closing || destination.localEnabled;
+      if (keepLocal) {
+        await (requireLocalOwner ?? requireOwner)();
+      } else {
         await requireOwner();
-        final destination = settings!;
-        if (!destination.localEnabled && !destination.googleDriveEnabled) {
-          throw StateError('Select a backup destination first.');
-        }
-        // Drive-only jobs need an eligible account before staging a copy.
-        // A second destination must never prevent a requested local backup.
-        if (!destination.localEnabled) await _requireCompanyDrive();
-        final folder = destination.localFolder;
-        final values = await preferences.read();
-        var record = await Isolate.run(CreateLocalBackupJob(
-                locations, folder, values,
-                key: await keyProvider?.call())
-            .call);
-        record = record.withLocalPreference(destination.localEnabled);
-        await store.put(record);
-        settings = destination.copyWith(
-            schedule: destination.schedule.completed(DateTime.now()));
-        await store.saveSettings(settings!);
-        records = await store.records();
-        _emit();
-        if (destination.googleDriveEnabled) {
-          try {
-            await _requireCompanyDrive();
-            record = await _upload(record);
-          } catch (_) {
+      }
+      if (!keepLocal && !destination.googleDriveEnabled) {
+        throw StateError('Select a backup destination first.');
+      }
+      // Drive-only jobs need an eligible account before staging a copy.
+      // A second destination must never prevent a requested local backup.
+      if (!keepLocal) await _requireCompanyDrive();
+      final folder = overrideFolder ?? destination.localFolder;
+      locations.validateDestination(folder);
+      final values = await preferences.read();
+      var record = await Isolate.run(CreateLocalBackupJob(
+              locations, folder, values,
+              previous: keepLocal && records.isNotEmpty ? records.first : null,
+              key: await keyProvider?.call())
+          .call);
+      record = record.withLocalPreference(keepLocal);
+      // Persist upload intent before network I/O so a crash can be retried.
+      if (destination.googleDriveEnabled && record.driveId == null) {
+        record =
+            record.uploadFailed('Cloud backup pending. Local copy verified.');
+      }
+      await store.put(record);
+      settings = destination.copyWith(
+          schedule: destination.schedule.completed(DateTime.now()));
+      await store.saveSettings(settings!);
+      records = await store.records();
+      _emit();
+      if (destination.googleDriveEnabled && !deferDrive) {
+        try {
+          if (keepLocal && requireLocalOwner != null) {
+            await (requireUploadOwner ?? requireOwner)();
+          }
+          await _requireCompanyDrive();
+          record = await _upload(record);
+        } catch (_) {
+          if (record.driveId == null) {
             record = record.uploadFailed(companyDriveConnected
                 ? 'Local backup verified. Google Drive upload will retry.'
                 : 'Local backup verified. Reconnect the company Google account to upload it.');
-            error = record.cloudError;
-            _cloudRetryAfter = DateTime.now().add(const Duration(minutes: 5));
           }
-          await store.put(record);
-          record = await _finalizeDriveBackup(record);
-          await store.put(record);
-          records = await store.records();
-          if (record.driveId != null) {
-            cloudRecords = [
-              record.withoutLocalCopy(),
-              ...cloudRecords.where((item) => item.id != record.id)
-            ];
-          }
+          error = record.cloudError;
+          _cloudRetryAfter = DateTime.now().add(const Duration(minutes: 5));
         }
-      });
+        await store.put(record);
+        record = await _finalizeDriveBackup(record);
+        await store.put(record);
+        records = await store.records();
+        if (record.driveId != null) {
+          cloudRecords = [
+            record.withoutLocalCopy(),
+            ...cloudRecords.where((item) => item.id != record.id)
+          ];
+        }
+      }
+      saved = record;
+    });
+    return saved;
+  }
 
   Future<BackupRecord> _upload(BackupRecord record) async {
     phase = 'Uploading backup to Google Drive';
@@ -267,7 +330,7 @@ class BackupCoordinator extends ChangeNotifier {
 
   Future<void> retryUpload(BackupRecord record) =>
       _operation('Uploading saved backup', () async {
-        await requireOwner();
+        await (requireUploadOwner ?? requireOwner)();
         await _requireCompanyDrive();
         var uploaded = await _upload(record);
         await store.put(uploaded);
@@ -277,7 +340,7 @@ class BackupCoordinator extends ChangeNotifier {
         cloudRecords = [
           uploaded.withoutLocalCopy(),
           ...cloudRecords.where((item) => item.id != uploaded.id)
-        ];
+        ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
         _cloudRetryAfter = null;
       });
 
@@ -297,7 +360,7 @@ class BackupCoordinator extends ChangeNotifier {
   Future<VerifiedBackup> inspect(File file, {String? recoveryKey}) async {
     VerifiedBackup? verified;
     await _operation('Checking backup integrity', () async {
-      await requireOwner();
+      await (requireRestoreOwner ?? requireOwner)();
       verified = await Isolate.run(VerifyLocalBackupJob(locations, file.path,
               key: recoveryKey ?? await keyProvider?.call())
           .call);
@@ -306,14 +369,19 @@ class BackupCoordinator extends ChangeNotifier {
   }
 
   Future<void> prepareRestore(File file,
-          {String? recoveryKey, String? expectedId}) =>
+          {String? recoveryKey,
+          String? expectedId,
+          String? expectedHash,
+          String? currentFingerprint}) =>
       _operation('Preparing safe restore', () async {
-        await requireOwner();
+        await (requireRestoreOwner ?? requireOwner)();
         // Staging is filesystem-only; platform preferences are applied at boot.
         await Isolate.run(PrepareLocalRestoreJob(locations, file.path,
                 key: await keyProvider?.call(),
                 recoveryKey: recoveryKey,
-                expectedId: expectedId)
+                expectedId: expectedId,
+                currentFingerprint: currentFingerprint,
+                expectedHash: expectedHash)
             .call);
         restorePending = true;
       });
@@ -330,13 +398,33 @@ class BackupCoordinator extends ChangeNotifier {
     if (settings!.googleDriveEnabled &&
         drive.auth.connected &&
         (_cloudRetryAfter == null || !now.isBefore(_cloudRetryAfter!))) {
-      final pending = records.where(
-          (record) => record.cloudError != null && record.driveId == null);
+      final pending = records
+          .where((record) =>
+              record.localPath != null &&
+              record.cloudError != null &&
+              record.driveId == null)
+          .toList();
       if (pending.isNotEmpty) {
+        // Start with the most recent copy and rotate past unavailable media.
+        final last = pending.indexWhere((r) => r.id == _lastFailedUpload);
         _cloudRetryAfter = now.add(const Duration(minutes: 5));
+        // A short-lived background worker can't remember missing drives
+        // between runs. Prefer a reachable copy even on a cold start.
+        var next = pending[(last + 1) % pending.length];
+        for (var offset = 1; offset <= pending.length; offset++) {
+          final candidate = pending[(last + offset) % pending.length];
+          if (await File(candidate.localPath!).exists()) {
+            next = candidate;
+            break;
+          }
+        }
+        if (busy || restorePending || !settings!.googleDriveEnabled) return;
         try {
-          await retryUpload(pending.last);
-        } catch (_) {/* Keep the local backup and retry later. */}
+          await retryUpload(next);
+          _lastFailedUpload = null;
+        } catch (_) {
+          _lastFailedUpload = next.id;
+        }
       }
     }
   }

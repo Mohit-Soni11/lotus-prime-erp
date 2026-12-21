@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'backup_exit_guard.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +30,7 @@ abstract final class ApplicationExitFlow {
         exitApplication: () async {
           if (!context.mounted) return;
           // An explicit business exit always requires credentials next time.
+          if (!await BackupExitGuard.confirm(context)) return;
           await AuthSessionController.instance.signOut();
           await services.close();
           if (Platform.isAndroid || Platform.isIOS) {

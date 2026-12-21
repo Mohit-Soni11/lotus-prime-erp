@@ -96,6 +96,7 @@ part 'routes/finance_routes.dart';
 part 'routes/report_routes.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
+GlobalKey<NavigatorState> get appNavigatorKey => _rootNavigatorKey;
 
 void _goBackOr(BuildContext context, String fallbackPath) {
   AppBackNavigation.backOr(context, fallbackPath);

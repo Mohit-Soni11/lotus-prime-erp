@@ -1,0 +1,112 @@
+import 'dart:io';
+import 'package:drift/native.dart';
+import 'package:lotus_erp/database/db/app_database.dart';
+import 'package:lotus_erp/features/settings/backup_restore/data/restore_review.dart';
+import 'package:lotus_erp/features/settings/backup_restore/application/scheduled_backup_worker.dart';
+import 'package:lotus_erp/features/settings/backup_restore/application/windows_backup_task.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:lotus_erp/features/settings/backup_restore/application/company_recovery.dart';
+import 'package:lotus_erp/features/settings/backup_restore/data/backup_archive_service.dart';
+import 'package:lotus_erp/features/settings/backup_restore/data/backup_cipher.dart';
+import 'package:lotus_erp/features/settings/backup_restore/data/backup_restore_service.dart';
+import 'backup_restore_test_support.dart';
+
+void main() {
+  late Directory root;
+  late BackupFixture original, target;
+  late File source;
+  late String key;
+  late CompanyRecovery recovery;
+  late BackupRestoreService service;
+  void update(BackupFixture fixture, int index, String sql) {
+    final db = sqlite3.open(fixture.locations.resources[index].path);
+    try {
+      db.execute(sql);
+    } finally {
+      db.dispose();
+    }
+  }
+
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('lotus-fresh-recovery-');
+    original = BackupFixture(Directory('${root.path}/original'));
+    target = BackupFixture(Directory('${root.path}/target'));
+    await original.seed(amount: 10000);
+    await target.seed();
+    update(original, 1,
+        "ALTER TABLE local_owner_account ADD COLUMN firebase_uid TEXT; UPDATE local_owner_account SET firebase_uid='owner'");
+    update(target, 1, 'DELETE FROM local_owner_account');
+    update(target, 0, 'DELETE FROM bills');
+    await File('${target.locations.resources[2].path}/item.jpg').delete();
+    key = BackupCipher.generate();
+    final record = await BackupArchiveService(original.locations, key: key)
+        .create(original.locations.local.path, original.preferences.values);
+    source = File(record.localPath!);
+    recovery = CompanyRecovery(target.locations);
+    service = BackupRestoreService(target.locations, target.preferences,
+        key: BackupCipher.generate(), clearSession: () async {});
+  });
+  tearDown(() async => root.delete(recursive: true));
+  test('a new Drift database can receive an owner backup', () async {
+    final file = File(target.locations.resources.first.path);
+    await file.delete();
+    final db = AppDatabase.forTesting(NativeDatabase(file));
+    try {
+      await db.customSelect('SELECT 1').get();
+      await RestoreReview.requireEmptyWorkspace(target.locations);
+    } finally {
+      await db.close();
+    }
+  });
+  test('scheduled work requires the installed owner and valid storage identity',
+      () async {
+    final shop = original.locations.resources[1].path;
+    update(original, 1,
+        "ALTER TABLE local_owner_account ADD COLUMN recovery_google_subject TEXT; ALTER TABLE local_owner_account ADD COLUMN email TEXT; UPDATE local_owner_account SET email='owner@example.com'");
+    expect(ScheduledBackupWorker.readOwner(shop)?.id, 'owner');
+    final marker = File('${original.directory.path}/storage-id.txt');
+    await marker.writeAsString('not valid');
+    await expectLater(
+        WindowsBackupTask.identity(original.locations), throwsStateError);
+    await marker.writeAsString('12345678-abcd-1234-abcd');
+    expect(await WindowsBackupTask.identity(original.locations),
+        '12345678-abcd-1234-abcd');
+    expect(await WindowsBackupTask.enabled(original.locations), isFalse);
+  });
+  test('offline recovery verifies the owner and rebinds to the new PC vault',
+      () async {
+    final preview = await recovery.preview(source, key, ownerId: 'owner');
+    expect(preview.review.savedBills, 1);
+    await service.prepare(source,
+        recoveryKey: key,
+        expectedHash: preview.review.digest,
+        expectedId: preview.id,
+        emptyOnly: true);
+    expect(await service.applyPending(), isTrue);
+    expect(target.amount(), 10000);
+    await expectLater(recovery.preview(source, key), throwsStateError);
+  });
+  test(
+      'wrong owner, key, changed package and orphaned bills cannot be restored over',
+      () async {
+    await expectLater(
+        recovery.preview(source, key, ownerId: 'other'), throwsStateError);
+    await expectLater(recovery.preview(source, BackupCipher.generate()),
+        throwsA(isA<BackupKeyRequired>()));
+    await expectLater(
+        service.prepare(source,
+            recoveryKey: key, expectedHash: 'other', emptyOnly: true),
+        throwsStateError);
+    update(target, 0, "INSERT INTO bills(id,amount) VALUES (1,90)");
+    await expectLater(recovery.preview(source, key), throwsStateError);
+    expect(target.amount(), 90);
+  });
+  test('an entry saved between preview and restart cancels replacement',
+      () async {
+    await service.prepare(source, recoveryKey: key, emptyOnly: true);
+    update(target, 0, "INSERT INTO bills(id,amount) VALUES (1,200)");
+    await expectLater(service.applyPending(), throwsStateError);
+    expect(target.amount(), 200);
+  });
+}

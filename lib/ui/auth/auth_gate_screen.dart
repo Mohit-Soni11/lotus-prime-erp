@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/dashboard/app/uv.dart';
+import '../../features/authentication/application/auth_service.dart';
 import 'package:lotus_erp/features/authentication/application/auth_session_controller.dart';
 
 class AuthGateScreen extends StatelessWidget {
@@ -39,6 +40,16 @@ class AuthGateScreen extends StatelessWidget {
                       onPressed: session.retry,
                       child: const Text('Retry'),
                     ),
+                    if (AuthService().offlineAccess != null)
+                      TextButton(
+                          onPressed: () async {
+                            final result = await session.unlockOffline();
+                            if (!result.isSuccess && context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(result.message)));
+                            }
+                          },
+                          child: const Text('Work offline with Windows Hello')),
                     TextButton(
                       onPressed: session.signOut,
                       child: const Text('Sign out'),

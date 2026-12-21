@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import '../../../../core/storage/company_workspace.dart';
+import '../../../company_sync/application/sync_runtime.dart';
 import 'package:path/path.dart' as p;
 import 'package:lotus_erp/features/authentication/domain/auth_result.dart';
 import 'package:lotus_erp/features/authentication/application/auth_service.dart';
@@ -27,31 +29,38 @@ class BackupRuntime {
   final _keys = BackupKeyStore();
   BackupLocations? _locations;
   Future<BackupCoordinator>? _coordinator;
+  final _pendingUploads = ValueNotifier<int>(0);
+  ValueListenable<int> get pendingUploads => _pendingUploads;
   Timer? _timer;
   bool _ticking = false;
   DateTime? _retryAfter;
+
+  Future<void> _clearAfterRestore() async {
+    await const SecureLocalSessionStore().clear();
+    await AuthService().offlineAccess?.clear();
+  }
 
   Future<void> bootstrap({bool waitForPrevious = false}) async {
     _locations = await BackupLocations.discover();
     await _lease.acquire(_locations!, waitForPrevious: waitForPrevious);
     final restore = BackupRestoreService(
         _locations!, SharedBusinessPreferences(),
-        clearSession: const SecureLocalSessionStore().clear);
+        clearSession: _clearAfterRestore);
     final recovering = await restore.journal.exists();
     var applied = false;
     try {
       final pending = await restore.pending.exists();
       final service = pending && !recovering
           ? BackupRestoreService(_locations!, SharedBusinessPreferences(),
-              key: await _keys.load(),
-              clearSession: const SecureLocalSessionStore().clear)
+              key: await _keys.load(), clearSession: _clearAfterRestore)
           : restore;
       applied = await service.applyPending();
     } catch (_) {
       throw const BackupStartupException(
           'Restore could not finish. Close Lotus ERP and reopen it to retry recovery. Your recovery files have been kept.');
     }
-    if (kReleaseMode &&
+    if (!CompanyWorkspace.active.secondary &&
+        kReleaseMode &&
         Platform.isWindows &&
         !recovering &&
         !await restore.cleanupPending.exists()) {
@@ -94,10 +103,33 @@ class BackupRuntime {
                 localDevelopmentConfigPath: 'config/google-drive.local.json'),
             http: transport),
         restore: BackupRestoreService(paths, preferences,
-            clearSession: const SecureLocalSessionStore().clear),
+            clearSession: _clearAfterRestore),
+        requireLocalOwner: () async {
+          if (!await AuthService().hasActiveLocalOwner()) {
+            throw StateError('Sign in with the shop owner account first.');
+          }
+        },
+        requireRestoreOwner: () async {
+          if (SyncRuntime.instance.busy) {
+            throw StateError(
+                'Wait until company sync finishes before preparing a restore.');
+          }
+          if (!(await AuthService().validateCurrentSession()).isAuthorized) {
+            throw StateError('Verify the owner before restoring this company.');
+          }
+        },
+        requireUploadOwner: () async {
+          final auth = AuthService();
+          if (!(await auth.validateCurrentSession()).isAuthorized ||
+              !await auth.hasActiveLocalOwner()) {
+            throw StateError('Verify the company owner before uploading.');
+          }
+          // Drive still checks its own OAuth grant and linked Google subject.
+        },
         requireOwner: () async {
           if ((await AuthService().validateCurrentSession()).status !=
-              SessionCheckStatus.authorized) {
+                  SessionCheckStatus.authorized ||
+              AuthService().offline) {
             throw StateError(
                 'Sign in with the shop owner account to manage backups.');
           }
@@ -110,6 +142,15 @@ class BackupRuntime {
           hasOwnerAccount: AuthService().hasOwnerAccount)) {
         coordinator.recoveryLinked = false;
       }
+      // This coordinator lives for the application lifetime. Progress events
+      // do not replace the catalog, so avoid rescanning it on every chunk.
+      var catalog = coordinator.records;
+      _pendingUploads.value = coordinator.pendingUploads;
+      coordinator.addListener(() {
+        if (identical(catalog, coordinator.records)) return;
+        catalog = coordinator.records;
+        _pendingUploads.value = coordinator.pendingUploads;
+      });
       return coordinator;
     } catch (_) {
       _coordinator = null;

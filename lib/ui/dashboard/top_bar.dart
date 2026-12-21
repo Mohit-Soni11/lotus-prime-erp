@@ -1,6 +1,15 @@
 import '../../theme/dashboard/dashboard_palette.dart';
 import '../shared/workspace_card_motion.dart';
 import 'dart:async';
+import 'dart:io';
+import 'package:go_router/go_router.dart';
+import '../../constants/app_routes.dart';
+import '../../features/settings/backup_restore/application/backup_runtime.dart';
+import '../../features/settings/backup_restore/presentation/pending_backup_button.dart';
+import '../../features/company_sync/presentation/cloud_sync_dialog.dart';
+import '../../features/company_sync/application/sync_runtime.dart';
+import '../auth/widgets/offline_access_dialog.dart';
+import '../../features/authentication/application/auth_service.dart';
 import '../../theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
 import '../../theme/dashboard/topbar/topbar_theme.dart';
@@ -125,6 +134,24 @@ class _TopBarState extends State<TopBar> {
           side: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
       elevation: 10,
       items: [
+        if (Platform.isWindows)
+          PopupMenuItem(
+              value: 'cloud',
+              child: Text(
+                  SyncRuntime.instance.error != null
+                      ? 'Cloud sync · Pending'
+                      : 'Company cloud sync',
+                  style: const TextStyle(color: Colors.white))),
+        if (Platform.isWindows && !AuthService().offline)
+          const PopupMenuItem(
+              value: 'offline',
+              child: Text('Windows Hello offline access',
+                  style: TextStyle(color: Colors.white))),
+        if (SyncRuntime.instance.enabled)
+          const PopupMenuItem(
+              value: 'transfer',
+              child: Text('Transfer billing and sign out',
+                  style: TextStyle(color: Colors.white))),
         const PopupMenuItem(
             value: "logout",
             child: Row(children: [
@@ -135,6 +162,23 @@ class _TopBarState extends State<TopBar> {
       ],
     );
 
+    if ((selectedValue == 'cloud' || selectedValue == 'transfer') && mounted) {
+      await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) =>
+              CloudSyncDialog(transfer: selectedValue == 'transfer'));
+    }
+    if (selectedValue == 'offline' && mounted) {
+      final updated = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => const OfflineAccessDialog());
+      if (updated == true && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Offline access updated for this Windows account.')));
+      }
+    }
     if (selectedValue == "logout") {
       await AuthSessionController.instance.signOut();
     }

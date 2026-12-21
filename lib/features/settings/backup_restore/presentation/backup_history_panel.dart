@@ -263,7 +263,7 @@ class _BackupHistoryRow extends StatelessWidget {
                     : const Padding(
                         padding: EdgeInsets.only(top: 8),
                         child: Text(
-                            'Google Drive upload needs a retry. Local copy is safe.',
+                            'Drive upload pending. Keep the local backup available for retry.',
                             style: TextStyle(
                                 fontSize: 13,
                                 color: BackupWorkspaceTheme.amber)),

@@ -11,13 +11,17 @@ import 'config/app_config.dart';
 import 'core/logging/app_logger.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/production_storage_bootstrap.dart';
+import 'core/storage/company_workspace.dart';
 import 'core/storage/cache_maintenance.dart';
 import 'database/db/app_database.dart';
 import 'features/finance/ledger/data/finance_day_closure_repository.dart';
 import 'theme/lotus_theme.dart';
 import 'features/settings/backup_restore/application/backup_runtime.dart';
+import 'features/settings/backup_restore/application/scheduled_backup_worker.dart';
+import 'features/settings/backup_restore/application/windows_backup_task.dart';
 import 'features/settings/backup_restore/application/backup_application_lease.dart';
 import 'ui/startup/bootstrap_failure_app.dart';
+import 'ui/layout/backup_exit_guard.dart';
 
 export 'ui/startup/bootstrap_failure_app.dart';
 
@@ -41,10 +45,22 @@ Future<void> main(List<String> arguments) async {
       return true;
     };
 
-    if (kReleaseMode) {
-      SharedPreferences.setPrefix('lotus_erp.production.');
+    try {
+      await CompanyWorkspace.initialize();
+      if (kReleaseMode || CompanyWorkspace.active.secondary) {
+        SharedPreferences.setPrefix(CompanyWorkspace.active.preferencePrefix);
+      }
+    } catch (_) {
+      if (arguments.contains(WindowsBackupTask.argument)) exit(1);
+      runApp(const BootstrapFailureApp(
+          errorMessage:
+              'Could not open the protected company selection. Check your Windows account and restart Lotus ERP.'));
+      return;
     }
 
+    if (arguments.contains(WindowsBackupTask.argument)) {
+      exit(await ScheduledBackupWorker.run());
+    }
     await _launch(
         waitForPrevious: arguments.contains('--lotus-restore-restart'));
   }, (error, stackTrace) {
@@ -61,7 +77,9 @@ Future<void> _launch({required bool waitForPrevious}) async {
     await _bootstrapApplication(waitForPrevious: waitForPrevious);
     runApp(
       ProviderScope(
-        child: LotusERPApp(routerConfig: createAppRouter()),
+        child: BackupExitGuard(
+            navigator: appNavigatorKey,
+            child: LotusERPApp(routerConfig: createAppRouter())),
       ),
     );
     CacheMaintenance.instance.start();

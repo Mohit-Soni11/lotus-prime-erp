@@ -1,4 +1,21 @@
-enum BackupFrequency { manual, daily, weekly, monthly }
+enum BackupFrequency {
+  manual,
+  quarterHourly,
+  halfHourly,
+  hourly,
+  daily,
+  weekly,
+  monthly
+}
+
+extension BackupInterval on BackupFrequency {
+  int? get minutes => switch (this) {
+        BackupFrequency.quarterHourly => 15,
+        BackupFrequency.halfHourly => 30,
+        BackupFrequency.hourly => 60,
+        _ => null,
+      };
+}
 
 class BackupSchedule {
   const BackupSchedule({
@@ -21,6 +38,11 @@ class BackupSchedule {
 
   DateTime? dueAt(DateTime now) {
     if (frequency == BackupFrequency.manual) return null;
+    final interval = frequency.minutes;
+    if (interval != null) {
+      return DateTime(now.year, now.month, now.day, now.hour,
+          now.minute ~/ interval * interval);
+    }
     if (frequency == BackupFrequency.daily) {
       final today = DateTime(now.year, now.month, now.day, hour, minute);
       return today.isAfter(now)
@@ -59,6 +81,8 @@ class BackupSchedule {
   DateTime? nextRun(DateTime now) {
     final due = dueAt(now);
     if (due == null || isDue(now)) return due;
+    final interval = frequency.minutes;
+    if (interval != null) return due.add(Duration(minutes: interval));
     if (now.isBefore(due) &&
         (lastCompletedAt == null || lastCompletedAt!.isBefore(due))) {
       return due;
@@ -75,6 +99,10 @@ class BackupSchedule {
           hour,
           minute),
       BackupFrequency.manual => null,
+      BackupFrequency.quarterHourly ||
+      BackupFrequency.halfHourly ||
+      BackupFrequency.hourly =>
+        due.add(Duration(minutes: frequency.minutes!)),
     };
   }
 

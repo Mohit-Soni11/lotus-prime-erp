@@ -1,0 +1,88 @@
+import 'dart:io';
+import 'dart:isolate';
+import '../../../../core/storage/app_temporary_files.dart';
+import '../../../../database/db/app_database.dart';
+import '../data/backup_file_safety.dart';
+import '../data/backup_locations.dart';
+import '../data/restore_review.dart';
+import '../data/google_drive_backup_service.dart';
+import '../domain/backup_record.dart';
+import 'backup_isolate_jobs.dart';
+import 'backup_key_store.dart';
+
+class RecoveryPreview {
+  const RecoveryPreview(this.review, this.id, this.created, this.missing);
+  final RestoreReview review;
+  final String id;
+  final DateTime created;
+  final int missing;
+}
+
+/// A replacement PC has no owner session. Only encrypted packages are
+/// accepted here and we recheck that the destination is still empty at boot.
+class CompanyRecovery {
+  CompanyRecovery(this.locations);
+  final BackupLocations locations;
+
+  static Future<CompanyRecovery> open() async {
+    await AppDatabase().customSelect('SELECT 1').get();
+    final locations = await BackupLocations.discover();
+    await Isolate.run(() => RestoreReview.requireEmptyWorkspace(locations));
+    return CompanyRecovery(locations);
+  }
+
+  Future<RecoveryPreview> preview(File file, String key,
+      {String? ownerId}) async {
+    final snapshot = await Isolate.run(VerifyLocalBackupJob(
+            locations, file.path,
+            key: key, encryptedOnly: true)
+        .call);
+    try {
+      final review = await RestoreReview.read(locations, snapshot, file,
+          verifiedOwnerId: ownerId, fresh: true);
+      final missing = ['missingMedia', 'missingIssuedDocuments'].fold<int>(0,
+          (sum, key) => sum + ((snapshot.manifest[key] as List?)?.length ?? 0));
+      return RecoveryPreview(review, snapshot.id, snapshot.createdAt, missing);
+    } finally {
+      await deleteBackupEntity(snapshot.directory.path);
+    }
+  }
+
+  Future<void> stage(File file, String key, RecoveryPreview preview) async {
+    final targetKey = await BackupKeyStore().load();
+    await Isolate.run(PrepareLocalRestoreJob(locations, file.path,
+            key: targetKey,
+            recoveryKey: key,
+            expectedId: preview.id,
+            expectedHash: preview.review.digest,
+            emptyOnly: true)
+        .call);
+  }
+
+  static Future<File?> fromDrive(GoogleDriveBackupService drive, String email,
+      Future<BackupRecord?> Function(List<BackupRecord>) choose) async {
+    if (drive.auth.connected) {
+      throw StateError(
+          'A Google connection is already active. Cancel and restart before recovery.');
+    }
+    try {
+      await drive.auth.signIn();
+      final identity = await drive.auth.verifiedIdentity();
+      if (identity.email.trim().toLowerCase() != email.trim().toLowerCase()) {
+        throw StateError(
+            'Select the Google account that matches your verified email.');
+      }
+      final records = await drive.list();
+      if (records.isEmpty) {
+        throw StateError('No Lotus ERP backups found in this Drive account.');
+      }
+      final selected = await choose(records);
+      if (selected == null) return null;
+      final cache = await AppTemporaryFiles()
+          .createSession(AppTemporaryFiles.cloudDownloads);
+      return await drive.download(selected, cache);
+    } finally {
+      await drive.auth.forgetLocalConnection();
+    }
+  }
+}

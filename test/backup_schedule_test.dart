@@ -2,6 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/features/settings/backup_restore/domain/backup_schedule.dart';
 
 void main() {
+  for (final frequency
+      in BackupFrequency.values.where((f) => f.minutes != null)) {
+    test('$frequency catches up once, persists, and crosses midnight', () {
+      final schedule = BackupSchedule(
+          frequency: frequency, startedAt: DateTime(2026, 12, 31, 23, 57));
+      final midnight = DateTime(2027);
+      expect(schedule.nextRun(DateTime(2026, 12, 31, 23, 58)), midnight);
+      final now = midnight.add(const Duration(minutes: 4));
+      expect(schedule.isDue(now), isTrue);
+      final saved = BackupSchedule.fromJson(schedule.completed(now).toJson());
+      expect(saved.isDue(now), isFalse);
+      expect(saved.nextRun(now),
+          midnight.add(Duration(minutes: frequency.minutes!)));
+    });
+  }
   test('manual backup never schedules a job', () {
     expect(const BackupSchedule().isDue(DateTime(2026, 11, 21)), isFalse);
     expect(const BackupSchedule().nextRun(DateTime(2026, 11, 21)), isNull);

@@ -1,4 +1,10 @@
 import 'dart:async';
+import 'dart:io';
+import '../../../core/storage/company_workspace.dart';
+import '../data/offline_access.dart';
+import '../../company_sync/application/company_sync.dart';
+import '../../company_sync/application/sync_runtime.dart';
+import '../../company_sync/data/realtime_store.dart';
 
 import 'package:uuid/uuid.dart';
 
@@ -12,22 +18,74 @@ import '../data/local_session_store.dart';
 import '../domain/password_policy.dart';
 import '../domain/password_recovery_actions.dart';
 
-class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
+class AuthService
+    implements
+        AuthSessionGateway,
+        OfflineUnlockGateway,
+        PasswordRecoveryActions {
   AuthService.withGateway(this._accounts,
       {required LocalSessionStore sessionStore,
       required CloudAuthGateway cloud,
+      this.offlineAccess,
+      this.sync,
       DateTime Function()? clock})
       : _sessions = sessionStore,
         _cloud = cloud,
         _clock = clock ?? DateTime.now;
 
   static final _instance = AuthService.withGateway(LocalAccountRepository(),
+      sync: Platform.isWindows ? SyncRuntime.instance : null,
+      offlineAccess: Platform.isWindows ? OfflineAccess.windows() : null,
       sessionStore: const SecureLocalSessionStore(),
       cloud: FirebaseEmailRecoveryGateway(
           apiKey: FirebaseEmailConfig.load()?.apiKey ?? ''));
   factory AuthService() => _instance;
 
   final LocalAccountRepository _accounts;
+  final OfflineAccess? offlineAccess;
+  final SyncRuntime? sync;
+  CompanyWorkspace? _nextWorkspace;
+  RecoveryRequired? recovery;
+  void _expireBilling() {
+    if (_owner != null) unawaited(signOut());
+  }
+
+  Future<void> switchWorkspace() async {
+    final next = _nextWorkspace;
+    if (next == null || _owner != null || sync?.busy == true) throw _mismatch;
+    _nextWorkspace = null;
+    await _sessions.clear();
+    await next.selectForRestart();
+  }
+
+  CloudSession? _verified;
+  DateTime? _verifiedAt;
+
+  Future<CloudSession> _syncSession() async {
+    final owner = await _current();
+    final generation = _generation;
+    final cached = _verified;
+    if (cached != null &&
+        _verifiedAt != null &&
+        _clock().difference(_verifiedAt!) < const Duration(minutes: 40)) {
+      _checkIdentity(owner, cached);
+      return cached;
+    }
+    final token =
+        _refreshToken ?? await offlineAccess?.syncCredential(owner, _clock());
+    if (token == null) {
+      throw const SyncFailure('Sign in online to resume cloud sync.');
+    }
+    final session = await _cloud.refresh(token);
+    if (generation != _generation) throw _mismatch;
+    _checkIdentity(owner, session);
+    _verified = session;
+    _verifiedAt = _clock();
+    return session;
+  }
+
+  bool _offline = false;
+  bool get offline => _offline;
   final LocalSessionStore _sessions;
   final CloudAuthGateway _cloud;
   final DateTime Function() _clock;
@@ -51,6 +109,59 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
 
   Future<bool> hasOwnerAccount() async => await _accounts.read() != null;
 
+  Future<bool> canUnlockOffline() async =>
+      await offlineAccess?.valid(await _accounts.read(), _clock()) ?? false;
+
+  Future<void> enableOffline(String password) async {
+    final generation = _generation;
+    final owner = await _current();
+    final session = await _reauthenticate(password);
+    if (generation != _generation || offlineAccess == null) throw _mismatch;
+    await offlineAccess!.enable(owner, _clock(),
+        syncCredential: sync == null ? null : session.refreshToken);
+    if (generation != _generation) {
+      await offlineAccess!.clear();
+      throw _mismatch;
+    }
+  }
+
+  @override
+  Future<AuthResult> unlockOffline() async {
+    final generation = ++_generation;
+    const denied = AuthResult(AuthResultCode.failure,
+        'Offline access unavailable. Sign in online to renew Windows Hello access.');
+    final access = offlineAccess;
+    try {
+      final owner = await _accounts.read();
+      if (access == null ||
+          owner == null ||
+          !await access.valid(owner, _clock()) ||
+          (sync != null &&
+              !await sync!.offlineAllowed(owner['firebase_uid'] as String)) ||
+          !await access.confirm() ||
+          !await access.valid(await _accounts.read(), _clock()) ||
+          generation != _generation) {
+        return denied;
+      }
+      _refreshToken = null;
+      _verified = null;
+      _offline = true;
+      _owner = owner['uid'] as String;
+      await _startSync(generation);
+      _changes.add(_owner);
+      return const AuthResult(AuthResultCode.success, 'Working offline.');
+    } catch (_) {
+      return denied;
+    }
+  }
+
+  Future<bool> hasActiveLocalOwner() async {
+    final owner = await _accounts.read();
+    return _owner != null &&
+        owner?['uid'] == _owner &&
+        owner?['firebase_uid'] != null;
+  }
+
   @override
   Stream<String?> authUserIds() async* {
     final generation = _generation;
@@ -61,12 +172,18 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
         try {
           final session = await _cloud.refresh(saved);
           _checkIdentity(account!, session);
-          if (generation == _generation) {
+          if (sync != null &&
+              await sync!.check(session, fresh: false) == OpenCompany.restart) {
+            await _sessions.clear();
+          } else if (generation == _generation) {
             await _accept(account, session, generation);
           }
+        } on SyncFailure {
+          await _sessions.clear();
         } on CloudAuthException catch (error) {
           if (error.rejected && generation == _generation) {
             await _sessions.clear();
+            await offlineAccess?.clear();
           }
         }
       } else {
@@ -81,6 +198,7 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
       Map<String, Object?> account, CloudSession session) {
     final pinned = account['firebase_uid'];
     if (session.uid.isEmpty ||
+        !CompanyWorkspace.active.matches(session.uid) ||
         session.email != account['email'] ||
         (pinned != null && pinned != session.uid) ||
         (pinned == null && account['recovery_google_subject'] == null)) {
@@ -103,7 +221,22 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
       throw _mismatch;
     }
     _refreshToken = session.refreshToken;
+    _verified = session;
+    _verifiedAt = _clock();
+    _offline = false;
     _owner = uid;
+    await _startSync(generation);
+  }
+
+  Future<void> _startSync(int generation) async {
+    try {
+      await sync?.start(_syncSession, _expireBilling);
+      if (generation != _generation) throw _mismatch;
+    } catch (_) {
+      // The grant can expire while Windows Hello is open.
+      if (generation == _generation) await signOut();
+      rethrow;
+    }
   }
 
   @override
@@ -113,7 +246,13 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
   Future<SessionCheck> _validate() async {
     final generation = _generation;
     final token = _refreshToken;
-    if (_owner == null || token == null) return _signedOut;
+    if (_owner == null) return _signedOut;
+    if (_offline && token == null) {
+      return await canUnlockOffline() && generation == _generation
+          ? const SessionCheck(SessionCheckStatus.authorized, 'Working offline')
+          : _signedOut;
+    }
+    if (token == null) return _signedOut;
     try {
       final account = await _accounts.read();
       if (account == null ||
@@ -124,11 +263,21 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
       final session = await _cloud.refresh(token);
       _checkIdentity(account, session);
       if (generation != _generation) return _signedOut;
+      _offline = false;
       if (token != session.refreshToken) {
         await _accept(account, session, generation);
       }
       return const SessionCheck(SessionCheckStatus.authorized, '');
     } on CloudAuthException catch (error) {
+      if (error.rejected && generation == _generation) {
+        await offlineAccess?.clear();
+      } else if (!error.rejected &&
+          await canUnlockOffline() &&
+          generation == _generation) {
+        _offline = true;
+        return const SessionCheck(
+            SessionCheckStatus.authorized, 'Working offline');
+      }
       return SessionCheck(
           error.rejected
               ? SessionCheckStatus.rejected
@@ -143,19 +292,56 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
   @override
   Future<AuthResult> loginUser(
       {required String username, required String password}) async {
+    _nextWorkspace = null;
+    recovery = null;
     final generation = ++_generation;
     try {
-      final account = await _accounts.read();
       final email = username.trim().toLowerCase();
-      if (account == null || email != account['email'] || password.isEmpty) {
+      if (!_validEmail(email) || password.isEmpty) {
         return const AuthResult(
             AuthResultCode.failure, 'Email or password is incorrect.');
       }
       final session = await _cloud.signIn(email, password);
-      _checkIdentity(account, session);
+      if (generation != _generation ||
+          session.email != email ||
+          session.uid.isEmpty) {
+        throw _mismatch;
+      }
+      final account = await _accounts.read();
+      final currentUid = account?['firebase_uid'] as String?;
+      if (sync != null &&
+          (currentUid != null && currentUid != session.uid ||
+              !CompanyWorkspace.active.matches(session.uid))) {
+        if (account?['email'] == session.email || generation != _generation) {
+          throw _mismatch;
+        }
+        _nextWorkspace = CompanyWorkspace.active
+            .destination(localOwner: currentUid, verifiedOwner: session.uid);
+        return const AuthResult(AuthResultCode.switchWorkspace,
+            'Open the verified account in a separate company workspace.');
+      }
+      if (account != null) _checkIdentity(account, session);
+      if (sync != null &&
+          await sync!.check(session, fresh: account == null) ==
+              OpenCompany.restart) {
+        return const AuthResult(AuthResultCode.syncRestart,
+            'Latest company records verified. Restart to finish opening this company.');
+      }
+      if (account == null) {
+        // A verified login can start recovery, never grant access to unrelated files.
+        return AuthResult(AuthResultCode.recoveryRequired,
+            'Account verified. Restore your company backup to use it on this computer.',
+            verifiedOwnerId: session.uid);
+      }
       await _accept(account, session, generation);
       _changes.add(_owner);
       return const AuthResult(AuthResultCode.success, 'Signed in.');
+    } on RecoveryRequired catch (error) {
+      recovery = error;
+      return const AuthResult(
+          AuthResultCode.deviceRecovery, 'Another laptop has billing access.');
+    } on SyncFailure catch (error) {
+      return AuthResult(AuthResultCode.failure, error.message);
     } on CloudAuthException catch (error) {
       return AuthResult(AuthResultCode.failure, error.message);
     } catch (_) {
@@ -164,9 +350,41 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
     }
   }
 
+  Future<bool> recoverDevice(String email, String password,
+      {required bool freeze}) async {
+    final pending = recovery;
+    final generation = _generation;
+    if (pending == null || sync == null || _owner != null) throw _mismatch;
+    final normalized = email.trim().toLowerCase();
+    final verified = await _cloud.signIn(normalized, password);
+    final account = await _accounts.read();
+    if (account != null) _checkIdentity(account, verified);
+    if (generation != _generation ||
+        verified.email != normalized ||
+        !CompanyWorkspace.active.matches(verified.uid) ||
+        pending != recovery) {
+      throw _mismatch;
+    }
+    if (freeze) {
+      recovery = await sync!.freeze(verified, pending.tag);
+      return false;
+    }
+    final result = await sync!
+        .check(verified, fresh: account == null, recoverTag: pending.tag);
+    if (result != OpenCompany.restart) {
+      throw const SyncFailure('Company state changed. Sign in again.');
+    }
+    recovery = null;
+    return true;
+  }
+
   @override
   Future<void> signOut() async {
+    recovery = null;
     ++_generation;
+    sync?.stop();
+    _verified = null;
+    _offline = false;
     _owner = null;
     _refreshToken = null;
     _changes.add(null);
@@ -276,6 +494,7 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
     try {
       final session = await _reauthenticate(currentPassword);
       await _cloud.changePassword(session.idToken, newPassword);
+      await offlineAccess?.clear();
       await signOut();
       return const AuthResult(
           AuthResultCode.success, 'Password updated. Sign in again.');
@@ -300,8 +519,7 @@ class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
     }
     _sendingReset = true;
     try {
-      final owner = await _accounts.read();
-      if (owner?['email'] == normalized) await _cloud.sendResetLink(normalized);
+      await _cloud.sendResetLink(normalized);
       _lastEmailSentAt = _clock();
       return const AuthResult(AuthResultCode.success,
           'If registered, a reset link will arrive shortly.');

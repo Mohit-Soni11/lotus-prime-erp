@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'production_storage_bootstrap.dart';
+import 'company_workspace.dart';
 
 /// Keeps installed application data outside the replaceable program directory.
 /// Development continues to use its existing locations and cannot seed V1.
@@ -30,19 +31,22 @@ final class AppStoragePaths {
     ).resolve();
   }
 
-  static Future<Directory> documentsDirectory() => kReleaseMode
-      ? _productionDirectory()
-      : getApplicationDocumentsDirectory();
+  static Future<Directory> documentsDirectory() async =>
+      CompanyWorkspace.active.directory(kReleaseMode
+          ? await _productionDirectory()
+          : await getApplicationDocumentsDirectory());
 
-  static Future<Directory> supportDirectory() =>
-      kReleaseMode ? _productionDirectory() : getApplicationSupportDirectory();
+  static Future<Directory> supportDirectory() async =>
+      CompanyWorkspace.active.directory(kReleaseMode
+          ? await _productionDirectory()
+          : await getApplicationSupportDirectory());
 
   static Future<Directory> shopDatabaseDirectory() async {
-    if (kReleaseMode) return _productionDirectory();
+    if (kReleaseMode) return supportDirectory();
     final support = await getApplicationSupportDirectory();
     final directory =
         Directory(p.join(support.path, productionFolder, 'Development'));
     await directory.create(recursive: true);
-    return directory;
+    return CompanyWorkspace.active.directory(directory);
   }
 }

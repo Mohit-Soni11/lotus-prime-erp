@@ -1,0 +1,6 @@
+{
+  "database": {
+    "instance": "lotus-erp-production-6d7c6-default-rtdb",
+    "rules": "database.rules.json"
+  }
+}

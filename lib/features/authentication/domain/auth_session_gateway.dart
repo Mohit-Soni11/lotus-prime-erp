@@ -1,5 +1,9 @@
 import 'auth_result.dart';
 
+abstract interface class OfflineUnlockGateway {
+  Future<AuthResult> unlockOffline();
+}
+
 abstract interface class AuthSessionGateway {
   Stream<String?> authUserIds();
 

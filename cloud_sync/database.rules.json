@@ -1,0 +1,79 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "companySyncV1": {
+      "$channel": {
+        "$uid": {
+          ".read": "auth != null && auth.uid == $uid && auth.token.email_verified == true && ($channel == 'production' || $channel == 'development')",
+          "head": {
+            ".write": "auth != null && auth.uid == $uid && auth.token.email_verified == true && ($channel == 'production' || $channel == 'development') && newData.exists()",
+            ".validate": "newData.hasChildren(['revision','writer','copy','sha256','bytes','key','until','frozen','savedAt','issuedAt']) && newData.parent().child('copies').child(newData.child('copy').val()).child('c0').exists() && ((!data.exists() && newData.child('revision').val() == 1 && newData.child('writer').val() != 'released' && newData.child('until').val() > now && newData.child('until').val() <= now + 86460000 && !(newData.child('frozen').val() == true) && !newData.child('parents').exists()) || (data.exists() && newData.child('revision').val() == data.child('revision').val() + 1 && ((newData.child('frozen').val() == true && newData.child('writer').val() == data.child('writer').val() && (newData.child('copy').val() == data.child('copy').val() && newData.child('key').val() == data.child('key').val() && newData.child('sha256').val() == data.child('sha256').val() && newData.child('bytes').val() == data.child('bytes').val() && (newData.child('savedAt').val() == data.child('savedAt').val() || (!data.child('savedAt').exists() && newData.child('savedAt').val() == 0))) && auth.token.auth_time != null && auth.token.auth_time * 1000 >= now - 300000 && newData.child('until').val() == data.child('until').val() && data.child('frozen').val() == false && !(data.child('writer').val() == 'released')) || (!(newData.child('frozen').val() == true) && ((!(newData.child('writer').val() == data.child('writer').val()) && newData.child('writer').val() != 'released' && (newData.child('copy').val() == data.child('copy').val() && newData.child('key').val() == data.child('key').val() && newData.child('sha256').val() == data.child('sha256').val() && newData.child('bytes').val() == data.child('bytes').val() && ((newData.child('savedAt').val() == data.child('savedAt').val() || (!data.child('savedAt').exists() && newData.child('savedAt').val() == 0)) || (!data.child('savedAt').exists() && newData.child('savedAt').val() == 0))) && (data.child('writer').val() == 'released' || (auth.token.auth_time != null && auth.token.auth_time * 1000 >= now - 300000 && (!data.child('until').exists() || data.child('until').val() <= now))) && newData.child('until').val() > now && newData.child('until').val() <= now + 86460000) || (data.child('frozen').val() != true && !(data.child('writer').val() == 'released') && ((newData.child('writer').val() == data.child('writer').val() && newData.child('until').val() > now && newData.child('until').val() <= now + 86460000 && ((newData.child('copy').val() == data.child('copy').val() && newData.child('key').val() == data.child('key').val() && newData.child('sha256').val() == data.child('sha256').val() && newData.child('bytes').val() == data.child('bytes').val() && (newData.child('savedAt').val() == data.child('savedAt').val() || (!data.child('savedAt').exists() && newData.child('savedAt').val() == 0))) || !(newData.child('copy').val() == data.child('copy').val()))) || (!(newData.child('writer').val() != 'released') && newData.child('until').val() == 0 && !(newData.child('copy').val() == data.child('copy').val())))))))))",
+            "revision": {
+              ".validate": "newData.isNumber() && newData.val() > 0"
+            },
+            "writer": {
+              ".validate": "newData.isString() && (newData.val() == 'released' || newData.val().matches(/^[a-f0-9-]{36}$/))"
+            },
+            "copy": {
+              ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)"
+            },
+            "sha256": {
+              ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)"
+            },
+            "bytes": {
+              ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 268435456"
+            },
+            "key": {
+              ".validate": "newData.isString() && newData.val().length == 44"
+            },
+            "$other": {
+              ".validate": false
+            },
+            "until": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            },
+            "savedAt": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now + 60000"
+            },
+            "frozen": {
+              ".validate": "newData.isBoolean()"
+            },
+            "parents": {
+              "$part": {
+                ".validate": "$part.matches(/^[a-f0-9-]{36}$/) && newData.hasChildren(['revision','bytes','key','sha256']) && newData.parent().parent().parent().child('copies').child($part).child('c0').exists() && $part != newData.parent().parent().child('copy').val() && newData.child('revision').val() < newData.parent().parent().child('revision').val()",
+                "revision": {
+                  ".validate": "newData.isNumber() && newData.val() > 0"
+                },
+                "bytes": {
+                  ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 268435456"
+                },
+                "key": {
+                  ".validate": "newData.isString() && newData.val().length == 44"
+                },
+                "sha256": {
+                  ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "issuedAt": {
+              ".validate": "newData.isNumber() && newData.val() > now - 45000 && newData.val() < now + 45000"
+            }
+          },
+          "copies": {
+            "$copy": {
+              ".write": "auth != null && auth.uid == $uid && auth.token.email_verified == true && ($channel == 'production' || $channel == 'development') && $copy.matches(/^[a-f0-9-]{36}$/) && data.parent().parent().child('head/copy').val() != $copy && !newData.exists() && !data.parent().parent().child('head/parents').child($copy).exists() && !newData.parent().parent().child('head/parents').child($copy).exists() && newData.parent().parent().child('head/copy').val() != $copy",
+              "$chunk": {
+                ".write": "auth != null && auth.uid == $uid && auth.token.email_verified == true && ($channel == 'production' || $channel == 'development') && $copy.matches(/^[a-f0-9-]{36}$/) && data.parent().parent().parent().child('head/copy').val() != $copy && !data.exists() && !data.parent().parent().parent().child('head/parents').child($copy).exists()",
+                ".validate": "$chunk.matches(/^c[0-9]{1,3}$/) && newData.isString() && newData.val().length <= 1398104"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

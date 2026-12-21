@@ -1,0 +1,409 @@
+import 'dart:io';
+import 'dart:math';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:lotus_erp/features/company_sync/data/realtime_store.dart';
+import 'package:lotus_erp/features/company_sync/data/company_snapshot.dart';
+import 'package:lotus_erp/features/company_sync/data/sync_binding.dart';
+import 'package:lotus_erp/features/company_sync/application/company_sync.dart';
+import 'package:lotus_erp/features/settings/backup_restore/data/backup_cipher.dart';
+import 'package:lotus_erp/features/settings/backup_restore/data/backup_archive_service.dart';
+import 'package:lotus_erp/features/settings/backup_restore/data/backup_restore_service.dart';
+import 'backup_restore_test_support.dart';
+
+class _Vault implements BindingStore {
+  SyncBinding? value;
+  @override
+  Future<void> save(SyncBinding binding) async {
+    value = SyncBinding.decode(binding.encode());
+  }
+
+  @override
+  Future<SyncBinding?> read() async => value;
+}
+
+class _Laptop {
+  _Laptop(this.shop);
+  final BackupFixture shop;
+  final key = BackupCipher.generate();
+  final vault = _Vault();
+  late final sync = CompanySync(
+      CompanySnapshot(shop.locations, shop.preferences, () async => key),
+      vault);
+  void write(String sql, {int index = 0}) {
+    final db = sqlite3.open(shop.locations.resources[index].path);
+    try {
+      db.execute(sql);
+    } finally {
+      db.dispose();
+    }
+  }
+
+  Future<void> restart() async {
+    final restore = BackupRestoreService(shop.locations, shop.preferences,
+        clearSession: () async {}, key: key);
+    expect(await restore.applyPending(), isTrue);
+    expect(await restore.applyPending(), isFalse);
+  }
+
+  Future<void> seed(String uid, {bool empty = false}) async {
+    await shop.seed(amount: 10000);
+    write(
+        "ALTER TABLE local_owner_account ADD COLUMN firebase_uid TEXT; UPDATE local_owner_account SET firebase_uid='$uid'",
+        index: 1);
+    if (empty) {
+      write('DELETE FROM local_owner_account', index: 1);
+      write('DELETE FROM bills');
+      await File('${shop.locations.resources[2].path}/item.jpg').delete();
+    } else {
+      write("""
+        CREATE TABLE stock_item_units(tag TEXT PRIMARY KEY,status TEXT);
+        INSERT INTO stock_item_units VALUES('RING-1','Available');
+        CREATE TABLE payments(id INTEGER PRIMARY KEY,amount INTEGER);
+        INSERT INTO payments VALUES(1,5000);
+      """);
+    }
+  }
+}
+
+class _UnreliableCloud implements RealtimeStore {
+  _UnreliableCloud(this.delegate);
+  final RealtimeStore delegate;
+  bool loseReply = false, corrupt = false, interrupt = false;
+  bool shortGrant = false;
+  @override
+  String get uid => delegate.uid;
+  @override
+  Future<RemoteVersion> current() => delegate.current();
+  @override
+  Future<void> commit(String tag, SyncHead next) async {
+    if (shortGrant) {
+      next = next.published(
+          next.savedAt, DateTime.now().millisecondsSinceEpoch + 3500);
+    }
+    await delegate.commit(tag, next);
+    if (loseReply) throw const SyncFailure('Simulated lost confirmation');
+  }
+
+  @override
+  Future<void> upload(String copy, File source) async {
+    await delegate.upload(copy, source);
+    if (interrupt) throw const SyncFailure('Simulated disconnect');
+  }
+
+  @override
+  Future<void> download(SyncHead head, File target) async {
+    await delegate.download(head, target);
+    if (corrupt) await target.writeAsBytes([0, 1, 2]);
+  }
+
+  @override
+  Future<void> discard(String copy) => delegate.discard(copy);
+  @override
+  void close() => delegate.close();
+}
+
+void syncScenarios(RealtimeStore Function(String uid) connect) {
+  late _Laptop a, b;
+  setUp(() async {
+    final root = await Directory.systemTemp.createTemp('lotus-sync-test-');
+    addTearDown(() => root.delete(recursive: true));
+    a = _Laptop(BackupFixture(Directory('${root.path}/counter-a')));
+    b = _Laptop(BackupFixture(Directory('${root.path}/counter-b')));
+  });
+  test(
+      'device recovery waits for the previous grant and restores the last committed delta once',
+      () async {
+    const id = 'failedPC';
+    final remote = _UnreliableCloud(connect(id))..shortGrant = true;
+    await a.seed(id);
+    await b.seed(id, empty: true);
+    final original = File('${a.shop.locations.resources[2].path}/item.jpg');
+    final rng = Random(15);
+    final content = List.generate(180000, (_) => rng.nextInt(256));
+    await original.writeAsBytes(content);
+    await a.sync.publish(remote, enable: true);
+    final baseline = await remote.current();
+    a.write(
+        "BEGIN; UPDATE stock_item_units SET status='Sold'; INSERT INTO payments VALUES(2,5000); COMMIT;");
+    await a.sync.publish(remote);
+    final updated = await remote.current();
+    expect(updated.head!.parents.single.copy, baseline.head!.copy);
+    expect(updated.head!.bytes, lessThan(baseline.head!.bytes ~/ 4));
+    remote.shortGrant = false;
+    // Simulate a disk reset where the prior device binding survived.
+    await b.vault.save(a.vault.value!);
+    await expectLater(
+        b.sync.open(remote, fresh: true), throwsA(isA<RecoveryRequired>()));
+    await expectLater(
+        b.sync.freeze(remote, baseline.tag), throwsA(isA<SyncFailure>()));
+    final frozen = await b.sync.freeze(remote, updated.tag);
+    expect(frozen.head.frozen, isTrue);
+    await expectLater(b.sync.open(remote, fresh: true, recoverTag: frozen.tag),
+        throwsA(isA<RecoveryRequired>()));
+    await expectLater(a.sync.renew(remote), throwsA(isA<BillingRevoked>()));
+    expect(await a.sync.offlineAllowed(id), isFalse);
+    final delay =
+        frozen.head.until - DateTime.now().millisecondsSinceEpoch + 250;
+    if (delay > 0) await Future<void>.delayed(Duration(milliseconds: delay));
+    expect(await b.sync.open(remote, fresh: true, recoverTag: frozen.tag),
+        OpenCompany.restart);
+    await b.restart();
+    expect(await b.sync.open(remote, fresh: false), OpenCompany.active);
+    expect(b.vault.value!.device, isNot(a.vault.value!.device));
+    expect(await b.sync.offlineAllowed(id), isTrue);
+    final db = sqlite3.open(b.shop.locations.resources[0].path);
+    try {
+      expect(db.select('SELECT * FROM bills').length, 1);
+      expect(
+          db.select('SELECT SUM(amount) AS paid FROM payments').single['paid'],
+          10000);
+      expect(db.select('SELECT status FROM stock_item_units').single['status'],
+          'Sold');
+      db.execute("INSERT INTO bills(id,amount) VALUES(2,9000)");
+    } finally {
+      db.dispose();
+    }
+    expect(
+        await File('${b.shop.locations.resources[2].path}/item.jpg')
+            .readAsBytes(),
+        content);
+    await b.sync.publish(remote);
+    final received = await remote.current();
+    await expectLater(a.sync.publish(remote), throwsA(isA<SyncFailure>()));
+    await expectLater(
+        a.sync.open(remote, fresh: false), throwsA(isA<SyncFailure>()));
+    expect((await remote.current()).tag, received.tag);
+  });
+
+  test(
+      'incremental layers reproduce growth, deleted photos, changed page offsets and new receipts',
+      () async {
+    const id = 'pageChanges';
+    final remote = connect(id);
+    await a.seed(id);
+    await b.seed(id, empty: true);
+    final photo = File('${a.shop.locations.resources[2].path}/item.jpg');
+    final extra = File('${photo.parent.path}/later.jpg');
+    final rng = Random(12);
+    await photo.writeAsBytes(List.generate(180000, (_) => rng.nextInt(256)));
+    await extra.writeAsBytes([12, 23]);
+    a.write(
+        'CREATE TABLE ledger(id INTEGER PRIMARY KEY, value BLOB); INSERT INTO ledger VALUES(1,randomblob(100000));');
+    await a.sync.publish(remote, enable: true);
+    a.write(
+        "INSERT INTO ledger VALUES(2,randomblob(25000)); UPDATE bills SET amount=15000;");
+    await extra.delete();
+    await a.sync.publish(remote);
+    a.write(
+        "DELETE FROM ledger WHERE id=2; VACUUM; UPDATE bills SET amount=17890;");
+    await a.sync.publish(remote);
+    final current = await remote.current();
+    expect(current.head!.parents, hasLength(2));
+    await a.sync.publish(remote, release: true);
+    expect(await b.sync.open(remote, fresh: true), OpenCompany.restart);
+    await b.restart();
+    expect(b.shop.amount(), 17890);
+    expect(
+        await File('${b.shop.locations.resources[2].path}/later.jpg').exists(),
+        isFalse);
+  });
+  test(
+      'offline sale transfers as one invoice, sold tag and exact receipts in both directions',
+      () async {
+    const id = 'owner';
+    final remote = connect(id);
+    await a.seed(id);
+    await b.seed(id, empty: true);
+    await a.sync.publish(remote, enable: true);
+    expect(await a.sync.offlineAllowed(id), isTrue);
+    await expectLater(
+        b.sync.open(remote, fresh: true), throwsA(isA<SyncFailure>()));
+    a.write(
+        "BEGIN; UPDATE stock_item_units SET status='Sold'; INSERT INTO payments VALUES(2,5000); COMMIT;");
+    await a.sync.publish(remote);
+    await a.sync.publish(remote, release: true);
+    expect(await a.sync.offlineAllowed(id), isFalse);
+    expect(await b.sync.open(remote, fresh: true), OpenCompany.restart);
+    expect(await b.sync.offlineAllowed(id), isFalse);
+    await b.restart();
+    expect(await b.sync.open(remote, fresh: false), OpenCompany.active);
+    expect(await b.sync.offlineAllowed(id), isTrue);
+    await expectLater(a.sync.publish(remote), throwsA(isA<SyncFailure>()));
+    await expectLater(
+        a.sync.open(remote, fresh: false), throwsA(isA<SyncFailure>()));
+    expect(b.shop.amount(), 10000);
+    final db = sqlite3.open(b.shop.locations.resources[0].path);
+    try {
+      expect(db.select('SELECT * FROM bills').length, 1);
+      expect(
+          db.select('SELECT SUM(amount) AS paid FROM payments').single['paid'],
+          10000);
+      expect(db.select('SELECT status FROM stock_item_units').single['status'],
+          'Sold');
+    } finally {
+      db.dispose();
+    }
+    b.write('UPDATE bills SET amount=12500');
+    await b.sync.publish(remote, release: true);
+    expect(await a.sync.open(remote, fresh: false), OpenCompany.restart);
+    await a.restart();
+    expect(await a.sync.open(remote, fresh: false), OpenCompany.active);
+    expect(a.shop.amount(), 12500);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+  test(
+      'two simultaneous claims have exactly one winner, the live copy cannot be deleted',
+      () async {
+    final remote = connect('race');
+    await a.seed('race');
+    await a.sync.publish(remote, enable: true);
+    await a.sync.publish(remote, release: true);
+    final before = await remote.current();
+    Future<bool> claim(String id) async {
+      try {
+        await remote.commit(before.tag, before.head!.claim(id));
+        return true;
+      } on SyncFailure {
+        return false;
+      }
+    }
+
+    final results = await Future.wait([
+      claim(SyncBinding.first('race').device),
+      claim(SyncBinding.first('race').device)
+    ]);
+    expect(results.where((won) => won).length, 1);
+    await expectLater(
+        remote.discard(before.head!.copy), throwsA(isA<SyncFailure>()));
+    expect((await remote.current()).head!.copy, before.head!.copy);
+  });
+  test('owner mismatch and pre-existing records are never overwritten',
+      () async {
+    final remote = connect('existing');
+    await a.seed('existing');
+    await b.seed('another');
+    await expectLater(
+        b.sync.publish(remote, enable: true), throwsA(isA<SyncFailure>()));
+    expect((await remote.current()).head, isNull);
+    await a.sync.publish(remote, enable: true);
+    await expectLater(
+        b.sync.open(remote, fresh: false),
+        throwsA(isA<SyncFailure>().having((e) => e.message, 'reason',
+            contains('different business history'))));
+    await a.sync.publish(remote, release: true);
+    await expectLater(
+        b.sync.open(remote, fresh: false), throwsA(isA<SyncFailure>()));
+    expect(b.shop.amount(), 10000);
+  });
+  test(
+      'interrupted upload leaves the previous complete version usable and retryable',
+      () async {
+    final remote = _UnreliableCloud(connect('offline'));
+    await a.seed('offline');
+    await a.sync.publish(remote, enable: true);
+    final last = await remote.current();
+    await a.sync.publish(remote);
+    expect((await remote.current()).tag, last.tag);
+    a.write("UPDATE bills SET amount=12000");
+    remote.interrupt = true;
+    await expectLater(a.sync.publish(remote), throwsA(isA<SyncFailure>()));
+    expect((await remote.current()).tag, last.tag);
+    expect(a.shop.amount(), 12000);
+    expect(await a.sync.offlineAllowed('offline'), isTrue);
+    remote.interrupt = false;
+    await a.sync.publish(remote);
+    expect((await remote.current()).head!.revision, 2);
+  });
+  test('a lost commit receipt does not repeat a payment after reconnection',
+      () async {
+    const id = 'receipt';
+    final remote = _UnreliableCloud(connect(id));
+    await a.seed(id);
+    await b.seed(id, empty: true);
+    await a.sync.publish(remote, enable: true);
+    await a.sync.renew(remote, reserve: const Duration(hours: 24));
+    final reserved = (await remote.current()).head!.until;
+    expect(
+        reserved,
+        greaterThan(DateTime.now()
+            .add(const Duration(hours: 23))
+            .millisecondsSinceEpoch));
+    a.write(
+        "BEGIN; INSERT INTO payments VALUES(2,5000); UPDATE stock_item_units SET status='Sold'; COMMIT;");
+    remote.loseReply = true;
+    await expectLater(a.sync.publish(remote), throwsA(isA<SyncFailure>()));
+    remote.loseReply = false;
+    final acknowledged = await remote.current();
+    expect(acknowledged.head!.until, reserved);
+    expect(await a.sync.open(remote, fresh: false), OpenCompany.active);
+    expect((await remote.current()).tag, acknowledged.tag);
+    await a.sync.publish(remote, release: true);
+    expect(await b.sync.open(remote, fresh: true), OpenCompany.restart);
+    await b.restart();
+    final db = sqlite3.open(b.shop.locations.resources.first.path);
+    try {
+      expect(
+          db.select('SELECT SUM(amount) AS paid FROM payments').single['paid'],
+          10000);
+      expect(db.select('SELECT status FROM stock_item_units').single['status'],
+          'Sold');
+    } finally {
+      db.dispose();
+    }
+  });
+  test('lost release reply cannot let the first laptop bill offline', () async {
+    final remote = _UnreliableCloud(connect('lost'));
+    await a.seed('lost');
+    await b.seed('lost', empty: true);
+    await a.sync.publish(remote, enable: true);
+    remote.loseReply = true;
+    await expectLater(
+        a.sync.publish(remote, release: true), throwsA(isA<SyncFailure>()));
+    expect(await a.sync.offlineAllowed('lost'), isFalse);
+    remote.loseReply = false;
+    expect(await b.sync.open(remote, fresh: true), OpenCompany.restart);
+    await b.restart();
+    expect(await b.sync.open(remote, fresh: false), OpenCompany.active);
+    await expectLater(
+        a.sync.open(remote, fresh: false), throwsA(isA<SyncFailure>()));
+  });
+  test('manual recovery cannot silently replace the newer cloud company',
+      () async {
+    final remote = connect('manual');
+    await a.seed('manual');
+    final copy = await BackupArchiveService(a.shop.locations, key: a.key)
+        .create(a.shop.locations.local.path, a.shop.preferences.values);
+    a.write('UPDATE bills SET amount=15000');
+    await a.sync.publish(remote, enable: true);
+    final latest = await remote.current();
+    final restore = BackupRestoreService(a.shop.locations, a.shop.preferences,
+        clearSession: () async {}, key: a.key);
+    await restore.prepare(File(copy.localPath!));
+    await a.restart();
+    expect(a.shop.amount(), 10000);
+    await expectLater(a.sync.publish(remote), throwsA(isA<SyncFailure>()));
+    await expectLater(
+        a.sync.publish(remote, release: true), throwsA(isA<SyncFailure>()));
+    expect((await remote.current()).tag, latest.tag);
+    await a.sync.publish(remote, approveRestore: true);
+    expect(await a.sync.local.needsReview(), isFalse);
+    expect((await remote.current()).head!.revision, 2);
+  });
+  test('corrupted download and later local edits block replacement', () async {
+    final remote = _UnreliableCloud(connect('damaged'));
+    await a.seed('damaged');
+    await b.seed('damaged', empty: true);
+    await a.sync.publish(remote, enable: true);
+    await a.sync.publish(remote, release: true);
+    remote.corrupt = true;
+    await expectLater(
+        b.sync.open(remote, fresh: true), throwsA(isA<SyncFailure>()));
+    expect(await b.sync.local.restore.pending.exists(), isFalse);
+    expect((await remote.current()).head!.writer, SyncHead.released);
+    remote.corrupt = false;
+    a.write("UPDATE bills SET amount=13500");
+    await expectLater(
+        a.sync.open(remote, fresh: false), throwsA(isA<SyncFailure>()));
+    expect(a.shop.amount(), 13500);
+  });
+}

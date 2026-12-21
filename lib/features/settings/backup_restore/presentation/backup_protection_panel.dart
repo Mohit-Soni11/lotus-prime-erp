@@ -139,7 +139,7 @@ Future<String?> requestBackupKey(BuildContext context) async {
                   child: SingleChildScrollView(
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                     const Text(
-                        'This backup did not unlock with the current key. Enter the recovery key from the original computer. It will only be used for this restore.'),
+                        'Enter the recovery key from the original computer. It will only be used for this restore.'),
                     const SizedBox(height: 16),
                     TextField(
                         obscureText: true,

@@ -21,11 +21,27 @@ extension _TopBarActions on _TopBarState {
                 flex: narrow ? 1 : 2,
                 child: Semantics(
                     header: true,
-                    child: Text('Dashboard',
-                        style:
-                            width < 420 ? LotusType.section : LotusType.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis))),
+                    child: ListenableBuilder(
+                        listenable: SyncRuntime.instance,
+                        builder: (context, _) {
+                          final sync = SyncRuntime.instance;
+                          final label = sync.error != null
+                              ? 'Sync pending'
+                              : sync.enabled && sync.busy
+                                  ? 'Syncing'
+                                  : AuthService().offline
+                                      ? 'Offline'
+                                      : '';
+                          return Text(
+                              label.isEmpty
+                                  ? 'Dashboard'
+                                  : 'Dashboard · $label',
+                              style: width < 420
+                                  ? LotusType.section
+                                  : LotusType.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis);
+                        }))),
             if (narrow)
               IconButton(
                   onPressed: widget.onSearch,
@@ -52,6 +68,10 @@ extension _TopBarActions on _TopBarState {
                       foregroundColor: LotusColors.canvas),
                   icon: const Icon(Icons.add_rounded)),
             SizedBox(width: narrow ? 4 : 14),
+            PendingBackupButton(
+              pending: BackupRuntime.instance.pendingUploads,
+              onPressed: () => context.push(RoutePaths.settingsBackupRestore),
+            ),
             SizedBox.square(
                 dimension: 44,
                 child: NotificationBellButton(

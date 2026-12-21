@@ -1,0 +1,105 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:crypto/crypto.dart';
+import 'package:sqlite3/sqlite3.dart';
+import '../../../invoice_center/data/invoice_due_sql.dart';
+
+/// Read a consistent view, including committed pages still in the WAL.
+/// The fingerprint covers every user table, even when headline totals match.
+class RestoreBalances {
+  const RestoreBalances(this.bills, this.totals, this.fingerprint);
+  final int bills;
+  final Map<String, num> totals;
+  final String fingerprint;
+
+  static RestoreBalances read(String path) {
+    final db = sqlite3.open(path, mode: OpenMode.readOnly);
+    try {
+      db.execute('PRAGMA trusted_schema=OFF');
+      db.execute('BEGIN');
+      final tables = db
+          .select(
+              "SELECT name FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*' ORDER BY name")
+          .map((row) => row['name'] as String)
+          .toList();
+      final totals = <String, num>{};
+      void measure(
+          String table, String field, String label, String expression) {
+        if (!tables.contains(table) ||
+            !db
+                .select('PRAGMA table_info("$table")')
+                .any((c) => c['name'] == field)) {
+          return;
+        }
+        totals[label] = db
+                .select('SELECT $expression FROM "$table"')
+                .single
+                .values
+                .first as num? ??
+            0;
+      }
+
+      final columns = db
+          .select('PRAGMA table_info(bills)')
+          .map((row) => row['name'])
+          .toSet();
+      if (columns.containsAll(const {
+        'status',
+        'payment_status',
+        'due_amount',
+        'final_amount',
+        'paid_amount'
+      })) {
+        totals['Invoice dues (₹)'] =
+            db.select(invoiceDueSummarySql).single['due_amount'] as num;
+      }
+      measure('stock_item_units', 'status', 'Available tags',
+          "COUNT(CASE WHEN UPPER(status)='AVAILABLE' THEN 1 END)");
+      measure('girvi_loans', 'status', 'Active girvi',
+          "COUNT(CASE WHEN UPPER(status)='ACTIVE' THEN 1 END)");
+      measure('sales_orders', 'status', 'Pending orders',
+          "COUNT(CASE WHEN UPPER(status)='PENDING' THEN 1 END)");
+      measure('order_advances', 'amount_paid', 'Advance receipts', 'COUNT(*)');
+      measure('cash_transactions', 'id', 'Cash entries', 'COUNT(*)');
+      measure('bank_transactions', 'id', 'Bank entries', 'COUNT(*)');
+      return RestoreBalances(
+          db.select('SELECT COUNT(*) FROM bills').single.values.first as int,
+          totals,
+          _fingerprint(db, tables));
+    } finally {
+      db.dispose();
+    }
+  }
+
+  static String _fingerprint(Database db, List<String> tables) {
+    final result = _DigestSink();
+    final input = sha256.startChunkedConversion(result);
+    void add(Object value) => input.add(utf8.encode('${jsonEncode(value)}\n'));
+    for (final table in tables) {
+      final escaped = table.replaceAll('"', '""');
+      add(table);
+      final statement = db.prepare('SELECT * FROM "$escaped" NOT INDEXED');
+      try {
+        final cursor = statement.selectCursor();
+        while (cursor.moveNext()) {
+          add([
+            for (final v in cursor.current.values)
+              if (v is Uint8List) {'blob': base64Encode(v)} else v
+          ]);
+        }
+      } finally {
+        statement.dispose();
+      }
+    }
+    input.close();
+    return result.digest.toString();
+  }
+}
+
+class _DigestSink implements Sink<Digest> {
+  late Digest digest;
+  @override
+  void add(Digest data) => digest = data;
+  @override
+  void close() {}
+}

@@ -1,9 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../core/storage/company_workspace.dart';
+import '../../features/company_sync/presentation/device_recovery_dialog.dart';
 
 import '../../core/feedback/app_feedback.dart';
 import '../../database/local_database/shop_database_helper.dart';
+import '../../features/settings/backup_restore/presentation/company_recovery_dialog.dart';
+import '../../features/settings/backup_restore/application/backup_runtime.dart';
+import '../../features/authentication/domain/auth_result.dart';
 import 'package:lotus_erp/features/authentication/application/auth_service.dart';
 import 'package:lotus_erp/features/authentication/application/auth_session_controller.dart';
 import 'package:lotus_erp/features/authentication/application/company_google_enrollment.dart';
@@ -36,6 +41,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isPasswordVisible = false;
   bool _canCreateOwner = false;
   bool _registrationChecked = false;
+  bool _offlineAvailable = false;
   bool _hasCompanyProfile = false;
   bool _registrationCheckFailed = false;
   String? _companyConnectionStatus;
@@ -49,11 +55,14 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _loadRegistrationAvailability() async {
     try {
       final canCreateOwner = !await _authService.hasOwnerAccount();
+      final offlineAvailable =
+          !canCreateOwner && await _authService.canUnlockOffline();
       final hasCompanyProfile = !canCreateOwner &&
           await ShopDatabaseHelper().firstPersistedTenantId() != null;
       if (mounted) {
         setState(() {
           _canCreateOwner = canCreateOwner;
+          _offlineAvailable = offlineAvailable;
           _hasCompanyProfile = hasCompanyProfile;
           _registrationChecked = true;
           _registrationCheckFailed = false;
@@ -207,7 +216,15 @@ class _LoginScreenState extends State<LoginScreen> {
       onTogglePassword: _togglePassword,
       onForgotPassword: () => setState(() => _showPasswordRecovery = true),
       onSignIn: _handleLogin,
-      onCreateCompany: _registrationChecked && _canCreateOwner
+      onUnlockOffline: _offlineAvailable ? _unlockOffline : null,
+      onPrimaryCompany:
+          CompanyWorkspace.active.secondary ? _returnToPrimary : null,
+      onRecoverCompany: _canCreateOwner && !CompanyWorkspace.active.secondary
+          ? () => _recover()
+          : null,
+      onCreateCompany: _registrationChecked &&
+              _canCreateOwner &&
+              !CompanyWorkspace.active.secondary
           ? () => setState(() => _showCompanyCreation = true)
           : null,
       companyStatus: _companyConnectionStatus ??
@@ -224,6 +241,43 @@ class _LoginScreenState extends State<LoginScreen> {
   void _togglePassword() =>
       setState(() => _isPasswordVisible = !_isPasswordVisible);
 
+  Future<void> _returnToPrimary() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      await _authService.signOut();
+      await const CompanyWorkspace.primary().selectForRestart();
+      await BackupRuntime.instance.restartForRestore();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        AppFeedback.show(context,
+            type: AppFeedbackType.error,
+            message: 'Reopen Lotus ERP to continue with the original company.');
+      }
+    }
+  }
+
+  Future<void> _unlockOffline() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    final result = await _session.unlockOffline();
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    if (!result.isSuccess) {
+      AppFeedback.warning(context, message: result.message);
+    }
+  }
+
+  Future<void> _recover([String? ownerId]) async {
+    _password.clear();
+    await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => CompanyRecoveryDialog(
+            verifiedOwnerId: ownerId, email: _username.text.trim()));
+  }
+
   Future<void> _handleLogin() async {
     if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
@@ -235,6 +289,76 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
     setState(() => _isLoading = false);
     if (result.isSuccess) return;
+    if (result.code == AuthResultCode.switchWorkspace) {
+      _password.clear();
+      final agreed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+                  title: const Text('Open a different company?'),
+                  content: const Text(
+                      'This account uses a separate company folder. Lotus ERP will restart. Sign in again to check the latest records. The current company stays on this PC.'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(dialog, false),
+                        child: const Text('Cancel')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(dialog, true),
+                        child: const Text('Switch and restart')),
+                  ]));
+      if (agreed != true || !mounted) return;
+      try {
+        await _authService.switchWorkspace();
+        await BackupRuntime.instance.restartForRestore();
+      } catch (_) {
+        if (mounted) {
+          AppFeedback.show(context,
+              type: AppFeedbackType.error,
+              message:
+                  'Could not switch automatically. Close Lotus ERP, reopen it and sign in again.');
+        }
+      }
+      return;
+    }
+    if (result.code == AuthResultCode.deviceRecovery) {
+      _password.clear();
+      final recovered = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => DeviceRecoveryDialog(
+              email: _username.text.trim(), auth: _authService));
+      if (!mounted || recovered != true) return;
+    }
+    if (result.code == AuthResultCode.syncRestart ||
+        result.code == AuthResultCode.deviceRecovery) {
+      await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialog) => AlertDialog(
+                title: const Text('Company downloaded'),
+                content: const Text(
+                    'Your latest records have been verified. Restart Lotus ERP and sign in again to open them.'),
+                actions: [
+                  FilledButton(
+                      onPressed: () => Navigator.pop(dialog),
+                      child: const Text('Restart Lotus ERP'))
+                ],
+              ));
+      try {
+        await BackupRuntime.instance.restartForRestore();
+      } catch (_) {
+        if (mounted) {
+          AppFeedback.show(context,
+              type: AppFeedbackType.error,
+              message:
+                  'Close and reopen Lotus ERP to finish opening your company.');
+        }
+      }
+      return;
+    }
+    if (result.code == AuthResultCode.recoveryRequired) {
+      await _recover(result.verifiedOwnerId);
+      return;
+    }
     AppFeedback.show(
       context,
       type: AppFeedbackType.error,

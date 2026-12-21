@@ -43,7 +43,9 @@ class GoogleDriveBackupService {
         records.add(BackupRecord(
             id: properties['lotusBackupId'] as String,
             name: file['name'] as String,
-            createdAt: DateTime.parse(file['createdTime'] as String),
+            createdAt:
+                DateTime.tryParse(properties['capturedAt'] as String? ?? '') ??
+                    DateTime.parse(file['createdTime'] as String),
             size: int.parse(file['size'] as String? ?? '0'),
             sha256: properties['sha256'] as String,
             missingMediaCount: int.tryParse(
@@ -53,7 +55,7 @@ class GoogleDriveBackupService {
       }
       page = data['nextPageToken'] as String?;
     } while (page != null);
-    return records;
+    return records..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
   Future<String> upload(BackupRecord record,
@@ -74,6 +76,7 @@ class GoogleDriveBackupService {
       'appProperties': {
         'lotusProduct': 'lotus-erp',
         'lotusBackupId': record.id,
+        'capturedAt': record.createdAt.toUtc().toIso8601String(),
         'sha256': record.sha256,
         'formatVersion': '1',
         'missingMediaCount': '${record.missingMediaCount}',

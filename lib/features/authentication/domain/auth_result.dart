@@ -1,10 +1,16 @@
 enum AuthResultCode {
   success,
   failure,
+  recoveryRequired,
+  syncRestart,
+  deviceRecovery,
+  switchWorkspace,
 }
 
 class AuthResult {
-  const AuthResult(this.code, this.message);
+  const AuthResult(this.code, this.message, {this.verifiedOwnerId});
+
+  final String? verifiedOwnerId;
 
   final AuthResultCode code;
   final String message;

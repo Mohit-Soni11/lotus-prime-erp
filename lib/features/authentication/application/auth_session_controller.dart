@@ -74,12 +74,23 @@ class AuthSessionController extends ChangeNotifier {
   Future<AuthResult> loginUser({
     required String username,
     required String password,
-  }) async {
+  }) =>
+      _login(() => _gateway.loginUser(username: username, password: password));
+
+  Future<AuthResult> unlockOffline() async {
+    final gateway = _gateway;
+    if (gateway is OfflineUnlockGateway) {
+      return _login((gateway as OfflineUnlockGateway).unlockOffline);
+    }
+    return const AuthResult(
+        AuthResultCode.failure, 'Offline access is unavailable.');
+  }
+
+  Future<AuthResult> _login(Future<AuthResult> Function() action) async {
     _interactiveOperation = true;
     ++_generation;
     try {
-      final result =
-          await _gateway.loginUser(username: username, password: password);
+      final result = await action();
       final authorized = result.isSuccess && _gateway.currentUserId != null;
       _setStatus(authorized
           ? AuthSessionStatus.authorized

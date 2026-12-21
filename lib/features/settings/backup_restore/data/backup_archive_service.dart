@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
@@ -21,8 +22,61 @@ class BackupArchiveService {
   static const maxFiles = BackupArchiveValidator.maxFiles;
   static const maxBytes = BackupArchiveValidator.maxBytes;
 
-  Future<BackupRecord> create(
-      String folder, Map<String, Object> preferences) async {
+  /// Capture once for either an independent archive or an incremental upload.
+  Future<Map<String, dynamic>> capturePayload(Directory workspace,
+      Map<String, Object> preferences, String id, DateTime at) async {
+    await BackupDatabaseSnapshot.capture(locations, workspace);
+    for (final resource in locations.resources.where((r) => !r.isDatabase)) {
+      await copyBackupTree(
+          resource.path, p.join(workspace.path, 'payload', resource.id));
+    }
+    final missingIssuedDocuments = await const BackupIssuedDocumentInventory()
+        .capture(locations, workspace);
+    await writeBackupJson(
+        File(p.join(workspace.path, 'preferences.json')), preferences);
+    final media = BackupMediaInventory();
+    await media.capture(locations, workspace, preferences);
+    final files = <Map<String, dynamic>>[];
+    var total = 0;
+    await for (final entity
+        in workspace.list(recursive: true, followLinks: false)) {
+      if (entity is! File) continue;
+      final name = p
+          .relative(entity.path, from: workspace.path)
+          .replaceAll(p.separator, '/');
+      validateArchivePath(name);
+      final size = await entity.length();
+      total += size;
+      if (total > maxBytes || files.length >= maxFiles) {
+        throw StateError('The backup exceeds the supported archive size.');
+      }
+      files.add(
+          {'path': name, 'size': size, 'sha256': await backupFileHash(entity)});
+    }
+    final manifest = {
+      'format': 'lotus-erp-backup',
+      'version': 1,
+      'id': id,
+      'createdAt': at.toIso8601String(),
+      'appVersion': AppConfig.semanticVersion,
+      'externalMedia': media.external,
+      'missingMedia': media.missing.toList(),
+      'missingIssuedDocuments': missingIssuedDocuments,
+      'roots': {
+        for (final resource in locations.resources) resource.id: resource.path
+      },
+      'schemas': {
+        for (final resource in locations.resources.where((r) => r.isDatabase))
+          resource.id: BackupDatabaseSnapshot.version(File(p.join(
+              workspace.path, 'payload', resource.id, 'database.sqlite')))
+      },
+      'files': files
+    };
+    return manifest;
+  }
+
+  Future<BackupRecord> create(String folder, Map<String, Object> preferences,
+      {BackupRecord? previous}) async {
     locations.validateDestination(folder);
     await requireNoLinks(folder);
     final id = const Uuid().v4();
@@ -35,56 +89,11 @@ class BackupArchiveService {
     final zip = key == null ? pending : File('${workspace.path}.zip');
     await workspace.create(recursive: true);
     try {
-      await BackupDatabaseSnapshot.capture(locations, workspace);
-      for (final resource in locations.resources.where((r) => !r.isDatabase)) {
-        await copyBackupTree(
-            resource.path, p.join(workspace.path, 'payload', resource.id));
+      final manifest = await capturePayload(workspace, preferences, id, at);
+      if (previous != null &&
+          await _matchesPrevious(folder, previous, manifest)) {
+        return previous;
       }
-      final missingIssuedDocuments = await const BackupIssuedDocumentInventory()
-          .capture(locations, workspace);
-      await writeBackupJson(
-          File(p.join(workspace.path, 'preferences.json')), preferences);
-      final media = BackupMediaInventory();
-      await media.capture(locations, workspace, preferences);
-      final files = <Map<String, dynamic>>[];
-      var total = 0;
-      await for (final entity
-          in workspace.list(recursive: true, followLinks: false)) {
-        if (entity is! File) continue;
-        final name = p
-            .relative(entity.path, from: workspace.path)
-            .replaceAll(p.separator, '/');
-        validateArchivePath(name);
-        final size = await entity.length();
-        total += size;
-        if (total > maxBytes || files.length >= maxFiles) {
-          throw StateError('The backup exceeds the supported archive size.');
-        }
-        files.add({
-          'path': name,
-          'size': size,
-          'sha256': await backupFileHash(entity)
-        });
-      }
-      final manifest = {
-        'format': 'lotus-erp-backup',
-        'version': 1,
-        'id': id,
-        'createdAt': at.toIso8601String(),
-        'appVersion': AppConfig.semanticVersion,
-        'externalMedia': media.external,
-        'missingMedia': media.missing.toList(),
-        'missingIssuedDocuments': missingIssuedDocuments,
-        'roots': {
-          for (final resource in locations.resources) resource.id: resource.path
-        },
-        'schemas': {
-          for (final resource in locations.resources.where((r) => r.isDatabase))
-            resource.id: BackupDatabaseSnapshot.version(File(p.join(
-                workspace.path, 'payload', resource.id, 'database.sqlite')))
-        },
-        'files': files
-      };
       await writeBackupJson(
           File(p.join(workspace.path, 'manifest.json')), manifest);
       await output.parent.create(recursive: true);
@@ -109,14 +118,52 @@ class BackupArchiveService {
           createdAt: at,
           size: await output.length(),
           sha256: await backupFileHash(output),
-          missingMediaCount:
-              media.missing.length + missingIssuedDocuments.length,
+          missingMediaCount: (manifest['missingMedia'] as List).length +
+              (manifest['missingIssuedDocuments'] as List).length,
           localPath: output.path);
     } finally {
       await deleteBackupEntity(workspace.path);
       if (await pending.exists()) await pending.delete();
       if (key != null && await zip.exists()) await zip.delete();
     }
+  }
+
+  // Compare the complete verified contents, never just timestamps or amounts.
+  Future<bool> _matchesPrevious(String folder, BackupRecord previous,
+      Map<String, dynamic> manifest) async {
+    final path = previous.localPath;
+    if (path == null ||
+        !p.equals(p.dirname(path), folder) ||
+        !previous.localRequested) {
+      return false;
+    }
+    final file = File(path);
+    VerifiedBackup? snapshot;
+    try {
+      if (!await file.exists() ||
+          await file.length() != previous.size ||
+          await BackupCipher.protected(file) != (key != null) ||
+          await backupFileHash(file) != previous.sha256) {
+        return false;
+      }
+      snapshot = await verify(file);
+      return snapshot.id == previous.id &&
+          canonicalContents(snapshot.manifest) == canonicalContents(manifest);
+    } on Exception {
+      return false;
+    } on StateError {
+      return false;
+    } finally {
+      if (snapshot != null) await deleteBackupEntity(snapshot.directory.path);
+    }
+  }
+
+  static String canonicalContents(Map<String, dynamic> manifest) {
+    final files = (manifest['files'] as List).cast<Map>().toList()
+      ..sort((a, b) => (a['path'] as String).compareTo(b['path'] as String));
+    return jsonEncode({...manifest, 'files': files}
+      ..remove('createdAt')
+      ..remove('id'));
   }
 
   Future<VerifiedBackup> verify(File file) async {

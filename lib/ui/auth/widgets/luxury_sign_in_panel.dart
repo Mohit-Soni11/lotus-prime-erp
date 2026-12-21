@@ -17,6 +17,9 @@ class LuxurySignInPanel extends StatelessWidget {
     required this.onCreateCompany,
     required this.companyStatus,
     this.onRetryStatus,
+    this.onRecoverCompany,
+    this.onUnlockOffline,
+    this.onPrimaryCompany,
   });
 
   final GlobalKey<FormState> formKey;
@@ -30,6 +33,9 @@ class LuxurySignInPanel extends StatelessWidget {
   final VoidCallback? onCreateCompany;
   final String? companyStatus;
   final VoidCallback? onRetryStatus;
+  final VoidCallback? onRecoverCompany;
+  final VoidCallback? onUnlockOffline;
+  final VoidCallback? onPrimaryCompany;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -62,9 +68,11 @@ class LuxurySignInPanel extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      const Text(
-                        'Sign in with your company email. Internet access is required.',
-                        style: TextStyle(
+                      Text(
+                        onUnlockOffline == null
+                            ? 'Sign in with your company email. Internet access is required.'
+                            : 'Sign in online or use Windows Hello for existing local records.',
+                        style: const TextStyle(
                           color: LuxuryAuthPalette.mutedInk,
                           fontSize: 18,
                           height: 1.4,
@@ -202,6 +210,23 @@ class LuxurySignInPanel extends StatelessWidget {
                           ),
                         ),
                       ],
+                      if (onUnlockOffline != null)
+                        TextButton.icon(
+                            onPressed: isLoading ? null : onUnlockOffline,
+                            icon: const Icon(Icons.fingerprint),
+                            label:
+                                const Text('Work offline with Windows Hello')),
+                      if (onPrimaryCompany != null)
+                        TextButton.icon(
+                            onPressed: isLoading ? null : onPrimaryCompany,
+                            icon: const Icon(Icons.storefront_outlined),
+                            label: const Text(
+                                'Return to the original company on this PC')),
+                      if (onRecoverCompany != null)
+                        TextButton.icon(
+                            onPressed: isLoading ? null : onRecoverCompany,
+                            icon: const Icon(Icons.restore),
+                            label: const Text('Recover from local backup')),
                       if (companyStatus != null) ...[
                         const SizedBox(height: 20),
                         Row(

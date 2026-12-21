@@ -1,14 +1,21 @@
 import 'package:flutter/foundation.dart';
+import '../../../../core/storage/company_workspace.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../data/backup_cipher.dart';
 
 /// Only the OS vault and the owner's offline copy hold the recovery key.
 class BackupKeyStore {
   static const _storage = FlutterSecureStorage();
-  static const _name = kReleaseMode
+  static String get _name => CompanyWorkspace.active.scoped(kReleaseMode
       ? 'lotus_erp.production.archive.v1'
-      : 'lotus_erp.development.archive.v1';
+      : 'lotus_erp.development.archive.v1');
   Future<String>? _opening;
+
+  Future<String?> existing() async {
+    final key = await _storage.read(key: _name);
+    if (key != null) BackupCipher.validate(key);
+    return key;
+  }
 
   Future<String> load() =>
       _opening ??= _loadOrCreate().whenComplete(() => _opening = null);

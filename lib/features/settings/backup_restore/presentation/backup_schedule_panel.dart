@@ -132,7 +132,7 @@ class _BackupSchedulePanelState extends State<BackupSchedulePanel> {
               ),
             ],
           ),
-          if (automatic) ...[
+          if (automatic && _frequency.minutes == null) ...[
             const SizedBox(height: 16),
             _AutomaticScheduleCard(
               key: ValueKey(_frequency),
@@ -196,6 +196,9 @@ class _BackupSchedulePanelState extends State<BackupSchedulePanel> {
 
   String _frequencyLabel(BackupFrequency value) => switch (value) {
         BackupFrequency.manual => 'Manual only',
+        BackupFrequency.quarterHourly => 'Every 15 minutes',
+        BackupFrequency.halfHourly => 'Every 30 minutes',
+        BackupFrequency.hourly => 'Hourly',
         BackupFrequency.daily => 'Daily',
         BackupFrequency.weekly => 'Weekly',
         BackupFrequency.monthly => 'Monthly',
@@ -415,6 +418,9 @@ class _SavedScheduleSummary extends StatelessWidget {
         .format(DateTime(2026, 1, 1, schedule.hour, schedule.minute));
     final frequency = switch (schedule.frequency) {
       BackupFrequency.manual => 'Manual only',
+      BackupFrequency.quarterHourly => 'Every 15 minutes',
+      BackupFrequency.halfHourly => 'Every 30 minutes',
+      BackupFrequency.hourly => 'Hourly',
       BackupFrequency.daily => 'Daily at $time',
       BackupFrequency.weekly =>
         'Every ${_AutomaticScheduleCard._weekdayName(schedule.weekday)} at $time',

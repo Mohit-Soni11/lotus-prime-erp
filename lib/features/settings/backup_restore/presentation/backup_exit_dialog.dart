@@ -1,0 +1,146 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import '../application/backup_coordinator.dart';
+import '../../../company_sync/application/sync_runtime.dart';
+
+class BackupExitDialog extends StatefulWidget {
+  const BackupExitDialog({super.key, required this.controller});
+  final BackupCoordinator controller;
+  @override
+  State<BackupExitDialog> createState() => _BackupExitDialogState();
+}
+
+class _BackupExitDialogState extends State<BackupExitDialog> {
+  String? _folder;
+  String? _notice;
+  bool _running = false;
+  bool _confirmIncomplete = false;
+  bool _driveFailed = false;
+  bool _confirmLocalExit = false;
+
+  Future<void> _chooseFolder() async {
+    final path = await FilePicker.platform
+        .getDirectoryPath(dialogTitle: 'Choose a folder for this backup');
+    if (!mounted || path == null) return;
+    setState(() {
+      _folder = path;
+      _notice = null;
+      _driveFailed = false;
+      _confirmIncomplete = false;
+      _confirmLocalExit = false;
+    });
+  }
+
+  Future<void> _save(bool upload) async {
+    if (_running) return;
+    setState(() {
+      _running = true;
+      _notice = null;
+    });
+    try {
+      final record = await widget.controller
+          .backupForExit(uploadNow: upload, folder: _folder);
+      if (!mounted) return;
+      if (record.missingMediaCount > 0 && !_confirmIncomplete) {
+        _notice =
+            'Records saved, but ${record.missingMediaCount} original documents or photos are missing. Cancel to check them or confirm closing with the available records.';
+        _confirmIncomplete = true;
+        return;
+      }
+      if (upload && record.driveId == null) {
+        _driveFailed = true;
+        _notice =
+            'Local copy verified. Drive is pending. Retry now or close with your local copy.';
+        return;
+      }
+      if (!_confirmLocalExit && !await SyncRuntime.instance.flushBeforeExit()) {
+        _confirmLocalExit = true;
+        _notice =
+            'Local backup verified. Company sync is pending. Closing keeps billing on this PC. Sign in here again to retry before transferring.';
+        return;
+      }
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (mounted) {
+        _notice = error is StateError
+            ? error.message
+            : 'Could not verify a local backup. Check free space and folder access, then retry or choose another folder.';
+      }
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final drive = c.settings!.googleDriveEnabled;
+    return ListenableBuilder(
+        listenable: c,
+        builder: (context, _) {
+          final busy = _running || c.busy;
+          return PopScope(
+              canPop: !_running,
+              child: AlertDialog(
+                icon: const Icon(Icons.backup_outlined, size: 32),
+                title: const Text('Back up and close'),
+                content: SizedBox(
+                    width: 460,
+                    child: SingleChildScrollView(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                          const Text(
+                              'Save any unfinished bill first. This backup includes saved records only.'),
+                          const SizedBox(height: 16),
+                          Text(_folder ?? c.settings!.localFolder,
+                              style: Theme.of(context).textTheme.bodyMedium),
+                          Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                  onPressed: busy ? null : _chooseFolder,
+                                  icon: const Icon(Icons.folder_open),
+                                  label: const Text(
+                                      'Change folder for this backup'))),
+                          Text(drive
+                              ? 'Local only will queue any pending Drive upload for the next connected session.'
+                              : 'Google Drive backup is off. Keep a second copy and your recovery key away from this PC.'),
+                          if (c.pendingUploads > 0)
+                            Text('Pending Drive backups: ${c.pendingUploads}'),
+                          if (_notice != null) ...[
+                            const SizedBox(height: 12),
+                            Text(_notice!,
+                                style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error))
+                          ],
+                          if (busy) ...[
+                            const SizedBox(height: 16),
+                            LinearProgressIndicator(value: c.progress),
+                            Text(c.phase)
+                          ]
+                        ]))),
+                actions: [
+                  TextButton(
+                      onPressed: _running
+                          ? null
+                          : () => Navigator.of(context).pop(false),
+                      child: const Text('Cancel')),
+                  if (drive)
+                    OutlinedButton(
+                        onPressed: busy ? null : () => _save(true),
+                        child: Text(_driveFailed
+                            ? 'Retry Drive'
+                            : 'Local + Drive & Close')),
+                  FilledButton(
+                      onPressed: busy ? null : () => _save(false),
+                      child: Text(_confirmLocalExit
+                          ? 'Close with local backup'
+                          : _confirmIncomplete
+                              ? 'Close with available records'
+                              : 'Local Backup & Close'))
+                ],
+              ));
+        });
+  }
+}

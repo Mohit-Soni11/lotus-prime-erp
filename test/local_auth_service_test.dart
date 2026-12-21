@@ -7,6 +7,7 @@ import 'package:lotus_erp/ui/auth/services/local_account_repository.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'cloud_auth_fixture.dart';
+import 'package:lotus_erp/features/authentication/data/offline_access.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -106,13 +107,70 @@ void main() {
     final before = await accounts.read();
     expect((await auth.sendPasswordResetEmail('other@example.com')).isSuccess,
         isTrue);
-    expect(cloud.delivered, isNull);
+    expect(cloud.delivered, 'other@example.com');
     auth = open();
     expect((await auth.sendPasswordResetEmail(' Owner@Example.com ')).isSuccess,
         isTrue);
     expect(cloud.delivered, email);
     expect((await auth.sendPasswordResetEmail(email)).isSuccess, isFalse);
     expect(await accounts.read(), before);
+  });
+
+  test(
+      'an empty PC can reset and verify an existing owner without opening data',
+      () async {
+    cloud.credential = initial;
+    expect((await auth.sendPasswordResetEmail(' Owner@Example.com ')).isSuccess,
+        isTrue);
+    expect(cloud.delivered, email);
+    expect(await login('incorrect'), isFalse);
+    final result = await auth.loginUser(username: email, password: initial);
+    expect(result.code, AuthResultCode.recoveryRequired);
+    expect(result.verifiedOwnerId, cloud.uid);
+    expect(auth.currentUserId, isNull);
+    expect(sessions.token, isNull);
+    expect(await accounts.read(), isNull);
+  });
+
+  test(
+      'trusted PC requires Windows approval, matching identity and a valid time window',
+      () async {
+    String? saved;
+    var confirmed = true;
+    var now = DateTime.utc(2026, 12, 21);
+    final device = OfflineAccess(
+        read: () async => saved,
+        write: (value) async {
+          saved = value;
+        },
+        confirm: () async => confirmed);
+    auth = AuthService.withGateway(accounts,
+        sessionStore: sessions,
+        cloud: cloud,
+        clock: () => now,
+        offlineAccess: device);
+    await create();
+    expect((await auth.unlockOffline()).isSuccess, isFalse);
+    expect(await login(initial), isTrue);
+    await expectLater(auth.enableOffline('wrong'), throwsA(isA<Exception>()));
+    expect(saved, isNull);
+    await auth.enableOffline(initial);
+    await auth.signOut();
+    cloud.online = false;
+    confirmed = false;
+    expect((await auth.unlockOffline()).isSuccess, isFalse);
+    confirmed = true;
+    expect((await auth.unlockOffline()).isSuccess, isTrue);
+    expect(auth.offline, isTrue);
+    expect(sessions.token, isNull);
+    expect((await auth.validateCurrentSession()).isAuthorized, isTrue);
+    await auth.signOut();
+    await db.update('local_owner_account', {'firebase_uid': 'other'});
+    expect((await auth.unlockOffline()).isSuccess, isFalse);
+    await db.update('local_owner_account', {'firebase_uid': cloud.uid});
+    now = now.add(OfflineAccess.lifetime);
+    expect((await auth.unlockOffline()).isSuccess, isFalse);
+    expect(auth.currentUserId, isNull);
   });
 
   test('credential change requires fresh cloud sign-in and ends the session',

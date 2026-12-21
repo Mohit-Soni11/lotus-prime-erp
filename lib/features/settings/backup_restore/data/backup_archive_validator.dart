@@ -11,7 +11,8 @@ import 'backup_store.dart';
 import 'backup_zip_safety.dart';
 
 class VerifiedBackup {
-  const VerifiedBackup(this.directory, this.manifest);
+  const VerifiedBackup(this.directory, this.manifest, {this.sourceDigest});
+  final String? sourceDigest;
   final Directory directory;
   final Map<String, dynamic> manifest;
   String get id => manifest['id'] as String;

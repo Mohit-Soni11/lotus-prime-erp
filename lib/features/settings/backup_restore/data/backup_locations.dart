@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../../../../../core/storage/app_storage_paths.dart';
+import '../../../../../core/storage/company_workspace.dart';
 import '../../../../../config/db_config.dart';
 import '../../../../../database/local_database/shop_database_schema.dart';
 
@@ -33,8 +34,9 @@ class BackupLocations {
     final documents = await AppStoragePaths.documentsDirectory();
     final support = await AppStoragePaths.supportDirectory();
     final shop = await AppStoragePaths.shopDatabaseDirectory();
-    final legacySupport =
-        kReleaseMode ? await getApplicationSupportDirectory() : null;
+    final legacySupport = kReleaseMode && !CompanyWorkspace.active.secondary
+        ? await getApplicationSupportDirectory()
+        : null;
     final localAppData =
         Platform.isWindows ? Platform.environment['LOCALAPPDATA'] : null;
     final base = localAppData ?? (await getApplicationSupportDirectory()).path;
@@ -48,10 +50,10 @@ class BackupLocations {
         if (kReleaseMode) documents.path,
         if (kReleaseMode) File(Platform.resolvedExecutable).parent.path,
       ],
-      root: Directory(kReleaseMode
+      root: await CompanyWorkspace.active.directory(Directory(kReleaseMode
           ? p.join(base, AppStoragePaths.productionFolder, 'Backups')
           : p.join(base, '${AppStoragePaths.productionFolder} Development',
-              'Backups')),
+              'Backups'))),
       legacyIssuedInvoicesPath: legacySupport == null
           ? null
           : p.join(legacySupport.path, 'lotus_erp', 'issued_invoices'),

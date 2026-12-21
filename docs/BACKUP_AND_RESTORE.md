@@ -3,6 +3,10 @@
 Open **Settings → System → Backup & Restore**. The workspace opens above the
 sidebar and returns to Settings with Back.
 
+For moving an active company to another laptop, see [Company sync](COMPANY_SYNC.md).
+When sync is enabled, restoring a local file pauses cloud uploads until the
+owner reviews the replacement. Keep separate recovery copies.
+
 ## Local backup
 
 1. Select **Choose Folder**, or keep the default local destination.
@@ -59,6 +63,22 @@ before taking any action. No correction is posted automatically.
 Google authorization, active login sessions and the backup destination
 configuration are not exported in the package.
 
+## Closing the desktop app
+
+With an active owner session, closing the window or choosing Exit opens
+**Back up and close**. Cancel returns to the app. Choose a reachable folder
+and **Local Backup & Close** to work without internet. When Google Drive
+backup is enabled this leaves a pending upload. **Local + Drive & Close**
+tries the upload immediately. A failed upload offers a retry or a local
+exit. Both choices retain the verified local archive, including when the
+regular schedule uses Drive only. Check warnings for missing original files.
+Forced termination and power failure can bypass the dialog.
+
+An unchanged, verified latest local copy in the same destination can be
+reused. Changed records or documents create a new complete recovery point.
+History grows with changes. Monitor disk and Drive space. Keep at least one
+verified copy outside the PC and save the recovery key separately.
+
 ## Automatic schedules
 
 An installation without saved settings or backup history defaults to daily
@@ -69,7 +89,8 @@ its saved SHA-256 hash. This check does not replace a recovery test.
 Keep a verified off-device backup and its recovery key separately. Cache
 cleanup excludes saved archives, recovery copies and business data.
 
-- **Manual only:** automatic backup is off.
+- **Manual only** disables scheduled snapshots. Pending uploads can still retry.
+- **15, 30 or 60 minutes** provide shorter recovery intervals during billing.
 - **Daily:** choose a local time.
 - **Weekly:** choose weekday and local time.
 - **Monthly:** choose day and local time. Day 29–31 falls on the month's final
@@ -78,8 +99,11 @@ cleanup excludes saved archives, recovery copies and business data.
 Click **Save Schedule**. The scheduler checks on authorized application startup
 and once a minute while the application is open. A missed period runs once on
 the next authorized startup; it does not manufacture historical snapshots.
-This release does not install a Windows background task and cannot run while
-the computer or application is off.
+In an installed Windows release, the owner can enable **Back up when Lotus
+ERP is closed**. Windows Task Scheduler checks every five minutes while
+the Windows user is logged in. It needs the original Windows secure store,
+an available destination and an awake PC. The foreground app and scheduled
+worker use the same exclusive lease. Debug builds skip task registration.
 
 With local backup enabled, the app creates and verifies the local copy even
 when Drive is disconnected before a scheduled run. Drive-only jobs require
@@ -193,14 +217,33 @@ Official references:
 - [Resumable uploads](https://developers.google.com/workspace/drive/api/guides/manage-uploads)
 - [OAuth application states](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview)
 
+## Recovery on an empty PC
+
+For a local file, choose company recovery from sign-in. An encrypted
+`.lotusbackup` file and its original recovery key are required. File
+recovery can run offline. For Google Drive, first verify the Firebase
+account, then choose the matching Google account and a backup. Check the
+company name, time and any missing files before confirming. This path
+requires an empty workspace both at preparation and at restart.
+
+After recovery sign in online. Save the destination PC's recovery key for
+new backups. Keep the old key for old files. Drive stores snapshots. Two
+independently edited copies of one shop cannot be merged through restore.
+Use one active billing PC per company.
+
 ## Restore
 
 1. Choose **Restore Local File**, or switch to **Google Drive**, refresh and
    select **Restore** on the required backup.
 2. Review its creation time and verification result, including any unavailable
-   media. Review the replacement warning before **Restore & Restart**.
+   media. Compare current and saved balances. If the records differ or a
+   newer backup is known, acknowledge replacement and type `RESTORE`.
+   Restoring an older file can bring back earlier dues and stock. Changes
+   made after that snapshot are absent from it.
 3. The selected file is copied into a checked staging area. The application
    restarts and applies it before authentication or database startup.
+   The app checks the reviewed archive and stops if the business database
+   changed after preview. Reopen and review again if this happens.
 4. Before replacement, a verified recovery backup of the current installation
    is created. File swaps are journaled. A failed or interrupted apply is rolled
    back before the application can use the databases.

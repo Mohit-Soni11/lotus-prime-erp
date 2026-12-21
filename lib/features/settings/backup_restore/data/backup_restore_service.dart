@@ -9,6 +9,8 @@ import 'backup_file_safety.dart';
 import 'backup_locations.dart';
 import 'backup_reference_relocator.dart';
 import 'backup_store.dart';
+import 'restore_review.dart';
+import 'restore_balances.dart';
 
 /// Restore is staged in the UI and committed only before application databases
 /// open on the next launch. A durable journal permits recovery after power loss.
@@ -26,6 +28,17 @@ class BackupRestoreService {
   File get pending => File(p.join(locations.root.path, 'restore-pending.json'));
   File get journal => File(p.join(locations.root.path, 'restore-journal.json'));
   File get lastResult => File(p.join(locations.root.path, 'last-restore.json'));
+  File get syncReceipt =>
+      File(p.join(locations.root.path, 'sync-applied.json'));
+  Future<void> _acknowledgeSync(Map<String, dynamic> state) async {
+    final id = state['syncId'];
+    if (id is String) {
+      await writeBackupJson(syncReceipt, {'id': id});
+    } else {
+      await writeBackupJson(syncReceipt, {'manual': true});
+    }
+  }
+
   File get cleanupPending =>
       File(p.join(locations.root.path, 'restore-cleanup-pending.json'));
   File get _package => File(
@@ -34,26 +47,37 @@ class BackupRestoreService {
       locations.root.path, 'RestorePending', 'original-preferences.json'));
 
   Future<void> prepare(File source,
-      {String? recoveryKey, String? expectedId}) async {
+      {String? recoveryKey,
+      String? expectedId,
+      String? expectedHash,
+      String? currentFingerprint,
+      String? syncId,
+      bool emptyOnly = false}) async {
     if (await pending.exists() || await journal.exists()) {
       throw StateError('A restore is already waiting for restart.');
     }
     await requireNoLinks(_package.parent.path);
     await _package.parent.create(recursive: true);
-    final temporary = File('${_package.path}.pending');
+    final scratch = await _package.parent.createTemp('stage-');
+    final temporary = File(p.join(scratch.path, 'prepared.lotusbackup'));
     try {
-      final encrypted = await BackupCipher.protected(source);
+      if (emptyOnly) await RestoreReview.requireEmptyWorkspace(locations);
+      final input =
+          await source.copy(p.join(scratch.path, 'input.lotusbackup'));
+      if (expectedHash != null && await backupFileHash(input) != expectedHash) {
+        throw StateError('Backup changed after preview. Select it again.');
+      }
+      final encrypted = await BackupCipher.protected(input);
       if (key == null ||
           (encrypted && (recoveryKey == null || recoveryKey == key))) {
-        await source.copy(temporary.path);
+        await input.rename(temporary.path);
       } else {
         // Bind a portable or legacy package to the current vault for restart.
-        final plain = File(
-            p.join(_package.parent.path, 'restore-${const Uuid().v4()}.zip'));
+        final plain = File(p.join(scratch.path, 'restore.zip'));
         try {
-          if (encrypted) await BackupCipher.decrypt(source, plain, recoveryKey);
+          if (encrypted) await BackupCipher.decrypt(input, plain, recoveryKey);
           await BackupCipher.encrypt(
-              encrypted ? plain : source, temporary, key!);
+              encrypted ? plain : input, temporary, key!);
         } finally {
           if (await plain.exists()) await plain.delete();
         }
@@ -65,10 +89,16 @@ class BackupRestoreService {
         throw StateError('Backup changed after preview. Select it again.');
       }
       await temporary.rename(_package.path);
-      await writeBackupJson(pending,
-          {'id': const Uuid().v4(), 'sha256': await backupFileHash(_package)});
+      await writeBackupJson(pending, {
+        'id': const Uuid().v4(),
+        'sha256': await backupFileHash(_package),
+        if (syncId != null) 'syncId': syncId,
+        if (currentFingerprint != null)
+          'currentFingerprint': currentFingerprint,
+        'emptyOnly': emptyOnly
+      });
     } finally {
-      if (await temporary.exists()) await temporary.delete();
+      await deleteBackupEntity(scratch.path);
     }
   }
 
@@ -78,6 +108,7 @@ class BackupRestoreService {
       final state = _read(await journal.readAsString());
       if (state['phase'] == 'committed') {
         await clearSession();
+        await _acknowledgeSync(state);
         if (await _cleanup(state)) {
           await _report(true, _cleanupWarning);
         }
@@ -101,6 +132,18 @@ class BackupRestoreService {
         throw StateError('The staged backup changed before restart.');
       }
       backup = await BackupArchiveService(locations, key: key).verify(_package);
+      if (request['currentFingerprint'] != null) {
+        final path =
+            locations.resources.singleWhere((r) => r.id == 'business').path;
+        if (RestoreBalances.read(path).fingerprint !=
+            request['currentFingerprint']) {
+          throw StateError(
+              'Business records changed after preview. Review your latest records before restoring again.');
+        }
+      }
+      if (request['emptyOnly'] == true) {
+        await RestoreReview.requireEmptyWorkspace(locations);
+      }
       final originalPreferences = await preferences.read();
       await writeBackupJson(_originalPreferences, originalPreferences);
       // This recovery package is completed and verified before any replacement.
@@ -128,7 +171,12 @@ class BackupRestoreService {
         temporaryResources.add(next);
         await copyBackupTree(backup.resourcePath(resource), next);
       }
-      state = {'id': id, 'phase': 'applying', 'existed': existed};
+      state = {
+        'id': id,
+        'phase': 'applying',
+        'existed': existed,
+        if (request['syncId'] != null) 'syncId': request['syncId']
+      };
       await writeBackupJson(journal, state);
       for (final resource in locations.resources) {
         if (existed[resource.id]!) {
@@ -148,6 +196,7 @@ class BackupRestoreService {
       state['phase'] = 'committed';
       await writeBackupJson(journal, state);
       committed = true;
+      await _acknowledgeSync(state);
       await _report(true,
           'Backup restored successfully. Sign in with the account from the restored backup.');
       if (await _cleanup(state)) {

@@ -104,6 +104,69 @@ void main() {
     await fixture.directory.delete(recursive: true);
   });
 
+  test('unchanged backup is reused, changed media and damaged copies are not',
+      () async {
+    final first = await controller.backupForExit(uploadNow: false);
+    final same = await controller.backupForExit(uploadNow: false);
+    expect(same.id, first.id);
+    expect(controller.records, hasLength(1));
+    await File('${fixture.locations.resources[2].path}/item.jpg')
+        .writeAsBytes([9, 2, 3, 4]);
+    final changed = await controller.backupForExit(uploadNow: false);
+    expect(changed.id, isNot(first.id));
+    await File(changed.localPath!).writeAsBytes([1, 2, 3]);
+    final repaired = await controller.backupForExit(uploadNow: false);
+    expect(repaired.id, isNot(changed.id));
+    expect(await File(first.localPath!).exists(), isTrue);
+  });
+
+  test('closing offline persists a retry even for a Drive-only schedule',
+      () async {
+    recoveryLinker.linked = true;
+    await controller.saveSettings(BackupSettings(
+        localFolder: fixture.locations.local.path,
+        localEnabled: false,
+        googleDriveEnabled: true));
+    final pending = await controller.backupForExit(uploadNow: false);
+    expect(pending.localRequested, isTrue);
+    expect((await controller.store.records()).single.cloudError, isNotNull);
+    expect(controller.pendingUploads, 1);
+    uploadSucceeds = true;
+    await controller.scheduledTick(DateTime.now());
+    expect(controller.pendingUploads, 0);
+    expect(controller.records.single.driveId, isNotNull);
+    expect(await File(pending.localPath!).exists(), isTrue);
+    expect(controller.settings!.localEnabled, isFalse);
+  });
+
+  test('an unplugged drive does not block retrying a reachable backup',
+      () async {
+    recoveryLinker.linked = true;
+    await controller.saveSettings(BackupSettings(
+        localFolder: fixture.locations.local.path, googleDriveEnabled: true));
+    final first = await controller.backupForExit(uploadNow: false);
+    await File('${fixture.locations.resources[2].path}/item.jpg')
+        .writeAsBytes([9, 2, 3, 4]);
+    final second = await controller.backupForExit(uploadNow: false);
+    await File(second.localPath!).delete();
+    uploadSucceeds = true;
+    await controller.scheduledTick(DateTime.now());
+    expect(controller.pendingUploads, 1);
+    expect(controller.records.singleWhere((r) => r.id == first.id).driveId,
+        isNotNull);
+    expect(controller.records.singleWhere((r) => r.id == second.id).cloudError,
+        isNotNull);
+  });
+
+  test('exit cannot publish into business files or claim success on failure',
+      () async {
+    await expectLater(
+        controller.backupForExit(
+            uploadNow: false, folder: fixture.locations.resources[2].path),
+        throwsStateError);
+    expect(controller.records, isEmpty);
+  });
+
   test('storage health checks catch replaced archives and preserve records',
       () async {
     SharedPreferences.setMockInitialValues({});

@@ -41,7 +41,9 @@ class BackupWorkspaceOverview extends StatelessWidget {
         final backupType = _SummaryDetail(
           icon: Icons.storage_rounded,
           label: 'Backup Type',
-          value: _backupType(latest),
+          value: controller.pendingUploads > 0
+              ? 'Drive pending (${controller.pendingUploads})'
+              : _backupType(latest),
         );
         // The primary summary intentionally remains a single information bar on
         // desktop, matching the Backup & Restore workspace layout.

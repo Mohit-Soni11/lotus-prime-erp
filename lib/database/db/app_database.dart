@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import '../../core/storage/app_storage_paths.dart';
+import '../../features/company_sync/application/sync_runtime.dart';
 
 import '../../config/db_config.dart';
 import '../../config/env_config.dart';
@@ -464,6 +465,9 @@ LazyDatabase _openConnection() {
       file,
       logStatements: EnvConfig.enableSqlLogging,
       setup: (db) {
+        if (Platform.isWindows) {
+          SyncRuntime.instance.grant.attach(db);
+        }
         if (DbConfig.enableWal) {
           db.execute('PRAGMA journal_mode=WAL;');
         }

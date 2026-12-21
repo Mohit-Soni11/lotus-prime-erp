@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../../core/storage/company_workspace.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 abstract interface class LocalSessionStore {
@@ -14,7 +15,8 @@ final class SecureLocalSessionStore implements LocalSessionStore {
   static const _productionKey = 'lotus_erp.production.owner_session';
   static const _developmentKey = 'lotus_erp.development.owner_session';
 
-  String get _key => kReleaseMode ? _productionKey : _developmentKey;
+  String get _key => CompanyWorkspace.active
+      .scoped(kReleaseMode ? _productionKey : _developmentKey);
 
   @override
   Future<String?> readRefreshToken() async {
