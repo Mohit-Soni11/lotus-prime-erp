@@ -59,7 +59,7 @@ parent folder. The wizard displays one install folder. Choosing D gives
 - `Business Data\` holds databases, issued invoices, photos and attachments.
   The application claims this folder on first start.
 - `Recovery\Previous-<id>\` retains original records after migration. Never
-  treat this directory as cache. Uninstall leaves these originals intact.
+  treat this directory as cache. Standard uninstall preserves these originals. Full uninstall removes the copy matching the active installation ID.
 
 During an upgrade the previous managed sibling folder or default system-drive
 data folder is eligible for transfer. Setup first creates a verified copy
@@ -112,6 +112,7 @@ Release checks:
 flutter test tool/verify_installed_update_test.dart --dart-define=LOTUS_VERIFY_INSTALLED_COPY=true
 powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\tests\test_update_installer.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\tests\test_storage_choice_installer.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\tests\test_full_uninstall.ps1 -UseReleasePayload
 ```
 
 The compatibility check opens installed databases read-only and upgrades only
@@ -129,12 +130,28 @@ previous Lotus ERP production data.
 
 ## Uninstall
 
-Close Lotus ERP and use Windows Settings > Apps > Installed apps > Lotus ERP >
-Uninstall. The confirmation describes what will remain. Both interactive and
-silent uninstall remove only installed program files, shortcuts and recognized
-temporary cache sessions. Business records, attachments, backups, storage
-metadata and account settings stay on the PC. Reinstall under the same Windows
-account to reopen the shop. Uninstalling does not prepare a computer for sale.
+Close Lotus ERP, then go to Windows Settings > Apps > Installed apps >
+Lotus ERP > Uninstall. Install the updated release first if an older
+uninstaller is still registered.
+
+- **Standard** is the default for interactive removals and the only mode
+  for silent removals. It removes program files, shortcuts and recognized
+  temporary sessions. Reinstall with the same Windows account to use the
+  existing business records and settings.
+- **Full** shows the proposed folders. Keep a verified external backup and
+  its recovery key separately first. Type **DELETE**, click **Delete local data
+  and uninstall** and confirm the Windows prompt. This deletes the active
+  managed business folder including its attachments, the matching migration
+  recovery copy, the local Backups folder including update copies, storage
+  metadata, preferences, saved sign-in and local keys. Any personal files
+  inside the listed business or backup folders will be lost too.
+- Online accounts, Google Drive, separately stored external copies, development
+  databases and unrelated files outside the listed folders are left alone.
+  Full uninstall uses ordinary file deletion.
+- A missing drive, mismatched identity, transfer in progress, pending restore,
+  linked folder, locked file or unrecognized custom location can block Full
+  removal. Reopen Lotus ERP to complete pending work. Standard remains
+  available. Inspect any errors before reinstalling.
 
 Per-module drive choices are not yet offered. Sales, girvi, finance, stock and
 customer records still share one SQLite database, so moving only PDFs and

@@ -55,5 +55,9 @@ AFTER UPDATING
 
 UNINSTALL
 Close Lotus ERP, then open Windows Settings > Apps > Installed apps.
-Choose Lotus ERP > Uninstall. This keeps your business records, settings
-and backups. Use the same Windows account to reinstall and reopen the shop.
+Choose Lotus ERP > Uninstall.
+Standard keeps the shop, settings, recovery copies and local backups.
+Full also deletes these local records. Save a separate backup and recovery
+key first. Review the listed paths, type DELETE and confirm removal.
+Cloud accounts and backups saved outside the listed locations stay intact.
+Silent uninstall always keeps your data.

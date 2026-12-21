@@ -26,18 +26,18 @@ function Remove-IsolatedTree([string]$Path, [string]$Expected) {
     if (Test-Path -LiteralPath $resolved) { Remove-Item -LiteralPath $resolved -Recurse -Force }
 }
 
-New-Item -ItemType Directory -Path (Join-Path $payload 'data'), $output -Force | Out-Null
-Set-Content -LiteralPath (Join-Path $payload 'lotus_erp.exe') -Value 'fixture'
-Set-Content -LiteralPath (Join-Path $payload 'flutter_windows.dll') -Value 'fixture'
-Set-Content -LiteralPath (Join-Path $payload 'data\icudtl.dat') -Value 'fixture'
-
-if ($UseReleasePayload) {
-    $payload = Join-Path $projectRoot 'build\windows\x64\runner\Release'
-    . (Join-Path $projectRoot 'installer\scripts\release_payload.ps1')
-    Assert-LotusReleasePayload -Directory $payload
-}
-
 try {
+    New-Item -ItemType Directory -Path (Join-Path $payload 'data'), $output -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $payload 'lotus_erp.exe') -Value 'fixture'
+    Set-Content -LiteralPath (Join-Path $payload 'flutter_windows.dll') -Value 'fixture'
+    Set-Content -LiteralPath (Join-Path $payload 'data\icudtl.dat') -Value 'fixture'
+
+    if ($UseReleasePayload) {
+        $payload = Join-Path $projectRoot 'build\windows\x64\runner\Release'
+        . (Join-Path $projectRoot 'installer\scripts\release_payload.ps1')
+        Assert-LotusReleasePayload -Directory $payload
+    }
+
     & $compiler '/Q' "/DInstallerCacheTestRoot=$cacheRoot" "/DProductName=$productName" "/DProductId=$productId" "/DReleaseDir=$payload" "/DInstallerOutputDir=$output" '/DInstallerBaseName=Lotus-Storage-Choice-Test' $script
     if ($LASTEXITCODE -ne 0) { throw 'Storage test installer compilation failed.' }
 

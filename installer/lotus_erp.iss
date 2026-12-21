@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.0.26"
+  #define AppVersion "1.0.27"
 #endif
 #ifndef ProductName
   #define ProductName "Lotus ERP"
@@ -56,10 +56,10 @@ SetupIconFile=..\windows\runner\resources\app_icon.ico
 
 [Messages]
 UninstallAppFullTitle=Uninstall %1
-ConfirmUninstall=Remove %1 from this PC?%n%nSetup will remove the program, shortcuts and temporary copies. Your business records, invoices, settings and backups will stay on this PC for reinstall.
-UninstallStatusLabel=Removing %1 program files and shortcuts. Your business records will be kept.
-UninstalledAll=%1 has been uninstalled.%n%nYour records, settings and backups are still on this PC. Reinstall with the same Windows account to use them again.
-UninstalledMost=Some %1 program files are still in use. Close the application and restart Windows.%n%nKeep your business data and backup folders intact.
+ConfirmUninstall=Continue uninstalling %1 with your selected options?
+UninstallStatusLabel=Removing %1 and applying your selected data preferences.
+UninstalledAll=%1 has been uninstalled.
+UninstalledMost=Some %1 files could not be removed. Close the application and check the remaining folders before reinstalling.
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a {#ProductName} desktop shortcut"; GroupDescription: "Shortcuts:"
