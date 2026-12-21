@@ -159,7 +159,7 @@ class _TransferUnitCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${unit.metalType} | ${unit.trackingCode} | ${unit.currentLocation}',
+                    '${unit.metalType} | ${unit.trackingCode} | ${unit.pieces} pcs | ${unit.currentLocation}',
                     style: InvStyles.itemSku,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

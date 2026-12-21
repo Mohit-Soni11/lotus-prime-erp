@@ -13,6 +13,12 @@ class StockTransferRepository {
 
   final AppDatabase _db;
 
+  static const _pieces = """
+    CASE WHEN lower(u.unit_code) LIKE '%lot%' AND trim(coalesce(u.huid,''))=''
+         THEN (SELECT quantity FROM stock_items WHERE id=u.stock_item_id)
+         ELSE 1 END
+  """;
+
   StockTransferRepository(this._db);
 
   Future<void> ensureSchema() async {
@@ -26,9 +32,9 @@ class StockTransferRepository {
     final end = start.add(const Duration(days: 1));
 
     final available = await _db.customSelect('''
-      SELECT COUNT(*) AS units
-      FROM stock_item_units
-      WHERE LOWER(status) = 'available'
+      SELECT COALESCE(SUM($_pieces),0) AS units
+      FROM stock_item_units u
+      WHERE LOWER(u.status) = 'available'
     ''').getSingle();
 
     final active = await _db.customSelect(
@@ -106,7 +112,7 @@ class StockTransferRepository {
       '''
       SELECT
         u.id,
-        u.stock_item_id,
+        u.stock_item_id, $_pieces AS piece_count,
         COALESCE(u.unit_code, '') AS unit_code,
         COALESCE(u.batch_code, '') AS batch_code,
         COALESCE(u.metal_type, '') AS metal_type,
@@ -150,8 +156,11 @@ class StockTransferRepository {
     await ensureSchema();
     final rows = await _db.customSelect(
       '''
-      SELECT *
-      FROM stock_transfer_lines
+      SELECT l.*, CASE WHEN lower(l.unit_code) LIKE '%lot%' AND trim(coalesce(l.huid,''))=''
+        THEN (SELECT SUM(m.quantity_delta) FROM stock_movements m
+          WHERE m.stock_item_id=l.stock_item_id AND m.source_type <> 'STOCK_TRANSFER')
+        ELSE 1 END AS legacy_pieces
+      FROM stock_transfer_lines l
       WHERE transfer_id = ?
       ORDER BY id
       ''',
@@ -181,6 +190,21 @@ class StockTransferRepository {
         }
       }
 
+      for (final unit in freshUnits) {
+        if (unit.currentLocation.trim().toLowerCase() !=
+            form.fromLocation.trim().toLowerCase()) {
+          throw StateError(
+              'Check the source location for ${unit.unitCode}. Current location is ${unit.currentLocation}.');
+        }
+        final selected = units.firstWhere((old) => old.id == unit.id);
+        if (unit.pieces <= 0 ||
+            unit.pieces != selected.pieces ||
+            (unit.netWeight - selected.netWeight).abs() > 0.000001) {
+          throw StateError(
+              'Stock changed. Refresh the list and select the item again.');
+        }
+      }
+      final pieces = freshUnits.fold<int>(0, (sum, u) => sum + u.pieces);
       final transferNo = await _nextTransferNo(now);
       final totalGross = freshUnits.fold<double>(
         0,
@@ -225,7 +249,7 @@ class StockTransferRepository {
           form.authorizedBy.trim(),
           _dateVariable(form.expectedDate),
           form.notes.trim(),
-          freshUnits.length,
+          pieces,
           totalGross,
           totalNet,
           totalFine,
@@ -251,7 +275,7 @@ class StockTransferRepository {
       await _syncStockItems(freshUnits.map((unit) => unit.stockItemId).toSet());
       return StockTransferCreated(
         transferNo: transferNo,
-        unitCount: freshUnits.length,
+        unitCount: pieces,
       );
     });
   }
@@ -312,12 +336,13 @@ class StockTransferRepository {
           unit: _unitFromLine(line, current.toLocation),
           movementType: 'TRANSFER_IN',
           sourceNumber: current.transferNo,
-          quantityDelta: 1,
+          quantityDelta: line.pieces,
           reason: 'Received transfer at ${current.toLocation}',
           now: now,
         );
       }
-      await _syncStockItems(lines.map((line) => line.stockItemId).toSet());
+      await _syncStockItems(lines.map((line) => line.stockItemId).toSet(),
+          restored: lines);
     });
   }
 
@@ -375,12 +400,13 @@ class StockTransferRepository {
           unit: _unitFromLine(line, current.fromLocation),
           movementType: 'TRANSFER_CANCEL',
           sourceNumber: current.transferNo,
-          quantityDelta: 1,
+          quantityDelta: line.pieces,
           reason: cleanReason,
           now: now,
         );
       }
-      await _syncStockItems(lines.map((line) => line.stockItemId).toSet());
+      await _syncStockItems(lines.map((line) => line.stockItemId).toSet(),
+          restored: lines);
     });
   }
 }

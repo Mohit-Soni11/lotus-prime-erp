@@ -211,7 +211,10 @@ pw.Widget _itemsTable(
     }
     if (options.includeStockRouting &&
         kind != ReturnReversalVoucherDocumentKind.bookingCancellation) {
-      values.add(row.draft.stockRoute.label);
+      values.add(
+          kind == ReturnReversalVoucherDocumentKind.customerPurchaseReversal
+              ? 'Customer'
+              : row.draft.stockRoute.label);
     }
     return values;
   }).toList(growable: false);

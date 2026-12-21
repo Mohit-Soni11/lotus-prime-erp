@@ -65,7 +65,8 @@ extension _TotalsPreview on PosBillingController {
         cashInput: _cashInput,
         upiInput: _upiInput,
         cardInput: _cardInput,
-        advanceInput: _advInput,
+        advanceInput:
+            isEditingExistingBill || isConvertingAdvance ? _advInput : 0,
         laterReceipts: _laterReceipts,
         goldBhawInput: _goldBhawInput,
         silverBhawInput: _silverBhawInput,

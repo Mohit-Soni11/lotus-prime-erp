@@ -8,9 +8,11 @@ pw.Widget _thermalItems(
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: rows.map((row) {
-      final route =
-          kind == ReturnReversalVoucherDocumentKind.bookingCancellation
-              ? 'N/A'
+      final route = kind ==
+              ReturnReversalVoucherDocumentKind.bookingCancellation
+          ? 'N/A'
+          : kind == ReturnReversalVoucherDocumentKind.customerPurchaseReversal
+              ? 'Customer'
               : row.draft.stockRoute.label;
       return pw.Padding(
         padding: const pw.EdgeInsets.symmetric(vertical: 3),
@@ -67,10 +69,18 @@ pw.Widget _settlementBlock(
         _sectionTitle(kind.settlementTitle, thermal),
         pw.SizedBox(height: thermal ? 5 : 8),
         _amountRow('Original Total', sourceDocument.finalAmount, thermal),
-        _amountRow('Amount Received', sourceDocument.paidAmount, thermal),
+        _amountRow(
+            kind == ReturnReversalVoucherDocumentKind.customerPurchaseReversal
+                ? 'Original payout'
+                : 'Amount Received',
+            sourceDocument.paidAmount,
+            thermal),
         _amountRow('Return / Refund Value', settlement.returnValue, thermal),
         _amountRow('Due Adjusted', settlement.dueAdjustedAmount, thermal),
-        _amountRow('Refund Payable', settlement.refundPayableAmount, thermal),
+        if (kind == ReturnReversalVoucherDocumentKind.customerPurchaseReversal)
+          _amountRow('Full recovery', sourceDocument.paidAmount, thermal)
+        else
+          _amountRow('Refund Payable', settlement.refundPayableAmount, thermal),
       ],
     ),
   );

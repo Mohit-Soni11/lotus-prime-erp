@@ -132,7 +132,10 @@ extension _ReturnReversalSourceDocument on ReturnReversalController {
       huidMatched: draft.huidMatched,
       unitMatched: draft.unitMatched,
       includeMakingCharge: draft.includeMakingCharge,
-      stockDisposition: draft.stockRoute.disposition,
+      stockDisposition: _state.selectedSourceDocument?.type ==
+              ReturnReversalSourceDocumentType.customerPurchase
+          ? ReturnReversalStockDisposition.notApplicable
+          : draft.stockRoute.disposition,
     );
   }
 

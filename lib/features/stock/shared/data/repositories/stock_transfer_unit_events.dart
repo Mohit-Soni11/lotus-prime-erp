@@ -8,7 +8,7 @@ extension _StockTransferUnitEvents on StockTransferRepository {
       '''
       SELECT
         id,
-        stock_item_id,
+        stock_item_id, ${StockTransferRepository._pieces} AS piece_count,
         COALESCE(unit_code, '') AS unit_code,
         COALESCE(batch_code, '') AS batch_code,
         COALESCE(metal_type, '') AS metal_type,
@@ -22,7 +22,7 @@ extension _StockTransferUnitEvents on StockTransferRepository {
         COALESCE(actual_fine_weight, 0.0) AS fine_weight,
         COALESCE(purity_percent, 0.0) AS purity_percent,
         COALESCE(unit_cost, 0.0) AS unit_cost
-      FROM stock_item_units
+      FROM stock_item_units u
       WHERE id IN ($placeholders)
       ''',
       variables: ids.map(drift.Variable.withInt).toList(),
@@ -79,7 +79,7 @@ extension _StockTransferUnitEvents on StockTransferRepository {
     return _db.customStatement(
       '''
       INSERT INTO stock_transfer_lines (
-        transfer_id,
+        transfer_id, piece_count,
         stock_unit_id,
         stock_item_id,
         unit_code,
@@ -93,10 +93,11 @@ extension _StockTransferUnitEvents on StockTransferRepository {
         from_status,
         to_status,
         created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ''',
       [
         transferId,
+        unit.pieces,
         unit.id,
         unit.stockItemId,
         unit.unitCode,
@@ -164,7 +165,7 @@ extension _StockTransferUnitEvents on StockTransferRepository {
       unit: unit,
       movementType: 'TRANSFER_OUT',
       sourceNumber: transferNo,
-      quantityDelta: -1,
+      quantityDelta: -unit.pieces,
       reason:
           '${form.transferType.trim()} transfer to ${form.toLocation.trim()}',
       now: now,

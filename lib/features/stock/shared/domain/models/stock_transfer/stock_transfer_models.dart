@@ -42,6 +42,7 @@ class StockTransferUnit {
   final double netWeight;
   final double fineWeight;
   final double purityPercent;
+  final int pieces;
   final double unitCost;
 
   const StockTransferUnit({
@@ -59,6 +60,7 @@ class StockTransferUnit {
     required this.netWeight,
     required this.fineWeight,
     required this.purityPercent,
+    this.pieces = 1,
     required this.unitCost,
   });
 
@@ -149,6 +151,7 @@ class StockTransferLine {
   final double grossWeight;
   final double netWeight;
   final double fineWeight;
+  final int pieces;
   final double unitCost;
 
   const StockTransferLine({
@@ -163,6 +166,7 @@ class StockTransferLine {
     required this.grossWeight,
     required this.netWeight,
     required this.fineWeight,
+    this.pieces = 1,
     required this.unitCost,
   });
 }

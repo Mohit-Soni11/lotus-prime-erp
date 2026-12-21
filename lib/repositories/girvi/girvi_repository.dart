@@ -16,7 +16,6 @@ class GirviRepository {
 
   GirviRepository(this._db);
 
-  static const double _moneyTolerance = 0.01;
 
   double _normalizeMoney(double value) {
     return (value * 100).roundToDouble() / 100;

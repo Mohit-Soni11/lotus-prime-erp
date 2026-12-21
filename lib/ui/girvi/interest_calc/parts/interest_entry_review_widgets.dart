@@ -230,18 +230,17 @@ class _EntryReviewSignal {
     switch (paymentType) {
       case GirviPaymentType.interest:
         final remaining = math.max(interestDue - enteredAmount, 0.0);
-        final advance = math.max(enteredAmount - interestDue, 0.0);
-        if (interestDue <= 0) {
+        if ((enteredAmount * 100).round() > (interestDue * 100).round()) {
           return _EntryReviewSignal(
-            title: 'Advance Interest Credit',
+            title: 'Interest Limit Exceeded',
             message:
-                'This amount will be held as advance credit against future interest.',
+                'Enter only the interest due. Advance interest is not accepted.',
             referenceLabel: 'Net Interest Due',
             referenceValue: amount(interestDue),
-            balanceLabel: 'Advance',
-            balanceValue: amount(enteredAmount),
-            icon: GirviIcons.markDone,
-            color: GirviColors.success,
+            balanceLabel: 'Excess',
+            balanceValue: amount(enteredAmount - interestDue),
+            icon: GirviIcons.warning,
+            color: GirviColors.warning,
           );
         }
         if (remaining > 0) {
@@ -257,16 +256,14 @@ class _EntryReviewSignal {
           );
         }
         return _EntryReviewSignal(
-          title: advance > 0 ? 'Advance Interest Credit' : 'Interest Cleared',
-          message: advance > 0
-              ? '${amount(advance)} will auto-adjust against future interest.'
-              : 'This entry clears the current net interest due.',
+          title: 'Interest Cleared',
+          message: 'This entry clears the current net interest due.',
           referenceLabel: 'Net Interest Due',
           referenceValue: amount(interestDue),
-          balanceLabel: advance > 0 ? 'Advance' : 'After Entry',
-          balanceValue: amount(advance),
+          balanceLabel: 'After Entry',
+          balanceValue: amount(0),
           icon: GirviIcons.markDone,
-          color: advance > 0 ? GirviColors.info : GirviColors.success,
+          color: GirviColors.success,
         );
 
       case GirviPaymentType.partialInterest:

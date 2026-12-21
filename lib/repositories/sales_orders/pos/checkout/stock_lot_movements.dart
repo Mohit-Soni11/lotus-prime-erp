@@ -101,6 +101,11 @@ extension _StockLotMovements on _CheckoutStock {
       throw StateError('Linked stock lot ${stockRow.sku} no longer exists.');
     }
 
+    if (lotUnit.read<String>('status') == stock.StockStatus.transferred.label) {
+      throw StateError(
+          'This stock lot is in transit. Receive or cancel its transfer before editing the sale or returning items to stock.');
+    }
+
     final now = DateTime.now();
     final restoredQty = stockRow.quantity + quantityToRestore;
     final delta = await _saleRestoreDelta(

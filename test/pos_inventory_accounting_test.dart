@@ -1,3 +1,6 @@
+import 'package:lotus_erp/features/stock/shared/data/repositories/inventory_grade_repository.dart';
+import 'package:lotus_erp/features/stock/shared/data/repositories/stock_transfer_repository.dart';
+import 'package:lotus_erp/features/stock/shared/domain/models/stock_transfer/stock_transfer_models.dart';
 import 'package:lotus_erp/models/customer/customer_enums/customer_list_enums.dart'
     show CustomerType;
 import 'package:lotus_erp/models/customer/customer_list/customer_list_ui_model.dart'
@@ -60,6 +63,66 @@ void main() {
     return _stockByVoucher(db, 'SS-AUD-0001');
   }
 
+  test('unsold 10 piece stock transfer', () async {
+    final s = await seed();
+    final r = StockTransferRepository(db);
+    final unit = (await r.searchAvailableUnits()).single;
+    final form = StockTransferForm(
+        fromLocation: unit.currentLocation,
+        toLocation: 'Temp Vault',
+        transferType: 'Vault Movement',
+        carrierName: 'Staff',
+        authorizedBy: 'Owner',
+        expectedDate: DateTime.now(),
+        notes: 'audit');
+    await r.createTransfer(form: form, units: [unit]);
+    final transfer = (await r.loadRecentTransfers()).single;
+    await r.receiveTransfer(transfer: transfer, receivedBy: 'Vault Staff');
+    await StockLotSaleReconciliationService(db).reconcile();
+    final end = await _stockById(db, s.id);
+    final sum = (await InventoryGradeRepository(db)
+            .summaries(stock.StockCategory.silver))
+        .single;
+    expect(sum.soldPieces, 0);
+    expect(sum.availablePieces, 10);
+    expect(sum.netWeight, 100);
+    expect(end.quantity, 10);
+  });
+  test('new customer, manual advance', () async {
+    final s = await seed();
+    final unit = await _singleStockUnit(db, s.id);
+    final item = _silverSaleItem(
+        stockItemId: s.id,
+        stockUnitId: unit.read<int>('id'),
+        sku: unit.read<String>('unit_code'),
+        description: 'Silver Payal',
+        pieces: 1,
+        grossWeight: 10,
+        purity: '',
+        rate: 100);
+    final ctrl = PosBillingController(database: db, initializeWorkspace: false);
+    addTearDown(ctrl.dispose);
+    final id = await db
+        .into(db.customers)
+        .insert(CustomersCompanion.insert(name: 'Test', mobile: '9999999999'));
+    ctrl.selectedCustomer = CustomerListItemModel(
+        id: id,
+        name: 'Test',
+        mobile: '9999999999',
+        city: '',
+        state: '',
+        type: CustomerType.standard,
+        billCount: 0,
+        createdAt: DateTime.now(),
+        initials: 'T');
+    ctrl.saleItems.add(item);
+    ctrl.cashCtrl.text = '700';
+    ctrl.advCtrl.text = '300';
+    expect(ctrl.validateInvoiceReadiness(), contains('booking'));
+    expect(ctrl.advancePaidAmount, 0);
+    expect(ctrl.balanceDue, 300);
+  });
+
   for (final c in [(2, 20.0), (1, 120.0), (10, 10.0), (1, 10.0)]) {
     test('lot sale and return $c', () async {
       final s = await seed();
@@ -112,10 +175,33 @@ void main() {
       expect(mv.fineWeightDelta, closeTo(-c.$2 * .6, .0001));
       expect(after.quantity, 10 - c.$1);
       await StockLotSaleReconciliationService(db).reconcile();
+      final transfers = StockTransferRepository(db);
+      final available = await transfers.searchAvailableUnits();
+      StockTransferForm route(String origin) => StockTransferForm(
+          fromLocation: origin,
+          toLocation: 'Vault',
+          transferType: 'Vault Movement',
+          carrierName: 'Staff',
+          authorizedBy: 'Owner',
+          expectedDate: DateTime.now(),
+          notes: '');
+      await expectLater(
+          transfers.createTransfer(form: route('Wrong'), units: available),
+          throwsStateError);
+      final moved = await transfers.createTransfer(
+          form: route('Main Showroom'), units: available);
+      expect(moved.unitCount, after.quantity);
+      await StockLotSaleReconciliationService(db).reconcile();
+      expect(await transfers.searchAvailableUnits(), isEmpty);
+      final inTransit = (await InventoryGradeRepository(db)
+              .summaries(stock.StockCategory.silver))
+          .single;
+      expect(inTransit.availablePieces, 0);
+      expect(inTransit.soldPieces, c.$1);
       final rr = ReturnReversalDriftRepository(db);
       await db.ensureReturnReversalSchema();
       final doc = await rr.findSourceDocumentByNumber(bill.billNo);
-      final result = await rr.processReturn(ReturnReversalProcessRequest(
+      final request = ReturnReversalProcessRequest(
           operationType: ReturnReversalOperationType.salesReturn,
           sourceDocument: doc!,
           lines: [
@@ -126,7 +212,37 @@ void main() {
                 unitMatched: true,
                 includeMakingCharge: true,
                 stockDisposition: ReturnReversalStockDisposition.addToStock)
-          ]));
+          ]);
+
+      final blocked = throwsA(isA<StateError>()
+          .having((e) => e.message, 'message', contains('in transit')));
+      await expectLater(rr.processReturn(request), blocked);
+      await expectLater(
+          posRepository.updateSale(
+              billId: bill.id,
+              invoice: _invoice(
+                  invoiceNumber: bill.billNo,
+                  saleItems: [item],
+                  cashPaid: item.totalValue),
+              customerId: customerId),
+          blocked);
+      expect(await transfers.searchAvailableUnits(), isEmpty);
+      expect((await transfers.loadSummary()).inTransitUnits, after.quantity);
+      expect((await db.select(db.bills).getSingle()).finalAmount,
+          bill.finalAmount);
+      final record = (await transfers.loadRecentTransfers()).single;
+      if (c.$1 == 2) {
+        await transfers.cancelTransfer(
+            transfer: record, reason: 'Wrong destination');
+      } else {
+        await transfers.receiveTransfer(
+            transfer: record, receivedBy: 'Manager');
+      }
+      expect((await _stockById(db, s.id)).quantity, after.quantity);
+      final movements = await _movementsFor(db, s.id);
+      expect(movements.last.quantityDelta, after.quantity);
+      expect(movements[movements.length - 2].quantityDelta, -after.quantity);
+      final result = await rr.processReturn(request);
       final end = await _stockById(db, s.id);
       final last = (await _movementsFor(db, s.id)).last;
       final unitEnd = await _singleStockUnit(db, s.id);

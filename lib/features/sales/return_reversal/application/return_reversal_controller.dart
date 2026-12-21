@@ -324,7 +324,13 @@ class ReturnReversalController extends ChangeNotifier {
     return _state.returnCartLineNumbers.contains(lineNo);
   }
 
-  Future<void> processReturn() async {
+  Future<void> processReturn(
+      {double? confirmedRecovery,
+      int? recoveryAccountId,
+      ReturnReversalSettlementMode mode =
+          ReturnReversalSettlementMode.refundPayable,
+      String reason = ''}) async {
+    if (_state.isProcessing) return;
     final document = _state.selectedSourceDocument;
     if (document == null) {
       _setState(
@@ -371,11 +377,17 @@ class ReturnReversalController extends ChangeNotifier {
           operationType: _state.operationType,
           sourceDocument: document,
           lines: lineInputs,
+          confirmedRecovery: confirmedRecovery,
+          recoveryAccountId: recoveryAccountId,
+          settlementMode: mode,
           operatorNote:
-              _state.operationType == ReturnReversalOperationType.salesReturn &&
-                      _customerRequestedReturn
-                  ? customerRequestedReturnNote
-                  : '',
+              document.type == ReturnReversalSourceDocumentType.customerPurchase
+                  ? reason
+                  : _state.operationType ==
+                              ReturnReversalOperationType.salesReturn &&
+                          _customerRequestedReturn
+                      ? customerRequestedReturnNote
+                      : '',
         ),
       );
       final summary = await _repository.fetchTransactionSummary();

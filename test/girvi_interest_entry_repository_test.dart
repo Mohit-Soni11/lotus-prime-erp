@@ -405,53 +405,71 @@ void main() {
     expect(ledgerSnapshot.totalPayable, 80000);
   });
 
-  test('allocates extra interest collection as future interest credit',
+  test('interest is capped at due for partial, duplicate and release payments',
       () async {
     final now = DateTime.now();
-    final startDate = now.subtract(const Duration(days: 5));
-    final loanId = await _insertLoan(
-      db,
-      loanAmount: 10200,
-      interestRate: 5,
-      startDate: startDate,
-    );
-
-    await repository.recordInterestLedgerPayment(
-      loanId: loanId,
-      paymentMode: GirviPaymentMode.cash,
-      amount: 510,
-      paymentDate: now,
-      monthsCovered: 1,
-      receiptNo: 'GIP-INT-001',
-    );
-    await repository.recordInterestLedgerPayment(
-      loanId: loanId,
-      paymentMode: GirviPaymentMode.cash,
-      amount: 510,
-      paymentDate: now,
-      receiptNo: 'GIP-ADV-001',
-    );
-
-    final loan = await repository.getLoanById(loanId);
-    final payments = await repository.getPaymentModelsForLoan(loanId);
-    final joined =
+    final loanId = await _insertLoan(db,
+        loanAmount: 10200,
+        interestRate: 5,
+        startDate: now.subtract(const Duration(days: 5)));
+    Future<int> pay(double amount) => repository.recordInterestLedgerPayment(
+        loanId: loanId,
+        paymentMode: GirviPaymentMode.cash,
+        amount: amount,
+        paymentDate: now);
+    await expectLater(pay(510.01), throwsArgumentError);
+    await pay(200);
+    await expectLater(pay(310.01), throwsArgumentError);
+    await pay(310);
+    await expectLater(pay(0.01), throwsArgumentError);
+    expect(await db.select(db.cashTransactions).get(), hasLength(2));
+    final account =
         (await repository.getLoansWithCustomer(loanId: loanId)).single;
-
-    expect(loan!.loanAmount, 10200);
-    expect(payments, hasLength(2));
-    final advancePayment =
-        payments.singleWhere((payment) => payment.receiptNo == 'GIP-ADV-001');
-    expect(advancePayment.amount, 510);
-    expect(advancePayment.interestComponent, 510);
-    expect(advancePayment.principalComponent, 0);
-    expect(advancePayment.monthsCovered, 1);
-    expect(advancePayment.balanceAfter, 10200);
-    expect(joined.originalPrincipal, 10200);
-    expect(joined.interestPaidTotal, 1020);
-    expect(joined.principalDue, 10200);
-    expect(joined.advanceInterestCredit, greaterThan(0));
+    expect(account.advanceInterestCredit, 0);
+    expect(account.netInterestDue, 0);
+    expect(account.principalDue, 10200);
+    await expectLater(
+        repository.recordReleaseSettlement(
+            loanId: loanId,
+            principalDue: 10200,
+            interestDue: 0,
+            principalReceived: 10200,
+            interestReceived: 0.01,
+            paymentMode: GirviPaymentMode.cash,
+            paymentDate: now,
+            expectedDeliveryDate: now),
+        throwsArgumentError);
+    await repository.recordReleaseSettlement(
+        loanId: loanId,
+        principalDue: 10200,
+        interestDue: 0,
+        principalReceived: 10200,
+        interestReceived: 0,
+        paymentMode: GirviPaymentMode.cash,
+        paymentDate: now,
+        expectedDeliveryDate: now);
+    expect(
+        await repository.markGirviDelivered(loanId: loanId, deliveredAt: now),
+        isTrue);
+    expect(
+        (await db.select(db.cashTransactions).get())
+            .fold<double>(0, (s, e) => s + e.amount),
+        10710);
   });
-
+  test('backdating cannot create interest credit after a later receipt',
+      () async {
+    final id = await _insertLoan(db,
+        loanAmount: 10000, interestRate: 1, startDate: DateTime(2026, 1, 1));
+    Future<int> pay(DateTime date, double value) =>
+        repository.recordInterestLedgerPayment(
+            loanId: id,
+            paymentMode: GirviPaymentMode.cash,
+            amount: value,
+            paymentDate: date);
+    await pay(DateTime(2026, 2, 2), 200);
+    await expectLater(pay(DateTime(2026, 1, 20), 100), throwsArgumentError);
+    expect(await db.select(db.cashTransactions).get(), hasLength(1));
+  });
   test('repairs no-period interest overpayment into interest credit', () async {
     final now = DateTime.now();
     final startDate = now.subtract(const Duration(days: 5));
@@ -1167,7 +1185,7 @@ void main() {
     await repository.recordInterestLedgerPayment(
       loanId: loanId,
       paymentMode: GirviPaymentMode.cash,
-      amount: 4000,
+      amount: 750,
       paymentDate: DateTime(2026, 4, 1),
       receiptNo: 'GIP-ADV-001',
     );
@@ -1176,11 +1194,11 @@ void main() {
     final payment = (await repository.getPaymentModelsForLoan(loanId)).single;
 
     expect(loan!.loanAmount, 5000);
-    expect(loan.lastInterestPaidDate, DateTime(2027, 5, 1));
-    expect(payment.amount, 4000);
-    expect(payment.monthsCovered, 16);
+    expect(loan.lastInterestPaidDate, DateTime(2026, 4, 1));
+    expect(payment.amount, 750);
+    expect(payment.monthsCovered, 3);
     expect(payment.interestFromDate, DateTime(2026, 1, 1));
-    expect(payment.interestToDate, DateTime(2027, 5, 1));
+    expect(payment.interestToDate, DateTime(2026, 4, 1));
     expect(payment.balanceAfter, 5000);
 
     final advanceSnapshot = _loanModel(
@@ -1191,7 +1209,7 @@ void main() {
       lastInterestPaidDate: loan.lastInterestPaidDate,
     );
     expect(advanceSnapshot.accruedInterest, 0);
-    expect(advanceSnapshot.advanceInterestMonths, 13);
+    expect(advanceSnapshot.advanceInterestMonths, 0);
   });
 
   test('girvi interest charges started months and compounds annually', () {

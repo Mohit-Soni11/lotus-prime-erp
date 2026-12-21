@@ -195,6 +195,9 @@ extension _InvoiceValidation on PosBillingController {
   }
 
   String? _validateInvoiceReadiness() {
+    if (_advInput != 0 && !isConvertingAdvance && !isEditingExistingBill) {
+      return 'Open the saved booking to apply customer advance.';
+    }
     if (upiPaidAmount > 0 && upiBankAccountId == null) {
       return 'Select the bank account that received the UPI payment.';
     }

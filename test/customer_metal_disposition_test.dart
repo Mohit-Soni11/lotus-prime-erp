@@ -1,3 +1,4 @@
+import 'support/old_metal_recovery.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
@@ -42,12 +43,15 @@ void main() {
         return;
       }
       if (step == 'return-then-melt') {
-        await ledgerRepository.markReturned(e);
+        await recoverMetal(database, e.referenceNo);
       } else {
         await melt();
       }
       if (step == 'melt-then-return') {
-        await expectLater(ledgerRepository.markReturned(e), throwsStateError);
+        await expectLater(
+            recoverMetal(database, e.referenceNo), throwsStateError);
+        expect(
+            (await database.select(database.cashTransactions).get()).length, 1);
       } else {
         await expectLater(melt(), throwsStateError);
       }

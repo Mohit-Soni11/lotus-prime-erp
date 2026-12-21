@@ -8,6 +8,7 @@ import 'package:lotus_erp/models/sales_orders/sales_pos_enums/sales_pos_enums.da
 import 'customer_metal_stock_disposition.dart';
 part 'customer_metal_purchase_ledger_drift_ledger_entries.dart';
 part 'customer_metal_purchase_ledger_drift_processing.dart';
+part 'customer_metal_recovery.dart';
 
 class DriftCustomerMetalPurchaseLedgerRepository
     implements CustomerMetalPurchaseLedgerRepository {
@@ -197,6 +198,11 @@ class DriftCustomerMetalPurchaseLedgerRepository
 
   @override
   Future<void> markReturned(CustomerMetalPurchaseEntry entry) async {
+    throw StateError(
+        'Old metal is final. Use the Return Desk for an exception after full recovery.');
+  }
+
+  Future<void> _recordReturned(CustomerMetalPurchaseEntry entry) async {
     await _ensureReturnTable();
     final now = DateTime.now().millisecondsSinceEpoch;
 

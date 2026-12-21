@@ -549,6 +549,9 @@ void main() {
       ReturnReversalProcessRequest(
         operationType: ReturnReversalOperationType.salesReturn,
         sourceDocument: sourceDocument!,
+        settlementMode: ReturnReversalSettlementMode.cashRecovery,
+        confirmedRecovery: 8000,
+        operatorNote: 'Verified recovery',
         lines: const [
           ReturnReversalProcessLineInput(
             sourceLineNo: 1,

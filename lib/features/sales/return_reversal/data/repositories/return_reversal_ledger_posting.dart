@@ -48,7 +48,7 @@ extension _ReturnReversalLedgerPosting on ReturnReversalDriftRepository {
         await _database.customStatement(
           '''
           UPDATE purchase_vouchers
-          SET status = ?, updated_at = ?
+          SET status = ?, payment_status='RECOVERED', balance_due=0, updated_at = ?
           WHERE id = ?
           ''',
           [

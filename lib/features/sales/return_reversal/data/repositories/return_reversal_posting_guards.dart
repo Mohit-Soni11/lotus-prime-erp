@@ -12,6 +12,29 @@ extension _ReturnReversalPostingGuards on ReturnReversalDriftRepository {
         request.operationType.isBookingCancellation &&
             request.sourceDocument.type ==
                 ReturnReversalSourceDocumentType.advanceBooking;
+    final doc = request.sourceDocument;
+    final purchase =
+        doc.type == ReturnReversalSourceDocumentType.customerPurchase;
+    if (purchase) {
+      final recovery = request.confirmedRecovery;
+      if (request.settlementMode ==
+              ReturnReversalSettlementMode.refundPayable ||
+          recovery == null ||
+          !recovery.isFinite ||
+          recovery < 0 ||
+          recovery != RupeePrecision.round(doc.paidAmount) ||
+          request.operatorNote.trim().isEmpty ||
+          request.lines.length != doc.lineItems.length ||
+          doc.reversedLineCount != 0) {
+        throw StateError(
+            'Old metal is final. Confirm full payment recovery and the complete original voucher for an exception.');
+      }
+    } else if (request.settlementMode !=
+            ReturnReversalSettlementMode.refundPayable ||
+        request.confirmedRecovery != null ||
+        request.recoveryAccountId != null) {
+      throw StateError('Recovery is only available for old metal purchases.');
+    }
     final seen = <int>{};
     for (final line in request.lines) {
       if (!seen.add(line.sourceLineNo)) {
@@ -33,7 +56,16 @@ extension _ReturnReversalPostingGuards on ReturnReversalDriftRepository {
         }
         continue;
       }
-      if (line.receivedNetWeight <= 0) {
+      if (purchase &&
+          (!line.huidMatched ||
+              !line.unitMatched ||
+              !line.receivedNetWeight.isFinite ||
+              (line.receivedNetWeight - sourceLine.netWeight).abs() >
+                  _weightTolerance)) {
+        throw StateError(
+            'Verify every item and the full original weight before returning old metal.');
+      }
+      if (!line.receivedNetWeight.isFinite || line.receivedNetWeight <= 0) {
         throw StateError(
             'Received net weight is required for line ${line.sourceLineNo}.');
       }

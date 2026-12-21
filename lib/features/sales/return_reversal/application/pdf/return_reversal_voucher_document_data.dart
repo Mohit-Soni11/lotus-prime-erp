@@ -80,6 +80,13 @@ _VoucherSettlement _settlementFor(
       (kind == ReturnReversalVoucherDocumentKind.salesReturn
           ? math.min(document?.dueAmount ?? 0, returnValue)
           : 0);
+  if (kind == ReturnReversalVoucherDocumentKind.customerPurchaseReversal) {
+    return _VoucherSettlement(
+        returnValue: result?.returnValue ?? document!.finalAmount,
+        dueAdjustedAmount: result?.dueAdjustedAmount ??
+            (document!.finalAmount - document.paidAmount),
+        refundPayableAmount: 0);
+  }
   final refundPayable =
       result?.refundPayableAmount ?? math.max(0.0, returnValue - dueAdjusted);
   return _VoucherSettlement(
@@ -256,7 +263,9 @@ LotusPrintableTable _printableItemTable(
           _formatMoney(row.returnValue),
           if (options.includeStockRouting &&
               kind != ReturnReversalVoucherDocumentKind.bookingCancellation)
-            row.draft.stockRoute.label,
+            kind == ReturnReversalVoucherDocumentKind.customerPurchaseReversal
+                ? 'Customer'
+                : row.draft.stockRoute.label,
         ],
     ],
   );
@@ -290,8 +299,14 @@ List<LotusPrintablePanel> _printableSettlementPanels(
             ),
           LotusPrintableDetail(
             iconKey: 'amount',
-            label: 'Refund Payable',
-            value: _formatMoney(settlement.refundPayableAmount),
+            label: kind ==
+                    ReturnReversalVoucherDocumentKind.customerPurchaseReversal
+                ? 'Full recovery'
+                : 'Refund Payable',
+            value: _formatMoney(kind ==
+                    ReturnReversalVoucherDocumentKind.customerPurchaseReversal
+                ? settlement.returnValue - settlement.dueAdjustedAmount
+                : settlement.refundPayableAmount),
             highlight: true,
           ),
         ],

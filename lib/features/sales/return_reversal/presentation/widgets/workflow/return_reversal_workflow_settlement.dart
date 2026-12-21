@@ -112,7 +112,7 @@ class _ReturnCartActionBar extends StatelessWidget {
   final bool processed;
   final String voucherNo;
   final double returnAmount;
-  final ReturnReversalStockRoute route;
+  final ReturnReversalStockRoute? route;
   final VoidCallback onAdd;
   final VoidCallback onRemove;
 
@@ -192,7 +192,7 @@ class _CartAmountSummary extends StatelessWidget {
   final bool processed;
   final String voucherNo;
   final double returnAmount;
-  final ReturnReversalStockRoute route;
+  final ReturnReversalStockRoute? route;
 
   const _CartAmountSummary({
     required this.inCart,
@@ -241,7 +241,7 @@ class _CartAmountSummary extends StatelessWidget {
               Text(
                 processed
                     ? '${_formatCurrency(returnAmount)} | Voucher: ${voucherNo.trim().isEmpty ? 'Returned' : voucherNo}'
-                    : '${_formatCurrency(returnAmount)} | Route: ${route.label}',
+                    : '${_formatCurrency(returnAmount)} | Route: ${route?.label ?? 'Customer'}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: SalesPosStyles.caption.copyWith(

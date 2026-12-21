@@ -52,13 +52,22 @@ extension _StockTransferMovements on StockTransferRepository {
     );
   }
 
-  Future<void> _syncStockItems(Set<int> stockItemIds) async {
+  Future<void> _syncStockItems(Set<int> stockItemIds,
+      {List<StockTransferLine> restored = const []}) async {
+    for (final line in restored) {
+      if (line.pieces < 1) {
+        throw StateError('Cannot verify original transfer quantity.');
+      }
+    }
     for (final stockItemId in stockItemIds.where((id) => id > 0)) {
+      final extra = restored
+          .where((l) => l.stockItemId == stockItemId)
+          .fold<int>(0, (sum, l) => sum + l.pieces - 1);
       await _db.customStatement(
         '''
         UPDATE stock_items
         SET
-          quantity = (
+          quantity = ? + (
             SELECT COUNT(*)
             FROM stock_item_units
             WHERE stock_item_id = ? AND LOWER(status) = 'available'
@@ -75,6 +84,7 @@ extension _StockTransferMovements on StockTransferRepository {
         WHERE id = ?
         ''',
         [
+          extra,
           stockItemId,
           stockItemId,
           StockStatus.available.label,
@@ -108,6 +118,7 @@ extension _StockTransferMovements on StockTransferRepository {
 
   StockTransferUnit _mapUnit(drift.QueryRow row) {
     return StockTransferUnit(
+      pieces: _readInt(row, 'piece_count'),
       id: _readInt(row, 'id'),
       stockItemId: _readInt(row, 'stock_item_id'),
       unitCode: _readString(row, 'unit_code'),
@@ -151,6 +162,8 @@ extension _StockTransferMovements on StockTransferRepository {
   StockTransferLine _mapLine(drift.QueryRow row) {
     return StockTransferLine(
       id: _readInt(row, 'id'),
+      pieces: row.readNullable<int>('piece_count') ??
+          _readInt(row, 'legacy_pieces'),
       transferId: _readInt(row, 'transfer_id'),
       stockUnitId: _readInt(row, 'stock_unit_id'),
       stockItemId: _readInt(row, 'stock_item_id'),
@@ -170,6 +183,7 @@ extension _StockTransferMovements on StockTransferRepository {
     String currentLocation,
   ) {
     return StockTransferUnit(
+      pieces: line.pieces,
       id: line.stockUnitId,
       stockItemId: line.stockItemId,
       unitCode: line.unitCode,

@@ -27,6 +27,7 @@ const String _inventorySummarySoldRawQuantityExpression = '''
 CASE
   WHEN $_inventoryLotUnitExpression THEN
     CASE
+      WHEN lower(u.status) = 'transferred' THEN COALESCE(sm.sold_quantity,0)
       WHEN lower(u.status) = 'sold' THEN COALESCE(NULLIF(pvi.quantity, 0), 1)
       WHEN COALESCE(NULLIF(pvi.quantity, 0), NULLIF(s.quantity, 0), 1) - COALESCE(s.quantity, 0) > 0
         THEN COALESCE(NULLIF(pvi.quantity, 0), NULLIF(s.quantity, 0), 1) - COALESCE(s.quantity, 0)
@@ -61,6 +62,7 @@ END
 
 const String _inventorySummaryAvailableDisplayQuantityExpression = '''
 CASE
+  WHEN lower(u.status) <> 'available' THEN 0
   WHEN $_inventorySummaryUnitLabelExpression = 'packet' THEN
     CASE
       WHEN COALESCE(NULLIF(s.packet_count, 0), 0) > 0 THEN MAX(COALESCE(NULLIF(s.packet_count, 0), 0) - COALESCE(sm.sold_quantity, 0), 0)

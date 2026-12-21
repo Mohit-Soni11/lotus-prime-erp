@@ -82,7 +82,12 @@ class _PaymentStatusBox extends StatelessWidget {
       child: Column(
         children: [
           _SubtleRow(
-            label: isBooking ? 'Advance Collected' : 'Collected',
+            label: document.type ==
+                    ReturnReversalSourceDocumentType.customerPurchase
+                ? 'Original payout'
+                : isBooking
+                    ? 'Advance Collected'
+                    : 'Collected',
             value: _formatCurrency(paidAmount),
           ),
           const SizedBox(height: 8),

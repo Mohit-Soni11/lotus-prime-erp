@@ -186,6 +186,19 @@ void main() {
     expect(cleared.dueAmount, 0);
   });
 
+  test('unlinked advance cannot turn a short receipt into a paid sale',
+      () async {
+    final item = _goldRing();
+    addTearDown(item.dispose);
+    await expectLater(
+        repository.finalizeSale(
+            invoice: _invoice(item, cashPaid: 700, advancePaid: 300),
+            customerId: customerId),
+        throwsStateError);
+    expect(await db.select(db.bills).get(), isEmpty);
+    expect(await db.select(db.cashTransactions).get(), isEmpty);
+  });
+
   test('advance can be used once', () async {
     final book = BookingAdvanceRepository(db: db);
     final order = await book.saveBookingDocument(

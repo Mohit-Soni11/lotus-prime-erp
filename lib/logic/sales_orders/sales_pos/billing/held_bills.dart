@@ -123,7 +123,7 @@ extension _HeldBills on PosBillingController {
     cashCtrl.text = holdBill.cashInput;
     upiCtrl.text = holdBill.upiInput;
     cardCtrl.text = holdBill.cardInput;
-    advCtrl.text = holdBill.advanceInput;
+    advCtrl.clear(); // A parked draft is not proof of a booking payment.
 
     goldBhawCtrl.text = holdBill.goldBhawInput;
     silverBhawCtrl.text = holdBill.silverBhawInput;

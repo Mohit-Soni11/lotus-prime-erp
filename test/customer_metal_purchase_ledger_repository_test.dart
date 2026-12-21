@@ -1,3 +1,4 @@
+import 'support/old_metal_recovery.dart';
 import 'package:drift/drift.dart' show Value, Variable;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -195,6 +196,33 @@ void main() {
     expect(detail.fineWeight, closeTo(9.16, 0.001));
   });
 
+  test('confirmed UPI recovery credits the selected bank exactly once',
+      () async {
+    final accountId = await database.into(database.bankAccounts).insert(
+        BankAccountsCompanion.insert(
+            accountName: 'Shop', bankName: 'Bank', accountNumber: 'AUDIT001'));
+    await purchaseRepository.savePurchase(_purchaseDraft(
+        sequenceNo: 1,
+        voucherNo: 'C-RECOVERY-BANK',
+        source: PurchaseSource.fromCustomer,
+        partyName: 'Test',
+        metal: PurchaseMetalType.silver));
+    final original = (await ledgerRepository.fetchLedger()).single;
+    await recoverMetal(database, original.referenceNo, bank: accountId);
+    await expectLater(
+        recoverMetal(database, original.referenceNo, bank: accountId),
+        throwsStateError);
+    final receipt =
+        await database.select(database.bankTransactions).getSingle();
+    expect(receipt.type, 'CREDIT');
+    expect(receipt.paymentMode, 'UPI');
+    expect(receipt.accountId, accountId);
+    expect(receipt.amount, original.paidAmount);
+    expect(
+        await database.select(database.cashTransactions).get(), hasLength(1));
+    expect(
+        await database.select(database.customerRefundPayables).get(), isEmpty);
+  });
   test('marks customer metal entry returned without deleting original record',
       () async {
     await purchaseRepository.savePurchase(
@@ -213,7 +241,24 @@ void main() {
     );
     final original = beforeReturn.single;
 
-    await ledgerRepository.markReturned(original);
+    await expectLater(
+        ledgerRepository.markReturned(original), throwsStateError);
+    await expectLater(
+        recoverMetal(database, original.referenceNo,
+            amount: original.paidAmount - 0.01),
+        throwsStateError);
+    await expectLater(recoverMetal(database, original.referenceNo, bank: 999),
+        throwsStateError);
+    expect((await database.select(database.cashTransactions).get()).length, 1);
+    await recoverMetal(database, original.referenceNo);
+    await expectLater(
+        recoverMetal(database, original.referenceNo), throwsStateError);
+    final cash = await database.select(database.cashTransactions).get();
+    expect(cash.length, 2);
+    expect(cash.singleWhere((r) => r.type == 'INCOME').amount,
+        original.paidAmount);
+    expect(
+        await database.select(database.customerRefundPayables).get(), isEmpty);
 
     final afterReturn = await ledgerRepository.fetchLedger(
       startDate: DateTime(2020),

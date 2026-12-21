@@ -16,7 +16,7 @@ extension GirviRepositoryPayments on GirviRepository {
     String? notes,
     String? processedBy,
   }) async {
-    const tolerance = GirviRepository._moneyTolerance;
+    const tolerance = 0.005;
     final principalDueValue = _normalizeMoney(principalDue);
     final interestDueValue = _normalizeMoney(interestDue);
     final principalReceivedValue = _normalizeMoney(principalReceived);
@@ -112,8 +112,16 @@ extension GirviRepositoryPayments on GirviRepository {
         throw ArgumentError(
             'Expected pickup date cannot be before collection date');
       }
-      final currentInterestDue = _normalizeMoney(
-          account.interestQuoteAt(paymentDate).interestOutstanding);
+      final quote = account.interestQuoteAt(paymentDate);
+      if (fullySettled &&
+          (_normalizeMoney(quote.advanceInterestCredit) > 0 ||
+              account.interestAdjustments.any((e) =>
+                  DateTime(e.date.year, e.date.month, e.date.day)
+                      .isAfter(collectionDay)))) {
+        throw StateError(
+            'Review the existing credit or later receipt before closing this ticket.');
+      }
+      final currentInterestDue = _normalizeMoney(quote.interestOutstanding);
       if ((currentInterestDue - interestDueValue).abs() > tolerance) {
         throw StateError('Interest due changed; refresh the settlement');
       }
@@ -300,6 +308,38 @@ extension GirviRepositoryPayments on GirviRepository {
       }
 
       final originalPrincipal = loan.loanAmount + principalRepaid;
+      // Recalculate under the same lock as the receipt. A backdated
+      // collection must not turn any subsequent payment into an advance.
+      final due = _normalizeMoney(GirviInterestCalculator.quoteAt(
+        principal: originalPrincipal,
+        monthlyRatePercent: loan.interestRate,
+        startDate: loan.startDate,
+        asOf: paymentDate,
+        adjustments: interestAdjustments,
+      ).interestOutstanding);
+      if (receivedAmount > due) {
+        throw ArgumentError(
+            'Interest payment exceeds the remaining interest due of Rs ${due.toStringAsFixed(2)}.');
+      }
+      if (calculationDate.isAfter(paymentDate)) {
+        final amended = [
+          ...interestAdjustments,
+          GirviInterestAdjustment(date: paymentDate, paid: receivedAmount)
+        ];
+        for (final entry
+            in interestAdjustments.where((e) => e.date.isAfter(paymentDate))) {
+          final quote = GirviInterestCalculator.quoteAt(
+              principal: originalPrincipal,
+              monthlyRatePercent: loan.interestRate,
+              startDate: loan.startDate,
+              asOf: entry.date,
+              adjustments: amended);
+          if (_normalizeMoney(quote.advanceInterestCredit) > 0) {
+            throw ArgumentError(
+                'A later interest receipt already covers this amount.');
+          }
+        }
+      }
       final interestComponent = receivedAmount;
       final priorCoveredMonths =
           GirviInterestCalculator.coveredMonthsForTimeline(

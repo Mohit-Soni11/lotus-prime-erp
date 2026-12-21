@@ -190,6 +190,11 @@ extension _StockReportsAndTransfers on AppDatabase {
         FOREIGN KEY ("stock_unit_id") REFERENCES "stock_item_units" ("id") ON DELETE RESTRICT
       )
     ''');
+    await _addColumnIfMissing(
+      tableName: 'stock_transfer_lines',
+      columnName: 'piece_count',
+      declaration: 'INTEGER',
+    );
     await customStatement(
       'CREATE INDEX IF NOT EXISTS "idx_stock_transfers_status" ON "stock_transfers" ("status")',
     );

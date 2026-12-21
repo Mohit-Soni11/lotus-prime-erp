@@ -13,8 +13,9 @@ final class StockLotSaleReconciliationService {
     await _repairLegacyGoldBulkLineTotals();
     await _normalizeUntrackedBulkLots();
 
-    final rows = await _db.customSelect(
-      '''
+    await _db.transaction(() async {
+      final rows = await _db.customSelect(
+        '''
       SELECT
         s.id AS stock_item_id,
         s.quantity AS current_quantity,
@@ -57,7 +58,7 @@ final class StockLotSaleReconciliationService {
           AND UPPER(COALESCE(b.status, 'ACTIVE')) <> 'VOID'
         GROUP BY bi.linked_stock_item_id
       ) sales ON sales.stock_item_id = s.id
-      WHERE LOWER(COALESCE(u.unit_code, '')) LIKE '%lot%'
+      WHERE lower(u.status) IN ('available','sold') AND LOWER(COALESCE(u.unit_code, '')) LIKE '%lot%'
         AND NOT EXISTS (SELECT 1 FROM stock_movements m WHERE m.stock_item_id=s.id
           AND m.source_type='SALES_RETURN')
         AND TRIM(COALESCE(u.huid, '')) = ''
@@ -68,13 +69,14 @@ final class StockLotSaleReconciliationService {
             AND UPPER(customer_voucher.source_type) = 'CUSTOMER'
         )
       ''',
-    ).get();
+      ).get();
 
-    for (final row in rows) {
-      await _reconcileLot(row);
-    }
+      for (final row in rows) {
+        await _reconcileLot(row);
+      }
 
-    await _reconcileSaleMovements();
+      await _reconcileSaleMovements();
+    });
   }
 
   Future<void> _reconcileLot(drift.QueryRow row) async {

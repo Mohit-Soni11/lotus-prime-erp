@@ -17,6 +17,41 @@ import 'package:lotus_erp/features/sales/return_reversal/presentation/widgets/su
 import 'package:lotus_erp/features/sales/return_reversal/presentation/widgets/workflow/return_reversal_workflow_tabs.dart';
 
 void main() {
+  testWidgets('old metal exception requires full receipt and reason',
+      (tester) async {
+    final repository = _AllSourceTypesReturnReversalRepository();
+    final controller = ReturnReversalController(repository: repository);
+    addTearDown(controller.dispose);
+    controller.selectSourceDocument(
+        _AllSourceTypesReturnReversalRepository._purchaseReturnSource);
+    controller.addLineToReturnCart(1);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: ReturnReversalInvoiceSummaryPanel(controller: controller))));
+    await tester.tap(find.text('Verify full recovery'));
+    await tester.pumpAndSettle();
+    expect(find.text('Exceptional old metal return'), findsOneWidget);
+    final fields = find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(TextField));
+    await tester.enterText(fields.first, '4999.99');
+    await tester.enterText(fields.last, 'Verified in store');
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+    final submit = find.widgetWithText(FilledButton, 'Confirm return');
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    expect(repository.lastRequest, isNull);
+    await tester.enterText(fields.first, '5000');
+    await tester.pump();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(repository.lastRequest!.confirmedRecovery, 5000);
+    expect(repository.lastRequest!.settlementMode,
+        ReturnReversalSettlementMode.cashRecovery);
+    expect(repository.lastRequest!.lines.single.stockDisposition,
+        ReturnReversalStockDisposition.notApplicable);
+  });
   testWidgets('profile shortcut selects booking cancellation without posting',
       (tester) async {
     final repository = _AllSourceTypesReturnReversalRepository();

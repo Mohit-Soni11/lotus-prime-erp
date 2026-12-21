@@ -33,7 +33,8 @@ class StockTransferController extends ChangeNotifier {
   String get searchText => _searchText;
   String get metalFilter => _metalFilter;
 
-  int get selectedPieces => _selectedUnits.length;
+  int get selectedPieces =>
+      _selectedUnits.fold<int>(0, (sum, u) => sum + u.pieces);
   double get selectedNetWeight =>
       _selectedUnits.fold(0, (sum, unit) => sum + unit.netWeight);
   double get selectedGrossWeight =>

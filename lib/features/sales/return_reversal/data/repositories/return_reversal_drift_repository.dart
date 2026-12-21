@@ -15,6 +15,7 @@ import 'package:lotus_erp/models/sales_orders/sales_pos_enums/sales_pos_enums.da
 
 import 'package:lotus_erp/repositories/sales_orders/pos/pos_checkout_repository.dart'
     show PosCheckoutRepository, SaleLotRestoration;
+import 'package:lotus_erp/features/purchase/customer_metal_purchase/data/customer_metal_purchase_ledger_drift_repository.dart';
 import 'booking_cancellation_eligibility_sql.dart';
 
 part 'return_reversal_source_queries.dart';
@@ -221,7 +222,20 @@ class ReturnReversalDriftRepository implements ReturnReversalRepository {
                 .toDouble()
             : 0.0,
       );
-      refundPayableAmount = _roundMoney(returnValue - dueAdjustedAmount);
+      final purchase = request.sourceDocument.type ==
+          ReturnReversalSourceDocumentType.customerPurchase;
+      if (purchase) {
+        returnValue = _roundMoney(request.sourceDocument.finalAmount);
+        dueAdjustedAmount = _roundMoney(request.sourceDocument.dueAmount);
+        if ((returnValue - dueAdjustedAmount - request.confirmedRecovery!)
+                .abs() >
+            0.005) {
+          throw StateError(
+              'Purchase payment mismatch. Check the original voucher.');
+        }
+      }
+      refundPayableAmount =
+          purchase ? 0 : _roundMoney(returnValue - dueAdjustedAmount);
 
       await _insertReturnVoucher(
         request: request,
@@ -264,6 +278,18 @@ class ReturnReversalDriftRepository implements ReturnReversalRepository {
         );
       }
 
+      if (purchase) {
+        await DriftCustomerMetalPurchaseLedgerRepository(_database)
+            .completeRecoveredPurchase(
+          voucherId: voucherId,
+          purchaseId: request.sourceDocument.id,
+          reference: voucherNo,
+          expectedCount: request.lines.length,
+          amount: request.confirmedRecovery!,
+          mode: request.settlementMode.storageValue,
+          accountId: request.recoveryAccountId,
+        );
+      }
       await _applySourceStatus(
         request: request,
         sourceType: sourceType,

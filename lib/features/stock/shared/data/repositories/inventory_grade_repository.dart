@@ -26,7 +26,7 @@ class InventoryGradeRepository {
         SUM(CASE WHEN lower(u.status) = 'sold' THEN 1 ELSE 0 END) AS sold_units,
         SUM(CASE WHEN lower(COALESCE(u.unit_code, '')) LIKE '%lot%' AND TRIM(COALESCE(u.huid, '')) = '' THEN COALESCE(NULLIF(pvi.quantity, 0), NULLIF(s.quantity, 0), 1) ELSE 1 END) AS total_pieces,
         SUM(CASE WHEN lower(u.status) = 'available' THEN CASE WHEN lower(COALESCE(u.unit_code, '')) LIKE '%lot%' AND TRIM(COALESCE(u.huid, '')) = '' THEN COALESCE(NULLIF(s.quantity, 0), 0) ELSE 1 END ELSE 0 END) AS available_pieces,
-        SUM(CASE WHEN lower(COALESCE(u.unit_code, '')) LIKE '%lot%' AND TRIM(COALESCE(u.huid, '')) = '' THEN CASE WHEN lower(u.status) = 'sold' THEN COALESCE(NULLIF(pvi.quantity, 0), 1) WHEN COALESCE(NULLIF(pvi.quantity, 0), NULLIF(s.quantity, 0), 1) - COALESCE(s.quantity, 0) > 0 THEN COALESCE(NULLIF(pvi.quantity, 0), NULLIF(s.quantity, 0), 1) - COALESCE(s.quantity, 0) ELSE 0 END WHEN lower(u.status) = 'sold' THEN 1 ELSE 0 END) AS sold_pieces,
+        SUM($_inventorySummarySoldRawQuantityExpression) AS sold_pieces,
         SUM(CASE WHEN lower(COALESCE(s.quantity_mode, '')) IN ('packet', 'pack') THEN COALESCE(NULLIF(s.packet_count, 0), 0) ELSE 0 END) AS total_sets,
         SUM(CASE WHEN lower(COALESCE(s.quantity_mode, '')) IN ('packet', 'pack') THEN MAX(COALESCE(NULLIF(s.packet_count, 0), 0) - COALESCE(sm.sold_quantity, 0), 0) ELSE 0 END) AS available_sets,
         SUM($_inventorySummaryTotalDisplayQuantityExpression) AS total_display_quantity,
@@ -231,17 +231,7 @@ class InventoryGradeRepository {
             END
           ELSE 0
         END AS available_pieces,
-        CASE
-          WHEN $_inventoryLotUnitExpression THEN
-            CASE
-              WHEN lower(u.status) = 'sold' THEN COALESCE(NULLIF(pvi.quantity, 0), 1)
-              WHEN COALESCE(NULLIF(pvi.quantity, 0), NULLIF(s.quantity, 0), 1) - COALESCE(s.quantity, 0) > 0
-                THEN COALESCE(NULLIF(pvi.quantity, 0), NULLIF(s.quantity, 0), 1) - COALESCE(s.quantity, 0)
-              ELSE 0
-            END
-          WHEN lower(u.status) = 'sold' THEN 1
-          ELSE 0
-        END AS sold_pieces,
+        $_inventorySummarySoldRawQuantityExpression AS sold_pieces,
         CASE
           WHEN $_inventoryLotUnitExpression THEN COALESCE(NULLIF(pvi.gross_weight, 0), NULLIF(s.gross_weight, 0), u.gross_weight, 0.0)
           ELSE COALESCE(u.gross_weight, 0.0)

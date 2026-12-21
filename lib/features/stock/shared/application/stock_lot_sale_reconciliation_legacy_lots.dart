@@ -27,7 +27,7 @@ extension _StockLotSaleReconciliationLegacyLots
         WHERE linked_stock_item_id IS NOT NULL
         GROUP BY linked_stock_item_id
       ) sold ON sold.stock_item_id = s.id
-      WHERE LOWER(COALESCE(u.metal_type, s.metal_type, '')) = 'gold'
+      WHERE lower(u.status)='available' AND LOWER(COALESCE(u.metal_type, s.metal_type, '')) = 'gold'
         AND LOWER(COALESCE(u.unit_code, '')) LIKE '%lot%'
         AND TRIM(COALESCE(u.huid, '')) = ''
         AND COALESCE(pvi.quantity, 0) > 1
@@ -163,6 +163,7 @@ extension _StockLotSaleReconciliationLegacyLots
       FROM stock_items s
       INNER JOIN stock_item_units u ON u.stock_item_id = s.id
       WHERE u.status = ?
+        AND NOT EXISTS (SELECT 1 FROM stock_item_units moved WHERE moved.stock_item_id=s.id AND lower(moved.status)='transferred')
         AND TRIM(COALESCE(u.huid, '')) = ''
         AND NOT EXISTS (
           SELECT 1

@@ -59,7 +59,7 @@ class PosPaymentSettlementSection extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           _buildPaymentInput(
-              "Customer Advance", ctrl.advCtrl, SalesPosIcons.advancePayment),
+              "Booking Advance", ctrl.advCtrl, SalesPosIcons.advancePayment),
           if (ctrl.laterReceipts > 0) ...[
             const SizedBox(height: 12),
             Text(
@@ -285,6 +285,7 @@ class PosPaymentSettlementSection extends StatelessWidget {
             height: 40,
             child: TextField(
               controller: tCtrl,
+              readOnly: tCtrl == ctrl.advCtrl,
               keyboardType: const TextInputType.numberWithOptions(
                   decimal: true, signed: true),
               textAlign: TextAlign.right,

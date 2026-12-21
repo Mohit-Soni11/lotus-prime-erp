@@ -109,7 +109,8 @@ class PosCheckoutRepository {
       );
       final money = _moneySnapshot(invoice);
 
-      if (sourceAdvanceOrderId == null && sourceAdvanceOrderNo != null) {
+      if (sourceAdvanceOrderId == null &&
+          (sourceAdvanceOrderNo != null || money.advancePaid != 0)) {
         throw StateError(
             'A booking ID is required to apply a booking advance.');
       }
@@ -347,8 +348,8 @@ class PosCheckoutRepository {
             'An invoice with linked payments cannot change customer.');
       }
       final money = _moneySnapshot(invoice, laterReceipts: receipts);
-      if (existingBill.sourceAdvanceOrderId != null &&
-          money.advancePaid != _roundMoney(existingBill.advancePaid)) {
+      if (money.advancePaid != _roundMoney(existingBill.advancePaid) ||
+          (money.advancePaid > 0 && customerId != existingBill.customerId)) {
         throw StateError('The linked booking advance cannot be changed.');
       }
       if (receipts > 0 &&

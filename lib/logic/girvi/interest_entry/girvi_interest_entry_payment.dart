@@ -29,35 +29,44 @@ extension _GirviInterestEntryPayment on GirviInterestEntryController {
       return false;
     }
 
+    if (isInterestEntry &&
+        (!value.isFinite ||
+            (value * 100).round() >
+                (netInterestDueForSelected * 100).round())) {
+      _errorMessage =
+          'Enter no more than the interest due of Rs ${netInterestDueForSelected.toStringAsFixed(2)}.';
+      _publishChange();
+      return false;
+    }
     if (_paymentType == GirviPaymentType.fullRelease) {
       if (releaseDiscount < 0) {
         _errorMessage = 'Discount cannot be negative.';
         _publishChange();
         return false;
       }
-      if (releaseDiscount > netInterestDueForSelected + 0.01) {
+      if (releaseDiscount > netInterestDueForSelected + 0.005) {
         _errorMessage = 'Interest discount cannot exceed interest due.';
         _publishChange();
         return false;
       }
-      if (releasePrincipalReceived > releasePrincipalDueForSelected + 0.01) {
+      if (releasePrincipalReceived > releasePrincipalDueForSelected + 0.005) {
         _errorMessage = 'Principal received cannot exceed principal due.';
         _publishChange();
         return false;
       }
-      if (releaseInterestReceived > netInterestDueForSelected + 0.01) {
+      if (releaseInterestReceived > netInterestDueForSelected + 0.005) {
         _errorMessage = 'Interest received cannot exceed interest due.';
         _publishChange();
         return false;
       }
-      if (releaseSettlementValue > releaseTotalDueForSelected + 0.01) {
+      if (releaseSettlementValue > releaseTotalDueForSelected + 0.005) {
         _errorMessage =
             'Payment plus discount cannot exceed the total settlement due.';
         _publishChange();
         return false;
       }
       if (releaseDiscount > 0.01 &&
-          releaseSettlementValue + 0.01 < releaseTotalDueForSelected) {
+          releaseSettlementValue + 0.005 < releaseTotalDueForSelected) {
         _errorMessage =
             'Discount can only be approved when the complete Girvi settlement is cleared.';
         _publishChange();

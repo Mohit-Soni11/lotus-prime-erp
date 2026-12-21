@@ -23,6 +23,8 @@ class _ActiveReturnInspectionPanel extends StatelessWidget {
     }
 
     final readOnly = item.isReversed;
+    final purchase =
+        document?.type == ReturnReversalSourceDocumentType.customerPurchase;
     final ratio = _receivedWeightRatio(item, inspectionDraft);
     final adjustedLineValue = item.displayLineTotal * ratio;
     final adjustedMaking = item.makingAmount * ratio;
@@ -110,47 +112,51 @@ class _ActiveReturnInspectionPanel extends StatelessWidget {
               shortageWeight: shortageWeight,
               shortageValue: shortageValue,
               metalValue: metalReturnValue,
-              readOnly: readOnly,
+              readOnly: readOnly || purchase,
               onReceivedWeightChanged: (weight) =>
                   controller.updateReceivedNetWeight(item.lineNo, weight),
             ),
           ),
           const SizedBox(height: 10),
-          _WorkflowSection(
-            title: 'Valuation',
-            icon: Icons.currency_rupee_rounded,
-            child: _MakingReturnDecision(
-              includeMaking: inspectionDraft.includeMakingCharge,
-              metalValue: metalReturnValue,
-              makingValue: readOnly && makingReturnValue > 0
-                  ? makingReturnValue
-                  : adjustedMaking,
-              returnAmount: returnAmount,
-              readOnly: readOnly,
-              onChanged: (includeMaking) => controller.setLineMakingReturn(
-                item.lineNo,
-                includeMaking,
+          if (!purchase) ...[
+            _WorkflowSection(
+              title: 'Valuation',
+              icon: Icons.currency_rupee_rounded,
+              child: _MakingReturnDecision(
+                includeMaking: inspectionDraft.includeMakingCharge,
+                metalValue: metalReturnValue,
+                makingValue: readOnly && makingReturnValue > 0
+                    ? makingReturnValue
+                    : adjustedMaking,
+                returnAmount: returnAmount,
+                readOnly: readOnly,
+                onChanged: (includeMaking) => controller.setLineMakingReturn(
+                  item.lineNo,
+                  includeMaking,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 10),
-          _WorkflowSection(
-            title: 'Stock Routing',
-            icon: Icons.account_tree_rounded,
-            child: _StockRouteSelector(
-              selectedRoute: inspectionDraft.stockRoute,
-              readOnly: readOnly,
-              onRouteSelected: (route) =>
-                  controller.setStockRoute(item.lineNo, route),
+            const SizedBox(height: 10),
+            _WorkflowSection(
+              title: 'Stock Routing',
+              icon: Icons.account_tree_rounded,
+              child: _StockRouteSelector(
+                selectedRoute: inspectionDraft.stockRoute,
+                readOnly: readOnly,
+                onRouteSelected: (route) =>
+                    controller.setStockRoute(item.lineNo, route),
+              ),
             ),
-          ),
+          ] else
+            const Text(
+                'Old metal can only be handed back after full recovery. It will not enter sale stock.'),
           const SizedBox(height: 12),
           _ReturnCartActionBar(
             inCart: controller.isLineInReturnCart(item.lineNo),
             processed: item.isReversed,
             voucherNo: item.reversalVoucherNo,
             returnAmount: returnAmount,
-            route: inspectionDraft.stockRoute,
+            route: purchase ? null : inspectionDraft.stockRoute,
             onAdd: () => controller.addLineToReturnCart(item.lineNo),
             onRemove: () => controller.removeLineFromReturnCart(item.lineNo),
           ),

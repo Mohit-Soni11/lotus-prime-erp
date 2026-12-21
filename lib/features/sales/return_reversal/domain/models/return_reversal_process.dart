@@ -13,7 +13,10 @@ enum ReturnReversalStockDisposition {
 }
 
 enum ReturnReversalSettlementMode {
-  refundPayable('REFUND_PAYABLE');
+  refundPayable('REFUND_PAYABLE'),
+  cashRecovery('CASH_RECOVERY'),
+  upiRecovery('UPI_RECOVERY'),
+  bankRecovery('BANK_RECOVERY');
 
   final String storageValue;
 
@@ -44,6 +47,8 @@ class ReturnReversalProcessRequest {
   final List<ReturnReversalProcessLineInput> lines;
   final ReturnReversalSettlementMode settlementMode;
   final String operatorNote;
+  final double? confirmedRecovery;
+  final int? recoveryAccountId;
 
   const ReturnReversalProcessRequest({
     required this.operationType,
@@ -51,6 +56,8 @@ class ReturnReversalProcessRequest {
     required this.lines,
     this.settlementMode = ReturnReversalSettlementMode.refundPayable,
     this.operatorNote = '',
+    this.confirmedRecovery,
+    this.recoveryAccountId,
   });
 }
 
