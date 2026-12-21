@@ -86,7 +86,7 @@ class ReturnReversalVoucherPreviewController extends ChangeNotifier {
   late String selectedTemplateId;
   int printCopies = 1;
   bool includeDuplicateStamp = false;
-  bool usePrinterDriverSettings = true;
+  bool usePrinterDriverSettings = false;
   LotusPrintColorMode printColorMode = LotusPrintColorMode.color;
   bool includeOriginalPricing = true;
   bool includeVerificationAudit = true;
@@ -343,11 +343,11 @@ class ReturnReversalVoucherPreviewController extends ChangeNotifier {
     await generateVoucher();
   }
 
-  Future<bool> printVoucher(BuildContext context) async {
+  Future<LotusPdfPrintResult> printVoucher(BuildContext context) async {
     final bytes = await _latestBytes();
-    if (bytes == null || !context.mounted) return false;
+    if (bytes == null || !context.mounted) return LotusPdfPrintResult.failed;
 
-    final result = await _printDispatcher.dispatch(
+    return _printDispatcher.dispatch(
       context: context,
       bytes: bytes,
       documentName: _pdfBaseName,
@@ -357,7 +357,6 @@ class ReturnReversalVoucherPreviewController extends ChangeNotifier {
       usePrinterSettings: usePrinterDriverSettings,
       colorMode: printColorMode,
     );
-    return result.completed;
   }
 
   Future<bool> shareVoucherPdf() async {

@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/printing/issued_pdf_print.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -5,7 +6,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 
 import '../../../core/pdf/lotus_pdf_theme.dart';
 import '../../../models/finance/account_book/account_book_month.dart';
@@ -29,10 +29,7 @@ class AccountBookExportService {
 
   static Future<void> printPdf(AccountBookMonth report) async {
     final bytes = await buildPdf(report);
-    await Printing.layoutPdf(
-      name: _fileName(report, 'pdf'),
-      onLayout: (_) async => bytes,
-    );
+    await printIssuedPdf(bytes, name: _fileName(report, 'pdf'));
   }
 
   static String buildCsv(AccountBookMonth report) {

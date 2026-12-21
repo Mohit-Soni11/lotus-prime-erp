@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/printing/issued_pdf_print.dart';
 import 'package:lotus_erp/logic/girvi/girvi_dependencies.dart';
 import 'dart:io';
 
@@ -6,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:printing/printing.dart';
 
 import '../../../constants/app_routes.dart';
 import 'package:lotus_erp/database/db/app_database.dart';

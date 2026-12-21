@@ -22,30 +22,14 @@ class PosInvoiceOutputService {
   })  : _printDispatcher = printDispatcher,
         _share = share;
 
-  Future<bool> printPdf({
+  Future<LotusPdfPrintResult> printPdf({
     required BuildContext context,
     required Uint8List bytes,
     required PosInvoiceModel invoice,
-    bool usePrinterSettings = true,
+    bool usePrinterSettings = false,
     LotusPrintColorMode colorMode = LotusPrintColorMode.color,
   }) {
-    return _printPdfWithNamedOutput(
-      context: context,
-      bytes: bytes,
-      invoice: invoice,
-      usePrinterSettings: usePrinterSettings,
-      colorMode: colorMode,
-    );
-  }
-
-  Future<bool> _printPdfWithNamedOutput({
-    required BuildContext context,
-    required Uint8List bytes,
-    required PosInvoiceModel invoice,
-    required bool usePrinterSettings,
-    required LotusPrintColorMode colorMode,
-  }) async {
-    final result = await _printDispatcher.dispatch(
+    return _printDispatcher.dispatch(
       context: context,
       bytes: bytes,
       documentName: PosInvoiceFileNaming.pdfBaseName(invoice),
@@ -55,7 +39,6 @@ class PosInvoiceOutputService {
       usePrinterSettings: usePrinterSettings,
       colorMode: colorMode,
     );
-    return result.completed;
   }
 
   Future<void> openWhatsAppInvoice(PosInvoiceModel invoice) async {

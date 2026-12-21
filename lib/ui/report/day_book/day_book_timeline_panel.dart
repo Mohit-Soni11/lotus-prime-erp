@@ -1,8 +1,8 @@
+import 'package:lotus_erp/core/printing/print_document_action.dart';
 import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:printing/printing.dart';
 
 import '../../../constants/app_routes.dart';
 import '../../../logic/report/day_book/day_book_source_document_service.dart';
@@ -172,7 +172,9 @@ class _TimelineRow extends StatelessWidget {
         }
         return;
       }
-      await Printing.layoutPdf(onLayout: (_) async => bytes);
+      if (!context.mounted) return;
+      await printDocumentWithFeedback(context, bytes,
+          name: 'Day Book Invoice.pdf');
     } catch (error) {
       if (context.mounted) {
         AppNoticeMessenger.of(context).showSnackBar(

@@ -90,11 +90,12 @@ class _CustomerMetalPurchaseInvoicePreviewScreenState
   String? _activeDisplayMetal;
   int _printCopies = 1;
   bool _includeDuplicateStamp = false;
-  bool _usePrinterDriverSettings = true;
+  bool _usePrinterDriverSettings = false;
   LotusPrintColorMode _printColorMode = LotusPrintColorMode.color;
   bool _isBuilding = true;
   bool _isPrinting = false;
   bool _isCompletingPurchase = false;
+  String? _issuedFileName;
   bool _hasFinalizedPurchaseInvoice = false;
   bool _hasPrintedPurchaseInvoice = false;
   bool _hasWorkspaceTemplateSelection = false;
@@ -165,23 +166,28 @@ class _CustomerMetalPurchaseInvoicePreviewScreenState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _formatSelector(),
-                          const SizedBox(height: 22),
-                          PosInvoiceTemplateSelector(
-                            selectedTemplateId: _selectedTemplateId,
-                            documentType:
-                                PrintTemplateDocumentType.purchaseVoucher,
-                            title: 'INVOICE DESIGN',
-                            onChanged: _selectTemplate,
-                          ),
-                          const SizedBox(height: 22),
-                          _billContextPanel(),
-                          const SizedBox(height: 18),
-                          _businessPrintProfileSection(),
-                          const SizedBox(height: 18),
-                          _invoiceDisplaySection(),
-                          const SizedBox(height: 18),
-                          _printControlsSection(),
+                          if (_hasFinalizedPurchaseInvoice)
+                            const Text(
+                                'Purchase saved. Reprint this invoice or start a new purchase.')
+                          else ...[
+                            _formatSelector(),
+                            const SizedBox(height: 22),
+                            PosInvoiceTemplateSelector(
+                              selectedTemplateId: _selectedTemplateId,
+                              documentType:
+                                  PrintTemplateDocumentType.purchaseVoucher,
+                              title: 'INVOICE DESIGN',
+                              onChanged: _selectTemplate,
+                            ),
+                            const SizedBox(height: 22),
+                            _billContextPanel(),
+                            const SizedBox(height: 18),
+                            _businessPrintProfileSection(),
+                            const SizedBox(height: 18),
+                            _invoiceDisplaySection(),
+                            const SizedBox(height: 18),
+                            _printControlsSection(),
+                          ],
                         ],
                       ),
                     ),

@@ -42,7 +42,8 @@ void main() {
           const Printer(
             url: 'ipp://192.168.1.20/printers/hp-laserjet',
             name: 'HP LaserJet Pro',
-            model: 'LaserJet MFP',
+            model: 'LaserJet XPS driver',
+            comment: 'Supports PDF direct print',
           ),
         ),
         isFalse,

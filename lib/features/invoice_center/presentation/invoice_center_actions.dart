@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/printing/print_document_action.dart';
 import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -39,12 +40,8 @@ class InvoiceCenterActions extends ChangeNotifier {
   Future<void> printOriginal(BuildContext context, InvoiceCenterRow row) async {
     final bytes = await _readOriginal(context, row);
     if (bytes == null || !context.mounted) return;
-    try {
-      await _documents.printOriginal(row, bytes);
-    } catch (_) {
-      if (!context.mounted) return;
-      _message(context, 'The original PDF could not be printed.');
-    }
+    await printDocumentWithFeedback(context, bytes,
+        name: _documents.fileName(row));
   }
 
   Future<void> moreAction(

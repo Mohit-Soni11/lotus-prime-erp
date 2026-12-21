@@ -235,14 +235,14 @@ class _OutputStatus extends StatelessWidget {
                 ? BookingAdvanceColors.brandGold
                 : BookingAdvanceColors.warning;
     final title = printed
-        ? 'Document Printed'
+        ? 'Sent to printer'
         : exported
             ? 'Document Exported'
             : ready
                 ? 'Ready to Print'
                 : 'Preparing Document';
     final badge = printed
-        ? 'Printed'
+        ? 'Submitted'
         : exported
             ? 'Exported'
             : ready

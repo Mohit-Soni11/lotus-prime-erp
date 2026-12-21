@@ -200,17 +200,18 @@ extension _ReturnReversalVoucherHubActions
         _setVoucherPrintState(isPrinting: false);
         return;
       }
-      final printed = await _voucherCtrl.printVoucher(context);
+      final result = await _voucherCtrl.printVoucher(context);
       if (!mounted) return;
       _setVoucherPrintState(
         isPrinting: false,
-        hasPrinted: printed || _hasPrintedVoucher,
+        hasPrinted: result == LotusPdfPrintResult.printed || _hasPrintedVoucher,
       );
-      if (printed) {
-        _startFreshWorkspace(
-          '${_voucherCtrl.selectedOutputDocumentLabel} saved and printed successfully. Return desk is ready for $_newWorkspaceLabel.',
-        );
+      final message = 'Document saved. ${result.feedback}';
+      if (!result.completed) {
+        AppFeedback.warning(context, message: message);
+        return;
       }
+      _startFreshWorkspace(message);
     } catch (_) {
       if (!mounted) return;
       _setVoucherPrintState(isPrinting: false);
@@ -273,7 +274,7 @@ class _VoucherActionStatus extends StatelessWidget {
                     ? SalesPosColors.brandGold
                     : SalesPosColors.warning;
     final title = isPrinted
-        ? 'Document Printed'
+        ? 'Sent to printer'
         : isPosted
             ? '${flowLabel.replaceFirst('New ', '')} Saved'
             : isExported
@@ -282,7 +283,7 @@ class _VoucherActionStatus extends StatelessWidget {
                     ? 'Ready to Save'
                     : 'Preparing Document';
     final subtitle = isPrinted
-        ? 'Printed'
+        ? 'Submitted'
         : isPosted
             ? 'Saved'
             : isExported

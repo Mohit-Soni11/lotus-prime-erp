@@ -29,13 +29,12 @@ extension _ProfileSettings on _CustomerMetalPurchaseInvoicePreviewScreenState {
     }
   }
 
-  Future<void> _buildPdf({bool showLoading = true}) async {
+  Future<void> _buildPdf() async {
+    if (_hasFinalizedPurchaseInvoice || _isCompletingPurchase) return;
     if (!mounted) return;
     final buildSerial = ++_pdfBuildSerial;
     _updateView(() {
-      if (showLoading) {
-        _isBuilding = true;
-      }
+      _isBuilding = true;
       _errorMessage = null;
     });
 
@@ -73,7 +72,7 @@ extension _ProfileSettings on _CustomerMetalPurchaseInvoicePreviewScreenState {
     _pdfRebuildDebounce?.cancel();
     _pdfRebuildDebounce = Timer(delay, () {
       if (mounted) {
-        _buildPdf(showLoading: false);
+        _buildPdf();
       }
     });
   }

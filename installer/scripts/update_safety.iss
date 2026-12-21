@@ -1,7 +1,7 @@
 var
   IsUpgrade: Boolean;
   VerifiedBackupPath: String;
-  DataLocationPage: TInputDirWizardPage;
+  NewBusinessRoot: String;
 
 function DataRoot: String;
 var
@@ -94,6 +94,9 @@ begin
   Result := CompareText(Copy(DirectoryPath, 1, Length(ParentPath)), ParentPath) = 0;
 end;
 
+#include "drive_picker.iss"
+#include "fresh_location.iss"
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   BackupRoot, Candidate, Manifest: String;
@@ -101,6 +104,11 @@ var
 begin
   Result := '';
   VerifiedBackupPath := '';
+  NewBusinessRoot := '';
+  Result := ValidateLocation(ExpandConstant('{app}'));
+  if Result <> '' then Exit;
+  if not RetainDataLocation then
+    NewBusinessRoot := BusinessFolder(ExpandConstant('{app}'));
   BackupRoot := ExpandConstant('{localappdata}\{#ProductName}\Backups');
   if (DataRoot = '') or (ExtractFileDrive(DataRoot) = '') or
      (CompareText(AddBackslash(ExpandFileName(DataRoot)),
@@ -182,77 +190,54 @@ begin
       'Setup will update your existing installation and keep your business records.' + #13#10 + #13#10 +
       'A verified backup of your data and settings will be created before any application files are replaced.' + #13#10 + #13#10 +
       'Close {#ProductName} before continuing.';
+  end
+  else
+  begin
+    WizardForm.Caption := '{#ProductName} Setup';
+    WizardForm.WelcomeLabel1.Caption := 'Welcome to {#ProductName}';
+    WizardForm.WelcomeLabel2.Caption :=
+      'Set up your jewellery billing workspace on this PC.' + #13#10 + #13#10 +
+      'Choose a drive. Setup will keep the application and business records in separate folders on that drive.' + #13#10 + #13#10 +
+      'A new workspace starts empty. Existing records are kept when you reinstall.';
   end;
-  DataLocationPage := CreateInputDirPage(wpSelectDir,
-    'Business data location', 'Choose where Lotus ERP stores business data',
-    'Select a dedicated, empty folder for invoices, records, photos and shop data. You can use another connected drive.',
-    False, 'Lotus ERP Data');
-  DataLocationPage.Add('Business data folder:');
-#ifdef InstallerStorageTestRoot
-  DataLocationPage.Values[0] := '{#InstallerStorageTestRoot}';
-#else
-  DataLocationPage.Values[0] := DataRoot;
-#endif
+  CreateLocationPicker;
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  Result := (PageID = DataLocationPage.ID) and
-    (IsUpgrade or DirExists(DataRoot) or
-     FileExists(ExpandConstant('{localappdata}\{#ProductName}\storage-layout.json')));
+  Result := (PageID = LocationPage.ID) and (IsUpgrade or WizardSilent);
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo,
+  MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+var
+  BusinessRoot: String;
+begin
+  BusinessRoot := BusinessFolder(WizardDirValue);
+  if BusinessRoot = '' then BusinessRoot := 'Storage configuration requires repair';
+  Result := '{#ProductName} {#AppVersion}' + NewLine + NewLine +
+    'Program folder' + NewLine + Space + WizardDirValue + NewLine + NewLine +
+    'Business data folder' + NewLine + Space + BusinessRoot;
+  if MemoTasksInfo <> '' then Result := Result + NewLine + NewLine + MemoTasksInfo;
+  if DirExists(DataRoot) or DirExists(SettingsRoot) then
+    Result := Result + NewLine + NewLine + 'Existing data and settings will be backed up before installation.';
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
-  SelectedRoot: String;
-  Entry: TFindRec;
+  Problem: String;
 begin
   Result := True;
-  if CurPageID <> DataLocationPage.ID then Exit;
-  if Trim(DataLocationPage.Values[0]) = '' then
+  if (CurPageID <> LocationPage.ID) or WizardSilent or IsUpgrade then Exit;
+  if DriveList.ItemIndex < 0 then
+    Problem := 'Select a drive to continue.'
+  else
+    Problem := ValidateLocation(WizardDirValue);
+  if Problem <> '' then
   begin
-    MsgBox('Choose a business-data folder.', mbError, MB_OK);
+    MsgBox(Problem, mbError, MB_OK);
     Result := False;
-    Exit;
   end;
-  SelectedRoot := ExpandFileName(Trim(DataLocationPage.Values[0]));
-  if (ExtractFileDrive(SelectedRoot) = '') or
-     (CompareText(AddBackslash(SelectedRoot),
-       AddBackslash(ExtractFileDrive(SelectedRoot) + '\')) = 0) or
-     IsWithin(SelectedRoot, ExpandConstant('{app}')) or
-     IsWithin(ExpandConstant('{app}'), SelectedRoot) or
-     IsWithin(SelectedRoot, ExpandConstant('{userappdata}')) or
-     IsWithin(ExpandConstant('{localappdata}\{#ProductName}'), SelectedRoot) or
-     IsWithin(SelectedRoot, ExpandConstant('{localappdata}\{#ProductName}\Backups')) or
-     ((GetEnv('TEMP') <> '') and IsWithin(SelectedRoot, GetEnv('TEMP'))) or
-     ((GetEnv('TMP') <> '') and IsWithin(SelectedRoot, GetEnv('TMP'))) then
-  begin
-    MsgBox('Choose a dedicated folder outside the program, settings and Windows temporary folders, not a drive root.', mbError, MB_OK);
-    Result := False;
-    Exit;
-  end;
-  if not DirExists(ExtractFileDrive(SelectedRoot) + '\') then
-  begin
-    MsgBox('Connect the selected drive before continuing.', mbError, MB_OK);
-    Result := False;
-    Exit;
-  end;
-  if DirExists(SelectedRoot) and FindFirst(AddBackslash(SelectedRoot) + '*', Entry) then
-  begin
-    try
-      repeat
-        if (Entry.Name <> '.') and (Entry.Name <> '..') then
-        begin
-          MsgBox('Choose an empty folder so existing files cannot be overwritten.', mbError, MB_OK);
-          Result := False;
-          Exit;
-        end;
-      until not FindNext(Entry);
-    finally
-      FindClose(Entry);
-    end;
-  end;
-  DataLocationPage.Values[0] := SelectedRoot;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -260,10 +245,10 @@ var
   ChoiceFile: String;
   ChoiceLines: TArrayOfString;
 begin
-  if (CurStep <> ssPostInstall) or IsUpgrade or DirExists(DataRoot) then Exit;
+  if (CurStep <> ssPostInstall) or (NewBusinessRoot = '') then Exit;
   ChoiceFile := ExpandConstant('{localappdata}\{#ProductName}\storage-choice.txt');
   SetArrayLength(ChoiceLines, 1);
-  ChoiceLines[0] := DataLocationPage.Values[0];
+  ChoiceLines[0] := NewBusinessRoot;
   if not ForceDirectories(ExtractFilePath(ChoiceFile)) or
      not SaveStringsToUTF8FileWithoutBOM(ChoiceFile, ChoiceLines, False) then
     RaiseException('The business-data location could not be saved.');

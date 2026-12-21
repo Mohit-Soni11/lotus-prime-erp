@@ -11,7 +11,19 @@ extension _DueCollectionEntryReceipt on _DueCollectionEntryScreenState {
     final receiptDate = DateTime.now();
     final status =
         balance <= RupeePrecision.tolerance ? 'Due Cleared' : 'Partial Due';
-    final pdf = pw.Document();
+    final pdf = pw.Document(theme: await LotusPdfTheme.reportTheme());
+    final name = bill.customerName.trim().isEmpty
+        ? 'Walk-in Customer'
+        : bill.customerName;
+    final address = [bill.address.trim(), bill.city.trim()]
+        .where((part) => part.isNotEmpty)
+        .join(', ');
+    final customerField = await LotusPdfField.prepare([name],
+        style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
+        maxWidth: 180);
+    final addressField = await LotusPdfField.prepare([address],
+        style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+        maxWidth: 180);
 
     String amount(double value) =>
         DueCollectionEntryController.formatAmount(value);
@@ -197,15 +209,7 @@ extension _DueCollectionEntryReceipt on _DueCollectionEntryScreenState {
                             ),
                           ),
                           pw.SizedBox(height: 5),
-                          pw.Text(
-                            bill.customerName.trim().isEmpty
-                                ? 'Walk-in Customer'
-                                : bill.customerName,
-                            style: pw.TextStyle(
-                              fontSize: 13,
-                              fontWeight: pw.FontWeight.bold,
-                            ),
-                          ),
+                          customerField(name),
                           if (bill.mobile.trim().isNotEmpty)
                             pw.Padding(
                               padding: const pw.EdgeInsets.only(top: 3),
@@ -214,20 +218,10 @@ extension _DueCollectionEntryReceipt on _DueCollectionEntryScreenState {
                                 style: const pw.TextStyle(fontSize: 9),
                               ),
                             ),
-                          if (bill.city.trim().isNotEmpty ||
-                              bill.address.trim().isNotEmpty)
+                          if (address.isNotEmpty)
                             pw.Padding(
                               padding: const pw.EdgeInsets.only(top: 3),
-                              child: pw.Text(
-                                [
-                                  bill.address.trim(),
-                                  bill.city.trim(),
-                                ].where((part) => part.isNotEmpty).join(', '),
-                                style: const pw.TextStyle(
-                                  fontSize: 9,
-                                  color: PdfColors.grey700,
-                                ),
-                              ),
+                              child: addressField(address),
                             ),
                         ],
                       ),
@@ -410,7 +404,9 @@ extension _DueCollectionEntryReceipt on _DueCollectionEntryScreenState {
     );
 
     try {
-      await Printing.layoutPdf(onLayout: (_) async => pdf.save());
+      final bytes = await pdf.save();
+      if (!mounted) return;
+      await printDocumentWithFeedback(context, bytes, name: '$receiptNo.pdf');
     } catch (_) {
       if (!mounted) return;
       _showPremiumNotice(

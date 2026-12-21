@@ -1,10 +1,12 @@
+import 'package:lotus_erp/core/pdf/lotus_pdf_field.dart';
+import 'package:lotus_erp/core/pdf/lotus_pdf_theme.dart';
+import 'package:lotus_erp/core/printing/print_document_action.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 
 import '../../../logic/finance/due_report/due_report_controller.dart';
 import '../../../models/finance/due_report/due_report_model.dart';
@@ -70,7 +72,15 @@ class _DueReportScreenState extends State<DueReportScreen> {
     }
     final stats = DueReportStatsModel.fromGroups(groups);
     final billRows = groups.expand((group) => group.bills).toList();
-    final pdf = pw.Document();
+    final pdf = pw.Document(theme: await LotusPdfTheme.reportTheme());
+    final summaryField = await LotusPdfField.prepare(
+        groups.expand((group) => [group.customerName, group.city]),
+        style: const pw.TextStyle(fontSize: 7.5),
+        maxWidth: 88);
+    final billField = await LotusPdfField.prepare(
+        billRows.map((b) => b.customerName),
+        style: const pw.TextStyle(fontSize: 7.2),
+        maxWidth: 88);
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
@@ -122,9 +132,9 @@ class _DueReportScreenState extends State<DueReportScreen> {
             data: groups
                 .map(
                   (group) => [
-                    group.customerName,
+                    summaryField(group.customerName),
                     group.mobile,
-                    group.city,
+                    summaryField(group.city),
                     group.billCount.toString(),
                     DueReportController.formatAmount(group.totalDue),
                     DueReportController.formatAmount(group.overdueAmount),
@@ -157,7 +167,7 @@ class _DueReportScreenState extends State<DueReportScreen> {
             data: billRows
                 .map(
                   (bill) => [
-                    bill.customerName,
+                    billField(bill.customerName),
                     bill.billNo,
                     DueReportController.formatDate(bill.billDate),
                     DueReportController.formatAmount(bill.finalAmount),
@@ -179,7 +189,9 @@ class _DueReportScreenState extends State<DueReportScreen> {
         ],
       ),
     );
-    await Printing.layoutPdf(onLayout: (_) async => pdf.save());
+    final bytes = await pdf.save();
+    if (!mounted) return;
+    await printDocumentWithFeedback(context, bytes, name: 'Due Report.pdf');
   }
 
   Future<void> _handleExportCsv() async {

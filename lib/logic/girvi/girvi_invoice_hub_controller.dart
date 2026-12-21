@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/printing/issued_pdf_print.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -75,7 +76,7 @@ class GirviInvoiceHubController extends ChangeNotifier {
   String? errorMessage;
   int printCopies = 1;
   bool includeDuplicateStamp = false;
-  bool usePrinterDriverSettings = true;
+  bool usePrinterDriverSettings = false;
   LotusPrintColorMode printColorMode = LotusPrintColorMode.color;
   bool isFinalized = false;
   bool _invoiceSnapshotSaved = false;

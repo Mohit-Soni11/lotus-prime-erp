@@ -199,10 +199,9 @@ class BackupCoordinator extends ChangeNotifier {
         if (!destination.localEnabled && !destination.googleDriveEnabled) {
           throw StateError('Select a backup destination first.');
         }
-        if (destination.googleDriveEnabled && !drive.auth.connected) {
-          throw StateError('Connect your Google account first.');
-        }
-        if (destination.googleDriveEnabled) await _requireCompanyDrive();
+        // Drive-only jobs need an eligible account before staging a copy.
+        // A second destination must never prevent a requested local backup.
+        if (!destination.localEnabled) await _requireCompanyDrive();
         final folder = destination.localFolder;
         final values = await preferences.read();
         var record = await Isolate.run(CreateLocalBackupJob(
@@ -218,10 +217,12 @@ class BackupCoordinator extends ChangeNotifier {
         _emit();
         if (destination.googleDriveEnabled) {
           try {
+            await _requireCompanyDrive();
             record = await _upload(record);
           } catch (_) {
-            record = record.uploadFailed(
-                'Google Drive upload needs a retry. A local recovery copy is safe.');
+            record = record.uploadFailed(companyDriveConnected
+                ? 'Local backup verified. Google Drive upload will retry.'
+                : 'Local backup verified. Reconnect the company Google account to upload it.');
             error = record.cloudError;
             _cloudRetryAfter = DateTime.now().add(const Duration(minutes: 5));
           }

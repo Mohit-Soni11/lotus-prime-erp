@@ -108,34 +108,38 @@ extension _PosInvoiceHubActions on _PosInvoicePreviewScreenState {
   Future<void> _printInvoice() async {
     try {
       _setInvoicePrintState(isPrinting: true);
-      final printed = await _invCtrl.printInvoice(
+      final result = await _invCtrl.printInvoice(
         _invCtrl.selectedFormat,
         context: context,
       );
       if (!mounted) return;
       _setInvoicePrintState(
         isPrinting: false,
-        hasPrinted: printed || _hasPrintedInvoice,
+        hasPrinted: result == LotusPdfPrintResult.printed || _hasPrintedInvoice,
       );
-      if (printed) {
-        widget.billingCtrl.clearEntirePOS();
-        if (mounted) {
-          Navigator.of(context).pop();
-        }
-        if (!mounted) return;
-        AppFeedback.success(
-          context,
-          message:
-              'Invoice saved and printed successfully. POS is ready for the next customer.',
-          duration: const Duration(seconds: 3),
-        );
+      final message = 'Invoice saved. ${result.feedback}';
+      if (!result.completed) {
+        AppFeedback.warning(context, message: message);
+        return;
       }
+      widget.billingCtrl.clearEntirePOS();
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+      if (!mounted) return;
+      AppFeedback.success(
+        context,
+        message: message,
+        duration: const Duration(seconds: 3),
+      );
     } catch (error) {
       if (!mounted) return;
       _setInvoicePrintState(isPrinting: false);
       AppFeedback.error(
         context,
-        message: 'Invoice print failed. Please try again.',
+        message: _invCtrl.isSavedToDb
+            ? 'Invoice saved. Check the issued PDF and printer queue before retrying.'
+            : 'Could not confirm the sale. Check Invoice Center before retrying.',
       );
     }
   }
@@ -231,14 +235,14 @@ class _InvoiceActionStatus extends StatelessWidget {
                 ? SalesPosColors.brandGold
                 : SalesPosColors.warning;
     final title = isPrinted
-        ? 'Invoice Printed'
+        ? 'Sent to printer'
         : isFinalized
             ? 'Invoice Finalized'
             : isReady
                 ? 'Ready to Finalize'
                 : 'Preparing Invoice';
     final subtitle = isPrinted
-        ? 'Printed'
+        ? 'Submitted'
         : isFinalized
             ? 'Saved'
             : isReady

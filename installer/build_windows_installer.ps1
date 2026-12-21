@@ -22,6 +22,7 @@ if (-not $appConfig.Contains(('appVersion = "{0}"' -f $appVersion)) -or
     throw 'AppConfig and backup metadata must match the pubspec release.'
 }
 $installerBaseName = 'Lotus Installation'
+. (Join-Path $PSScriptRoot 'scripts\release_payload.ps1')
 
 . (Join-Path $PSScriptRoot 'google_drive_build_config.ps1')
 $flutterBuildArguments = @('build', 'windows', '--release', '--no-pub')
@@ -60,11 +61,7 @@ try {
         throw 'Release directory is outside the project build folder.'
     }
     if (Test-Path -LiteralPath $releaseDir) {
-        $existingBusinessData = Get-ChildItem -LiteralPath $releaseDir -File -Recurse |
-            Where-Object { $_.Extension -in @('.db', '.sqlite', '.sqlite3', '.lotusbackup') }
-        if ($existingBusinessData) {
-            throw 'Release output contains business data or a backup. Clean build stopped to protect data.'
-        }
+        Assert-LotusReleasePayload -Directory $releaseDir
         Remove-Item -LiteralPath $releaseDir -Recurse -Force
     }
 
@@ -93,15 +90,7 @@ try {
         }
         Copy-Item -LiteralPath $source -Destination (Join-Path $releaseDir $runtimeName) -Force
     }
-    $unexpectedData = Get-ChildItem -LiteralPath $releaseDir -File -Recurse |
-        Where-Object {
-            $_.Extension -in @('.db', '.sqlite', '.sqlite3', '.lotusbackup', '.env', '.bak', '.log', '.lock') -or
-            $_.Name -eq 'google-drive.local.json' -or
-            $_.FullName -match '[\\/](?:test|DevelopmentBackups|Lotus ERP Development|Debug)[\\/]'
-        }
-    if ($unexpectedData) {
-        throw 'Release directory contains business data or development files. Packaging stopped.'
-    }
+    Assert-LotusReleasePayload -Directory $releaseDir
 
     $scriptPath = Join-Path $PSScriptRoot 'lotus_erp.iss'
     & $compiler "/DAppVersion=$appVersion" "/DInstallerBaseName=$installerBaseName" $scriptPath

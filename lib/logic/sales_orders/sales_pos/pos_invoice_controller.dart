@@ -102,7 +102,7 @@ class PosInvoiceController extends ChangeNotifier {
   String selectedTemplateId = PrintTemplateRegistry.defaultTemplateId;
   int printCopies = 1;
   bool includeDuplicateStamp = false;
-  bool usePrinterDriverSettings = true;
+  bool usePrinterDriverSettings = false;
   LotusPrintColorMode printColorMode = LotusPrintColorMode.color;
   MetalType? activePrintMetal;
   final PosInvoicePreviewCache _previewCache = PosInvoicePreviewCache();
@@ -217,7 +217,7 @@ class PosInvoiceController extends ChangeNotifier {
           includeAllMetals: includeAllMetals,
           balanceDueOverride: balanceDueOverride);
 
-  Future<bool> printInvoice(
+  Future<LotusPdfPrintResult> printInvoice(
     PrintFormat format, {
     required BuildContext context,
   }) =>

@@ -209,23 +209,27 @@ extension _NoticeDispatch on _ContactRecoveryScreenState {
         );
         return false;
       }
+      final deliveredBy =
+          method == _NoticeSendMethod.print && reference == 'PDF File'
+              ? _NoticeSendMethod.download
+              : method;
       final recorded = await _controller.recordNoticeDeliveryProof(
         item: item,
         noticeType: noticeType,
         noticeText: text,
         noticeLanguage: language,
-        actionType: switch (method) {
+        actionType: switch (deliveredBy) {
           _NoticeSendMethod.print => GirviNoticeActionTypes.noticePdfPrinted,
           _NoticeSendMethod.whatsapp => GirviNoticeActionTypes.noticePdfShared,
           _NoticeSendMethod.download => GirviNoticeActionTypes.noticePdfSaved,
         },
-        deliveryChannel: switch (method) {
+        deliveryChannel: switch (deliveredBy) {
           _NoticeSendMethod.print => 'Printer',
           _NoticeSendMethod.whatsapp => 'WhatsApp',
           _NoticeSendMethod.download => 'PDF File',
         },
-        deliveryStatus: switch (method) {
-          _NoticeSendMethod.print => 'Printed',
+        deliveryStatus: switch (deliveredBy) {
+          _NoticeSendMethod.print => 'Sent to printer',
           _NoticeSendMethod.whatsapp => 'Share opened',
           _NoticeSendMethod.download => 'Saved',
         },
@@ -266,7 +270,13 @@ extension _NoticeDispatch on _ContactRecoveryScreenState {
           printerPickerTitle: 'Select Notice Printer',
           virtualSaveDialogTitle: 'Save Notice Print Output As',
         );
-        return result.completed ? 'Printer' : null;
+        if (result == LotusPdfPrintResult.failed) {
+          _controller.showInlineMessage(result.feedback);
+        }
+        if (!result.completed) return null;
+        return result == LotusPdfPrintResult.savedVirtualOutput
+            ? 'PDF File'
+            : 'Printer';
       case _NoticeSendMethod.download:
         final outputPath = await FilePicker.platform.saveFile(
           dialogTitle: 'Download Notice PDF',

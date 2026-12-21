@@ -43,12 +43,6 @@ class InvoiceCenterDocumentService {
     return readOriginal(row);
   }
 
-  Future<bool> printOriginal(InvoiceCenterRow row, Uint8List bytes) =>
-      Printing.layoutPdf(
-        name: fileName(row),
-        onLayout: (_) async => bytes,
-      );
-
   Future<bool> shareOriginal(InvoiceCenterRow row, Uint8List bytes) =>
       Printing.sharePdf(bytes: bytes, filename: fileName(row));
 

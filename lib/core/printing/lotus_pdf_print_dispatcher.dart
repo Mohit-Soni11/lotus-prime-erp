@@ -3,9 +3,13 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
+import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
 import '../logging/app_logger.dart';
+import 'issued_pdf_print.dart';
+import 'lotus_printer_picker.dart';
+import 'monochrome_print.dart';
 
 enum LotusPdfPrintResult {
   printed,
@@ -36,6 +40,15 @@ extension LotusPrintColorModeX on LotusPrintColorMode {
 }
 
 extension LotusPdfPrintResultX on LotusPdfPrintResult {
+  String get feedback => switch (this) {
+        LotusPdfPrintResult.printed => 'Sent to printer.',
+        LotusPdfPrintResult.savedVirtualOutput => 'PDF saved to file.',
+        LotusPdfPrintResult.cancelled =>
+          'Printing cancelled. You can reprint this document.',
+        LotusPdfPrintResult.failed =>
+          'Printing could not be confirmed. Check the printer queue before retrying.',
+      };
+
   bool get completed =>
       this == LotusPdfPrintResult.printed ||
       this == LotusPdfPrintResult.savedVirtualOutput;
@@ -51,16 +64,16 @@ class LotusPdfPrintDispatcher {
     required String outputFileName,
     required String printerPickerTitle,
     required String virtualSaveDialogTitle,
-    bool usePrinterSettings = true,
+    bool usePrinterSettings = false,
     LotusPrintColorMode colorMode = LotusPrintColorMode.color,
   }) async {
     if (bytes.isEmpty) return LotusPdfPrintResult.failed;
 
     try {
-      final printer = await Printing.pickPrinter(
-        context: context,
-        title: printerPickerTitle,
-      );
+      final media = issuedPageFormat(bytes);
+      final useDriver = usePrinterSettings || media == null;
+      final printer = await selectLotusPrinter(context, printerPickerTitle,
+          format: media, useDriver: useDriver);
       if (printer == null) return LotusPdfPrintResult.cancelled;
 
       if (isVirtualPdfPrinter(printer)) {
@@ -74,13 +87,18 @@ class LotusPdfPrintDispatcher {
             : LotusPdfPrintResult.cancelled;
       }
 
-      final printed = await Printing.directPrintPdf(
-        printer: printer,
-        name: documentName,
-        usePrinterSettings: usePrinterSettings,
-        outputType: colorMode.outputType,
-        onLayout: (_) async => bytes,
-      );
+      final spoolCopy =
+          Platform.isWindows && colorMode == LotusPrintColorMode.blackAndWhite
+              ? await monochromePrintCopy(bytes)
+              : bytes;
+      final printed = await Future<bool>.sync(() => Printing.directPrintPdf(
+            printer: printer,
+            name: documentName,
+            format: media ?? PdfPageFormat.standard,
+            usePrinterSettings: useDriver,
+            outputType: colorMode.outputType,
+            onLayout: (_) async => spoolCopy,
+          )).timeout(const Duration(minutes: 2));
 
       return printed ? LotusPdfPrintResult.printed : LotusPdfPrintResult.failed;
     } catch (error, stackTrace) {
@@ -93,18 +111,7 @@ class LotusPdfPrintDispatcher {
     }
   }
 
-  bool isVirtualPdfPrinter(Printer printer) {
-    final signature = [
-      printer.name,
-      printer.model,
-      printer.url,
-      printer.comment,
-    ].whereType<String>().join(' ').toLowerCase();
-
-    return signature.contains('pdf') ||
-        signature.contains('xps') ||
-        signature.contains('onenote');
-  }
+  bool isVirtualPdfPrinter(Printer printer) => isFileDestination(printer);
 
   Future<bool> _saveVirtualPrintOutput({
     required Uint8List bytes,

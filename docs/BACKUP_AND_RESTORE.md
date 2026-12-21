@@ -73,7 +73,9 @@ the next authorized startup; it does not manufacture historical snapshots.
 This release does not install a Windows background task and cannot run while
 the computer or application is off.
 
-The verified local copy is always created first. A failed Drive upload keeps
+With local backup enabled, the app creates and verifies the local copy even
+when Drive is disconnected before a scheduled run. Drive-only jobs require
+a linked company account before staging a copy. A failed Drive upload keeps
 that file, shows a retry state, and retries while the application remains open
 with Drive backup enabled. **Retry Upload** also retries the existing file
 without taking another financial snapshot. Existing backups are not

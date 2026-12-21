@@ -32,10 +32,8 @@ extension _ProfileDocumentActions on _CustomerProfileScreenState {
       ),
     );
     if (!mounted || bytes == null) return;
-    await Printing.layoutPdf(
-      name: 'sales_invoice_$billNo.pdf',
-      onLayout: (_) async => bytes,
-    );
+    await printDocumentWithFeedback(context, bytes,
+        name: 'sales_invoice_$billNo.pdf');
   }
 
   Future<void> _previewLinkedDocumentPdf(
@@ -67,10 +65,8 @@ extension _ProfileDocumentActions on _CustomerProfileScreenState {
       ),
     );
     if (!mounted || bytes == null) return;
-    await Printing.layoutPdf(
-      name: 'return_voucher_${document.documentNo}.pdf',
-      onLayout: (_) async => bytes,
-    );
+    await printDocumentWithFeedback(context, bytes,
+        name: 'return_voucher_${document.documentNo}.pdf');
   }
 
   Future<void> _previewGirviInvoice(CustomerLoanModel loan) async {
@@ -82,10 +78,8 @@ extension _ProfileDocumentActions on _CustomerProfileScreenState {
   Future<void> _printGirviInvoice(CustomerLoanModel loan) async {
     final bytes = await _loadIssuedGirviInvoice(loan);
     if (!mounted || bytes == null) return;
-    await Printing.layoutPdf(
-      name: 'girvi_invoice_${loan.loanNo}.pdf',
-      onLayout: (_) async => bytes,
-    );
+    await printDocumentWithFeedback(context, bytes,
+        name: 'girvi_invoice_${loan.loanNo}.pdf');
   }
 
   Future<void> _previewAdvancePdf(CustomerAdvanceOrderModel order) async {
@@ -97,10 +91,8 @@ extension _ProfileDocumentActions on _CustomerProfileScreenState {
   Future<void> _printAdvancePdf(CustomerAdvanceOrderModel order) async {
     final bytes = await _loadIssuedBookingInvoice(order);
     if (!mounted || bytes == null) return;
-    await Printing.layoutPdf(
-      name: 'booking_invoice_${order.orderNo}.pdf',
-      onLayout: (_) async => bytes,
-    );
+    await printDocumentWithFeedback(context, bytes,
+        name: 'booking_invoice_${order.orderNo}.pdf');
   }
 
   Future<void> _showCleanPdfPreview(Uint8List bytes) {

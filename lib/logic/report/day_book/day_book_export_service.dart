@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/printing/issued_pdf_print.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -18,7 +19,7 @@ class DayBookExportService {
   static Future<void> previewPdf(DayBookSummary summary) async {
     final data = await DayBookExportLoader().load(summary);
     final bytes = await buildPdf(summary, data: data);
-    await Printing.layoutPdf(onLayout: (_) async => bytes);
+    await printIssuedPdf(bytes);
   }
 
   static Future<bool> sharePdf(DayBookSummary summary) async {

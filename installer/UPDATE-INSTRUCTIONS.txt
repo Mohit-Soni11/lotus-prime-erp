@@ -1,7 +1,9 @@
-LOTUS ERP VERSION 1 ({{VERSION}}) - INSTALLATION / UPDATE
+LOTUS ERP {{VERSION}} - INSTALLATION / UPDATE
 
 NEW COMPUTER
-1. Open Lotus Installation.exe and complete setup.
+1. Open Lotus Installation.exe and select a drive. Choose a folder if needed.
+   Double-click a folder to open it. Review both automatic paths and the
+   optional Lotus ERP desktop shortcut before installing.
 2. Launch Lotus ERP and choose Create Company to register the first owner.
    This option appears only when the Windows user has no existing owner account.
 3. Verify the email from Lotus ERP. Sign in online using that email address.
@@ -30,7 +32,7 @@ A backup-complete.txt file identifies a successfully verified backup.
 The final setup page displays the full backup location.
 
 Setup keeps your existing business-data folder, including a custom drive.
-The default location is %LOCALAPPDATA%\Lotus ERP\Data.
+On a new PC, selecting D gives D:\Lotus ERP and D:\Lotus ERP Data.
 
 AFTER UPDATING
 1. Open Settings > Backup & Restore > View recovery key. Store the key

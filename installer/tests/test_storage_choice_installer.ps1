@@ -1,3 +1,5 @@
+param([switch]$UseReleasePayload)
+
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
@@ -9,7 +11,7 @@ $testRoot = Join-Path $projectRoot "tmp\installer-storage-$runId"
 $payload = Join-Path $testRoot 'payload'
 $output = Join-Path $testRoot 'packages'
 $installDir = Join-Path $testRoot 'installed'
-$selectedData = Join-Path $testRoot 'selected-business-data'
+$selectedData = "$installDir Data"
 $appData = Join-Path $env:LOCALAPPDATA $productName
 $roamingData = Join-Path (Join-Path $env:APPDATA $productName) $productName
 $compiler = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'
@@ -28,12 +30,29 @@ Set-Content -LiteralPath (Join-Path $payload 'lotus_erp.exe') -Value 'fixture'
 Set-Content -LiteralPath (Join-Path $payload 'flutter_windows.dll') -Value 'fixture'
 Set-Content -LiteralPath (Join-Path $payload 'data\icudtl.dat') -Value 'fixture'
 
+if ($UseReleasePayload) {
+    $payload = Join-Path $projectRoot 'build\windows\x64\runner\Release'
+    . (Join-Path $projectRoot 'installer\scripts\release_payload.ps1')
+    Assert-LotusReleasePayload -Directory $payload
+}
+
 try {
-    & $compiler '/Q' "/DProductName=$productName" "/DProductId=$productId" "/DReleaseDir=$payload" "/DInstallerOutputDir=$output" "/DInstallerStorageTestRoot=$selectedData" '/DInstallerBaseName=Lotus-Storage-Choice-Test' $script
+    & $compiler '/Q' "/DProductName=$productName" "/DProductId=$productId" "/DReleaseDir=$payload" "/DInstallerOutputDir=$output" '/DInstallerBaseName=Lotus-Storage-Choice-Test' $script
     if ($LASTEXITCODE -ne 0) { throw 'Storage test installer compilation failed.' }
 
     $setup = Join-Path $output 'Lotus-Storage-Choice-Test.exe'
-    $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS', "/DIR=`"$installDir`"")
+    $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS', '/MERGETASKS=!desktopicon', "/DIR=`"$installDir`"")
+    [void][IO.Directory]::CreateDirectory($selectedData)
+    $sentinel = Join-Path $selectedData 'existing-record.txt'
+    Set-Content -LiteralPath $sentinel -Value 'keep'
+    $blocked = Start-Process -FilePath $setup -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
+    if ($blocked.ExitCode -eq 0 -or (Test-Path -LiteralPath $installDir) -or
+        (Get-Content -LiteralPath $sentinel -Raw).Trim() -ne 'keep') {
+        throw 'Setup did not protect an occupied data folder.'
+    }
+    Remove-Item -LiteralPath $sentinel
+    [IO.Directory]::Delete($selectedData)
+
     $result = Start-Process -FilePath $setup -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
     if ($result.ExitCode -ne 0) { throw 'Fresh storage test installation failed.' }
 
@@ -42,6 +61,16 @@ try {
     if ((Get-Content -LiteralPath $choice -Raw).Trim() -ne $selectedData) { throw 'Installer saved the wrong data folder.' }
     if (Test-Path -LiteralPath $selectedData) { throw 'Installer created business data before the app starts.' }
 
+    $files = @(Get-ChildItem -LiteralPath $payload -Recurse -File | Where-Object {
+        $_.DirectoryName -ne $payload -or $_.Extension -eq '.dll' -or $_.Name -eq 'lotus_erp.exe'
+    })
+    foreach ($file in $files) {
+        $installed = Join-Path $installDir $file.FullName.Substring($payload.Length + 1)
+        if ((Get-FileHash -LiteralPath $file.FullName).Hash -ne (Get-FileHash -LiteralPath $installed).Hash) {
+            throw "Installed file differs from release: $installed"
+        }
+    }
+    Write-Output "PASS. Occupied data folder protected. Verified $($files.Count) installed files by SHA-256."
     $uninstaller = Join-Path $installDir 'unins000.exe'
     $result = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -WindowStyle Hidden -Wait -PassThru
     if ($result.ExitCode -ne 0) { throw 'Standard uninstall failed.' }
@@ -65,6 +94,7 @@ try {
     New-Item -ItemType Directory -Path $cacheRoot -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $cacheRoot 'share.pdf') -Value 'temporary fixture'
 
+    $payload = Join-Path $testRoot 'payload'
     & $compiler '/Q' '/DInstallerUninstallTestMode=1' "/DInstallerCacheTestRoot=$cacheRoot" "/DProductName=$productName" "/DProductId=$productId" "/DReleaseDir=$payload" "/DInstallerOutputDir=$output" '/DInstallerBaseName=Lotus-Storage-Full-Test' $script
     if ($LASTEXITCODE -ne 0) { throw 'Full-uninstall test installer compilation failed.' }
     $fullSetup = Join-Path $output 'Lotus-Storage-Full-Test.exe'

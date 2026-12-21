@@ -65,10 +65,7 @@ extension _GirviInvoiceHubDocumentActions on GirviInvoiceHubController {
     final bytes = await buildPrintPdfBytes();
     if (bytes == null) return LotusPdfPrintResult.failed;
     if (context == null) {
-      final printed = await Printing.layoutPdf(
-        name: _fileName,
-        onLayout: (_) async => bytes,
-      );
+      final printed = await printIssuedPdf(bytes, name: _fileName);
       return printed
           ? LotusPdfPrintResult.printed
           : LotusPdfPrintResult.cancelled;

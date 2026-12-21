@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/printing/issued_pdf_print.dart';
 import 'package:lotus_erp/core/feedback/app_notice.dart';
 import 'dart:io';
 import 'dart:typed_data';
@@ -76,10 +77,7 @@ class CustomerMetalPurchaseLedgerActions {
         templateId: templateId,
         displaySettings: displaySettings,
       );
-      await Printing.layoutPdf(
-        name: _pdfFileName(entry),
-        onLayout: (_) async => bytes,
-      );
+      await printIssuedPdf(bytes, name: _pdfFileName(entry));
     });
   }
 
@@ -141,10 +139,8 @@ class CustomerMetalPurchaseLedgerActions {
 
     await _runWithErrorSnackBar(context, () async {
       final bytes = await _buildPhotoPrintBytes(entry, photo);
-      await Printing.layoutPdf(
-        name: '${entry.referenceNo}-seller-photo.pdf',
-        onLayout: (_) async => bytes,
-      );
+      await printIssuedPdf(bytes,
+          name: '${entry.referenceNo}-seller-photo.pdf');
     });
   }
 

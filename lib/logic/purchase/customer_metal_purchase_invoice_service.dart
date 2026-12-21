@@ -1,8 +1,8 @@
+import 'package:lotus_erp/core/printing/issued_pdf_print.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 
 import '../../core/formatting/invoice_address_formatter.dart';
 import '../../core/pdf/lotus_pdf_theme.dart';
@@ -216,10 +216,7 @@ class CustomerMetalPurchaseInvoiceService {
   static Future<void> printInvoice(PurchaseEntryController controller) async {
     final invoice = CustomerMetalPurchaseInvoiceData.fromController(controller);
     final bytes = await buildInvoiceBytesForData(invoice);
-    await Printing.layoutPdf(
-      name: _fileName(invoice),
-      onLayout: (_) async => bytes,
-    );
+    await printIssuedPdf(bytes, name: _fileName(invoice));
   }
 
   static Future<Uint8List> buildInvoiceBytes(

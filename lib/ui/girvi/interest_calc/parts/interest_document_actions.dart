@@ -203,9 +203,7 @@ extension InterestDocumentActions on _InterestCalcScreenState {
         virtualSaveDialogTitle: 'Save Girvi Print Output As',
       );
       if (!mounted) return;
-      if (!result.completed && result != LotusPdfPrintResult.cancelled) {
-        _showInfoFeedback('Girvi document could not be printed.');
-      }
+      _showInfoFeedback(result.feedback);
     } catch (_) {
       if (mounted) _showInfoFeedback('Girvi document could not be printed.');
     }

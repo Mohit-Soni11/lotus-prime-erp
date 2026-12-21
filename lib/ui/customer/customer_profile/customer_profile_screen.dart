@@ -1,7 +1,7 @@
+import 'package:lotus_erp/core/printing/print_document_action.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:printing/printing.dart';
 import 'package:intl/intl.dart';
 import '../../../core/documents/issued_pdf_preview_dialog.dart';
 import '../../../theme/customer/customer_profile/customer_profile_theme.dart';

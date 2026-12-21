@@ -1,10 +1,12 @@
+import 'package:lotus_erp/core/pdf/lotus_pdf_field.dart';
+import 'package:lotus_erp/core/pdf/lotus_pdf_theme.dart';
+import 'package:lotus_erp/core/printing/print_document_action.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 
 import '../../../logic/finance/due_receipt_history/due_receipt_history_controller.dart';
 import '../../../models/finance/due_receipt_history/due_receipt_history_model.dart';
@@ -57,7 +59,11 @@ class _DueReceiptHistoryScreenState extends State<DueReceiptHistoryScreen> {
     final stats = DueReceiptStatsModel.fromReceipts(receipts);
     final generatedAt =
         DueReceiptHistoryController.formatDateTime(DateTime.now());
-    final pdf = pw.Document();
+    final pdf = pw.Document(theme: await LotusPdfTheme.reportTheme());
+    final nameField = await LotusPdfField.prepare(
+        receipts.map((r) => r.customerName),
+        style: const pw.TextStyle(fontSize: 7.5),
+        maxWidth: 80);
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
@@ -113,7 +119,7 @@ class _DueReceiptHistoryScreenState extends State<DueReceiptHistoryScreen> {
                 .map(
                   (receipt) => [
                     receipt.receiptNo,
-                    receipt.customerName,
+                    nameField(receipt.customerName),
                     receipt.mobile,
                     receipt.billNo,
                     receipt.paymentModeLabel,
@@ -137,7 +143,10 @@ class _DueReceiptHistoryScreenState extends State<DueReceiptHistoryScreen> {
         ],
       ),
     );
-    await Printing.layoutPdf(onLayout: (_) async => pdf.save());
+    final bytes = await pdf.save();
+    if (!mounted) return;
+    await printDocumentWithFeedback(context, bytes,
+        name: 'Receipt History.pdf');
   }
 
   Future<void> _handleExportCsv() async {

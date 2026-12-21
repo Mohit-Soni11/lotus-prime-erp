@@ -18,49 +18,18 @@ extension _PrintActions on _CustomerMetalPurchaseInvoicePreviewScreenState {
     _schedulePdfRebuild();
   }
 
-  Future<bool> _printInvoice({
-    Uint8List? invoiceBytes,
-    String? invoiceFileName,
-    bool showSuccess = true,
-  }) async {
-    final bytes = invoiceBytes ?? _pdfBytes;
-    if (bytes == null || _isPrinting) return false;
-    final fileName = invoiceFileName ?? _fileName();
-
-    _updateView(() => _isPrinting = true);
-    try {
-      final result = await _printDispatcher.dispatch(
-        context: context,
-        bytes: bytes,
-        documentName:
-            fileName.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), ''),
-        outputFileName: fileName,
-        printerPickerTitle: 'Select Purchase Invoice Printer',
-        virtualSaveDialogTitle: 'Save Purchase Invoice Print Output As',
-        usePrinterSettings: _usePrinterDriverSettings,
-        colorMode: _printColorMode,
-      );
-      if (!result.completed) {
-        if (result == LotusPdfPrintResult.failed && mounted) {
-          AppFeedback.error(
-            context,
-            message: 'Unable to print invoice. Please try again.',
-          );
-        }
-        return false;
-      }
-
-      if (!mounted) return true;
-      _updateView(() => _hasPrintedPurchaseInvoice = true);
-      if (showSuccess) {
-        AppFeedback.success(context, message: 'Invoice sent to printer.');
-      }
-      return true;
-    } catch (_) {
-      return false;
-    } finally {
-      if (mounted) _updateView(() => _isPrinting = false);
-    }
+  Future<LotusPdfPrintResult> _printInvoice(Uint8List bytes, String fileName) {
+    return _printDispatcher.dispatch(
+      context: context,
+      bytes: bytes,
+      documentName:
+          fileName.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), ''),
+      outputFileName: fileName,
+      printerPickerTitle: 'Select Purchase Invoice Printer',
+      virtualSaveDialogTitle: 'Save Purchase Invoice Print Output As',
+      usePrinterSettings: _usePrinterDriverSettings,
+      colorMode: _printColorMode,
+    );
   }
 
   Future<bool> _finalizePurchaseForCompletion() async {
@@ -105,9 +74,17 @@ extension _PrintActions on _CustomerMetalPurchaseInvoicePreviewScreenState {
   Future<void> _finalizePrintAndNewPurchase() async {
     if (_isCompletingPurchase || _isPrinting) return;
 
+    if (_isBuilding) return;
+    if (_pdfRebuildDebounce?.isActive == true) {
+      _pdfRebuildDebounce?.cancel();
+      await _buildPdf();
+      if (!mounted || _isBuilding || _isPrinting || _isCompletingPurchase) {
+        return;
+      }
+    }
     final bytes = _pdfBytes;
-    if (bytes == null || _isBuilding) return;
-    final fileName = _fileName();
+    if (bytes == null) return;
+    final fileName = _issuedFileName ?? _fileName();
 
     _updateView(() => _isCompletingPurchase = true);
     final saved = await _finalizePurchaseForCompletion();
@@ -118,28 +95,24 @@ extension _PrintActions on _CustomerMetalPurchaseInvoicePreviewScreenState {
       return;
     }
 
-    final printed = await _printInvoice(
-      invoiceBytes: bytes,
-      invoiceFileName: fileName,
-      showSuccess: false,
-    );
+    _pdfBuildSerial++;
+    _pdfBytes = bytes;
+    _issuedFileName = fileName;
+    _updateView(() => _isPrinting = true);
+    final result = await _printInvoice(bytes, fileName);
     if (!mounted) return;
-
-    Navigator.of(context).pop();
-    if (printed) {
-      AppFeedback.success(
-        context,
-        message:
-            'Purchase saved and printed successfully. New purchase is ready.',
-        duration: const Duration(seconds: 3),
-      );
-    } else {
-      AppFeedback.warning(
-        context,
-        message: 'Purchase saved successfully. Print was not completed.',
-        duration: const Duration(seconds: 3),
-      );
+    _updateView(() {
+      _isPrinting = false;
+      _isCompletingPurchase = false;
+      _hasPrintedPurchaseInvoice = result == LotusPdfPrintResult.printed;
+    });
+    final message = 'Purchase saved. ${result.feedback}';
+    if (!result.completed) {
+      AppFeedback.warning(context, message: message);
+      return;
     }
+    Navigator.of(context).pop();
+    AppFeedback.success(context, message: message);
   }
 
   List<String> _presentMetalKeys() {

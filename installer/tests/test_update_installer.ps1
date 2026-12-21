@@ -28,7 +28,7 @@ function Invoke-Package([string]$Version, [string]$BaseName = '') {
 }
 
 function Invoke-Setup([string]$File, [string]$LogName, [bool]$SpecifyDirectory, [string]$Directory = $installDir) {
-    $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS', "/LOG=`"$(Join-Path $testRoot $LogName)`"")
+    $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS', '/MERGETASKS=!desktopicon', "/LOG=`"$(Join-Path $testRoot $LogName)`"")
     if ($SpecifyDirectory) { $arguments += "/DIR=`"$Directory`"" }
     $process = Start-Process -FilePath $File -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
     return $process.ExitCode

@@ -53,7 +53,7 @@ class BookingInvoicePreviewController extends ChangeNotifier {
   String selectedTemplateId = PrintTemplateRegistry.defaultTemplateId;
   int printCopies = 1;
   bool includeDuplicateStamp = false;
-  bool usePrinterDriverSettings = true;
+  bool usePrinterDriverSettings = false;
   LotusPrintColorMode printColorMode = LotusPrintColorMode.color;
   bool includeCustomerAddress = true;
   bool includeTerms = true;
@@ -278,11 +278,11 @@ class BookingInvoicePreviewController extends ChangeNotifier {
     }
   }
 
-  Future<bool> printInvoice(BuildContext context) async {
+  Future<LotusPdfPrintResult> printInvoice(BuildContext context) async {
     final bytes = await _latestBytes();
-    if (bytes == null || !context.mounted) return false;
+    if (bytes == null || !context.mounted) return LotusPdfPrintResult.failed;
 
-    final result = await _printDispatcher.dispatch(
+    return _printDispatcher.dispatch(
       context: context,
       bytes: bytes,
       documentName: _pdfBaseName,
@@ -292,7 +292,6 @@ class BookingInvoicePreviewController extends ChangeNotifier {
       usePrinterSettings: usePrinterDriverSettings,
       colorMode: printColorMode,
     );
-    return result.completed;
   }
 
   Future<bool> shareInvoicePdf() async {

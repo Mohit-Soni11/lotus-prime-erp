@@ -110,7 +110,11 @@ class BackupRuntime {
     _ticking = true;
     try {
       final backup = await coordinator();
-      await backup.refreshCompanyConnection();
+      try {
+        await backup.refreshCompanyConnection();
+      } catch (_) {
+        // Local scheduling remains available. Upload checks ownership separately.
+      }
       await backup.scheduledTick(DateTime.now());
     } catch (_) {
       /* Backup failures are reported in the backup workspace. */

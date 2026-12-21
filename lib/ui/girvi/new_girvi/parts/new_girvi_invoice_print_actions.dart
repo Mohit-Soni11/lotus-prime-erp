@@ -5,7 +5,7 @@ extension NewGirviInvoicePrintActions on _NewGirviScreenState {
     _syncPledgedItemsToController();
     final customer = _ctrl.selectedCustomer;
     if (customer == null) return;
-    final pdf = pw.Document();
+    final pdf = pw.Document(theme: await LotusPdfTheme.reportTheme());
     final createdAt = DateTime.now();
     final itemPhotos = _pledgedItems
         .expand(
@@ -257,10 +257,8 @@ extension NewGirviInvoicePrintActions on _NewGirviScreenState {
       ),
     );
 
-    await Printing.layoutPdf(
-      onLayout: (_) async => pdf.save(),
-      name: 'girvi_invoice_${_ctrl.ticketNo.replaceAll('/', '_')}.pdf',
-    );
+    await printIssuedPdf(await pdf.save(),
+        name: 'girvi_invoice_${_ctrl.ticketNo.replaceAll('/', '_')}.pdf');
   }
 
   Widget _animated(int i, Widget child) => FadeTransition(

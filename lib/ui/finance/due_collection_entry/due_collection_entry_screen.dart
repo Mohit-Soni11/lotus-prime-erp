@@ -1,10 +1,12 @@
+import 'package:lotus_erp/core/pdf/lotus_pdf_field.dart';
+import 'package:lotus_erp/core/pdf/lotus_pdf_theme.dart';
+import 'package:lotus_erp/core/printing/print_document_action.dart';
 import 'dart:async';
 
 import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 
 import '../due_receipt_history/due_receipt_history_screen.dart';
 import '../../../logic/finance/due_collection_entry/due_collection_entry_controller.dart';

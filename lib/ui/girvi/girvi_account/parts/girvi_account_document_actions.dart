@@ -65,11 +65,9 @@ extension _GirviAccountDocumentActions on _GirviAccountDetailScreenState {
       final bytes = await _buildAccountPdf(account, kind);
       if (!mounted || widget.loanId != account.loan.id) return;
 
-      await Printing.layoutPdf(
-        name:
-            'girvi_${kind.fileSuffix}_${_safePdfName(account.loan.ticketNo)}.pdf',
-        onLayout: (_) async => bytes,
-      );
+      await printIssuedPdf(bytes,
+          name:
+              'girvi_${kind.fileSuffix}_${_safePdfName(account.loan.ticketNo)}.pdf');
     } on _IssuedInvoiceMissing {
       if (mounted) {
         _showMessage(

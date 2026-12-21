@@ -1,19 +1,13 @@
 part of '../pos_invoice_controller.dart';
 
 extension _InvoiceExport on PosInvoiceController {
-  Future<bool> _printInvoice(
+  Future<LotusPdfPrintResult> _printInvoice(
     PrintFormat format, {
     required BuildContext context,
   }) async {
-    if (!isSavedToDb && format != selectedFormat) {
-      selectedFormat = format;
-      await _refreshActivePreviewPdf();
-    }
-    await finalizeInvoiceIfNeeded();
-    if (invoice == null) return false;
     final printBytes = await buildPrintPdfBytes(format);
-    if (printBytes == null) return false;
-    if (!context.mounted) return false;
+    if (printBytes == null) return LotusPdfPrintResult.failed;
+    if (!context.mounted) return LotusPdfPrintResult.failed;
     return _outputService.printPdf(
       context: context,
       bytes: printBytes,

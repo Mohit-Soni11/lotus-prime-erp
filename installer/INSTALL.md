@@ -21,8 +21,8 @@ database files. A Windows user who has never run a production Lotus ERP build
 starts with a fresh account and empty business records. Development records
 are stored separately and are not imported into the installed application.
 
-The release build includes `config/email-recovery.json` and the developer's
-`config/google-drive.local.json`. After signing in, the owner can connect a
+Release compilation reads `config/email-recovery.json` and the developer's
+`config/google-drive.local.json` as build inputs. Packaging blocks the raw files. After signing in, the owner can connect a
 Google account in **Backup & Restore** after confirming the current Firebase
 password. Firebase handles sign-in and email password resets independently of
 Google Drive. Local passwords and mobile recovery are no longer supported.
@@ -32,10 +32,26 @@ The old development shop database lived under `.dart_tool`, where
 in their application-support directory. The installer build script cleans
 only generated Release output.
 
+## Desktop and printing
+
+The wizard shows both folder paths. Fresh installs preselect the **Lotus ERP**
+desktop shortcut. Regenerate the icon and wizard artwork with
+`installer/scripts/build_brand_assets.ps1` if the original Gold Lotus Clean
+logo changes. Verify the logo on the installed shortcut and taskbar.
+
+Install the printer in Windows and load the matching paper. The invoice picker
+uses the document size by default. Turn on **Printer Driver Settings** to use
+the device's tray and paper defaults. Confirm a real sample on each A4 and
+thermal device before billing. A submission message only indicates handoff.
+If output is uncertain, check the print queue before reprinting the saved bill.
+PDF destinations save a file. Changes to printing leave the issued PDF intact.
+
 ## Data and updates
 
-On a fresh install, Setup lets the user choose the program folder and a
-separate, empty business-data folder on a connected drive. The defaults are
+For a new installation, select a local drive. Click a folder to choose it
+or double-click to explore it. The two paths below the folder list update
+automatically. A selection of D maps to `D:\Lotus ERP` and `D:\Lotus ERP Data`.
+Selecting the Windows drive itself uses the per-user defaults
 `%LOCALAPPDATA%\Programs\Lotus ERP` and `%LOCALAPPDATA%\Lotus ERP\Data`.
 Both SQLite databases, issued invoices, photos and attachments use the chosen
 business-data folder. Setup records the choice; the app claims the folder on

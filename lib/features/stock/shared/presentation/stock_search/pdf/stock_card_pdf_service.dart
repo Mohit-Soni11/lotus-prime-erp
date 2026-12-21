@@ -1,7 +1,7 @@
 part of '../stock_search_screen.dart';
 
 Future<Uint8List> _buildStockCardPdfBytes(StockSearchResult item) async {
-  final document = pw.Document();
+  final document = pw.Document(theme: await LotusPdfTheme.reportTheme());
   final gold = PdfColor.fromHex('#D4AF37');
   final dark = PdfColor.fromHex('#111827');
   final muted = PdfColor.fromHex('#64748B');
@@ -294,10 +294,7 @@ String _stockCardPdfFileName(StockSearchResult item) {
 
 Future<void> _printStockCard(StockSearchResult item) async {
   final bytes = await _buildStockCardPdfBytes(item);
-  await Printing.layoutPdf(
-    name: _stockCardPdfFileName(item),
-    onLayout: (_) async => bytes,
-  );
+  await printIssuedPdf(bytes, name: _stockCardPdfFileName(item));
 }
 
 Future<void> _exportStockCard(StockSearchResult item) async {

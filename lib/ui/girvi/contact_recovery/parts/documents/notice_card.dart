@@ -42,7 +42,7 @@ class _NoticeDocumentCard extends StatelessWidget {
       GirviNoticeActionTypes.noticePdfShared =>
         'WhatsApp share opened. Delivery not confirmed.',
       GirviNoticeActionTypes.noticePdfPrinted =>
-        'Notice printed. Delivery not confirmed.',
+        'Sent to printer. Delivery not confirmed.',
       GirviNoticeActionTypes.noticePdfSaved =>
         'PDF downloaded. Delivery not confirmed.',
       _ => 'Notice prepared. PDF not issued yet.',

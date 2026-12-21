@@ -81,10 +81,7 @@ class _InventoryBatchDossierScreenState
       batch: widget.batch,
       type: type,
     );
-    await Printing.layoutPdf(
-      name: _batchPdfFileName(widget.batch, type),
-      onLayout: (_) async => bytes,
-    );
+    await printIssuedPdf(bytes, name: _batchPdfFileName(widget.batch, type));
   }
 
   void _viewDocument(BuildContext context, _InventoryBatchDocumentType type) {

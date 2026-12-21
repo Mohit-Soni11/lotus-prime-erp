@@ -134,13 +134,11 @@ void main() {
     expect(controller.drive.auth.email, isNull);
   });
 
-  test('refresh retains a linked Drive session without Gmail access',
-      () async {
+  test('refresh retains a linked Drive session without Gmail access', () async {
     recoveryLinker.linked = true;
     final secrets = controller.drive.auth.secrets as MemoryBackupSecrets;
     final tokens = jsonDecode(secrets.values['google-tokens']!) as Map;
-    tokens['scope'] =
-        '${GoogleDriveAuth.driveScope} openid email';
+    tokens['scope'] = '${GoogleDriveAuth.driveScope} openid email';
     secrets.values['google-tokens'] = jsonEncode(tokens);
 
     await controller.refreshCompanyConnection();
@@ -154,6 +152,59 @@ void main() {
     expect(recoveryLinker.linked, isFalse);
     expect(controller.recoveryLinked, isFalse);
     expect(controller.drive.auth.connected, isFalse);
+  });
+
+  test('disconnected Drive does not block or duplicate a scheduled local copy',
+      () async {
+    recoveryLinker.linked = true;
+    final now = DateTime(2026, 11, 1, 20);
+    await controller.saveSettings(BackupSettings(
+      localFolder: fixture.locations.local.path,
+      googleDriveEnabled: true,
+      schedule: BackupSchedule(
+          frequency: BackupFrequency.daily,
+          startedAt: now.subtract(const Duration(days: 2))),
+    ));
+    await controller.drive.auth.forgetLocalConnection();
+    await controller.scheduledTick(now);
+    final copy = controller.records.single;
+    expect(copy.driveId, isNull);
+    expect(copy.cloudError, contains('Reconnect'));
+    expect(await File(copy.localPath!).exists(), isTrue);
+    expect(controller.settings!.schedule.lastCompletedAt, isNotNull);
+    await controller.scheduledTick(now);
+    expect(controller.records.single.id, copy.id);
+  });
+
+  test('an unlinked account cannot receive a local backup or its retry',
+      () async {
+    recoveryLinker.linked = true;
+    uploadSucceeds = true;
+    await controller.saveSettings(BackupSettings(
+        localFolder: fixture.locations.local.path, googleDriveEnabled: true));
+    recoveryLinker.linked = false;
+    await controller.backupNow();
+    final copy = controller.records.single;
+    expect(copy.driveId, isNull);
+    expect(await File(copy.localPath!).exists(), isTrue);
+    await expectLater(controller.retryUpload(copy), throwsStateError);
+    recoveryLinker.linked = true;
+    await controller.retryUpload(copy);
+    expect(controller.records.single.driveId, isNotNull);
+    expect(await File(copy.localPath!).exists(), isTrue);
+  });
+
+  test('Drive-only jobs do not create a local copy when disconnected',
+      () async {
+    recoveryLinker.linked = true;
+    await controller.saveSettings(BackupSettings(
+        localFolder: fixture.locations.local.path,
+        localEnabled: false,
+        googleDriveEnabled: true));
+    await controller.drive.auth.forgetLocalConnection();
+    await expectLater(controller.backupNow(), throwsStateError);
+    expect(controller.records, isEmpty);
+    expect(controller.settings!.schedule.lastCompletedAt, isNull);
   });
 
   test('Drive outage keeps a verified local backup and records a retry',

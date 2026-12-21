@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/printing/lotus_pdf_print_dispatcher.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
@@ -235,27 +236,24 @@ class _BookingInvoicePreviewScreenState
         return;
       }
 
-      final printed = await _controller.printInvoice(context);
+      final result = await _controller.printInvoice(context);
       if (!mounted) return;
       setState(() {
         _isPrinting = false;
-        _isPrinted = printed || _isPrinted;
+        _isPrinted = result == LotusPdfPrintResult.printed || _isPrinted;
       });
-      if (printed) {
-        Navigator.of(context).pop();
-        if (!mounted) return;
-        AppFeedback.success(
-          context,
-          message:
-              'Booking invoice saved and printed successfully. New booking is ready.',
-          duration: const Duration(seconds: 3),
-        );
-      } else {
-        AppFeedback.success(
-          context,
-          message: 'Booking saved successfully. Print was cancelled.',
-        );
+      final message = 'Booking saved. ${result.feedback}';
+      if (!result.completed) {
+        AppFeedback.warning(context, message: message);
+        return;
       }
+      Navigator.of(context).pop();
+      if (!mounted) return;
+      AppFeedback.success(
+        context,
+        message: message,
+        duration: const Duration(seconds: 3),
+      );
     } catch (_) {
       if (!mounted) return;
       setState(() => _isPrinting = false);

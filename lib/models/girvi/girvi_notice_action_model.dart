@@ -137,7 +137,7 @@ class GirviNoticeAction {
       case GirviNoticeActionTypes.noticePdfSaved:
         return 'Notice PDF saved';
       case GirviNoticeActionTypes.noticePdfPrinted:
-        return 'Notice PDF printed';
+        return 'Notice sent to printer';
       case GirviNoticeActionTypes.noticePdfShared:
         return 'WhatsApp share opened';
       case GirviNoticeActionTypes.noticeDeliveryRecorded:

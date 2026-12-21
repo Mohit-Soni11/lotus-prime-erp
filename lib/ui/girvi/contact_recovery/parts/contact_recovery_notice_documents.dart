@@ -283,25 +283,36 @@ extension _NoticeDocuments on _ContactRecoveryScreenState {
     if (!await _canDeliverApprovedNotice(draft)) return;
     try {
       final bytes = await _buildSavedNoticePdf(draft);
-      final printed = await Printing.layoutPdf(
-        name: draft.fileName,
-        onLayout: (_) async => bytes,
+      if (!mounted) return;
+      final result = await const LotusPdfPrintDispatcher().dispatch(
+        context: context,
+        bytes: bytes,
+        documentName: draft.fileName,
+        outputFileName: draft.fileName,
+        printerPickerTitle: 'Select Notice Printer',
+        virtualSaveDialogTitle: 'Save Notice PDF',
       );
-      if (printed) {
-        final proofRecorded = await _controller.recordNoticeDeliveryProof(
-          item: item,
-          noticeType: draft.noticeType,
-          noticeText: draft.noticeText,
-          noticeLanguage: draft.language,
-          noticeActionId: draft.action.id,
-          actionType: GirviNoticeActionTypes.noticePdfPrinted,
-          deliveryChannel: 'Printer',
-          deliveryStatus: 'Printed',
-        );
-        _controller.showInlineMessage(
-          '${draft.action.noticeLabel} (${draft.language.label}) PDF sent to printer for ticket ${item.loan.ticketNo}.${proofRecorded ? '' : ' Saving the audit record failed.'}',
-        );
+      if (!mounted) return;
+      if (!result.completed) {
+        _controller.showInlineMessage(result.feedback);
+        return;
       }
+      final saved = result == LotusPdfPrintResult.savedVirtualOutput;
+      final proofRecorded = await _controller.recordNoticeDeliveryProof(
+        item: item,
+        noticeType: draft.noticeType,
+        noticeText: draft.noticeText,
+        noticeLanguage: draft.language,
+        noticeActionId: draft.action.id,
+        actionType: saved
+            ? GirviNoticeActionTypes.noticePdfSaved
+            : GirviNoticeActionTypes.noticePdfPrinted,
+        deliveryChannel: saved ? 'PDF File' : 'Printer',
+        deliveryStatus: saved ? 'Saved' : 'Sent to printer',
+      );
+      _controller.showInlineMessage(
+        '${draft.action.noticeLabel} (${draft.language.label}) ticket ${item.loan.ticketNo}. ${result.feedback}${proofRecorded ? '' : ' Saving the audit record failed.'}',
+      );
     } catch (_) {
       _controller.showInlineMessage(
         '${draft.action.noticeLabel} PDF could not be printed.',

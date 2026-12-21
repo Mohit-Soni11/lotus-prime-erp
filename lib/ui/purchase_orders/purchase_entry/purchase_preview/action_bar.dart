@@ -76,7 +76,7 @@ extension _ActionBar on _CustomerMetalPurchaseInvoicePreviewScreenState {
   }
 
   Widget _preview() {
-    if (_isBuilding) {
+    if (_isBuilding && _pdfBytes == null) {
       return const Center(
         child: CircularProgressIndicator(
           color: PurchaseEntryColors.purchaseAccent,
