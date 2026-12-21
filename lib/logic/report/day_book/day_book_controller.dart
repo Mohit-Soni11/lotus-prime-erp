@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -364,7 +365,8 @@ class DayBookController extends ChangeNotifier {
   double get physicalCashAmount => denomination.physicalTotal;
   double get cashDifference => physicalCashAmount - systemCashAmount;
   bool get isCashMatched =>
-      _summary?.moneyFlow != null && cashDifference.abs() < 0.01;
+      _summary?.moneyFlow != null &&
+      RupeePrecision.sameAmount(physicalCashAmount, systemCashAmount);
   bool get isMetalPositionVerified => _summary?.metalPositionVerified == true;
   bool get isRecordedMetalPositionConsistent {
     final position = _summary?.ownedStockPosition;
@@ -390,8 +392,7 @@ class DayBookController extends ChangeNotifier {
           'Day Book closing balances are unavailable. Refresh and retry.';
       return false;
     }
-    if (!physicalBank.isFinite ||
-        (physicalBank - money.closingBank).abs() >= 0.01) {
+    if (!RupeePrecision.sameAmount(physicalBank, money.closingBank)) {
       closeError =
           'The bank balance does not match the recorded closing balance.';
       return false;

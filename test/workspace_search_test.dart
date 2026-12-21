@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/constants/enums.dart';
+import 'package:lotus_erp/constants/app_routes.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/logic/dashboard/dashboard_repository.dart';
 import 'package:lotus_erp/models/dashboard/search_result.dart';
@@ -69,6 +70,64 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('settings stay accessible when record lookup fails',
+      (tester) async {
+    SearchResult? picked;
+    await show(tester, (term, scope) async => throw StateError('Unavailable'),
+        (v) => picked = v);
+    await tester.enterText(find.byType(TextField), 'billing set');
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    expect(find.text('Records unavailable'), findsOneWidget);
+    expect(find.text('Billing Setup'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(picked?.type, 'Setting');
+    expect(picked?.id, AppRoutes.billingSetupRoute);
+  });
+
+  testWidgets('supplier filter supports compact windows and keyboard selection',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 480));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SearchResult? picked;
+    await show(tester, (term, scope) async {
+      expect(scope, SearchScope.supplier);
+      return const [
+        SearchResult(
+            id: '23',
+            title: 'Lotus Gold',
+            subtitle: '9000000000',
+            type: 'Supplier')
+      ];
+    }, (v) => picked = v);
+    await tester.tap(find.byTooltip('Search in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Supplier'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'lotus');
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(picked?.id, '23');
+  });
+
+  testWidgets('exact workspace opens while the record query is pending',
+      (tester) async {
+    SearchResult? picked;
+    final pending = Completer<List<SearchResult>>();
+    await show(tester, (term, scope) => pending.future, (v) => picked = v);
+    await tester.enterText(find.byType(TextField), 'day book');
+    await tester.pump(const Duration(milliseconds: 240));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(picked?.id, AppRoutes.dayBookRoute);
+    pending.complete([]);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
 
   const current = SearchResult(
       id: '10',

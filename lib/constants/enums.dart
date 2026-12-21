@@ -56,7 +56,8 @@ enum SearchScope {
   customer,
   invoice,
   mobile,
-  loan;
+  loan,
+  supplier;
 
   String get label {
     // Special casing for generic display

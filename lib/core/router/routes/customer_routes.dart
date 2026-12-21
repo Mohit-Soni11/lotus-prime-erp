@@ -19,11 +19,12 @@ List<RouteBase> customerRoutes() => [
           onSaved: () => context.go(RoutePaths.customerList),
         ),
       ),
-      workspaceRoute(
+      recordRoute(
         path: RoutePaths.customerProfile,
+        parameter: 'id',
+        fallback: RoutePaths.customerList,
         rootNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) {
-          final id = int.parse(state.pathParameters['id']!);
+        builder: (context, state, id) {
           final initialBillId =
               int.tryParse(state.uri.queryParameters['billId'] ?? '');
           final initialGirviId =

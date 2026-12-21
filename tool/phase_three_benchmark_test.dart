@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:drift/native.dart';
+import 'package:lotus_erp/constants/enums.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/repositories/customer/customer_list_repository.dart';
@@ -53,6 +54,11 @@ void main() {
 
     await measure('dashboard', () async {
       expect((await dashboard.fetchCustomerStats()).count, '10000');
+    });
+    await measure('workspace_search', () async {
+      final matches = await dashboard.searchUniversal('1000', SearchScope.all);
+      expect(matches.map((e) => e.type),
+          containsAll(['Supplier', 'Customer', 'Invoice']));
     });
     await measure('customers', () async {
       final directory = await customer.openDirectory();

@@ -7,6 +7,7 @@ import '../../constants/enums.dart';
 import '../../models/dashboard/search_result.dart';
 import '../../theme/lotus_tokens.dart';
 import '../layout/sidebar/sidebar_menu.dart';
+import '../settings/settings_dashboard/data/settings_data.dart';
 
 typedef RecordSearch = Future<List<SearchResult>> Function(
     String query, SearchScope scope);
@@ -47,6 +48,12 @@ class _WorkspaceSearchState extends State<WorkspaceSearch> {
         title: AppRoutes.getTitle(AppRoutes.settingsRoute),
         subtitle: 'Workspace',
         type: 'Workspace'),
+    for (final item in SettingsData.items)
+      SearchResult(
+          id: item.id,
+          title: item.title,
+          subtitle: AppRoutes.getTitle(AppRoutes.settingsRoute),
+          type: 'Setting'),
   ];
 
   List<SearchResult> get _results {
@@ -114,9 +121,12 @@ class _WorkspaceSearchState extends State<WorkspaceSearch> {
     }
   }
 
+  bool _canSubmit(SearchResult item) =>
+      !_loading || item.title.toLowerCase() == _field.text.trim().toLowerCase();
+
   void _submit() {
     final items = _results;
-    if (!_loading && !_failed && items.isNotEmpty) {
+    if (items.isNotEmpty && _canSubmit(items[_highlight])) {
       Navigator.pop(context, items[_highlight]);
     }
   }
@@ -164,6 +174,8 @@ class _WorkspaceSearchState extends State<WorkspaceSearch> {
                                       switch (_scope) {
                                         SearchScope.customer =>
                                           Icons.person_outline_rounded,
+                                        SearchScope.supplier =>
+                                          Icons.storefront_outlined,
                                         SearchScope.mobile =>
                                           Icons.phone_outlined,
                                         SearchScope.loan =>
@@ -256,8 +268,20 @@ class _WorkspaceSearchState extends State<WorkspaceSearch> {
                                     '↑ ↓  Select      Enter  Open      Esc  Close',
                                     style: LotusType.caption))),
                     ])),
+              if (_failed && items.isNotEmpty && box.maxHeight >= 160)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(children: [
+                    const Expanded(
+                        child: Text('Records unavailable',
+                            style: LotusType.caption)),
+                    TextButton(
+                        onPressed: () => _refresh(immediate: true),
+                        child: const Text('Retry')),
+                  ]),
+                ),
               Expanded(
-                  child: _failed || (!_loading && items.isEmpty)
+                  child: !_loading && items.isEmpty
                       ? Center(
                           child: SingleChildScrollView(
                               child: Column(
@@ -278,10 +302,11 @@ class _WorkspaceSearchState extends State<WorkspaceSearch> {
                       : ListView.builder(
                           controller: _scroll,
                           itemExtent: _rowHeight,
-                          itemCount: _loading ? 0 : items.length,
+                          itemCount: items.length,
                           itemBuilder: (_, i) => _SearchRow(
                               item: items[i],
-                              highlighted: i == _highlight,
+                              highlighted:
+                                  i == _highlight && _canSubmit(items[i]),
                               onTap: () => Navigator.pop(context, items[i])))),
             ]);
           })),
@@ -299,6 +324,8 @@ class _SearchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final icon = switch (item.type) {
       'Customer' => Icons.person_outline_rounded,
+      'Supplier' => Icons.storefront_outlined,
+      'Setting' => Icons.settings_outlined,
       'Invoice' => Icons.receipt_long_outlined,
       'Loan' => Icons.diamond_outlined,
       _ => Icons.grid_view_rounded
@@ -326,7 +353,7 @@ class _SearchRow extends StatelessWidget {
                               style: LotusType.label.copyWith(fontSize: 15)),
                           const SizedBox(height: 3),
                           Text(
-                              item.type == 'Workspace'
+                              item.type == 'Workspace' || item.type == 'Setting'
                                   ? item.subtitle
                                   : '${item.type} · ${item.subtitle}',
                               style: LotusType.caption,

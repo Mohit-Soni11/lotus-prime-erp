@@ -19,11 +19,12 @@ List<RouteBase> supplierSalesRoutes() => [
           onSaved: () => context.go(RoutePaths.supplierList),
         ),
       ),
-      workspaceRoute(
-        rootNavigatorKey: _rootNavigatorKey,
+      recordRoute(
         path: RoutePaths.supplierProfile,
-        builder: (context, state) {
-          final id = int.parse(state.pathParameters['id']!);
+        parameter: 'id',
+        fallback: RoutePaths.supplierList,
+        rootNavigatorKey: _rootNavigatorKey,
+        builder: (context, state, id) {
           final initialVoucherId =
               int.tryParse(state.uri.queryParameters['voucherId'] ?? '');
           return SupplierProfileScreen(

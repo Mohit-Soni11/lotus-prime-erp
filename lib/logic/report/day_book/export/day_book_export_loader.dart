@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:drift/drift.dart';
 import 'package:intl/intl.dart';
 
@@ -74,7 +75,8 @@ class DayBookExportLoader {
     };
     for (final entry in amounts.entries) {
       final saved = money[entry.key];
-      if (saved is! num || (saved.toDouble() - entry.value).abs() >= 0.01) {
+      if (saved is! num ||
+          !RupeePrecision.sameAmount(saved.toDouble(), entry.value)) {
         throw StateError(
             'Day Book ${entry.key} differs from the saved day closing.');
       }

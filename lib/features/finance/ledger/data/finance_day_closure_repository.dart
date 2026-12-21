@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:drift/drift.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,7 +38,7 @@ class FinanceDayClosureRepository {
     }
     return _db.transaction(() async {
       final recordedClosing = await _recordedCashClosing(date);
-      if ((recordedClosing - closingCash).abs() >= 0.01) {
+      if (!RupeePrecision.sameAmount(recordedClosing, closingCash)) {
         return false;
       }
       final snapshot = await FinanceDayCloseSnapshotBuilder(_db).build(
@@ -84,7 +85,8 @@ class FinanceDayClosureRepository {
         variables: [Variable.withString(_dayKey(date))],
       ).getSingleOrNull();
       return existing != null &&
-          (existing.read<double>('closing_cash') - closingCash).abs() < 0.01 &&
+          RupeePrecision.sameAmount(
+              existing.read<double>('closing_cash'), closingCash) &&
           existing.readNullable<String>('closed_by') == closedBy.trim();
     });
   }

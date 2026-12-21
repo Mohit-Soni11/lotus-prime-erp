@@ -64,36 +64,33 @@ List<RouteBase> standalonePledgeRoutes() => [
           ),
         ),
       ),
-      GoRoute(
+      recordRoute(
         path: RoutePaths.girviAccountDetail,
-        pageBuilder: (context, state) {
-          final loanId =
-              int.tryParse(state.pathParameters['loanId'] ?? '') ?? 0;
+        parameter: 'loanId',
+        fallback: RoutePaths.girviList,
+        builder: (context, state, loanId) {
           final returnTo = state.uri.queryParameters['returnTo'];
           final returnCustomerId = int.tryParse(
             state.uri.queryParameters['returnCustomerId'] ?? '',
           );
-          return WorkspaceTransitionPage(
-            key: state.pageKey,
-            child: GirviAccountDetailScreen(
-              loanId: loanId,
-              returnTo: returnTo,
-              returnCustomerId: returnCustomerId,
-              onBack: () {
-                final fallbackPath = switch (returnTo) {
-                  'riskCollections' => RoutePaths.customerDefaulters,
-                  'girviNotice' => RoutePaths.girviNotice,
-                  'customerProfile' when returnCustomerId != null =>
-                    RoutePaths.customerProfileFor(returnCustomerId),
-                  _ => RoutePaths.girviList,
-                };
-                if (returnTo == 'customerProfile' && returnCustomerId != null) {
-                  context.go(fallbackPath);
-                } else {
-                  WorkspaceNavigation.backTo(context, fallbackPath);
-                }
-              },
-            ),
+          return GirviAccountDetailScreen(
+            loanId: loanId,
+            returnTo: returnTo,
+            returnCustomerId: returnCustomerId,
+            onBack: () {
+              final fallbackPath = switch (returnTo) {
+                'riskCollections' => RoutePaths.customerDefaulters,
+                'girviNotice' => RoutePaths.girviNotice,
+                'customerProfile' when returnCustomerId != null =>
+                  RoutePaths.customerProfileFor(returnCustomerId),
+                _ => RoutePaths.girviList,
+              };
+              if (returnTo == 'customerProfile' && returnCustomerId != null) {
+                context.go(fallbackPath);
+              } else {
+                WorkspaceNavigation.backTo(context, fallbackPath);
+              }
+            },
           );
         },
       ),

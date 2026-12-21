@@ -14,5 +14,9 @@ abstract final class RupeePrecision {
     return (scaled + (scaled < 0 ? -1e-7 : 1e-7)).round();
   }
 
+  /// Compare posted balances after converting each side to whole paise.
+  static bool sameAmount(double left, double right) =>
+      canRepresent(left) && canRepresent(right) && paise(left) == paise(right);
+
   static double round(double value) => paise(value) / 100;
 }

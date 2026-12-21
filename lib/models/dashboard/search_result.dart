@@ -3,7 +3,7 @@ class SearchResult {
   final String id; // Database ID
   final String title; // Main Text (e.g., Customer Name / Bill No)
   final String subtitle; // Sub Text (e.g., Mobile / Amount)
-  final String type; // "Customer", "Invoice", "Loan"
+  final String type;
 
   // CONST Constructor for Performance Optimization
   const SearchResult({

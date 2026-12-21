@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'day_book_balance_verification.dart';
 import 'day_book_money_flow.dart';
 
@@ -20,10 +21,10 @@ class DayBookVerifiedClosing {
   double get closingTotal => closingCash + closingBank;
 
   bool get matchesLedger =>
-      (opening.expectedCash - money.openingCash).abs() < 0.01 &&
-      (opening.expectedBank - money.openingBank).abs() < 0.01 &&
-      (closingCash - money.closingCash).abs() < 0.01 &&
-      (closingBank - money.closingBank).abs() < 0.01;
+      RupeePrecision.sameAmount(opening.expectedCash, money.openingCash) &&
+      RupeePrecision.sameAmount(opening.expectedBank, money.openingBank) &&
+      RupeePrecision.sameAmount(closingCash, money.closingCash) &&
+      RupeePrecision.sameAmount(closingBank, money.closingBank);
 
   double _activity({required bool isCash}) => money.entries
       .where((entry) =>

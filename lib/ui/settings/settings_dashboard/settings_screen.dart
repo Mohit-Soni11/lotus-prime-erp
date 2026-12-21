@@ -1,20 +1,12 @@
-import '../../../theme/workspace_motion.dart';
 import '../../../theme/dashboard/dashboard_palette.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import '../../../constants/app_routes.dart';
 
 import '../../../theme/lotus_tokens.dart';
 import 'data/settings_data.dart';
 import '../settings_dashboard/settings_ui/settings_card.dart';
 import '../../../models/setting/settings_model.dart';
 
-import '../shop_setup/shop_setup_wizard.dart';
-
-import '../metal_rate/metal_rate_hub_screen.dart';
-
-import '../tax_gst/tax_gst_hub_screen.dart';
-import '../../../features/settings/billing_setup/presentation/screens/billing_setup_workspace_screen.dart';
+import 'settings_navigation.dart';
 
 class SettingsScreen extends StatefulWidget {
   final Function(String routeId) onNavigate;
@@ -30,33 +22,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     _search.dispose();
     super.dispose();
-  }
-
-  void _handleTap(BuildContext context, SettingsModel item) {
-    if (item.id == AppRoutes.backupRestoreRoute) {
-      context.push(RoutePaths.settingsBackupRestore);
-      return;
-    }
-    final screen = switch (item.id) {
-      'shop_profile' => const ShopSetupWizard(),
-      'gold_rate_settings' => const MetalRateHubScreen(),
-      AppRoutes.billingSetupRoute => const BillingSetupWorkspaceScreen(),
-      'gst_config' => const TaxGstHubScreen(),
-      _ => null,
-    };
-    if (screen == null) {
-      widget.onNavigate(item.id);
-      return;
-    }
-    final duration = LotusLayout.transition(context,
-        milliseconds: WorkspaceMotion.duration.inMilliseconds);
-    Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
-      fullscreenDialog: item.id != AppRoutes.billingSetupRoute,
-      pageBuilder: (_, animation, __) => screen,
-      transitionsBuilder: WorkspaceMotion.build,
-      transitionDuration: duration,
-      reverseTransitionDuration: duration,
-    ));
   }
 
   @override
@@ -104,7 +69,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             items: items
                                 .where((item) => item.category == category)
                                 .toList(),
-                            onTap: (item) => _handleTap(context, item)),
+                            onTap: (item) => SettingsNavigation.open(
+                                context, item.id, widget.onNavigate)),
                   ]));
         })));
   }

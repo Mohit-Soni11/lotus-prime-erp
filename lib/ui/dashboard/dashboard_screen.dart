@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'workspace_search.dart';
+import '../settings/settings_dashboard/settings_navigation.dart';
 import 'dashboard_layout.dart';
 import '../../ui/dashboard/top_bar.dart';
 import '../../logic/dashboard/dashboard_repository.dart';
@@ -99,8 +100,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       switch (result.type) {
         case 'Workspace':
           widget.onNavigate(result.id);
+        case 'Setting':
+          SettingsNavigation.open(context, result.id, widget.onNavigate);
         case 'Customer':
           if (id != null) widget.onOpenCustomer(id);
+        case 'Supplier':
+          if (id != null) context.push(RoutePaths.supplierProfileFor(id));
         case 'Invoice':
           context
               .push(Uri(path: RoutePaths.salesInvoiceCenter, queryParameters: {

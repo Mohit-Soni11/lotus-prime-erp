@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
@@ -65,7 +66,7 @@ class FinanceDayCloseSnapshotBuilder {
           counted += denomination * value;
         }
       }
-      if ((counted - physicalCash).abs() >= 0.01) {
+      if (!RupeePrecision.sameAmount(counted, physicalCash)) {
         throw StateError('Physical cash count differs from the closing cash.');
       }
     }
@@ -91,17 +92,18 @@ class FinanceDayCloseSnapshotBuilder {
         (verifiedClosing == null ||
             !verifiedClosing.matchesLedger ||
             physicalBank == null ||
-            (verifiedClosing.closingCash - physicalCash).abs() >= 0.01 ||
-            (verifiedClosing.closingBank - physicalBank).abs() >= 0.01)) {
+            !RupeePrecision.sameAmount(
+                verifiedClosing.closingCash, physicalCash) ||
+            !RupeePrecision.sameAmount(
+                verifiedClosing.closingBank, physicalBank))) {
       throw StateError(
           'Verified opening and posted activity do not match the counted closing.');
     }
-    if ((money.closingCash - physicalCash).abs() >= 0.01) {
+    if (!RupeePrecision.sameAmount(money.closingCash, physicalCash)) {
       throw StateError('Cash balance changed during day closing.');
     }
     if (physicalBank != null &&
-        (!physicalBank.isFinite ||
-            (money.closingBank - physicalBank).abs() >= 0.01)) {
+        !RupeePrecision.sameAmount(money.closingBank, physicalBank)) {
       throw StateError('Bank balance changed during day closing.');
     }
 

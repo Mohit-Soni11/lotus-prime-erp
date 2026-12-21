@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import '../../finance/cash_book/cash_book_enums.dart';
 import '../../finance/expense/expense_draft.dart';
 
@@ -14,10 +15,18 @@ class DayBookClosingMismatch {
   final double expectedBank;
   final double? countedBank;
 
-  double? get cashVariance =>
-      countedCash == null ? null : countedCash! - expectedCash;
-  double? get bankVariance =>
-      countedBank == null ? null : countedBank! - expectedBank;
+  double? get cashVariance => _difference(countedCash, expectedCash);
+  double? get bankVariance => _difference(countedBank, expectedBank);
+
+  static double? _difference(double? actual, double expected) {
+    if (actual == null ||
+        !RupeePrecision.canRepresent(actual) ||
+        !RupeePrecision.canRepresent(expected)) {
+      return null;
+    }
+    return (RupeePrecision.paise(actual) - RupeePrecision.paise(expected)) /
+        100;
+  }
 
   bool get hasOppositeMovements {
     final cash = cashVariance;
@@ -39,18 +48,16 @@ class DayBookClosingMismatch {
     return [
       if (hasCashShortage)
         ExpenseDraft(
-          amount: _round(-cashVariance!),
+          amount: -cashVariance!,
           date: date,
           paymentMode: PaymentMode.cash,
         ),
       if (hasBankShortage)
         ExpenseDraft(
-          amount: _round(-bankVariance!),
+          amount: -bankVariance!,
           date: date,
           paymentMode: PaymentMode.bank,
         ),
     ];
   }
-
-  static double _round(double value) => (value * 100).roundToDouble() / 100;
 }

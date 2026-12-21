@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart';
+import '../../repositories/dashboard/workspace_record_search.dart';
 import 'customer_card/daily_customer_stats.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 import '../../models/dashboard/user_profile.dart';
@@ -82,70 +82,9 @@ class DashboardRepository {
     }
   }
 
-  // ==========================================
-  // 6. SEARCH LOGIC
-  // ==========================================
   Future<List<SearchResult>> searchUniversal(String query, SearchScope scope,
-      {int limit = 10}) async {
-    if (limit <= 0 || query.trim().isEmpty) return [];
-
-    final term = query.trim().toLowerCase();
-    List<SearchResult> results = [];
-
-    // 1. Customer Search
-    if (results.length < limit &&
-        [SearchScope.all, SearchScope.customer, SearchScope.mobile]
-            .contains(scope)) {
-      final customers = await (_db.select(_db.customers)
-            ..where((tbl) => scope == SearchScope.mobile
-                ? tbl.mobile.contains(term)
-                : tbl.name.contains(term) | tbl.mobile.contains(term))
-            ..limit((limit - results.length).clamp(1, 5)))
-          .get();
-
-      results.addAll(customers.map((c) => SearchResult(
-          id: c.id.toString(),
-          title: c.name,
-          subtitle: c.mobile,
-          type: "Customer")));
-    }
-
-    // 2. Invoice Search
-    if (results.length < limit &&
-        [SearchScope.all, SearchScope.invoice].contains(scope)) {
-      final bills = await (_db.select(_db.bills)
-            ..where((tbl) => tbl.billNo.contains(term))
-            ..orderBy([(b) => OrderingTerm.desc(b.billDate)])
-            ..limit((limit - results.length).clamp(1, 5)))
-          .get();
-
-      results.addAll(bills.map((b) => SearchResult(
-          id: b.id.toString(),
-          title: b.billNo,
-          invoiceDate: b.billDate,
-          subtitle: "Amt: ₹${b.finalAmount.toStringAsFixed(2)}",
-          type: "Invoice")));
-    }
-
-    // 3. Loan Search
-    if (results.length < limit &&
-        [SearchScope.all, SearchScope.loan].contains(scope)) {
-      final loans = await (_db.select(_db.girviLoans)
-            ..where((tbl) =>
-                tbl.ticketNo.contains(term) |
-                tbl.itemDescription.contains(term))
-            ..limit((limit - results.length).clamp(1, 5)))
-          .get();
-
-      results.addAll(loans.map((l) => SearchResult(
-          id: l.id.toString(),
-          title: l.ticketNo,
-          subtitle: "${l.itemDescription} (${l.grossWeight}g)",
-          type: "Loan")));
-    }
-
-    return results;
-  }
+          {int limit = 10}) =>
+      WorkspaceRecordSearch(_db).find(query, scope, limit: limit);
 
   void dispose() {
     _notificationCenter.dispose();

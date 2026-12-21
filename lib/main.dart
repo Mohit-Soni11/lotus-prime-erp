@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -18,62 +17,36 @@ import 'features/finance/ledger/data/finance_day_closure_repository.dart';
 import 'theme/lotus_theme.dart';
 import 'features/settings/backup_restore/application/backup_runtime.dart';
 import 'features/settings/backup_restore/application/backup_application_lease.dart';
+import 'ui/startup/bootstrap_failure_app.dart';
+
+export 'ui/startup/bootstrap_failure_app.dart';
 
 Future<void> main(List<String> arguments) async {
-  WidgetsFlutterBinding.ensureInitialized();
-  FlutterError.onError = (details) {
-    AppLogger.error(
-      'Unhandled Flutter framework error.',
-      error: details.exception,
-      stackTrace: details.stack,
-    );
-    FlutterError.presentError(details);
-  };
-  PlatformDispatcher.instance.onError = (error, stackTrace) {
-    AppLogger.error(
-      'Unhandled platform error.',
-      error: error,
-      stackTrace: stackTrace,
-    );
-    return true;
-  };
-
   await runZonedGuarded(() async {
-    try {
-      await _bootstrapApplication(
-          waitForPrevious: arguments.contains('--lotus-restore-restart'));
-      runApp(
-        ProviderScope(
-          child: LotusERPApp(routerConfig: createAppRouter()),
-        ),
-      );
-      unawaited(AppTemporaryFiles().pruneExpired().catchError(
-            (Object error, StackTrace stackTrace) => AppLogger.error(
-              'Could not clean expired temporary files.',
-              error: error,
-              stackTrace: stackTrace,
-            ),
-          ));
-      BackupRuntime.instance.startScheduler();
-    } catch (error, stackTrace) {
-      try {
-        await BackupRuntime.instance.releaseStartupLease();
-      } catch (leaseError, leaseStackTrace) {
-        AppLogger.error('Could not release the startup lease.',
-            error: leaseError, stackTrace: leaseStackTrace);
-      }
+    WidgetsFlutterBinding.ensureInitialized();
+    FlutterError.onError = (details) {
       AppLogger.error(
-        'Application bootstrap failed.',
+        'Unhandled Flutter framework error.',
+        error: details.exception,
+        stackTrace: details.stack,
+      );
+      FlutterError.presentError(details);
+    };
+    PlatformDispatcher.instance.onError = (error, stackTrace) {
+      AppLogger.error(
+        'Unhandled platform error.',
         error: error,
         stackTrace: stackTrace,
       );
-      runApp(
-        BootstrapFailureApp(
-          errorMessage: _formatStartupError(error),
-          storageUnavailable: error is StorageUnavailableException,
-        ),
-      );
+      return true;
+    };
+
+    if (kReleaseMode) {
+      SharedPreferences.setPrefix('lotus_erp.production.');
     }
+
+    await _launch(
+        waitForPrevious: arguments.contains('--lotus-restore-restart'));
   }, (error, stackTrace) {
     AppLogger.error(
       'Uncaught zone error.',
@@ -83,10 +56,46 @@ Future<void> main(List<String> arguments) async {
   });
 }
 
-Future<void> _bootstrapApplication({bool waitForPrevious = false}) async {
-  if (kReleaseMode) {
-    SharedPreferences.setPrefix('lotus_erp.production.');
+Future<void> _launch({required bool waitForPrevious}) async {
+  try {
+    await _bootstrapApplication(waitForPrevious: waitForPrevious);
+    runApp(
+      ProviderScope(
+        child: LotusERPApp(routerConfig: createAppRouter()),
+      ),
+    );
+    unawaited(AppTemporaryFiles().pruneExpired().catchError(
+          (Object error, StackTrace stackTrace) => AppLogger.error(
+            'Could not clean expired temporary files.',
+            error: error,
+            stackTrace: stackTrace,
+          ),
+        ));
+    BackupRuntime.instance.startScheduler();
+  } catch (error, stackTrace) {
+    try {
+      await BackupRuntime.instance.releaseStartupLease();
+    } catch (leaseError, leaseStackTrace) {
+      AppLogger.error('Could not release the startup lease.',
+          error: leaseError, stackTrace: leaseStackTrace);
+    }
+    AppLogger.error(
+      'Application bootstrap failed.',
+      error: error,
+      stackTrace: stackTrace,
+    );
+    runApp(
+      BootstrapFailureApp(
+        errorMessage: _formatStartupError(error),
+        onRetry: error is StorageUnavailableException
+            ? () => _launch(waitForPrevious: waitForPrevious)
+            : null,
+      ),
+    );
   }
+}
+
+Future<void> _bootstrapApplication({bool waitForPrevious = false}) async {
   await BackupRuntime.instance.bootstrap(waitForPrevious: waitForPrevious);
   if (Platform.isWindows || Platform.isLinux) {
     sqfliteFfiInit();
@@ -136,138 +145,4 @@ Widget _readableTextScaleBuilder(BuildContext context, Widget? child) {
     ),
     child: child ?? const SizedBox.shrink(),
   );
-}
-
-class BootstrapFailureApp extends StatelessWidget {
-  final String errorMessage;
-  final bool storageUnavailable;
-
-  const BootstrapFailureApp({
-    super.key,
-    required this.errorMessage,
-    this.storageUnavailable = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: AppConfig.appName,
-      debugShowCheckedModeBanner: false,
-      theme: LotusTheme.document,
-      home: BootstrapFailureScreen(
-        errorMessage: errorMessage,
-        storageUnavailable: storageUnavailable,
-      ),
-    );
-  }
-}
-
-class BootstrapFailureScreen extends StatefulWidget {
-  final String errorMessage;
-  final bool storageUnavailable;
-
-  const BootstrapFailureScreen({
-    super.key,
-    required this.errorMessage,
-    this.storageUnavailable = false,
-  });
-
-  @override
-  State<BootstrapFailureScreen> createState() => _BootstrapFailureScreenState();
-}
-
-class _BootstrapFailureScreenState extends State<BootstrapFailureScreen> {
-  bool _retrying = false;
-
-  Future<void> _retry() async {
-    if (_retrying) return;
-    setState(() => _retrying = true);
-    try {
-      await main(const []);
-    } finally {
-      if (mounted) setState(() => _retrying = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F7F5),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFD9DDE3)),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x12101827),
-                    blurRadius: 20,
-                    offset: Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppConfig.appName,
-                      style:
-                          Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                color: const Color(0xFF101827),
-                                fontWeight: FontWeight.w700,
-                              ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Application startup needs attention.',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: const Color(0xFF101827),
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      widget.errorMessage,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: const Color(0xFF172435),
-                            height: 1.5,
-                          ),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      widget.errorMessage.contains('already open')
-                          ? 'Switch to the Lotus ERP window that is already running.'
-                          : widget.storageUnavailable
-                              ? 'Connect the same data drive, then select Retry.'
-                              : 'Check local database access and application settings before relaunching.',
-                      style: const TextStyle(
-                        color: Color(0xFF596575),
-                        height: 1.4,
-                      ),
-                    ),
-                    if (widget.storageUnavailable) ...[
-                      const SizedBox(height: 20),
-                      FilledButton.icon(
-                        onPressed: _retrying ? null : _retry,
-                        icon: const Icon(Icons.refresh),
-                        label: Text(_retrying ? 'Checking drive…' : 'Retry'),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

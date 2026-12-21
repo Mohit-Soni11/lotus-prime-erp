@@ -34,16 +34,12 @@ List<RouteBase> reportRoutes() => [
         path: RoutePaths.customerMetalCheckoutReport,
         builder: (context, state) => const CustomerMetalCheckoutReportScreen(),
       ),
-      workspaceRoute(
-        rootNavigatorKey: _rootNavigatorKey,
+      recordRoute(
         path: RoutePaths.customerMetalPurchaseVoucher,
-        builder: (context, state) {
-          final voucherId = int.tryParse(
-            state.pathParameters['voucherId'] ?? '',
-          );
-          if (voucherId == null) {
-            return const CustomerMetalPurchaseLedgerScreen();
-          }
+        parameter: 'voucherId',
+        fallback: RoutePaths.reportPurchase,
+        rootNavigatorKey: _rootNavigatorKey,
+        builder: (context, state, voucherId) {
           return CustomerMetalPurchaseVoucherDetailScreen(
             voucherId: voucherId,
             onBack: () => _goBackOr(

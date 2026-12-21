@@ -74,6 +74,7 @@ class AppRoutes {
     settingsRoute: 'Settings',
     exitAppRoute: 'Exit Application',
     billingSetupRoute: 'Billing Setup',
+    backupRestoreRoute: 'Backup & Restore',
     printTemplatesRoute: 'Print Templates',
     metalCostAnalyserRoute: 'Metal Valuation Desk',
     customerListRoute: 'Customer List',

@@ -1,3 +1,5 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
+
 class DayBookBalanceVerification {
   const DayBookBalanceVerification({
     required this.date,
@@ -31,9 +33,10 @@ class DayBookBalanceVerification {
 
   bool get cashAdjusted => cashAdjustmentTransactionId != null;
   bool get bankNeedsReview =>
-      bankVariance.abs() >= 0.01 &&
+      !RupeePrecision.sameAmount(expectedBank, actualBank) &&
       bankReason != null &&
       bankReason!.trim().isNotEmpty;
   bool get fullyMatched =>
-      cashVariance.abs() < 0.01 && bankVariance.abs() < 0.01;
+      RupeePrecision.sameAmount(expectedCash, actualCash) &&
+      RupeePrecision.sameAmount(expectedBank, actualBank);
 }

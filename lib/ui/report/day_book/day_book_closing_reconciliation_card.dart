@@ -1,3 +1,4 @@
+import 'package:lotus_erp/models/reports/day_book/day_book_closing_mismatch.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -22,21 +23,23 @@ class EodClosingReconciliation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cashDifference =
-        countedCash == null ? null : countedCash! - expectedCash;
-    final bankDifference =
-        countedBank == null ? null : countedBank! - expectedBank;
+    final mismatch = DayBookClosingMismatch(
+        expectedCash: expectedCash,
+        countedCash: countedCash,
+        expectedBank: expectedBank,
+        countedBank: countedBank);
+    final cashDifference = mismatch.cashVariance;
+    final bankDifference = mismatch.bankVariance;
     final actualTotal = countedCash == null || countedBank == null
         ? null
         : countedCash! + countedBank!;
     final balanced = cashDifference != null &&
         bankDifference != null &&
-        cashDifference.abs() < 0.01 &&
-        bankDifference.abs() < 0.01;
+        !mismatch.hasMismatch;
     final offsetting = !balanced &&
         cashDifference != null &&
         bankDifference != null &&
-        (cashDifference + bankDifference).abs() < 0.01;
+        cashDifference + bankDifference == 0;
     final rows = [
       _BalanceLine('Cash', expectedCash, countedCash, cashDifference),
       _BalanceLine('Bank', expectedBank, countedBank, bankDifference),
@@ -44,7 +47,9 @@ class EodClosingReconciliation extends StatelessWidget {
         'Total',
         expectedCash + expectedBank,
         actualTotal,
-        actualTotal == null ? null : actualTotal - expectedCash - expectedBank,
+        cashDifference == null || bankDifference == null
+            ? null
+            : cashDifference + bankDifference,
         offsetting: offsetting,
       ),
     ];
@@ -109,7 +114,7 @@ class _BalanceLine {
   String get actualText => actual == null ? '—' : _currency.format(actual);
   String get resultText => difference == null
       ? 'Pending'
-      : difference!.abs() < 0.01
+      : difference == 0
           ? offsetting
               ? 'Net zero'
               : 'Matched'
@@ -118,7 +123,7 @@ class _BalanceLine {
               : 'Excess ${_currency.format(difference)}';
   Color get resultColor => difference == null
       ? DayBookColors.warning
-      : difference!.abs() < 0.01
+      : difference == 0
           ? offsetting
               ? DayBookColors.warning
               : DayBookColors.positive
@@ -127,14 +132,14 @@ class _BalanceLine {
               : DayBookColors.information;
   Color get resultBackground => difference == null || offsetting
       ? DayBookColors.warningSoft
-      : difference!.abs() < 0.01
+      : difference == 0
           ? DayBookColors.positiveSoft
           : difference! < 0
               ? DayBookColors.negativeSoft
               : DayBookColors.informationSoft;
   IconData get resultIcon => difference == null || offsetting
       ? Icons.info_outline_rounded
-      : difference!.abs() < 0.01
+      : difference == 0
           ? Icons.check_circle_outline_rounded
           : difference! < 0
               ? Icons.remove_circle_outline_rounded

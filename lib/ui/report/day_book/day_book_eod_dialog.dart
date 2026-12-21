@@ -1,3 +1,4 @@
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -96,8 +97,9 @@ class _DayBookEodDialogState extends State<DayBookEodDialog> {
                     ? widget.ctrl.physicalCashAmount
                     : null;
                 final needsZeroCashConfirmation = flow != null &&
-                    flow.closingCash.abs() < 0.01 &&
-                    widget.ctrl.physicalCashAmount.abs() < 0.01;
+                    RupeePrecision.sameAmount(flow.closingCash, 0) &&
+                    RupeePrecision.sameAmount(
+                        widget.ctrl.physicalCashAmount, 0);
                 final mismatch = flow == null
                     ? null
                     : DayBookClosingMismatch(
@@ -113,7 +115,7 @@ class _DayBookEodDialogState extends State<DayBookEodDialog> {
                     countedCash != null && widget.ctrl.isCashMatched;
                 final bankMatched = flow != null &&
                     actualBank != null &&
-                    (actualBank - flow.closingBank).abs() < 0.01;
+                    RupeePrecision.sameAmount(actualBank, flow.closingBank);
                 final expenseTotal = widget.ctrl.summary?.expenseRecords
                         .fold<double>(0, (total, row) => total + row.amount) ??
                     0.0;
