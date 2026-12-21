@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/core/printing/lotus_pdf_print_dispatcher.dart';
 import 'package:pdf/pdf.dart';
+import 'package:printing/printing.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 class _CancelledSave extends FilePicker {
@@ -118,6 +119,9 @@ void main() {
           outputFileName: 'Check.pdf',
           printerPickerTitle: 'Select',
           virtualSaveDialogTitle: 'Save',
+          colorMode: mm == 80
+              ? LotusPrintColorMode.blackAndWhite
+              : LotusPrintColorMode.color,
           usePrinterSettings: false);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Simulated device'));
@@ -128,6 +132,8 @@ void main() {
       expect(request['width'] / PdfPageFormat.mm, closeTo(mm, 0.01));
       expect(request['height'] / PdfPageFormat.mm, closeTo(250, 0.01));
       expect(request['usePrinterSettings'], isFalse);
+      expect(request['outputType'],
+          mm == 80 ? OutputType.grayscale.index : OutputType.generic.index);
     }
     Future<LotusPdfPrintResult> pick() =>
         const LotusPdfPrintDispatcher().dispatch(

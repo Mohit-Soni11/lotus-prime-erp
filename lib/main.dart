@@ -11,7 +11,7 @@ import 'config/app_config.dart';
 import 'core/logging/app_logger.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/production_storage_bootstrap.dart';
-import 'core/storage/app_temporary_files.dart';
+import 'core/storage/cache_maintenance.dart';
 import 'database/db/app_database.dart';
 import 'features/finance/ledger/data/finance_day_closure_repository.dart';
 import 'theme/lotus_theme.dart';
@@ -64,13 +64,7 @@ Future<void> _launch({required bool waitForPrevious}) async {
         child: LotusERPApp(routerConfig: createAppRouter()),
       ),
     );
-    unawaited(AppTemporaryFiles().pruneExpired().catchError(
-          (Object error, StackTrace stackTrace) => AppLogger.error(
-            'Could not clean expired temporary files.',
-            error: error,
-            stackTrace: stackTrace,
-          ),
-        ));
+    CacheMaintenance.instance.start();
     BackupRuntime.instance.startScheduler();
   } catch (error, stackTrace) {
     try {

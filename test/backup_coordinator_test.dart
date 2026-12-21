@@ -2,6 +2,10 @@ import 'dart:io';
 import 'dart:convert';
 import 'dart:isolate';
 import 'package:crypto/crypto.dart';
+import 'package:lotus_erp/core/storage/app_temporary_files.dart';
+import 'package:lotus_erp/core/storage/cache_maintenance.dart';
+import 'package:lotus_erp/features/settings/storage_maintenance/data/storage_inspector.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/features/settings/backup_restore/application/backup_coordinator.dart';
 import 'package:lotus_erp/features/settings/backup_restore/application/google_recovery_linker.dart';
@@ -98,6 +102,28 @@ void main() {
     controller.dispose();
     ownerPort.close();
     await fixture.directory.delete(recursive: true);
+  });
+
+  test('storage health checks catch replaced archives and preserve records',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    expect(controller.settings!.schedule.frequency, BackupFrequency.daily);
+    final inspector = StorageInspector(controller,
+        CacheMaintenance(AppTemporaryFiles(systemTemp: fixture.directory)));
+    await controller.backupNow();
+    final status = await inspector.inspect();
+    expect(status.databases.values, everyElement('Checks passed'));
+    expect(status.archiveMatches, isTrue);
+    final copy = File(status.archive!.localPath!);
+    final bytes = await copy.readAsBytes();
+    bytes[0] ^= 1;
+    await copy.writeAsBytes(bytes);
+    expect((await inspector.inspect()).archiveMatches, isFalse);
+    expect(fixture.amount(), 125);
+    await controller.saveSettings(
+        BackupSettings(localFolder: fixture.locations.local.path));
+    expect((await controller.store.settings()).schedule.frequency,
+        BackupFrequency.manual);
   });
 
   test('background archive work completes and concurrent jobs cannot overlap',

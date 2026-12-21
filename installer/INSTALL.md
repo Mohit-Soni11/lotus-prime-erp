@@ -3,13 +3,14 @@
 ## Windows installer
 
 Build the installer on a Windows development machine with Flutter, Visual
-Studio C++ tooling, and Inno Setup 6:
+Studio with the x64 Visual C++ redistributable files and Inno Setup 6.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build_windows_installer.ps1
 ```
 
-The installer is written to `dist/Lotus Installation.exe`. Copy that
+Only `dist/Lotus Installation.exe` is distributed. Build checksums and notes
+are stored under `build/installer`. Copy that
 single file to the target Windows laptop, run it, then launch Lotus ERP from
 the Start menu. At first launch, create the owner account, verify its email,
 and enter the shop profile and metal rates.
@@ -30,11 +31,12 @@ Google Drive. Local passwords and mobile recovery are no longer supported.
 The old development shop database lived under `.dart_tool`, where
 `flutter clean` could remove it. Development builds now keep that database
 in their application-support directory. The installer build script cleans
-only generated Release output.
+only generated Release output. For distribution use the publisher signing
+configuration below and pass the `-RequireSigned` switch.
 
 ## Desktop and printing
 
-The wizard shows both folder paths. Fresh installs preselect the **Lotus ERP**
+The wizard shows one install folder. Fresh installs preselect the **Lotus ERP**
 desktop shortcut. Regenerate the icon and wizard artwork with
 `installer/scripts/build_brand_assets.ps1` if the original Gold Lotus Clean
 logo changes. Verify the logo on the installed shortcut and taskbar.
@@ -48,31 +50,41 @@ PDF destinations save a file. Changes to printing leave the issued PDF intact.
 
 ## Data and updates
 
-For a new installation, select a local drive. Click a folder to choose it
-or double-click to explore it. The two paths below the folder list update
-automatically. A selection of D maps to `D:\Lotus ERP` and `D:\Lotus ERP Data`.
-Selecting the Windows drive itself uses the per-user defaults
-`%LOCALAPPDATA%\Programs\Lotus ERP` and `%LOCALAPPDATA%\Lotus ERP\Data`.
-Both SQLite databases, issued invoices, photos and attachments use the chosen
-business-data folder. Setup records the choice; the app claims the folder on
-first launch and refuses to create replacement records if that folder later
-disappears. Reconnect the drive and choose Retry. Existing installations keep
-their current data location; Setup does not silently move their records.
-Setup rejects a business-data location inside Windows temporary folders.
-The SQLite databases hold the authoritative module records; media and issued
-documents use managed subfolders. Separate customer folders for every sales
-and girvi record are not part of this release.
+For a fresh installation choose a local drive, then optionally select a
+parent folder. The wizard displays one install folder. Choosing D gives
+`D:\Lotus ERP`. Selecting the Windows drive itself uses
+`%LOCALAPPDATA%\Programs\Lotus ERP` so the Windows account can write there.
 
-Disposable share PDFs, image-crop previews and cloud-backup downloads live in
-`%TEMP%\Lotus ERP Cache` (or the Windows `TMP` equivalent), under `Shares`,
-`ImageEdits` and `CloudDownloads`. Clearing Windows temporary files may remove
-these copies, so finish an active share or restore first. App startup removes
-owned cache sessions older than one day. The business-data folder, local
-backups and sign-in settings are outside Windows Temp and Prefetch.
+- `Application\` holds replaceable binaries, libraries and Flutter assets.
+- `Business Data\` holds databases, issued invoices, photos and attachments.
+  The application claims this folder on first start.
+- `Recovery\Previous-<id>\` retains original records after migration. Never
+  treat this directory as cache. Uninstall leaves these originals intact.
 
-The installer also
-bundles the required Visual C++ runtime DLLs. These locations are
-stable across releases. Installing a later version with the same AppId
+During an upgrade the previous managed sibling folder or default system-drive
+data folder is eligible for transfer. Setup first creates a verified copy
+and writes a transfer request. On first start, Lotus ERP takes the application
+lock, stages and verifies the data, updates file references in the copy, checks
+SQLite integrity and switches the storage layout. The old folder is renamed
+into Recovery. The journal allows a restart after interruption. Keep space for
+both the staged data and the pre-update backup. Custom or unmanaged paths
+continue in place. Missing, conflicting or mismatched managed roots stop the
+operation. Recover missing settings from a verified copy before proceeding.
+
+The Windows profile holds storage metadata, preferences and independent
+backup files. Keep the backup recovery key and an up-to-date copy off the PC.
+Deleting a whole Lotus ERP folder, formatting a drive or resetting Windows can
+destroy local data. Ordinary cleanup of temporary files targets separate files.
+
+**Settings > Storage & Maintenance** shows database status, local backup
+checksums, recorded sizes and disposable files. Recognized sessions in
+`%TEMP%\Lotus ERP Cache` contain shared PDFs, photo edits or temporary cloud
+downloads. The app checks them at startup and every six hours while running.
+Choose 1, 3 or 7 days of retention. Manual cleanup uses the same age threshold.
+Linked, mixed, unrecognized and older untagged folders are skipped. Finish
+active shares and restores before running Windows cleanup.
+
+The installer bundles the required Visual C++ runtime DLLs. Installing a later version with the same AppId
 replaces application files and keeps the data directory. The owner's session
 is restored only after online validation of its protected refresh token. The
 password itself is never stored as a session value.
@@ -117,22 +129,28 @@ previous Lotus ERP production data.
 
 ## Uninstall
 
-The interactive uninstaller offers **Standard** and **Full**. Standard removes
-the program and keeps data and settings for reinstall. Full shows the managed
-paths and, after a second confirmation, removes the configured business-data
-folder, local Lotus ERP backups, temporary cache, preferences and protected local tokens. A
-disconnected selected data drive blocks Full uninstall until it is reconnected.
-Silent uninstall always uses Standard. Cloud backups and exported files outside
-managed Lotus ERP folders are not deleted. Development builds use a separate
-storage root and do not write to the production folder. Full uninstall also
-removes any legacy `DevelopmentBackups` folder inside the production root after
-showing it in the confirmation. A separately selected external
-backup destination is also preserved until app-owned files there can be
-identified individually.
+Close Lotus ERP and use Windows Settings > Apps > Installed apps > Lotus ERP >
+Uninstall. The confirmation describes what will remain. Both interactive and
+silent uninstall remove only installed program files, shortcuts and recognized
+temporary cache sessions. Business records, attachments, backups, storage
+metadata and account settings stay on the PC. Reinstall under the same Windows
+account to reopen the shop. Uninstalling does not prepare a computer for sale.
 
 Per-module drive choices are not yet offered. Sales, girvi, finance, stock and
 customer records still share one SQLite database, so moving only PDFs and
 photos would not move the underlying module records.
 
-The installer is currently unsigned. Windows may show a publisher warning
-until a code-signing certificate is configured for release distribution.
+## Publisher signing
+
+Set `LOTUS_SIGNING_THUMBPRINT` and `LOTUS_TIMESTAMP_URL` for an installed,
+trusted code-signing certificate issued to Lotus ERP and its RFC 3161
+timestamp service. Use `-RequireSigned` with the packaging script for
+distribution. The build checks these inputs before touching release output,
+signs the application and requests signed setup and uninstaller files from
+Inno Setup. The application and setup signatures must pass verification before
+the installer checksum is published. Without a configured certificate a
+preview build prints a warning and remains unsigned.
+
+Run `installer/tests/test_publisher_signing.ps1` to check invalid configuration
+handling. Run `windows/printing/tests/run_resources.ps1` after a Windows build
+to test 2,000 cancelled dialogs with simulated printer callbacks.

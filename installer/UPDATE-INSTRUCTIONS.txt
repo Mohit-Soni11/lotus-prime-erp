@@ -2,7 +2,7 @@ LOTUS ERP {{VERSION}} - INSTALLATION / UPDATE
 
 NEW COMPUTER
 1. Open Lotus Installation.exe and select a drive. Choose a folder if needed.
-   Double-click a folder to open it. Review both automatic paths and the
+   Double-click a folder to open it. Review the install folder and the
    optional Lotus ERP desktop shortcut before installing.
 2. Launch Lotus ERP and choose Create Company to register the first owner.
    This option appears only when the Windows user has no existing owner account.
@@ -31,8 +31,12 @@ BACKUP LOCATION
 A backup-complete.txt file identifies a successfully verified backup.
 The final setup page displays the full backup location.
 
-Setup keeps your existing business-data folder, including a custom drive.
-On a new PC, selecting D gives D:\Lotus ERP and D:\Lotus ERP Data.
+Selecting D on a new PC creates D:\Lotus ERP. The program goes into
+Application. The first launch creates Business Data inside the same folder.
+Custom data locations stay in place. The first launch after a supported
+upgrade transfers verified records and retains the originals in Recovery.
+Do not delete these folders or interrupt the transfer. If Windows reports
+a folder in use, close the other application and retry.
 
 AFTER UPDATING
 1. Open Settings > Backup & Restore > View recovery key. Store the key
@@ -44,5 +48,12 @@ AFTER UPDATING
 4. Protect the drive containing your data and automatic update copies.
    Setup copies, database migration snapshots and older ZIP files do not
    use the new backup encryption.
+5. Open Settings > Storage & Maintenance to review database health,
+   the latest local backup checksum and temporary files.
+6. Verify the installer signature before distribution. An unsigned package
+   may show a publisher warning.
 
-This package is currently unsigned, so Windows may show a publisher warning.
+UNINSTALL
+Close Lotus ERP, then open Windows Settings > Apps > Installed apps.
+Choose Lotus ERP > Uninstall. This keeps your business records, settings
+and backups. Use the same Windows account to reinstall and reopen the shop.

@@ -1,3 +1,4 @@
+import 'package:lotus_erp/ui/settings/settings_dashboard/data/settings_data.dart';
 import 'dart:ui' show PointerDeviceKind;
 import 'package:lotus_erp/ui/settings/settings_dashboard/settings_ui/settings_card.dart';
 import 'package:drift/native.dart';
@@ -123,12 +124,14 @@ void main() {
         navigate: (v) => route = v));
     await tester.pumpAndSettle();
     final items = find.byType(SettingsCard);
-    expect(items, findsNWidgets(7));
+    expect(items, findsNWidgets(SettingsData.items.length));
+    final backup = find.byKey(const ValueKey(AppRoutes.backupRestoreRoute));
+    expect(find.byKey(const ValueKey('storage_maintenance')), findsOneWidget);
     final expandedWidth = tester.getSize(items.first).width;
     await tester.tap(find.byTooltip('Collapse sidebar'));
     await tester.pumpAndSettle();
     expect(tester.getSize(items.first).width, greaterThan(expandedWidth));
-    expect(tester.getRect(items.last).left,
+    expect(tester.getRect(backup).left,
         closeTo(tester.getRect(items.first).left, 0.01));
     expect(tester.getSize(items.last).width,
         closeTo(tester.getSize(items.first).width, 0.01));
@@ -148,6 +151,10 @@ void main() {
     expect(find.text('No matching settings'), findsOneWidget);
     await tester.tap(find.text('Show all settings'));
     await tester.pumpAndSettle();
+    await tester.enterText(field, 'maintenance');
+    await tester.pumpAndSettle();
+    expect(find.text('Storage & Maintenance'), findsOneWidget);
+    expect(items, findsOneWidget);
     await tester.enterText(field, 'print templates');
     await tester.pumpAndSettle();
     expect(find.text('Metal Rate Master'), findsNothing);

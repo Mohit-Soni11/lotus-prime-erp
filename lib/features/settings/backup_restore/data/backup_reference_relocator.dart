@@ -22,6 +22,10 @@ class BackupReferenceRelocator {
                     .path,
                 item.value as String)
         };
+  BackupReferenceRelocator.forStorageMove(String source, String target)
+      : _paths = {source: target},
+        _external = const {};
+
   final Map<String, String> _paths;
   final Map<String, String> _external;
 

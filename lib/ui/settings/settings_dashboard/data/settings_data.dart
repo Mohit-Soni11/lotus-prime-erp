@@ -73,6 +73,15 @@ class SettingsData {
       category: SettingsCategory.system,
       accentColor: Color(0xFF4ADE80),
     ),
+    SettingsModel(
+      id: 'storage_maintenance',
+      icon: Icons.storage_rounded,
+      title: 'Storage & Maintenance',
+      subtitle:
+          'Check databases, verify local backups and clear temporary files',
+      category: SettingsCategory.system,
+      accentColor: Color(0xFF64B5F6),
+    ),
   ];
 
   static const Map<SettingsCategory, CategoryMeta> categoryMeta = {

@@ -43,6 +43,30 @@ void main() {
     expect((await bootstrap.resolve()).path, data);
   });
 
+  test(
+      'single-folder setup starts empty and reopens the same shop after reinstall',
+      () async {
+    final install = await Directory(p.join(sandbox.path, 'Lotus ERP')).create();
+    final settings = await Directory(p.join(sandbox.path, 'Profile')).create();
+    final root = p.join(install.path, 'Business Data');
+    final choice =
+        File(p.join(settings.path, ProductionStorageBootstrap.choiceFileName));
+    await choice.writeAsString('$root\r\n');
+    ProductionStorageBootstrap installed() =>
+        ProductionStorageBootstrap(settings,
+            installedRoot: install, protectedTemporaryDirectories: const []);
+    final first = await installed().resolve();
+    expect(first.path, root);
+    expect(await first.list().map((f) => p.basename(f.path)).toList(),
+        [StorageLayoutStore.markerName]);
+    expect(await Directory('${install.path} Data').exists(), isFalse);
+    final bill = await File(p.join(root, 'bill.pdf')).writeAsBytes([1, 2, 3]);
+    expect(await choice.exists(), isFalse);
+    final reopened = await installed().resolve();
+    expect(reopened.path, root);
+    expect(await bill.readAsBytes(), [1, 2, 3]);
+  });
+
   test('temporary folder cannot become the business-data root', () async {
     final app = Directory(p.join(sandbox.path, 'app'));
     await app.create();

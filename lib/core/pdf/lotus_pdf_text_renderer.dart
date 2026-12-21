@@ -120,33 +120,42 @@ class LotusPdfTextRenderer {
       ),
       textDirection: ui.TextDirection.ltr,
       maxLines: null,
-    )..layout(maxWidth: spec.maxWidth);
-
-    final logicalWidth = spec.maxWidth;
-    final contentHeight =
-        textPainter.height <= 0 ? spec.fontSize : textPainter.height;
-    final topPadding = spec.fontSize * 0.32;
-    final bottomPadding = spec.fontSize * 0.22;
-    final logicalHeight = contentHeight + topPadding + bottomPadding;
-    const scale = 3.0;
-    final imageWidth = (logicalWidth * scale).ceil().clamp(1, 4000);
-    final imageHeight = (logicalHeight * scale).ceil().clamp(1, 4000);
-
-    final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(recorder);
-    canvas.scale(scale);
-    textPainter.paint(canvas, ui.Offset(0, topPadding));
-
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(imageWidth, imageHeight);
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (byteData == null) return;
-
-    _cache[key] = _RenderedText(
-      image: pw.MemoryImage(byteData.buffer.asUint8List()),
-      width: logicalWidth,
-      height: logicalHeight,
     );
+    ui.Picture? picture;
+    ui.Image? image;
+    try {
+      textPainter.layout(maxWidth: spec.maxWidth);
+
+      final logicalWidth = spec.maxWidth;
+      final contentHeight =
+          textPainter.height <= 0 ? spec.fontSize : textPainter.height;
+      final topPadding = spec.fontSize * 0.32;
+      final bottomPadding = spec.fontSize * 0.22;
+      final logicalHeight = contentHeight + topPadding + bottomPadding;
+      const scale = 3.0;
+      final imageWidth = (logicalWidth * scale).ceil().clamp(1, 4000);
+      final imageHeight = (logicalHeight * scale).ceil().clamp(1, 4000);
+
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      canvas.scale(scale);
+      textPainter.paint(canvas, ui.Offset(0, topPadding));
+
+      picture = recorder.endRecording();
+      image = await picture.toImage(imageWidth, imageHeight);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+
+      _cache[key] = _RenderedText(
+        image: pw.MemoryImage(byteData.buffer.asUint8List()),
+        width: logicalWidth,
+        height: logicalHeight,
+      );
+    } finally {
+      image?.dispose();
+      picture?.dispose();
+      textPainter.dispose();
+    }
   }
 }
 

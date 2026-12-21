@@ -20,8 +20,13 @@ final class AppStoragePaths {
     final basePath = localAppData != null && localAppData.isNotEmpty
         ? localAppData
         : (await getApplicationSupportDirectory()).path;
+    final binary = File(Platform.resolvedExecutable).parent;
     return ProductionStorageBootstrap(
       Directory(p.join(basePath, productionFolder)),
+      installedRoot: Platform.isWindows &&
+              p.basename(binary.path).toLowerCase() == 'application'
+          ? binary.parent
+          : null,
     ).resolve();
   }
 

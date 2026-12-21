@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/backup_record.dart';
+import '../domain/backup_schedule.dart';
 import 'backup_locations.dart';
 
 Future<void> writeBackupJson(File file, Object value) async {
@@ -65,11 +66,19 @@ class BackupStore {
   String? warning;
   File get _settings => File(p.join(locations.root.path, 'settings.json'));
   File get _catalog => File(p.join(locations.root.path, 'catalog.json'));
-  Future<BackupSettings> settings() => _read(
-      _settings,
-      (value) => BackupSettings.fromJson(
-          Map<String, dynamic>.from(value as Map), locations.local.path),
-      BackupSettings(localFolder: locations.local.path));
+  Future<BackupSettings> settings() async {
+    if (!await _settings.exists() && !await _catalog.exists()) {
+      return BackupSettings(
+          localFolder: locations.local.path,
+          schedule: const BackupSchedule(frequency: BackupFrequency.daily));
+    }
+    return _read(
+        _settings,
+        (value) => BackupSettings.fromJson(
+            Map<String, dynamic>.from(value as Map), locations.local.path),
+        BackupSettings(localFolder: locations.local.path));
+  }
+
   Future<void> saveSettings(BackupSettings settings) =>
       writeBackupJson(_settings, settings.toJson());
   Future<List<BackupRecord>> records() async {

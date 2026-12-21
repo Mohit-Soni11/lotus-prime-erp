@@ -19,7 +19,7 @@ $scriptPath = Join-Path $projectRoot 'installer\lotus_erp.iss'
 
 function Invoke-Package([string]$Version, [string]$BaseName = '') {
     Set-Content -LiteralPath (Join-Path $payload 'lotus_erp.exe') -Value "fixture-$Version"
-    $arguments = @('/Q', '/DInstallerUninstallTestMode=1', "/DAppVersion=$Version", "/DProductName=$productName", "/DProductId=$productId", "/DReleaseDir=$payload", "/DInstallerOutputDir=$output")
+    $arguments = @('/Q', "/DInstallerCacheTestRoot=$testRoot\cache", "/DAppVersion=$Version", "/DProductName=$productName", "/DProductId=$productId", "/DReleaseDir=$payload", "/DInstallerOutputDir=$output")
     if ($BaseName) { $arguments += "/DInstallerBaseName=$BaseName" }
     & $compiler @arguments $scriptPath
     if ($LASTEXITCODE -ne 0) { throw 'Fixture setup compilation failed.' }
@@ -63,7 +63,7 @@ try {
 
     Set-Content -LiteralPath $backupRoot -Value 'block backup directory creation'
     Assert-Condition ((Invoke-Setup $newSetup 'blocked-backup.log' $false) -ne 0) 'Setup continued after backup failure.'
-    Assert-Condition ((Get-Content -LiteralPath (Join-Path $installDir 'lotus_erp.exe') -Raw).Trim() -eq 'fixture-1.0.1') 'Backup failure replaced the old application.'
+    Assert-Condition ((Get-Content -LiteralPath (Join-Path $installDir 'Application\lotus_erp.exe') -Raw).Trim() -eq 'fixture-1.0.1') 'Backup failure replaced the old application.'
     Remove-Item -LiteralPath $backupRoot
 
     Assert-Condition ((Invoke-Setup $newSetup 'blocked-data-folder.log' $true $dataParent) -ne 0) 'Setup accepted a program folder containing business data.'
@@ -77,13 +77,16 @@ try {
     $guardWindow.Text = $productName
     $null = $guardWindow.Handle
     Assert-Condition ((Invoke-Setup $newSetup 'blocked-running.log' $false) -ne 0) 'Setup continued while the app window was open.'
-    Assert-Condition ((Get-Content -LiteralPath (Join-Path $installDir 'lotus_erp.exe') -Raw).Trim() -eq 'fixture-1.0.1') 'Open-app guard replaced the old application.'
+    Assert-Condition ((Get-Content -LiteralPath (Join-Path $installDir 'Application\lotus_erp.exe') -Raw).Trim() -eq 'fixture-1.0.1') 'Open-app guard replaced the old application.'
+    $remove = Join-Path $installDir 'Application\unins000.exe'
+    $attempt = Start-Process -FilePath $remove -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -WindowStyle Hidden -Wait -PassThru
+    Assert-Condition ($attempt.ExitCode -ne 0 -and (Test-Path -LiteralPath $remove)) 'Uninstall proceeded while the app was open.'
     $guardWindow.Dispose()
     $guardWindow = $null
 
     # No /DIR: the update must recover the previous install location itself.
     Assert-Condition ((Invoke-Setup $newSetup 'updated.log' $false) -eq 0) 'Test update failed.'
-    Assert-Condition ((Get-Content -LiteralPath (Join-Path $installDir 'lotus_erp.exe') -Raw).Trim() -eq 'fixture-1.0.2') 'The existing installation was not updated.'
+    Assert-Condition ((Get-Content -LiteralPath (Join-Path $installDir 'Application\lotus_erp.exe') -Raw).Trim() -eq 'fixture-1.0.2') 'The existing installation was not updated.'
     $completed = @(Get-ChildItem -LiteralPath $backupRoot -Filter 'backup-complete.txt' -File -Recurse)
     Assert-Condition ($completed.Count -eq 1) 'A verified backup completion record is missing.'
     $backup = $completed[0].DirectoryName
@@ -96,14 +99,17 @@ try {
     Write-Output 'PASS: failed/locked backups and unsafe install folders are blocked; running app is blocked; update reuses the install folder; data/settings/attachments verified; original data unchanged.'
 } finally {
     if ($null -ne $guardWindow) { $guardWindow.Dispose() }
-    $uninstaller = Join-Path $installDir 'unins000.exe'
+    $uninstaller = Join-Path $installDir 'Application\unins000.exe'
     if (Test-Path -LiteralPath $uninstaller) {
         $cleanup = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -WindowStyle Hidden -Wait -PassThru
         if ($cleanup.ExitCode -ne 0) { throw 'Isolated test uninstall failed.' }
-        Assert-Condition (-not (Test-Path -LiteralPath $dataDir)) 'Full uninstall left test business data.'
-        Assert-Condition (-not (Test-Path -LiteralPath $backupRoot)) 'Full uninstall left test local backups.'
-        Assert-Condition (-not (Test-Path -LiteralPath $settingsDir)) 'Full uninstall left test settings.'
+        Assert-Condition (Test-Path -LiteralPath $dataDir) 'Uninstall removed business data.'
+        Assert-Condition (Test-Path -LiteralPath $backupRoot) 'Uninstall removed local backups.'
+        Assert-Condition (Test-Path -LiteralPath $settingsDir) 'Uninstall removed settings.'
+        Assert-Condition (-not (Test-Path -LiteralPath (Join-Path $installDir 'Application\lotus_erp.exe'))) 'Program executable still installed.'
+        Write-Output 'PASS. Uninstall blocked while running and kept records, backups and settings after closing.'
     }
+    Remove-TestTree $testRoot (Join-Path $projectRoot "tmp\installer-$runId")
     Remove-TestTree $dataParent (Join-Path $env:LOCALAPPDATA $productName)
     Remove-TestTree $settingsParent (Join-Path $env:APPDATA $productName)
 }

@@ -12,7 +12,8 @@ try {
     Assert-LotusReleasePayload -Directory $testRoot
     $fixtures = @('shop.sqlite', 'erp.db-wal', 'shop.sqlite3-shm', 'copy.lotusbackup',
         'invoice.PDF', 'orders.csv', 'rates.xlsx', 'email-recovery.json',
-        'google-drive.local.json', 'logs.zip', 'storage-root.txt', 'company.pfx')
+        'google-drive.local.json', 'logs.zip', 'storage-root.txt', 'storage-transfer.json',
+        'storage-migration.txt', 'storage-id.txt', 'company.pfx')
     foreach ($name in $fixtures) {
         $file = Join-Path $assets $name
         [IO.File]::WriteAllText($file, 'fixture')

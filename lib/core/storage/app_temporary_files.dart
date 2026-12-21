@@ -42,7 +42,7 @@ final class AppTemporaryFiles {
       throw const FileSystemException(
           'Temporary cache path is not a directory');
     }
-    return parent.createTemp('session_');
+    return parent.createTemp(_prefix);
   }
 
   Future<File> writeShare(String fileName, List<int> bytes) async {
@@ -59,54 +59,101 @@ final class AppTemporaryFiles {
     return file;
   }
 
-  /// Runs at startup, never while a share or crop operation is in progress.
-  /// Only recognized session folders older than [maxAge] are removed.
+  static const _prefix = 'session_lotus_v1_';
+
   Future<void> pruneExpired({
     Duration maxAge = const Duration(days: 1),
     DateTime? now,
   }) async {
-    final cutoff = (now ?? DateTime.now()).subtract(maxAge);
-    if (await FileSystemEntity.type(root.path, followLinks: false) !=
-        FileSystemEntityType.directory) {
-      return;
-    }
-    for (final category in categories) {
-      final parent = Directory(p.join(root.path, category));
-      if (await FileSystemEntity.type(parent.path, followLinks: false) !=
-          FileSystemEntityType.directory) {
-        continue;
-      }
-      await for (final entity in parent.list(followLinks: false)) {
-        if (entity is! Directory ||
-            !p.basename(entity.path).startsWith('session_')) {
-          continue;
-        }
-        if (await FileSystemEntity.type(entity.path, followLinks: false) !=
-            FileSystemEntityType.directory) {
-          continue;
-        }
-        try {
-          if ((await entity.stat()).modified.isBefore(cutoff)) {
-            await _deleteTree(entity);
-          }
-        } on FileSystemException {
-          // Another process may still use a temporary attachment.
-        }
-      }
-    }
+    await inspect(maxAge: maxAge, now: now, clean: true);
   }
 
-  Future<void> _deleteTree(Directory directory) async {
-    await for (final child in directory.list(followLinks: false)) {
-      final type = await FileSystemEntity.type(child.path, followLinks: false);
-      if (type == FileSystemEntityType.directory) {
-        await _deleteTree(Directory(child.path));
-      } else if (type == FileSystemEntityType.file) {
-        await File(child.path).delete();
-      } else if (type == FileSystemEntityType.link) {
-        await Link(child.path).delete();
+  /// Only app-created, flat sessions with expected contents are disposable.
+  /// No recursive deletion, link traversal or cleanup of active work.
+  Future<CacheReport> inspect({
+    Duration maxAge = const Duration(days: 1),
+    DateTime? now,
+    bool clean = false,
+  }) async {
+    final cutoff = (now ?? DateTime.now()).subtract(
+        maxAge < const Duration(hours: 1) ? const Duration(hours: 1) : maxAge);
+    final bytes = {for (final category in categories) category: 0};
+    var eligible = 0;
+    var removed = 0;
+    var skipped = 0;
+    if (await _directory(root)) {
+      for (final category in categories) {
+        final parent = Directory(p.join(root.path, category));
+        if (!await _directory(parent)) continue;
+        await for (final session in parent.list(followLinks: false)) {
+          if (session is! Directory ||
+              !p.basename(session.path).startsWith(_prefix)) {
+            continue;
+          }
+          try {
+            if (!await _directory(session)) continue;
+            final files = <File>[];
+            var expired = (await session.stat()).modified.isBefore(cutoff);
+            var size = 0;
+            var recognized = true;
+            await for (final entry in session.list(followLinks: false)) {
+              if (entry is! File || !_expected(category, entry.path)) {
+                recognized = false;
+                break;
+              }
+              final info = await entry.stat();
+              expired = expired && info.modified.isBefore(cutoff);
+              size += info.size;
+              files.add(entry);
+            }
+            if (!recognized) {
+              skipped++;
+              continue;
+            }
+            bytes[category] = bytes[category]! + size;
+            if (!expired) continue;
+            eligible += size;
+            if (!clean || !await _directory(session)) continue;
+            for (final file in files) {
+              if (await FileSystemEntity.type(file.path, followLinks: false) !=
+                  FileSystemEntityType.file) {
+                continue;
+              }
+              final stat = await file.stat();
+              if (!stat.modified.isBefore(cutoff)) continue;
+              await file.delete();
+              removed += stat.size;
+            }
+            await session.delete();
+          } on FileSystemException {
+            skipped++;
+          }
+        }
       }
     }
-    await directory.delete();
+    return CacheReport(bytes, eligible, removed, skipped);
   }
+
+  static Future<bool> _directory(Directory dir) async =>
+      await FileSystemEntity.type(dir.path, followLinks: false) ==
+      FileSystemEntityType.directory;
+
+  static bool _expected(String category, String path) {
+    final name = p.basename(path).toLowerCase();
+    return switch (category) {
+      shares => name.endsWith('.pdf'),
+      imageEdits => name.startsWith('crop_') && name.endsWith('.png'),
+      cloudDownloads =>
+        name.endsWith('.lotusbackup') || name.endsWith('.lotusbackup.pending'),
+      _ => false,
+    };
+  }
+}
+
+class CacheReport {
+  const CacheReport(this.bytes, this.eligible, this.removed, this.skipped);
+  final Map<String, int> bytes;
+  final int eligible;
+  final int removed;
+  final int skipped;
 }

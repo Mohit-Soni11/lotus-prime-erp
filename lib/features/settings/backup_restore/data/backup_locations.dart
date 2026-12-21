@@ -19,10 +19,12 @@ class BackupLocations {
     required this.resources,
     required this.root,
     this.legacyIssuedInvoicesPath,
+    this.protectedFolders = const [],
   });
   final List<BackupResource> resources;
   final Directory root;
   final String? legacyIssuedInvoicesPath;
+  final List<String> protectedFolders;
   Directory get local => Directory(p.join(root.path, 'Local'));
   Directory get work => Directory(p.join(root.path, 'Work'));
   Directory get recovery => Directory(p.join(root.path, 'Recovery'));
@@ -37,6 +39,15 @@ class BackupLocations {
         Platform.isWindows ? Platform.environment['LOCALAPPDATA'] : null;
     final base = localAppData ?? (await getApplicationSupportDirectory()).path;
     return BackupLocations(
+      protectedFolders: [
+        Directory.systemTemp.path,
+        if (Platform.isWindows)
+          for (final key in ['TEMP', 'TMP'])
+            if (Platform.environment[key]?.trim().isNotEmpty ?? false)
+              Platform.environment[key]!,
+        if (kReleaseMode) documents.path,
+        if (kReleaseMode) File(Platform.resolvedExecutable).parent.path,
+      ],
       root: Directory(kReleaseMode
           ? p.join(base, AppStoragePaths.productionFolder, 'Backups')
           : p.join(base, '${AppStoragePaths.productionFolder} Development',
@@ -78,6 +89,12 @@ class BackupLocations {
       throw StateError('Choose an absolute backup folder.');
     }
     final target = p.normalize(p.absolute(folder));
+    for (final unsafe in [...protectedFolders, work.path]) {
+      if (p.equals(target, unsafe) || p.isWithin(unsafe, target)) {
+        throw StateError(
+            'Choose a permanent backup folder outside temporary, program and business files.');
+      }
+    }
     final legacy = legacyIssuedInvoicesPath;
     if (legacy != null &&
         (p.equals(legacy, target) || p.isWithin(legacy, target))) {

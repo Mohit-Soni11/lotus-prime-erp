@@ -62,6 +62,7 @@ add_subdirectory("runner")
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
+include(printing/lotus_printing.cmake)
 
 
 # === Installation ===

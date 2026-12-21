@@ -1,7 +1,7 @@
 var
   LocationPage: TWizardPage;
   DriveList, FolderList: TNewListBox;
-  CurrentPath, ProgramPath, RecordsPath: TNewEdit;
+  CurrentPath, ProgramPath: TNewEdit;
   UpButton: TNewButton;
   FolderHint: TNewStaticText;
   CurrentParent: String;
@@ -18,13 +18,7 @@ end;
 
 function BusinessFolder(const ProgramFolder: String): String;
 begin
-  if RetainDataLocation then
-    Result := DataRoot
-  else if CompareText(ProgramFolder,
-    ExpandConstant('{localappdata}\Programs\{#ProductName}')) = 0 then
-    Result := ExpandConstant('{localappdata}\{#ProductName}\Data')
-  else
-    Result := RemoveBackslashUnlessRoot(ProgramFolder) + ' Data';
+  Result := AddBackslash(ProgramFolder) + 'Business Data';
 end;
 
 function AppFolderFor(const Parent: String): String;
@@ -45,7 +39,6 @@ begin
   if FolderList.ItemIndex >= 0 then
     Parent := AddBackslash(Parent) + FolderList.Items[FolderList.ItemIndex];
   ProgramPath.Text := AppFolderFor(Parent);
-  RecordsPath.Text := BusinessFolder(ProgramPath.Text);
   WizardForm.DirEdit.Text := ProgramPath.Text;
 end;
 
@@ -154,10 +147,10 @@ begin
   FolderList.OnDblClick := @OpenFolder;
   FolderList.Visible := False;
   FolderHint := LocationLabel('Select a drive to see its folders.', Split, ScaleY(58), W - Split);
-  LocationLabel('Application', 0, Bottom + ScaleY(4), ScaleX(101));
+  LocationLabel('Install folder', 0, Bottom + ScaleY(4), ScaleX(101));
   ProgramPath := PathDisplay(ScaleX(105), Bottom, W - ScaleX(105));
-  LocationLabel('Business data', 0, Bottom + ScaleY(34), ScaleX(101));
-  RecordsPath := PathDisplay(ScaleX(105), Bottom + ScaleY(30), W - ScaleX(105));
+  LocationLabel('Application and business records are kept in separate subfolders.',
+    0, Bottom + ScaleY(34), W);
 
   for I := 65 to 90 do
   begin

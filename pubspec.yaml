@@ -2,7 +2,7 @@ name: lotus_erp
 description: "Lotus ERP - Enterprise Resource Planning System (Professional Edition)"
 publish_to: 'none'
 
-version: 1.0.25+26
+version: 1.0.26+27
 
 environment:
   sdk: '>=3.2.3 <4.0.0'
@@ -49,7 +49,7 @@ dependencies:
   archive: ^4.0.9
   uuid: ^4.4.0
   window_manager: ^0.3.9
-  printing: ^5.14.2
+  printing: 5.14.3
   pdf: ^3.11.3
   image: ^4.8.0
   font_awesome_flutter: ^11.0.0

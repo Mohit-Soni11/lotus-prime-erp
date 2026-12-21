@@ -9,7 +9,6 @@ import 'package:printing/printing.dart';
 import '../logging/app_logger.dart';
 import 'issued_pdf_print.dart';
 import 'lotus_printer_picker.dart';
-import 'monochrome_print.dart';
 
 enum LotusPdfPrintResult {
   printed,
@@ -87,17 +86,13 @@ class LotusPdfPrintDispatcher {
             : LotusPdfPrintResult.cancelled;
       }
 
-      final spoolCopy =
-          Platform.isWindows && colorMode == LotusPrintColorMode.blackAndWhite
-              ? await monochromePrintCopy(bytes)
-              : bytes;
       final printed = await Future<bool>.sync(() => Printing.directPrintPdf(
             printer: printer,
             name: documentName,
             format: media ?? PdfPageFormat.standard,
             usePrinterSettings: useDriver,
             outputType: colorMode.outputType,
-            onLayout: (_) async => spoolCopy,
+            onLayout: (_) async => bytes,
           )).timeout(const Duration(minutes: 2));
 
       return printed ? LotusPdfPrintResult.printed : LotusPdfPrintResult.failed;

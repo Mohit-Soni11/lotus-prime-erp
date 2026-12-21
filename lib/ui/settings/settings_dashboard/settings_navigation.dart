@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../constants/app_routes.dart';
+import '../../../features/settings/storage_maintenance/presentation/storage_screen.dart';
 import '../../../theme/lotus_tokens.dart';
 import '../../../theme/workspace_motion.dart';
 import '../shop_setup/shop_setup_wizard.dart';
@@ -17,6 +18,7 @@ abstract final class SettingsNavigation {
       return;
     }
     final screen = switch (id) {
+      'storage_maintenance' => const StorageScreen(),
       'shop_profile' => const ShopSetupWizard(),
       'gold_rate_settings' => const MetalRateHubScreen(),
       AppRoutes.billingSetupRoute => const BillingSetupWorkspaceScreen(),

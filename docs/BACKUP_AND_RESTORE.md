@@ -61,6 +61,14 @@ configuration are not exported in the package.
 
 ## Automatic schedules
 
+An installation without saved settings or backup history defaults to daily
+local backups at 18:00 local time. The first eligible sign-in can run a
+catch-up copy. Existing saved schedules, including manual mode, are retained.
+Settings > Storage & Maintenance checks the latest recorded local file against
+its saved SHA-256 hash. This check does not replace a recovery test.
+Keep a verified off-device backup and its recovery key separately. Cache
+cleanup excludes saved archives, recovery copies and business data.
+
 - **Manual only:** automatic backup is off.
 - **Daily:** choose a local time.
 - **Weekly:** choose weekday and local time.

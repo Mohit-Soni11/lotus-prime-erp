@@ -1,9 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 import 'package:lotus_erp/features/authentication/domain/auth_result.dart';
 import 'package:lotus_erp/features/authentication/application/auth_service.dart';
 import 'package:lotus_erp/features/authentication/application/auth_session_controller.dart';
 import 'package:lotus_erp/features/authentication/data/local_session_store.dart';
+import '../data/installation_storage_migration.dart';
 import '../data/backup_http_transport.dart';
 import '../data/backup_locations.dart';
 import '../data/backup_restore_service.dart';
@@ -25,6 +29,7 @@ class BackupRuntime {
   Future<BackupCoordinator>? _coordinator;
   Timer? _timer;
   bool _ticking = false;
+  DateTime? _retryAfter;
 
   Future<void> bootstrap({bool waitForPrevious = false}) async {
     _locations = await BackupLocations.discover();
@@ -45,6 +50,24 @@ class BackupRuntime {
     } catch (_) {
       throw const BackupStartupException(
           'Restore could not finish. Close Lotus ERP and reopen it to retry recovery. Your recovery files have been kept.');
+    }
+    if (kReleaseMode &&
+        Platform.isWindows &&
+        !recovering &&
+        !await restore.cleanupPending.exists()) {
+      final binary = File(Platform.resolvedExecutable).parent;
+      if (p.basename(binary.path).toLowerCase() == 'application') {
+        try {
+          final transfer = InstallationStorageMigration(
+              binary.parent, _locations!, SharedBusinessPreferences());
+          if (await transfer.apply()) {
+            _locations = await BackupLocations.discover();
+          }
+        } catch (_) {
+          throw const BackupStartupException(
+              'Data transfer paused. Your original records and update backup are preserved. Check disk space and folder access before restarting.');
+        }
+      }
     }
     if (recovering && !applied) {
       throw const BackupStartupException(
@@ -115,7 +138,18 @@ class BackupRuntime {
       } catch (_) {
         // Local scheduling remains available. Upload checks ownership separately.
       }
-      await backup.scheduledTick(DateTime.now());
+      final now = DateTime.now();
+      if (_retryAfter?.isAfter(now) ?? false) return;
+      final databases = backup.locations.resources.where((r) => r.isDatabase);
+      if (backup.settings!.schedule.isDue(now) && backup.records.isEmpty) {
+        for (final db in databases) {
+          if (!await File(db.path).exists()) return;
+        }
+      }
+      await backup.scheduledTick(now);
+      _retryAfter = backup.error != null && backup.settings!.schedule.isDue(now)
+          ? now.add(const Duration(minutes: 5))
+          : null;
     } catch (_) {
       /* Backup failures are reported in the backup workspace. */
     } finally {

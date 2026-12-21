@@ -9,7 +9,7 @@ import 'storage_layout_store.dart';
 /// Resolves the business-data folder before any database connection is opened.
 final class ProductionStorageBootstrap {
   ProductionStorageBootstrap(this.appDataDirectory,
-      {List<Directory>? protectedTemporaryDirectories})
+      {this.installedRoot, List<Directory>? protectedTemporaryDirectories})
       : protectedTemporaryDirectories = protectedTemporaryDirectories ??
             [
               Directory.systemTemp,
@@ -29,6 +29,7 @@ final class ProductionStorageBootstrap {
   static const installerIdFileName = 'storage-id.txt';
 
   final Directory appDataDirectory;
+  final Directory? installedRoot;
   final List<Directory> protectedTemporaryDirectories;
 
   Future<Directory> resolve() async {
@@ -37,11 +38,11 @@ final class ProductionStorageBootstrap {
     );
     final current = await store.read();
     if (current != null) {
-      _rejectTemporaryDataRoot(current.defaultDataRoot);
+      validatePermanentRoot(current.defaultDataRoot);
       if (!await store.isAvailable(current, 'core')) {
         throw StorageUnavailableException(current.defaultDataRoot);
       }
-      await _writeInstallerHints(current);
+      await syncInstallerHints(current);
       return Directory(current.defaultDataRoot);
     }
 
@@ -52,6 +53,24 @@ final class ProductionStorageBootstrap {
     if (await pending.exists()) {
       layout = (await StorageLayoutStore(pending).read())!;
     } else {
+      final installed = installedRoot;
+      if (installed != null) {
+        final nested = Directory(p.join(installed.path, 'Business Data'));
+        final sibling = Directory('${installed.path} Data');
+        if (await _hasLegacyRecords(nested) ||
+            await _hasLegacyRecords(sibling) ||
+            await File(p.join(appDataDirectory.path, installerIdFileName))
+                .exists() ||
+            await File(p.join(appDataDirectory.path, installerRootFileName))
+                .exists()) {
+          throw const FormatException(
+              'Existing Lotus ERP records or storage settings were found. Recover the storage layout or a verified backup before continuing.');
+        }
+        if (!await choice.exists() && !await _hasLegacyRecords(legacy)) {
+          throw const FormatException(
+              'Installation settings are missing. Repair Lotus ERP before opening a new shop.');
+        }
+      }
       if (await _hasLegacyRecords(legacy)) {
         if (await choice.exists()) await choice.delete();
         return legacy;
@@ -66,7 +85,7 @@ final class ProductionStorageBootstrap {
       await StorageLayoutStore(pending).save(layout);
     }
 
-    _rejectTemporaryDataRoot(layout.defaultDataRoot);
+    validatePermanentRoot(layout.defaultDataRoot);
 
     final volume = Directory(p.rootPrefix(layout.defaultDataRoot));
     if (!await volume.exists()) {
@@ -74,13 +93,13 @@ final class ProductionStorageBootstrap {
     }
     await store.claimFreshRoot(layout, 'core');
     await store.save(layout);
-    await _writeInstallerHints(layout);
+    await syncInstallerHints(layout);
     if (await choice.exists()) await choice.delete();
     if (await pending.exists()) await pending.delete();
     return Directory(layout.defaultDataRoot);
   }
 
-  void _rejectTemporaryDataRoot(String dataRoot) {
+  void validatePermanentRoot(String dataRoot) {
     final candidate = p.normalize(p.absolute(dataRoot));
     for (final directory in protectedTemporaryDirectories) {
       final tempRoot = p.normalize(directory.absolute.path);
@@ -97,7 +116,7 @@ final class ProductionStorageBootstrap {
     return !(await root.list(followLinks: false).isEmpty);
   }
 
-  Future<void> _writeInstallerHints(StorageLayout layout) async {
+  Future<void> syncInstallerHints(StorageLayout layout) async {
     final file = File(p.join(appDataDirectory.path, installerRootFileName));
     if (!await file.exists() ||
         (await file.readAsString()).trim() != layout.defaultDataRoot) {

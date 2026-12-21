@@ -1,7 +1,7 @@
 var
   IsUpgrade: Boolean;
   VerifiedBackupPath: String;
-  NewBusinessRoot: String;
+  NewBusinessRoot, MigrationTarget: String;
 
 function DataRoot: String;
 var
@@ -105,9 +105,12 @@ begin
   Result := '';
   VerifiedBackupPath := '';
   NewBusinessRoot := '';
+  MigrationTarget := '';
   Result := ValidateLocation(ExpandConstant('{app}'));
   if Result <> '' then Exit;
-  if not RetainDataLocation then
+  if not FileExists(ExpandConstant('{localappdata}\{#ProductName}\storage-layout.json')) and
+     not FileExists(ExpandConstant('{localappdata}\{#ProductName}\storage-root.txt')) and
+     EmptyOrNew(DataRoot) then
     NewBusinessRoot := BusinessFolder(ExpandConstant('{app}'));
   BackupRoot := ExpandConstant('{localappdata}\{#ProductName}\Backups');
   if (DataRoot = '') or (ExtractFileDrive(DataRoot) = '') or
@@ -118,7 +121,9 @@ begin
     Result := 'The configured business-data location is missing or unsafe. Open Lotus ERP once to repair its storage configuration before updating.';
     Exit;
   end;
-  if FileExists(ExpandConstant('{localappdata}\{#ProductName}\storage-root.txt')) and
+  if (FileExists(ExpandConstant('{localappdata}\{#ProductName}\storage-root.txt')) or
+      FileExists(ExpandConstant('{localappdata}\{#ProductName}\storage-id.txt')) or
+      FileExists(ExpandConstant('{localappdata}\{#ProductName}\storage-layout.json.previous'))) and
      not FileExists(ExpandConstant('{localappdata}\{#ProductName}\storage-layout.json')) then
   begin
     Result := 'Storage configuration is incomplete. Open Lotus ERP once before updating.';
@@ -141,15 +146,37 @@ begin
     Result := 'Close {#ProductName}, then click Retry. Your records must be closed before Setup creates the update backup.';
     Exit;
   end;
+  if HasLinkedAncestor(DataRoot) or HasLinkedAncestor(BackupRoot) or
+     HasLinkedAncestor(SettingsRoot) then
+  begin
+    Result := 'A linked records, settings or backup folder needs review before setup can continue.';
+    Exit;
+  end;
+  if ManagedStorageMatches(DataRoot) and
+     (((CompareText(DataRoot, ExpandConstant('{app}') + ' Data') = 0) and
+       (CompareText(ExpandConstant('{app}'), ExpandConstant('{localappdata}\Programs\{#ProductName}')) <> 0)) or
+      ((CompareText(DataRoot, ExpandConstant('{localappdata}\{#ProductName}\Data')) = 0) and
+       (CompareText(ExpandConstant('{app}'), ExpandConstant('{localappdata}\Programs\{#ProductName}')) = 0))) then
+  begin
+    MigrationTarget := BusinessFolder(ExpandConstant('{app}'));
+    if DirExists(MigrationTarget) or FileExists(MigrationTarget) then
+    begin
+      Result := 'The destination for business records is already occupied. Existing records have been kept.';
+      Exit;
+    end;
+  end;
   if IsWithin(ExpandConstant('{app}'), DataRoot) or
-     IsWithin(DataRoot, ExpandConstant('{app}')) or
+     (IsWithin(DataRoot, ExpandConstant('{app}')) and
+      ((CompareText(DataRoot, BusinessFolder(ExpandConstant('{app}'))) <> 0) or
+       not ManagedStorageMatches(DataRoot))) or
      IsWithin(ExpandConstant('{app}'), BackupRoot) or
      IsWithin(ExpandConstant('{app}'), SettingsRoot) then
   begin
     Result := 'Choose a program installation folder outside the data, settings and backup folders.';
     Exit;
   end;
-  if not DirExists(DataRoot) and not DirExists(SettingsRoot) then Exit;
+  if not DirExists(DataRoot) and not DirExists(SettingsRoot) and
+     not (IsUpgrade and FileExists(ExpandConstant('{app}\lotus_erp.exe'))) then Exit;
   try
     Candidate := AddBackslash(BackupRoot) + 'before-{#AppVersion}-' +
       GetDateTimeString('yyyymmdd-hhnnss', '-', ':');
@@ -197,7 +224,7 @@ begin
     WizardForm.WelcomeLabel1.Caption := 'Welcome to {#ProductName}';
     WizardForm.WelcomeLabel2.Caption :=
       'Set up your jewellery billing workspace on this PC.' + #13#10 + #13#10 +
-      'Choose a drive. Setup will keep the application and business records in separate folders on that drive.' + #13#10 + #13#10 +
+      'Choose a drive. Setup will keep the application and business records in one Lotus ERP folder.' + #13#10 + #13#10 +
       'A new workspace starts empty. Existing records are kept when you reinstall.';
   end;
   CreateLocationPicker;
@@ -210,14 +237,9 @@ end;
 
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo,
   MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
-var
-  BusinessRoot: String;
 begin
-  BusinessRoot := BusinessFolder(WizardDirValue);
-  if BusinessRoot = '' then BusinessRoot := 'Storage configuration requires repair';
   Result := '{#ProductName} {#AppVersion}' + NewLine + NewLine +
-    'Program folder' + NewLine + Space + WizardDirValue + NewLine + NewLine +
-    'Business data folder' + NewLine + Space + BusinessRoot;
+    'Installation folder' + NewLine + Space + WizardDirValue;
   if MemoTasksInfo <> '' then Result := Result + NewLine + NewLine + MemoTasksInfo;
   if DirExists(DataRoot) or DirExists(SettingsRoot) then
     Result := Result + NewLine + NewLine + 'Existing data and settings will be backed up before installation.';
@@ -242,10 +264,34 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  ChoiceFile: String;
+  ChoiceFile, LegacyVersion, LegacyTarget: String;
   ChoiceLines: TArrayOfString;
 begin
-  if (CurStep <> ssPostInstall) or (NewBusinessRoot = '') then Exit;
+  if CurStep <> ssPostInstall then Exit;
+  if (MigrationTarget <> '') and (VerifiedBackupPath <> '') then
+  begin
+    SetArrayLength(ChoiceLines, 2);
+    ChoiceLines[0] := MigrationTarget;
+    ChoiceLines[1] := VerifiedBackupPath;
+    if not SaveStringsToUTF8FileWithoutBOM(
+        ExpandConstant('{localappdata}\{#ProductName}\storage-migration.txt'), ChoiceLines, False) then
+      RaiseException('The data transfer request could not be saved. Original files have been kept.');
+  end;
+  if IsUpgrade and FileExists(ExpandConstant('{app}\lotus_erp.exe')) and
+     FileExists(ExpandConstant('{app}\flutter_windows.dll')) and
+     FileExists(ExpandConstant('{app}\data\icudtl.dat')) and
+     GetVersionNumbersString(ExpandConstant('{app}\lotus_erp.exe'), LegacyVersion) then
+  begin
+    if VerifiedBackupPath = '' then
+      RaiseException('The previous application needs a verified backup.');
+    LegacyTarget := AddBackslash(VerifiedBackupPath) + 'previous-launcher.disabled';
+    if not CopyFile(ExpandConstant('{app}\lotus_erp.exe'), LegacyTarget, True) or
+       (GetSHA256OfFile(ExpandConstant('{app}\lotus_erp.exe')) <> GetSHA256OfFile(LegacyTarget)) then
+      RaiseException('Could not preserve the previous program launcher.');
+    if not DeleteFile(ExpandConstant('{app}\lotus_erp.exe')) then
+      RaiseException('Close the previous Lotus ERP launcher and retry the update.');
+  end;
+  if NewBusinessRoot = '' then Exit;
   ChoiceFile := ExpandConstant('{localappdata}\{#ProductName}\storage-choice.txt');
   SetArrayLength(ChoiceLines, 1);
   ChoiceLines[0] := NewBusinessRoot;

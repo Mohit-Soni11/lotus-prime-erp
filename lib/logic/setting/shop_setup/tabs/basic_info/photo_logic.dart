@@ -14,6 +14,7 @@ import 'package:image_cropper/image_cropper.dart' as native_crop;
 import 'package:path/path.dart' as p;
 import '../../../../../core/logging/app_logger.dart';
 import '../../../../../core/storage/app_temporary_files.dart';
+import '../../../../../core/storage/cache_maintenance.dart';
 import '../../../../../core/storage/file_signature_validator.dart';
 import 'package:flutter/foundation.dart';
 
@@ -141,7 +142,7 @@ class PhotoUploadLogic {
     if (kIsWeb) return;
 
     try {
-      await AppTemporaryFiles().pruneExpired();
+      await CacheMaintenance.instance.clean();
     } catch (e) {
       AppLogger.error("Temp Cleanup Error: $e");
     }
