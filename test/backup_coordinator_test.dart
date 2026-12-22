@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_cipher.dart';
 import 'dart:convert';
@@ -17,6 +18,7 @@ import 'package:lotus_erp/features/settings/backup_restore/data/google_drive_bac
 import 'package:lotus_erp/features/settings/backup_restore/data/google_drive_auth.dart';
 import 'package:lotus_erp/features/settings/backup_restore/domain/backup_record.dart';
 import 'package:lotus_erp/features/settings/backup_restore/domain/backup_schedule.dart';
+import 'package:lotus_erp/features/settings/backup_restore/domain/google_drive_client.dart';
 import 'backup_restore_test_support.dart';
 import 'google_drive_backup_test_support.dart';
 
@@ -138,6 +140,104 @@ void main() {
     controller.dispose();
     ownerPort.close();
     await fixture.directory.delete(recursive: true);
+  });
+
+  test(
+      'cancelling before the browser opens frees local backup and ignores a late check',
+      () async {
+    final pending = Completer<void>();
+    final attempt = BackupCoordinator(
+        locations: fixture.locations,
+        store: controller.store,
+        preferences: fixture.preferences,
+        drive: controller.drive,
+        restore: controller.restore,
+        requireOwner: () => pending.future,
+        requireLocalOwner: () async {},
+        recoveryLinker: recoveryLinker);
+    addTearDown(attempt.dispose);
+    await attempt.initialize();
+    final connect = attempt.connectGoogle(recoveryPassword: 'owner-password');
+    expect(attempt.signingIn, isTrue);
+    expect(attempt.phase, contains('company owner'));
+    attempt.cancelSignIn();
+    await expectLater(connect, throwsStateError);
+    expect(attempt.busy, isFalse);
+    final saved = await attempt.backupForExit(uploadNow: false);
+    expect(await File(saved.localPath!).exists(), isTrue);
+    pending.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(recoveryLinker.linked, isFalse);
+    expect(attempt.busy, isFalse);
+  });
+
+  test(
+      'Drive opt-in verifies owner, keeps Local selected and persists after reopen',
+      () async {
+    final http = FakeBackupHttp((uri, method, headers, body) async {
+      if (uri.path == '/token') {
+        return backupJsonResponse({
+          'access_token': 'test-access',
+          'refresh_token': 'test-refresh',
+          'expires_in': 3600,
+          'scope': GoogleDriveAuth.driveScope,
+        });
+      }
+      if (uri.path == '/v1/userinfo') {
+        return backupJsonResponse({
+          'email': 'owner@example.test',
+          'email_verified': true,
+          'sub': 'google-owner',
+        });
+      }
+      return backupJsonResponse({'files': []});
+    });
+    var launches = 0;
+    final auth = GoogleDriveAuth(
+        http: http,
+        secrets: MemoryBackupSecrets(),
+        applicationClient: const GoogleDriveClient(
+            clientId: 'test.apps.googleusercontent.com'),
+        openBrowser: (url) async {
+          launches++;
+          final callback = Uri.parse(url.queryParameters['redirect_uri']!)
+              .replace(queryParameters: {
+            'state': url.queryParameters['state']!,
+            'code': 'test'
+          });
+          final client = HttpClient();
+          try {
+            await (await (await client.getUrl(callback)).close()).drain<void>();
+          } finally {
+            client.close(force: true);
+          }
+          return true;
+        });
+    final c = BackupCoordinator(
+        locations: fixture.locations,
+        store: controller.store,
+        preferences: fixture.preferences,
+        drive: GoogleDriveBackupService(auth: auth, http: http),
+        restore: controller.restore,
+        requireOwner: () async {},
+        recoveryLinker: recoveryLinker);
+    addTearDown(c.dispose);
+    await c.initialize();
+    await expectLater(
+        c.connectGoogle(recoveryPassword: 'wrong', enableBackup: true),
+        throwsStateError);
+    expect(launches, 0);
+    expect(c.settings!.googleDriveEnabled, isFalse);
+    await c.connectGoogle(
+        recoveryPassword: 'owner-password', enableBackup: true);
+    expect(launches, 1);
+    expect(recoveryLinker.identity?.subject, 'google-owner');
+    await c.refreshCompanyConnection();
+    expect(c.companyDriveConnected, isTrue);
+    final saved = await c.store.settings();
+    expect(saved.localEnabled, isTrue);
+    expect(saved.googleDriveEnabled, isTrue);
+    expect(c.records, isEmpty);
   });
 
   Future<void> startDrive({bool local = true}) async {

@@ -75,6 +75,8 @@ void mobileRecoveryScenarios(
     await connect().enroll(number, key, linkedSubject: subject);
     await connect().enroll(number, key, linkedSubject: subject);
     expect(files.length, 1);
+    expect(await connect().unlockProject(number), contains(key));
+    await expectLater(connect().unlockProject('9000000002'), throwsStateError);
     expect(await drive.list(), isEmpty);
     final id = files.single['appProperties']['lotusBackupId'] as String;
     expect((await owner().current()).head, isNull);

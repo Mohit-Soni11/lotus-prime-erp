@@ -10,7 +10,7 @@ import 'shop_database_schema.dart';
 /// Data access for the Shop Profile master configuration.
 class ShopDatabaseHelper {
   static final ShopDatabaseHelper _instance = ShopDatabaseHelper._internal();
-  static Database? _database;
+  Future<Database>? _opening;
 
   final Database? _databaseOverride;
 
@@ -26,10 +26,13 @@ class ShopDatabaseHelper {
 
   Future<Database> get database async {
     if (_databaseOverride != null) return _databaseOverride;
-    if (_database != null) return _database!;
-
-    _database = await _initDB('erp_master_db.db');
-    return _database!;
+    final pending = _opening ??= _initDB('erp_master_db.db');
+    try {
+      return await pending;
+    } catch (_) {
+      if (identical(_opening, pending)) _opening = null;
+      rethrow;
+    }
   }
 
   Future<Database> _initDB(String filePath) async {
@@ -113,35 +116,49 @@ class ShopDatabaseHelper {
   /// Returns the complete saved Shop Profile, or null when setup has not run.
   Future<Map<String, dynamic>?> getMasterPayload(String tenantId) async {
     final db = await database;
-    return db.transaction((transaction) async {
-      final basicInfo = await transaction.query(
+    // A sqflite transaction reserves a writer even for SELECTs. Issue one
+    // serialized read batch and retry if another connection commits mid-read.
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final batch = db.batch()..rawQuery('PRAGMA data_version');
+      batch.query(
         'shop_profile',
         where: 'tenant_id = ?',
         whereArgs: [tenantId],
       );
-      if (basicInfo.isEmpty) return null;
-
-      final address = await transaction.query(
+      batch.query(
         'shop_address',
         where: 'tenant_id = ?',
         whereArgs: [tenantId],
       );
-      final tax = await transaction.query(
+      batch.query(
         'shop_tax_gst',
         where: 'tenant_id = ?',
         whereArgs: [tenantId],
       );
-      final branding = await transaction.query(
+      batch.query(
         'shop_branding',
         where: 'tenant_id = ?',
         whereArgs: [tenantId],
       );
-      final banks = await transaction.query(
+      batch.query(
         'shop_bank_accounts',
         where: 'tenant_id = ? AND is_active = 1',
         whereArgs: [tenantId],
       );
 
+      batch.rawQuery('PRAGMA data_version');
+      final results = await batch.apply();
+      List<Map<String, Object?>> rows(int i) =>
+          (results[i] as List).cast<Map<String, Object?>>();
+      if (rows(0).single['data_version'] != rows(6).single['data_version']) {
+        continue;
+      }
+      final basicInfo = rows(1);
+      if (basicInfo.isEmpty) return null;
+      final address = rows(2);
+      final tax = rows(3);
+      final branding = rows(4);
+      final banks = rows(5);
       return <String, dynamic>{
         'tenant_id': tenantId,
         'basic_info': basicInfo.first,
@@ -151,7 +168,8 @@ class ShopDatabaseHelper {
             branding.isNotEmpty ? branding.first : <String, dynamic>{},
         'banking_details': banks,
       };
-    });
+    }
+    throw StateError('The shop profile changed during loading. Please retry.');
   }
 
   Future<Map<String, int>> financeAccountLinksForTenant(String tenantId) async {

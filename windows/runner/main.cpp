@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "flutter_window.h"
+#include "instance_activation.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -26,6 +27,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const bool backup =
       std::find(command_line_arguments.begin(), command_line_arguments.end(),
                 "--scheduled-backup") != command_line_arguments.end();
+  const bool restart =
+      std::find(command_line_arguments.begin(), command_line_arguments.end(),
+                "--lotus-restore-restart") != command_line_arguments.end();
+  InstanceActivation activation(!backup);
+  if (!backup && !restart && activation.ActivateExisting()) {
+    ::CoUninitialize();
+    return EXIT_SUCCESS;
+  }
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project, !backup);
@@ -34,6 +43,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (!window.Create(L"Lotus ERP", origin, size)) {
     return EXIT_FAILURE;
   }
+  if (!backup) activation.Register(window.GetHandle());
   window.SetQuitOnClose(true);
 
   ::MSG msg;

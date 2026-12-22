@@ -7,6 +7,50 @@ import 'package:lotus_erp/features/settings/backup_restore/domain/google_drive_c
 import 'google_drive_backup_test_support.dart';
 
 void main() {
+  test('cancel during the token request discards a late Google response',
+      () async {
+    final token = Completer<void>();
+    final started = Completer<void>();
+    final auth = GoogleDriveAuth(
+        http: FakeBackupHttp((uri, method, headers, body) async {
+          started.complete();
+          await token.future;
+          return backupJsonResponse({
+            'access_token': 'test',
+            'refresh_token': 'unused',
+            'scope': GoogleDriveAuth.driveScope
+          });
+        }),
+        secrets: MemoryBackupSecrets(),
+        applicationClient: const GoogleDriveClient(
+            clientId: 'test.apps.googleusercontent.com'),
+        openBrowser: (uri) async {
+          final redirect = Uri.parse(uri.queryParameters['redirect_uri']!);
+          final browser = HttpClient();
+          try {
+            final response = await (await browser.getUrl(redirect.replace(
+                    queryParameters: {
+                  'state': uri.queryParameters['state']!,
+                  'code': 'test'
+                })))
+                .close();
+            await response.drain<void>();
+          } finally {
+            browser.close(force: true);
+          }
+          return true;
+        });
+    await auth.load();
+    final pending = auth.signIn();
+    await started.future;
+    auth.cancelSignIn();
+    await expectLater(
+        pending.timeout(const Duration(seconds: 3)), throwsStateError);
+    token.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(auth.connected, isFalse);
+    expect(await auth.secrets.read('google-tokens'), isNull);
+  });
   test('pending Google authorization can be cancelled immediately', () async {
     final browserOpened = Completer<void>();
     final auth = GoogleDriveAuth(

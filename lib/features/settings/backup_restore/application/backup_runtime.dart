@@ -26,6 +26,8 @@ class BackupRuntime {
   BackupRuntime._();
   static final instance = BackupRuntime._();
   final _lease = BackupApplicationLease();
+  bool _restoredAtStartup = false;
+  bool get restoredAtStartup => _restoredAtStartup;
   final _keys = BackupKeyStore();
   BackupLocations? _locations;
   Future<BackupCoordinator>? _coordinator;
@@ -107,6 +109,7 @@ class BackupRuntime {
               key: await _keys.load(), clearSession: _clearAfterRestore)
           : restore;
       applied = await service.applyPending();
+      _restoredAtStartup = applied;
     } catch (_) {
       throw const BackupStartupException(
           'Restore could not finish. Close Lotus ERP and reopen it to retry recovery. Your recovery files have been kept.');

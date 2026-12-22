@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../data/backup_cipher.dart';
 import '../application/backup_coordinator.dart';
 import 'mobile_recovery_dialog.dart';
 import '../../../finance/ledger/data/ledger_reconciliation.dart';
@@ -143,7 +144,9 @@ class LedgerReviewDialog extends StatelessWidget {
 }
 
 Future<String?> requestBackupKey(BuildContext context,
-    {bool allowMobile = false}) async {
+    {bool allowMobile = false, ValueChanged<bool>? onProjectImport}) async {
+  final form = GlobalKey<FormState>();
+  var projectImport = false;
   String value = '';
   return showDialog<String>(
       context: context,
@@ -157,24 +160,64 @@ Future<String?> requestBackupKey(BuildContext context,
                         ? 'Enter the 10-digit number used during mobile recovery setup, or paste the original backup key. Mobile recovery requires the same Google account and internet.'
                         : 'Enter the original backup recovery key. For mobile recovery, sign in online with the owner account and connect Google Drive.'),
                     const SizedBox(height: 16),
-                    TextField(
-                        obscureText: true,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        inputFormatters: [LengthLimitingTextInputFormatter(64)],
-                        onChanged: (text) => value = text.trim(),
-                        decoration: InputDecoration(
-                            labelText: allowMobile
-                                ? 'Mobile number or recovery key'
-                                : 'Backup recovery key',
-                            border: const OutlineInputBorder()))
+                    Form(
+                        key: form,
+                        child: TextFormField(
+                            obscureText: true,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            inputFormatters: [
+                              LengthLimitingTextInputFormatter(64)
+                            ],
+                            onChanged: (text) => value = text.trim(),
+                            validator: (text) {
+                              final entry = (text ?? '').trim();
+                              if (allowMobile &&
+                                  RegExp(r'^[0-9]{10}$').hasMatch(entry)) {
+                                return null;
+                              }
+                              try {
+                                BackupCipher.validate(entry);
+                                return null;
+                              } on BackupKeyRequired {
+                                return allowMobile
+                                    ? 'Use the enrolled 10 digits or the 44-character backup key. Your login password cannot unlock a backup.'
+                                    : 'Paste the original 44-character backup key. Your login password cannot unlock a backup.';
+                              }
+                            },
+                            decoration: InputDecoration(
+                                errorMaxLines: 4,
+                                labelText: allowMobile
+                                    ? 'Mobile number or recovery key'
+                                    : 'Backup recovery key',
+                                border: const OutlineInputBorder()))),
+                    if (allowMobile && onProjectImport != null)
+                      StatefulBuilder(
+                          builder: (context, update) => CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                                value: projectImport,
+                                title: const Text(
+                                    'I set up mobile recovery in the project app'),
+                                subtitle: const Text(
+                                    'Use only for an earlier project backup with the same owner and Google account.'),
+                                onChanged: (value) {
+                                  update(() => projectImport = value ?? false);
+                                  onProjectImport(projectImport);
+                                },
+                              ))
                   ]))),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(dialog),
                     child: const Text('Cancel')),
                 FilledButton(
-                    onPressed: () => Navigator.pop(dialog, value),
+                    onPressed: () {
+                      if (form.currentState!.validate()) {
+                        Navigator.pop(dialog, value);
+                      }
+                    },
                     child: const Text('Verify'))
               ]));
 }

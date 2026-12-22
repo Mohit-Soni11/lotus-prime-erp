@@ -12,6 +12,17 @@ class BackupKeyStore {
       : 'lotus_erp.development.archive.v1');
   Future<String>? _opening;
 
+  /// Read only for an explicit migration on the original Windows profile.
+  /// Never create a replacement if this key is absent.
+  Future<String?> existingProjectKey() async {
+    if (!kReleaseMode) return null;
+    final saved = await _storage.read(
+        key:
+            CompanyWorkspace.active.scoped('lotus_erp.development.archive.v1'));
+    if (saved != null) BackupCipher.validate(saved);
+    return saved;
+  }
+
   Future<String?> existing() async {
     final key = await _storage.read(key: _name);
     if (key != null) BackupCipher.validate(key);

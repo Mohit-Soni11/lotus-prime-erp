@@ -32,8 +32,12 @@ class BackupLocations {
 
   static Future<BackupLocations> discover() async {
     final documents = await AppStoragePaths.documentsDirectory();
-    final support = await AppStoragePaths.supportDirectory();
-    final shop = await AppStoragePaths.shopDatabaseDirectory();
+    // Production uses a single verified storage root for all resources.
+    final support =
+        kReleaseMode ? documents : await AppStoragePaths.supportDirectory();
+    final shop = kReleaseMode
+        ? documents
+        : await AppStoragePaths.shopDatabaseDirectory();
     final legacySupport = kReleaseMode && !CompanyWorkspace.active.secondary
         ? await getApplicationSupportDirectory()
         : null;

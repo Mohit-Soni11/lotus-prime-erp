@@ -129,6 +129,13 @@ var
   FileName, Path: String;
 begin
   if Root = '' then Exit;
+  { Debug and release currently share a Windows vault. Deleting it would
+    also remove the only local key for a separate project company's backups. }
+  if (FileExists(AddBackslash(Root) + 'flutter_secure_storage.dat') or
+      FileExists(AddBackslash(Root) + 'shared_preferences.json')) and
+     (FileExists(AddBackslash(Root) + '{#ProductName}\Development\erp_master_db.db') or
+      DirExists(ExpandConstant('{localappdata}\{#ProductName} Development\Backups\Local'))) then
+    RaiseException('Full uninstall stopped. A project on this Windows profile shares backup keys or settings. Choose Standard uninstall to keep both sets of records safe.');
   if not DirExists(Root) or HasLinkedAncestor(Root) or
      not FindFirst(AddBackslash(Root) + '*', Entry) then
     RaiseException('Cannot verify the settings folder.');

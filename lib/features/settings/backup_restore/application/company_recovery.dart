@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:isolate';
+import 'package:sqlite3/sqlite3.dart';
 import '../../../../core/storage/app_temporary_files.dart';
 import '../../../../database/db/app_database.dart';
 import '../data/backup_file_safety.dart';
@@ -32,12 +33,36 @@ class CompanyRecovery {
   }
 
   Future<RecoveryPreview> preview(File file, String key,
-      {String? ownerId}) async {
+      {String? ownerId,
+      ({String subject, String mobile})? projectOwner}) async {
     final snapshot = await Isolate.run(VerifyLocalBackupJob(
             locations, file.path,
             key: key, encryptedOnly: true)
         .call);
     try {
+      if (projectOwner != null) {
+        final shop = locations.resources.singleWhere((r) => r.id == 'shop');
+        final db =
+            sqlite3.open(snapshot.resourcePath(shop), mode: OpenMode.readOnly);
+        try {
+          db.execute('PRAGMA trusted_schema=OFF');
+          final row = db
+              .select('SELECT * FROM local_owner_account WHERE id=1')
+              .singleOrNull;
+          if (ownerId == null ||
+              ownerId.isEmpty ||
+              projectOwner.subject.isEmpty ||
+              !RegExp(r'^[0-9]{10}$').hasMatch(projectOwner.mobile) ||
+              row?['firebase_uid'] != ownerId ||
+              row?['recovery_google_subject'] != projectOwner.subject ||
+              row?['mobile'] != projectOwner.mobile) {
+            throw StateError(
+                'The project backup does not match this owner, Google account and registered number. No records were changed.');
+          }
+        } finally {
+          db.dispose();
+        }
+      }
       final review = await RestoreReview.read(locations, snapshot, file,
           verifiedOwnerId: ownerId, fresh: true);
       final missing = ['missingMedia', 'missingIssuedDocuments'].fold<int>(0,

@@ -43,7 +43,7 @@ class _BackupExitDialogState extends State<BackupExitDialog> {
       if (!mounted) return;
       if (record.missingMediaCount > 0 && !_confirmIncomplete) {
         _notice =
-            'Records saved, but ${record.missingMediaCount} original documents or photos are missing. Cancel to check them or confirm closing with the available records.';
+            'Records saved. Missing original documents or photos: ${record.missingMediaCount}. Cancel to check them or confirm closing with the available records.';
         _confirmIncomplete = true;
         return;
       }
@@ -117,7 +117,16 @@ class _BackupExitDialogState extends State<BackupExitDialog> {
                           if (busy) ...[
                             const SizedBox(height: 16),
                             LinearProgressIndicator(value: c.progress),
-                            Text(c.phase)
+                            Text(c.phase),
+                            if (c.signingIn)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  onPressed: c.cancelSignIn,
+                                  icon: const Icon(Icons.close_rounded),
+                                  label: const Text('Cancel Google sign-in'),
+                                ),
+                              )
                           ]
                         ]))),
                 actions: [
@@ -125,7 +134,7 @@ class _BackupExitDialogState extends State<BackupExitDialog> {
                       onPressed: _running
                           ? null
                           : () => Navigator.of(context).pop(false),
-                      child: const Text('Cancel')),
+                      child: Text(c.signingIn ? 'Keep app open' : 'Cancel')),
                   if (drive)
                     OutlinedButton(
                         onPressed: busy ? null : () => _save(true),

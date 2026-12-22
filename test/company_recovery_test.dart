@@ -11,6 +11,8 @@ import 'package:lotus_erp/features/settings/backup_restore/data/backup_archive_s
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_cipher.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_restore_service.dart';
 import 'backup_restore_test_support.dart';
+import 'package:lotus_erp/features/settings/backup_restore/application/project_backup_recovery.dart';
+import 'package:lotus_erp/features/settings/backup_restore/data/backup_store.dart';
 import 'package:lotus_erp/features/settings/backup_restore/application/mobile_recovery.dart';
 
 void main() {
@@ -49,6 +51,55 @@ void main() {
         key: BackupCipher.generate(), clearSession: () async {});
   });
   tearDown(() async => root.delete(recursive: true));
+
+  test(
+      'project import checks account, phone, Google subject and hash before staging a separate copy',
+      () async {
+    update(original, 1,
+        "ALTER TABLE local_owner_account ADD COLUMN mobile TEXT; ALTER TABLE local_owner_account ADD COLUMN recovery_google_subject TEXT; UPDATE local_owner_account SET mobile='9000000001', recovery_google_subject='original-google'");
+    final record = await BackupArchiveService(original.locations, key: key)
+        .create(original.locations.local.path, original.preferences.values);
+    final store = BackupStore(original.locations);
+    await store.put(record);
+    final candidate =
+        (await ProjectBackupRecovery.latest(original.locations.root))!;
+    final before = await candidate.file.readAsBytes();
+    Future<RecoveryPreview> check(
+            {String? archiveKey,
+            String owner = 'owner',
+            String subject = 'original-google',
+            String phone = '9000000001'}) =>
+        candidate.verify(recovery, archiveKey ?? key, owner, subject, phone);
+    await expectLater(check(phone: '9000000002'), throwsStateError);
+    await expectLater(check(subject: 'other-google'), throwsStateError);
+    await expectLater(check(owner: 'other'), throwsStateError);
+    await expectLater(
+        check(archiveKey: BackupCipher.generate()), throwsStateError);
+    expect(await service.pending.exists(), isFalse);
+    final review = await check();
+    expect(review.review.savedBills, 1);
+    expect(review.review.digest, record.sha256);
+    await service.prepare(candidate.file,
+        recoveryKey: key,
+        expectedId: review.id,
+        expectedHash: review.review.digest,
+        emptyOnly: true);
+    expect(await service.applyPending(), isTrue);
+    expect(await service.applyPending(), isFalse);
+    expect(target.amount(), 10000);
+    expect(await candidate.file.readAsBytes(), before);
+    await expectLater(check(), throwsStateError);
+  });
+
+  test('project migration refuses external paths and leaves the source alone',
+      () async {
+    final record = await BackupArchiveService(original.locations, key: key)
+        .create(Directory('${root.path}/external').path,
+            original.preferences.values);
+    await BackupStore(original.locations).put(record);
+    expect(await ProjectBackupRecovery.latest(original.locations.root), isNull);
+    expect(await File(record.localPath!).exists(), isTrue);
+  });
   test('a new Drift database can receive an owner backup', () async {
     final file = File(target.locations.resources.first.path);
     await file.delete();

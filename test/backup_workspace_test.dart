@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,7 @@ import 'package:lotus_erp/features/settings/backup_restore/domain/backup_record.
 import 'package:lotus_erp/features/settings/backup_restore/domain/google_drive_client.dart';
 import 'package:lotus_erp/features/settings/backup_restore/presentation/backup_history_panel.dart';
 import 'package:lotus_erp/features/settings/backup_restore/presentation/backup_exit_dialog.dart';
+import 'package:lotus_erp/features/settings/backup_restore/presentation/backup_protection_panel.dart';
 import 'package:lotus_erp/features/settings/backup_restore/presentation/backup_restore_screen.dart';
 import 'package:lotus_erp/features/settings/backup_restore/presentation/backup_workspace_app_bar.dart';
 import 'package:lotus_erp/features/settings/backup_restore/presentation/backup_workspace_theme.dart';
@@ -27,6 +29,7 @@ Future<(BackupFixture, BackupCoordinator)> _controller({
   Future<bool> Function(Uri)? openBrowser,
   FakeBackupHttp? transport,
   Future<String> Function()? keyProvider,
+  Future<void> Function()? requireOwner,
 }) async {
   final fixture =
       BackupFixture(await Directory.systemTemp.createTemp('lotus-backup-ui-'));
@@ -47,7 +50,7 @@ Future<(BackupFixture, BackupCoordinator)> _controller({
           http: http),
       restore: BackupRestoreService(fixture.locations, fixture.preferences,
           clearSession: () async {}),
-      requireOwner: () async {});
+      requireOwner: requireOwner ?? () async {});
   await controller.initialize();
   return (fixture, controller);
 }
@@ -59,6 +62,60 @@ Future<void> _pump(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('exit can stop a pending owner check and enable local backup',
+      (tester) async {
+    final pending = Completer<void>();
+    late (BackupFixture, BackupCoordinator) data;
+    await tester.runAsync(() async {
+      data = await _controller(requireOwner: () => pending.future);
+    });
+    addTearDown(() async {
+      data.$2.dispose();
+      await data.$1.directory.delete(recursive: true);
+    });
+    final connection = data.$2.connectGoogle();
+    final failed = expectLater(connection, throwsStateError);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: BackupExitDialog(controller: data.$2))));
+    final action = find.widgetWithText(FilledButton, 'Local Backup & Close');
+    expect(tester.widget<FilledButton>(action).onPressed, isNull);
+    await tester.tap(find.text('Cancel Google sign-in'));
+    await tester.pumpAndSettle();
+    await failed;
+    expect(tester.widget<FilledButton>(action).onPressed, isNotNull);
+    pending.complete();
+    await tester.pump();
+    expect(data.$2.busy, isFalse);
+  });
+
+  testWidgets('backup key dialog rejects the login password before download',
+      (tester) async {
+    String? result;
+    var project = false;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Builder(
+                builder: (context) => TextButton(
+                    onPressed: () async {
+                      result = await requestBackupKey(context,
+                          allowMobile: true,
+                          onProjectImport: (enabled) => project = enabled);
+                    },
+                    child: const Text('Recover'))))));
+    await tester.tap(find.text('Recover'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'owner-password');
+    await tester.tap(find.text('Verify'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('login password cannot unlock'), findsOneWidget);
+    expect(result, isNull);
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.enterText(find.byType(TextFormField), '9876543210');
+    await tester.tap(find.text('Verify'));
+    await tester.pumpAndSettle();
+    expect(project, isTrue);
+    expect(result, '9876543210');
+  });
   testWidgets(
       'exit shows configured destinations and cancel keeps the app open',
       (tester) async {

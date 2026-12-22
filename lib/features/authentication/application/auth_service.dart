@@ -123,6 +123,16 @@ class AuthService
   String? _owner;
   String? _refreshToken;
   int _generation = 0;
+  int? _startupVerification;
+
+  // Only the first session event may consume the live refresh from startup.
+  // Every later check, including backup authorization, still validates online.
+  bool consumeStartupVerification(String userId) {
+    final current = _startupVerification;
+    _startupVerification = null;
+    return current == _generation && _owner == userId && !_offline;
+  }
+
   Future<SessionCheck>? _checking;
   DateTime? _lastEmailSentAt;
   bool _sendingReset = false;
@@ -207,6 +217,7 @@ class AuthService
             await _sessions.clear();
           } else if (generation == _generation) {
             await _accept(account, session, generation);
+            if (generation == _generation) _startupVerification = generation;
           }
         } on SyncFailure {
           await _sessions.clear();
@@ -220,7 +231,11 @@ class AuthService
         await _sessions.clear();
       }
     }
-    yield _owner;
+    try {
+      yield _owner;
+    } finally {
+      _startupVerification = null;
+    }
     yield* _changes.stream;
   }
 
@@ -509,7 +524,10 @@ class AuthService
   Future<CloudSession> _reauthenticate(String password) async {
     final owner = await _current();
     final generation = _generation;
-    final session = await _cloud.signIn(owner['email'] as String, password);
+    final session = await _cloud.signIn(owner['email'] as String, password).timeout(
+        const Duration(seconds: 25),
+        onTimeout: () => throw const CloudAuthException(
+            'Password verification timed out. Check your internet connection and retry.'));
     _checkIdentity(owner, session);
     if (_generation != generation) throw _mismatch;
     return session;

@@ -44,6 +44,13 @@ class AuthSessionController extends ChangeNotifier {
       return;
     }
 
+    final gateway = _gateway;
+    if (!background &&
+        gateway is AuthService &&
+        gateway.consumeStartupVerification(userId)) {
+      _setStatus(AuthSessionStatus.authorized);
+      return;
+    }
     if (!background) _setStatus(AuthSessionStatus.checking);
     final check = await _gateway.validateCurrentSession();
     if (generation != _generation ||

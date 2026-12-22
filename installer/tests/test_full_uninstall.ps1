@@ -109,6 +109,12 @@ try {
     Write-RemovalFixture $cancel 'cancel'
     Assert-RemovalStopped 'cancelled confirmation'
     Remove-Item -LiteralPath $cancel
+    $projectDb = Join-Path $settings "$name\Development\erp_master_db.db"
+    Write-RemovalFixture $projectDb 'other company'
+    Assert-RemovalStopped 'a shared Windows backup key store'
+    if ((Get-Content -LiteralPath $keyFile -Raw) -ne 'dummy' -or
+        (Get-Content -LiteralPath $projectDb -Raw) -ne 'other company') { throw 'Project storage changed.' }
+    Remove-Item -LiteralPath $projectDb
     Write-RemovalFixture $marker 'different-installation'
     Assert-RemovalStopped 'mismatched identity'
     Write-RemovalFixture $marker $id

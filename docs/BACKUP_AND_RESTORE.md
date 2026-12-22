@@ -57,6 +57,33 @@ The owner login password cannot regenerate a lost recovery key. The app
 keeps the device key in secure storage. A key entered for a portable restore
 does not replace the destination key.
 
+### Moving a project backup to a Windows installation
+
+For an archive previously enrolled in the project, the Windows sign-in
+recovery dialog offers an explicit project mobile lookup. This reads only
+the project enrollment for the verified owner and Google account. Normal
+enrollment and backup settings continue to use the installed app's scope.
+After restoring, reconnect Drive, enable it as a destination, enroll the
+new device key and verify a fresh upload before retiring the original PC.
+
+On a Windows profile shared with a development company, use Standard
+uninstall. From 1.0.30, Full uninstall stops if it detects shared settings alongside
+the project database or local backup directory. Older uninstallers can
+erase the shared Windows key store. Update in place without removing the app.
+
+Starting with 1.0.29, the empty-workspace recovery screen can review the
+latest local project backup from the original Windows profile. This is an
+explicit import after owner sign-in. It requires the same Google subject,
+Firebase owner and 10-digit number stored in the verified archive. It reads
+the pre-existing project key from Windows and checks the local catalog ID
+and file digest. It never creates a project key or searches unrelated
+folders. The original files stay in place. The normal restart procedure
+re-encrypts the staged copy using the installed workspace's own key.
+
+Project and installed mobile enrollments are separate. After switching,
+set up recovery and take a fresh backup in the installed app. Stop billing
+in the project copy to avoid two independent sets of records.
+
 ### Optional mobile recovery
 
 From 1.0.28, connect the matching Google account and choose **Set up mobile

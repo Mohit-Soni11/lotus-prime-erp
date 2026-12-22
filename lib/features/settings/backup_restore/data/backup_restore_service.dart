@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
@@ -131,7 +132,8 @@ class BackupRestoreService {
       if (await backupFileHash(_package) != request['sha256']) {
         throw StateError('The staged backup changed before restart.');
       }
-      backup = await BackupArchiveService(locations, key: key).verify(_package);
+      final archive = BackupArchiveService(locations, key: key);
+      backup = await _verifyPackage(archive, _package);
       if (request['currentFingerprint'] != null) {
         final path =
             locations.resources.singleWhere((r) => r.id == 'business').path;
@@ -147,8 +149,8 @@ class BackupRestoreService {
       final originalPreferences = await preferences.read();
       await writeBackupJson(_originalPreferences, originalPreferences);
       // This recovery package is completed and verified before any replacement.
-      await BackupArchiveService(locations, key: key)
-          .create(locations.recovery.path, originalPreferences);
+      await _saveRollback(
+          archive, locations.recovery.path, originalPreferences);
       final relocator = BackupReferenceRelocator(
           locations,
           Map<String, dynamic>.from(backup.manifest['roots'] as Map),
@@ -222,6 +224,18 @@ class BackupRestoreService {
       if (backup != null) await deleteBackupEntity(backup.directory.path);
     }
   }
+
+  // Keep archive work away from the window event loop. Only send the
+  // archive inputs, never the live preferences or session callbacks.
+  static Future<VerifiedBackup> _verifyPackage(
+          BackupArchiveService archive, File source) =>
+      Isolate.run(() => archive.verify(source));
+
+  static Future<void> _saveRollback(BackupArchiveService archive, String folder,
+          Map<String, Object> values) =>
+      Isolate.run(() async {
+        await archive.create(folder, values);
+      });
 
   Future<void> _checkpointDatabases() async {
     for (final resource in locations.resources.where((r) => r.isDatabase)) {

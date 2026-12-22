@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
-Future<String?> showGoogleRecoveryPasswordDialog(BuildContext context) =>
+Future<String?> showGoogleRecoveryPasswordDialog(BuildContext context,
+        {ValueChanged<bool>? onEnableBackup}) =>
     showDialog<String>(
       context: context,
-      builder: (_) => const _GoogleRecoveryPasswordDialog(),
+      builder: (_) => _GoogleRecoveryPasswordDialog(onEnableBackup),
     );
 
 class _GoogleRecoveryPasswordDialog extends StatefulWidget {
-  const _GoogleRecoveryPasswordDialog();
+  const _GoogleRecoveryPasswordDialog(this.onEnableBackup);
+  final ValueChanged<bool>? onEnableBackup;
 
   @override
   State<_GoogleRecoveryPasswordDialog> createState() =>
@@ -18,6 +20,7 @@ class _GoogleRecoveryPasswordDialogState
     extends State<_GoogleRecoveryPasswordDialog> {
   final _password = TextEditingController();
   final _form = GlobalKey<FormState>();
+  bool _enable = false;
 
   @override
   void dispose() {
@@ -34,6 +37,7 @@ class _GoogleRecoveryPasswordDialogState
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: const Text('Connect Google account'),
+        scrollable: true,
         content: SizedBox(
           width: 420,
           child: Form(
@@ -56,6 +60,19 @@ class _GoogleRecoveryPasswordDialogState
                       : null,
                   onFieldSubmitted: (_) => _continue(),
                 ),
+                if (widget.onEnableBackup != null)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _enable,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('Enable Google Drive backup'),
+                    subtitle: const Text(
+                        'Include Drive in manual and scheduled backups. Keep your local settings.'),
+                    onChanged: (value) {
+                      setState(() => _enable = value ?? false);
+                      widget.onEnableBackup!(_enable);
+                    },
+                  ),
               ],
             ),
           ),

@@ -5,6 +5,7 @@ import 'package:lotus_erp/database/local_database/shop_database_helper.dart';
 import 'package:lotus_erp/database/local_database/shop_database_schema.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqlite3/sqlite3.dart' as native;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +24,32 @@ void main() {
       onUpgrade: ShopDatabaseSchema.upgrade,
     );
   }
+
+  test(
+      'shop reads a consistent committed profile during a second connection write',
+      () async {
+    final directory = await Directory.systemTemp.createTemp('lotus_shop_read_');
+    final path = join(directory.path, 'erp_master_db.db');
+    final db = await openShopDatabase(path);
+    final helper = ShopDatabaseHelper.forTesting(db);
+    final writer = native.sqlite3.open(path);
+    try {
+      await db.insert(
+          'shop_profile', {'tenant_id': 'test', 'display_name': 'Saved'});
+      writer.execute('BEGIN EXCLUSIVE');
+      writer.execute("UPDATE shop_profile SET display_name = 'Uncommitted'");
+      final result = await helper
+          .getMasterPayload('test')
+          .timeout(const Duration(seconds: 4));
+      expect(result!['basic_info']['display_name'], 'Saved');
+      expect(result['banking_details'], isEmpty);
+      writer.execute('ROLLBACK');
+    } finally {
+      writer.dispose();
+      await db.close();
+      await directory.delete(recursive: true);
+    }
+  });
 
   test('fresh Shop Profile database contains the current BIS schema', () async {
     final directory =
@@ -161,7 +188,7 @@ void main() {
       expect(columns.map((column) => column['name']),
           contains('last_password_changed_at'));
       final names = columns.map((column) => column['name']);
-      expect(names, containsAll(['email','firebase_uid']));
+      expect(names, containsAll(['email', 'firebase_uid']));
       expect(names, isNot(contains('password_hash')));
       expect(names, isNot(contains('recovery_hash')));
       await upgraded.close();

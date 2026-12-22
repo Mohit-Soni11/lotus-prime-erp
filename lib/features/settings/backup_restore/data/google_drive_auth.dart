@@ -58,12 +58,16 @@ class GoogleDriveAuth {
   Map<String, dynamic>? _tokens;
   Future<String>? _refreshing;
   Completer<void>? _cancel;
+  void Function()? onBrowserApproval;
   bool get configured => _client != null;
   bool get connected => configured && _tokens?['refresh_token'] is String;
   String? get email => _tokens?['email'] as String?;
   String? get subject => _tokens?['subject'] as String?;
+  VerifiedGoogleIdentity? _signedInIdentity;
+  VerifiedGoogleIdentity? get signedInIdentity => _signedInIdentity;
 
   Future<void> load() async {
+    _signedInIdentity = null;
     _client = null;
     _tokens = null;
     final cachedClient = await secrets.read('google-client');
@@ -138,13 +142,19 @@ class GoogleDriveAuth {
     if (_cancel != null) {
       throw StateError('Google sign-in is already in progress.');
     }
+    _signedInIdentity = null;
     final verifier = _random(48);
     final state = _random(32);
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final cancellation = _cancel = Completer<void>();
+    late final HttpServer server;
+    try {
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    } catch (_) {
+      _cancel = null;
+      rethrow;
+    }
     final redirect = 'http://127.0.0.1:${server.port}/oauth2/callback';
     final code = Completer<String>();
-    final cancellation = Completer<void>();
-    _cancel = cancellation;
     final subscription = server.listen((request) async {
       if (request.uri.path != '/oauth2/callback' || request.method != 'GET') {
         request.response.statusCode = HttpStatus.notFound;
@@ -173,6 +183,9 @@ class GoogleDriveAuth {
       }
     });
     try {
+      if (cancellation.isCompleted) {
+        throw StateError('Google sign-in was cancelled.');
+      }
       final authorize = Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
         'client_id': _client!.clientId,
         'redirect_uri': redirect,
@@ -202,21 +215,29 @@ class GoogleDriveAuth {
               onTimeout: () => throw StateError(
                   'Google sign-in timed out. Try connecting again.'));
       final authorizationCode = responses[1];
-      final tokens = await _tokenRequest({
+      onBrowserApproval?.call();
+      Future<T> verify<T>(Future<T> step) => Future.any<T>([
+            step,
+            cancellation.future.then<T>(
+                (_) => throw StateError('Google sign-in was cancelled.')),
+          ]).timeout(const Duration(seconds: 25),
+              onTimeout: () => throw StateError(
+                  'Google did not respond. Check your connection and retry.'));
+      final tokens = await verify(_tokenRequest({
         'grant_type': 'authorization_code',
         'code': authorizationCode,
         'code_verifier': verifier,
         'redirect_uri': redirect
-      });
+      }));
       final grantedScopes = (tokens['scope'] as String? ?? '').split(' ');
       if (tokens['refresh_token'] is! String ||
           !grantedScopes.contains(driveScope)) {
         throw StateError(
             'Google Drive backup access was not granted. Connect again and approve the backup permission.');
       }
-      final identity =
-          await _fetchVerifiedIdentity(tokens['access_token'] as String);
-      _tokens = {
+      final identity = await verify(
+          _fetchVerifiedIdentity(tokens['access_token'] as String));
+      final verifiedTokens = {
         ...tokens,
         'client_id': _client!.clientId,
         'email': identity.email,
@@ -225,11 +246,24 @@ class GoogleDriveAuth {
             .add(Duration(seconds: (tokens['expires_in'] as num).toInt()))
             .toIso8601String()
       };
-      await secrets.write('google-tokens', jsonEncode(_tokens));
+      await secrets.write('google-tokens', jsonEncode(verifiedTokens));
+      if (cancellation.isCompleted) {
+        if (_tokens == null) {
+          await secrets.delete('google-tokens');
+        } else {
+          await secrets.write('google-tokens', jsonEncode(_tokens));
+        }
+        throw StateError('Google sign-in was cancelled.');
+      }
+      _tokens = verifiedTokens;
+      _signedInIdentity = identity;
     } finally {
-      _cancel = null;
-      await subscription.cancel();
-      await server.close(force: true);
+      try {
+        await server.close(force: true);
+        await subscription.cancel();
+      } finally {
+        _cancel = null;
+      }
     }
   }
 
@@ -345,6 +379,7 @@ class GoogleDriveAuth {
 
   Future<void> forgetLocalConnection() async {
     await secrets.delete('google-tokens');
+    _signedInIdentity = null;
     _tokens = null;
   }
 }

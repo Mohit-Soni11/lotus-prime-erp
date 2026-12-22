@@ -21,6 +21,7 @@ import 'features/settings/backup_restore/application/scheduled_backup_worker.dar
 import 'features/settings/backup_restore/application/windows_backup_task.dart';
 import 'features/settings/backup_restore/application/backup_application_lease.dart';
 import 'ui/startup/bootstrap_failure_app.dart';
+import 'ui/startup/startup_progress_app.dart';
 import 'ui/layout/backup_exit_guard.dart';
 
 export 'ui/startup/bootstrap_failure_app.dart';
@@ -45,6 +46,11 @@ Future<void> main(List<String> arguments) async {
       return true;
     };
 
+    final scheduled = arguments.contains(WindowsBackupTask.argument);
+    final restart = arguments.contains('--lotus-restore-restart');
+    if (!scheduled) {
+      runApp(StartupProgressApp(restart: restart));
+    }
     try {
       await CompanyWorkspace.initialize();
       if (kReleaseMode || CompanyWorkspace.active.secondary) {
@@ -61,8 +67,7 @@ Future<void> main(List<String> arguments) async {
     if (arguments.contains(WindowsBackupTask.argument)) {
       exit(await ScheduledBackupWorker.run());
     }
-    await _launch(
-        waitForPrevious: arguments.contains('--lotus-restore-restart'));
+    await _launch(waitForPrevious: restart);
   }, (error, stackTrace) {
     AppLogger.error(
       'Uncaught zone error.',

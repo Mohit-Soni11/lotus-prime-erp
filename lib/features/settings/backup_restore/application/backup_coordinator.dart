@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'dart:io';
@@ -20,6 +21,7 @@ import 'mobile_recovery.dart';
 import 'windows_backup_task.dart';
 
 part 'backup_cloud_catalog.dart';
+part 'drive_connection.dart';
 
 class BackupCoordinator extends ChangeNotifier {
   BackupCoordinator(
@@ -148,8 +150,14 @@ class BackupCoordinator extends ChangeNotifier {
     });
   }
 
-  Future<void> refreshCompanyConnection() async {
-    if (busy) return;
+  Future<void>? _refreshingConnection;
+  Future<void> refreshCompanyConnection() {
+    if (busy) return Future.value();
+    return _refreshingConnection ??=
+        _reloadConnection().whenComplete(() => _refreshingConnection = null);
+  }
+
+  Future<void> _reloadConnection() async {
     await drive.auth.load();
     final linked = await recoveryLinker?.isLinked(drive.auth.subject) ?? false;
     var disconnected = false;
@@ -182,35 +190,20 @@ class BackupCoordinator extends ChangeNotifier {
     });
   }
 
+  _DriveConnection? _connection;
+
+  void cancelSignIn() => _connection?.cancel();
+
   Future<void> connectGoogle({
     String? recoveryPassword,
+    bool enableBackup = false,
   }) =>
-      _operation('Waiting for Google sign-in', () async {
-        await requireOwner();
-        if (recoveryLinker != null) {
-          if (recoveryPassword == null || recoveryPassword.isEmpty) {
-            throw StateError('Enter your current Lotus ERP password.');
-          }
-          await recoveryLinker!.verifyPassword(recoveryPassword);
-        }
-        signingIn = true;
-        _emit();
+      _operation('Checking the company owner…', () async {
+        final attempt = _connection = _DriveConnection(this);
         try {
-          await drive.auth.signIn();
-          if (recoveryLinker != null) {
-            try {
-              final identity = await drive.auth.verifiedIdentity();
-              await recoveryLinker!.link(identity, recoveryPassword!);
-              recoveryLinked = true;
-            } catch (_) {
-              await drive.auth.disconnect();
-              recoveryLinked = false;
-              rethrow;
-            }
-          }
-          await _refreshInventory();
+          await attempt.run(recoveryPassword, enableBackup);
         } finally {
-          signingIn = false;
+          _connection = null;
         }
       });
 
@@ -554,6 +547,14 @@ class BackupCoordinator extends ChangeNotifier {
     progress = null;
     _emit();
     try {
+      final refreshing = _refreshingConnection;
+      if (refreshing != null) {
+        try {
+          await refreshing;
+        } catch (_) {
+          // An unavailable Google account must not block a local backup.
+        }
+      }
       await action();
     } catch (exception) {
       error = exception

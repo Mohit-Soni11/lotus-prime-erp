@@ -50,13 +50,20 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
       _showNotice('Google Drive is unavailable in this build.', error: true);
       return;
     }
-    final password = await showGoogleRecoveryPasswordDialog(context);
+    var enableBackup = false;
+    final password = await showGoogleRecoveryPasswordDialog(context,
+        onEnableBackup: connectDrive && !controller.settings!.googleDriveEnabled
+            ? (enabled) => enableBackup = enabled
+            : null);
     if (password == null || !mounted) return;
     await _action(
         () => connectDrive
-            ? controller.connectGoogle(recoveryPassword: password)
+            ? controller.connectGoogle(
+                recoveryPassword: password, enableBackup: enableBackup)
             : controller.linkConnectedGoogleForRecovery(password),
-        success: 'Google Drive linked to your company.');
+        success: enableBackup || controller.settings!.googleDriveEnabled
+            ? 'Google Drive backup enabled. Select Back Up Now to verify a new copy.'
+            : 'Google account connected. Select Enable Drive backup to include it in backups.');
   }
 
   void _showNotice(String? message, {bool error = false}) {
@@ -90,7 +97,14 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   Future<BackupCoordinator> _load() async {
     final controller =
         widget.controller ?? await BackupRuntime.instance.coordinator();
-    await controller.refreshCompanyConnection();
+    try {
+      await controller.refreshCompanyConnection();
+    } catch (_) {
+      _showNotice(
+          'Could not check the Google account. Local backup is still available. Reopen settings to retry.',
+          error: true);
+      return controller;
+    }
     if (widget.controller == null &&
         controller.companyDriveConnected &&
         !controller.busy &&
@@ -413,8 +427,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                       Expanded(child: Text(controller.phase)),
                                       if (controller.signingIn)
                                         TextButton(
-                                            onPressed: controller
-                                                .drive.auth.cancelSignIn,
+                                            onPressed: controller.cancelSignIn,
                                             child: const Text('Cancel Sign-in'))
                                     ])
                                   ],
@@ -433,7 +446,14 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                     const SizedBox(height: 16),
                                     BackupWorkspaceNotice(
                                         message:
-                                            'The latest backup is saved, but ${controller.records.first.missingMediaCount} original invoice PDFs or linked files were missing and cannot be restored from it.',
+                                            'Records saved. Missing original PDFs or linked files: ${controller.records.first.missingMediaCount}. Attach the originals and back up again.',
+                                        actionLabel: 'Review files',
+                                        action: !enabled || controller.busy
+                                            ? null
+                                            : () => _restore(controller,
+                                                record:
+                                                    controller.records.first,
+                                                browse: true),
                                         error: true),
                                   ],
                                   if (controller.restorePending) ...[

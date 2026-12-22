@@ -70,7 +70,9 @@ extension _BackupCloudCatalog on BackupCoordinator {
   }
 
   Future<void> _refreshInventory() async {
-    final remote = await drive.list();
+    final remote = await drive.list().timeout(const Duration(seconds: 15),
+        onTimeout: () => throw StateError(
+            'Drive history took too long. Local backups are available. Refresh to retry.'));
     final indexed = {for (final r in remote) r.id: r};
     final reconciled = <BackupRecord>[];
     var missing = 0;

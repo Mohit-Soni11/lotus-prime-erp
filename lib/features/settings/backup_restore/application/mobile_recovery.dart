@@ -35,8 +35,15 @@ class MobileRecovery {
 
   Future<List<String>> unlock(String number) => _access(number);
 
+  /// Only for explicit migration from the project. Enrollment and regular
+  /// recovery always use this build's own scope.
+  Future<List<String>> unlockProject(String number) =>
+      _access(number, projectImport: true);
+
   Future<List<String>> _access(String number,
-      {String? enrollKey, String? linkedSubject}) async {
+      {String? enrollKey,
+      String? linkedSubject,
+      bool projectImport = false}) async {
     if (!isNumber(number)) {
       throw StateError('Enter the registered 10-digit mobile number.');
     }
@@ -49,7 +56,8 @@ class MobileRecovery {
     }
     final owner =
         sha256.convert(utf8.encode(session.uid)).toString().substring(0, 32);
-    final scope = 'lotus-recovery-${kReleaseMode ? 'prod' : 'dev'}-$owner';
+    final scope =
+        'lotus-recovery-${kReleaseMode && !projectImport ? 'prod' : 'dev'}-$owner';
     final remote =
         storeFactory?.call() ?? RealtimeStore(session.uid, session.idToken);
     Directory? scratch;
@@ -88,7 +96,16 @@ class MobileRecovery {
       }
 
       final keys = <String>{};
-      for (final item in await drive.list(liveScope: scope)) {
+      final items = await drive.list(liveScope: scope);
+      if (enrollKey == null && items.isEmpty) {
+        if (projectImport) {
+          throw StateError(
+              'No project mobile setup was found for this owner. Use the original key or a verified project backup on the original PC.');
+        }
+        throw StateError(
+            'Mobile recovery has not been set up for this account in this version of Lotus ERP. A profile number alone cannot open a backup. Use your original key or choose the project backup on the original PC.');
+      }
+      for (final item in items) {
         final key = await read(item);
         if (key != null) keys.add(key);
       }

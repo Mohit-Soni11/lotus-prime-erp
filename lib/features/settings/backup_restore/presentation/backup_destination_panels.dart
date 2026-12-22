@@ -131,6 +131,11 @@ class BackupDestinationPanels extends StatelessWidget {
         ]),
         const SizedBox(height: 16),
         Wrap(spacing: 10, runSpacing: 10, children: [
+          if (connected && !driveSelected)
+            FilledButton.icon(
+                onPressed: disabled ? null : () => onDriveEnabled(true),
+                icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                label: const Text('Enable Drive backup')),
           OutlinedButton.icon(
               onPressed: disabled ? null : onConnectGoogle,
               icon: const Icon(Icons.settings_outlined, size: 18),
@@ -156,12 +161,14 @@ class BackupDestinationPanels extends StatelessWidget {
         if (connected) ...[
           const SizedBox(height: 10),
           Text(
-              controller.lastCloud == null
-                  ? 'Connected · No verified copy listed yet'
-                  : 'Last verified · ${DateFormat('d MMM, h:mm a').format(controller.lastCloud!.confirmedAt!.toLocal())}',
+              !driveSelected
+                  ? 'Connected · Drive backup is off'
+                  : controller.lastCloud == null
+                      ? 'Connected · No verified copy listed yet'
+                      : 'Last verified · ${DateFormat('d MMM, h:mm a').format(controller.lastCloud!.confirmedAt!.toLocal())}',
               style: const TextStyle(
                   fontSize: 13,
-                  color: BackupWorkspaceTheme.green,
+                  color: BackupWorkspaceTheme.ink,
                   fontWeight: FontWeight.w700)),
         ],
         if (connected && controller.storage != null)

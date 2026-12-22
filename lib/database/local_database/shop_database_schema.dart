@@ -12,6 +12,8 @@ class ShopDatabaseSchema {
   static const int currentVersion = 18;
 
   static Future<void> configure(Database db) async {
+    await db.rawQuery('PRAGMA busy_timeout = 3000');
+    await db.rawQuery('PRAGMA journal_mode = WAL');
     await db.execute('PRAGMA foreign_keys = ON');
   }
 

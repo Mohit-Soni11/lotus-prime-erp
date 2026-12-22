@@ -8,7 +8,13 @@ class LocalAccountRepository {
 
   final ShopDatabaseHelper _helper;
 
-  Future<Map<String, Object?>?> read() async {
+  Future<Map<String, Object?>?> read() => _read().timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => throw StateError(
+            'The company profile is busy. Wait for the current operation to finish and retry.'),
+      );
+
+  Future<Map<String, Object?>?> _read() async {
     final db = await _helper.database;
     final rows = await db.query('local_owner_account', where: 'id = 1');
     return rows.isEmpty ? null : rows.single;
