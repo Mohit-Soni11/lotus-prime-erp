@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import '../../../../database/local_database/shop_database_helper.dart';
 
 import 'package:flutter/foundation.dart';
 import '../../../../core/storage/company_workspace.dart';
@@ -44,6 +45,7 @@ class BackupRuntime {
     final pending = c.pendingUploads;
     final enabled = c.settings?.googleDriveEnabled == true;
     final missing = latest?.missingMediaCount ?? 0;
+    final retryRecovery = c.companyDriveConnected && c.recoveryState == RecoveryState.retry;
     final working = c.busy &&
         (c.background ||
             c.phase.contains('backup') ||
@@ -52,7 +54,7 @@ class BackupRuntime {
         ? 'Backing up…'
         : pending > 0
             ? 'Drive pending · $pending'
-            : missing > 0
+            : retryRecovery ? 'Recovery pending' : missing > 0
                 ? 'Files missing · $missing'
                 : c.error != null
                     ? 'Check backup'
@@ -70,7 +72,7 @@ class BackupRuntime {
         ? 'Working in background'
         : pending > 0
             ? 'Open to review or retry'
-            : missing > 0
+            : retryRecovery ? 'Recovery pending' : missing > 0
                 ? 'Check documents'
                 : date == null
                     ? 'Backup & Restore'
@@ -78,7 +80,7 @@ class BackupRuntime {
     status.value = (
       title: title,
       detail: detail,
-      warning: pending > 0 || missing > 0 || c.error != null || latest == null,
+      warning: retryRecovery || pending > 0 || missing > 0 || c.error != null || latest == null,
       busy: working
     );
   }
@@ -189,6 +191,7 @@ class BackupRuntime {
                 'Sign in with the shop owner account to manage backups.');
           }
         },
+        ownerAuth: AuthService(),
         recoveryLinker: LocalGoogleRecoveryLinker(AuthService()));
     try {
       await coordinator.initialize();
@@ -235,6 +238,20 @@ class BackupRuntime {
         await backup.refreshCompanyConnection();
       } catch (_) {
         // Local scheduling remains available. Upload checks ownership separately.
+      }
+      if (!AuthService().offline && backup.companyDriveConnected) {
+        try {
+          await backup.resumeSetup(
+              profileReady: () async => await ShopDatabaseHelper().firstPersistedTenantId() != null,
+              startSync: () async {
+                final sync = SyncRuntime.instance;
+                if (Platform.isWindows && !sync.enabled) {
+                  await sync.send(enable: true);
+                }
+              });
+        } catch (_) {
+          // Retry on the next authorized tick. Local backups remain independent.
+        }
       }
       final now = DateTime.now();
       if (_retryAfter?.isAfter(now) ?? false) return;

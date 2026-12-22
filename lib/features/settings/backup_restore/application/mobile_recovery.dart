@@ -35,16 +35,26 @@ class MobileRecovery {
 
   Future<List<String>> unlock(String number) => _access(number);
 
+  // Separate from legacy mobile links. Only a verified Firebase owner with
+  // the corresponding Google identity can retrieve both halves.
+  Future<void> enableOwnerRecovery(String key, {required String linkedSubject}) async {
+    BackupCipher.validate(key);
+    await _access(null, enrollKey: key, linkedSubject: linkedSubject);
+  }
+
+  Future<List<String>> ownerKeys() => _access(null);
+
   /// Only for explicit migration from the project. Enrollment and regular
   /// recovery always use this build's own scope.
   Future<List<String>> unlockProject(String number) =>
       _access(number, projectImport: true);
 
-  Future<List<String>> _access(String number,
+  Future<List<String>> _access(String? number,
       {String? enrollKey,
       String? linkedSubject,
       bool projectImport = false}) async {
-    if (!isNumber(number)) {
+    final automatic = number == null;
+    if (number != null && !isNumber(number)) {
       throw StateError('Enter the registered 10-digit mobile number.');
     }
     final identity = await drive.auth.verifiedIdentity();
@@ -56,8 +66,10 @@ class MobileRecovery {
     }
     final owner =
         sha256.convert(utf8.encode(session.uid)).toString().substring(0, 32);
+    final kind = automatic ? 'owner' : 'recovery';
+    final prefix = automatic ? 'Owner' : 'Recovery';
     final scope =
-        'lotus-recovery-${kReleaseMode && !projectImport ? 'prod' : 'dev'}-$owner';
+        'lotus-$kind-${kReleaseMode && !projectImport ? 'prod' : 'dev'}-$owner';
     final remote =
         storeFactory?.call() ?? RealtimeStore(session.uid, session.idToken);
     Directory? scratch;
@@ -68,16 +80,16 @@ class MobileRecovery {
       final folder =
           scratch = await Directory.systemTemp.createTemp('lotus-recovery-');
       List<int> context(String id) => utf8.encode(jsonEncode([
-            'lotus-recovery-v1',
+            automatic ? 'lotus-owner-v2' : 'lotus-recovery-v1',
             scope,
             session.uid,
             identity.subject,
             id,
-            number
+            if (number != null) number
           ]));
 
       Future<String?> read(BackupRecord item) async {
-        if (item.size != _size || item.name != 'Recovery-${item.id}.bin') {
+        if (item.size != _size || item.name != '$prefix-${item.id}.bin') {
           return null;
         }
         final secret = await remote.recoverySecret(item.id);
@@ -98,6 +110,7 @@ class MobileRecovery {
       final keys = <String>{};
       final items = await drive.list(liveScope: scope);
       if (enrollKey == null && items.isEmpty) {
+        if (automatic) return const [];
         if (projectImport) {
           throw StateError(
               'No project mobile setup was found for this owner. Use the original key or a verified project backup on the original PC.');
@@ -110,7 +123,7 @@ class MobileRecovery {
         if (key != null) keys.add(key);
       }
       if (enrollKey == null) {
-        if (keys.isEmpty) throw StateError(_failure);
+        if (keys.isEmpty && !automatic) throw StateError(_failure);
         return keys.toList();
       }
       if (keys.contains(enrollKey)) return keys.toList();
@@ -122,7 +135,7 @@ class MobileRecovery {
           .writeAsBytes(sealed.concatenation(), flush: true);
       final record = BackupRecord(
           id: id,
-          name: 'Recovery-$id.bin',
+          name: '$prefix-$id.bin',
           createdAt: DateTime.now().toUtc(),
           size: await file.length(),
           localPath: file.path,

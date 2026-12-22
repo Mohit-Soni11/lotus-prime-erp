@@ -161,6 +161,21 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
         preview = await controller.inspect(source);
       } on BackupKeyRequired {
         if (!mounted) return;
+        final candidates = <String>[];
+        if (controller.companyDriveConnected) {
+          try {
+            candidates.addAll(await controller.automaticKeys());
+          } catch (_) {
+            // An offline emergency file can still open an older copy.
+          }
+        }
+        try {
+          final result = await openWithRecoveryKeys(candidates,
+              (key) => controller.inspect(source, recoveryKey: key));
+          preview = result.value;
+          recoveryKey = result.key;
+        } on BackupKeyRequired {
+        if (!mounted) return;
         final input = await requestBackupKey(context,
             allowMobile: controller.companyDriveConnected);
         if (input == null || !mounted) return;
@@ -172,6 +187,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
             keys, (key) => controller.inspect(source, recoveryKey: key));
         preview = opened.value;
         recoveryKey = opened.key;
+        }
       }
       if (!mounted) return;
       final review =

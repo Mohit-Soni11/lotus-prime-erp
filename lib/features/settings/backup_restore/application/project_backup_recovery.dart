@@ -72,7 +72,7 @@ class ProjectBackupRecovery {
       }
       final verified = await verify(recovery, key, ownerId, subject, number);
       return (value: verified, key: key);
-    });
+    }, retainVerified: true);
   }
 
   Future<RecoveryPreview> verify(CompanyRecovery recovery, String key,

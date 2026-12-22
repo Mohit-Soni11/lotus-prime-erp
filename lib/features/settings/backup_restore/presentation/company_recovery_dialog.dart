@@ -6,6 +6,7 @@ import '../data/backup_cipher.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../application/backup_runtime.dart';
+import '../application/backup_coordinator.dart';
 import '../application/company_recovery.dart';
 import '../application/mobile_recovery.dart';
 import '../application/project_backup_recovery.dart';
@@ -31,7 +32,12 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
   @override
   void initState() {
     super.initState();
-    if (widget.verifiedOwnerId != null) _findProject();
+    if (widget.verifiedOwnerId != null) {
+      _findProject();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _phase == null) _recover(true);
+      });
+    }
   }
 
   Future<void> _findProject() async {
@@ -92,6 +98,9 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
       _error = null;
     });
     File? file;
+    BackupCoordinator? temporary;
+    String? automaticSubject;
+    var automatic = false;
     List<String>? keys;
     ({RecoveryPreview value, String key})? imported;
     try {
@@ -108,20 +117,35 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
         file = project.file;
         final controller = await BackupRuntime.instance.coordinator();
         if (!mounted) return;
+        if (!controller.drive.auth.connected) temporary = controller;
         imported = await project.open(
             recovery, controller.drive, widget.verifiedOwnerId!, _number.text);
       } else if (drive) {
         final controller = await BackupRuntime.instance.coordinator();
+        if (!controller.drive.auth.connected) temporary = controller;
         file = await CompanyRecovery.fromDrive(controller.drive, widget.email!,
             (records) async {
           final selected = await _choose(records);
           if (selected == null) return null;
-          keys = await _keys(googleOpen: true);
+          final session = await AuthService().backupAuthorization(freshOwner: widget.verifiedOwnerId!);
+          setState(() => _phase = 'Checking recovery for the verified owner…');
+          try {
+            keys = await MobileRecovery(controller.drive, session).ownerKeys();
+          } catch (_) {
+            // The local emergency file and earlier mobile links remain usable.
+          }
+          automatic = keys?.isNotEmpty == true;
+          if (automatic) {
+            automaticSubject = controller.drive.auth.subject;
+            if (automaticSubject == null) throw StateError('Verify the owner Google account again.');
+          } else {
+            keys = await _keys(googleOpen: true);
+          }
           if (keys == null || !mounted) return null;
           setState(
               () => _phase = 'Downloading and verifying your Drive backup…');
           return selected;
-        });
+        }, retainVerified: true);
       } else {
         final selection = await FilePicker.platform.pickFiles(
             type: FileType.custom,
@@ -138,11 +162,20 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
       }
       setState(() => _phase = 'Checking owner, records and documents…');
       final source = file;
-      final opened = imported ??
-          await openWithRecoveryKeys(
-              keys!,
-              (key) => recovery.preview(source, key,
-                  ownerId: widget.verifiedOwnerId));
+      Future<({RecoveryPreview value, String key})> verify(List<String> candidates) =>
+          openWithRecoveryKeys(candidates,
+              (key) => recovery.preview(source, key, ownerId: widget.verifiedOwnerId,
+                  verifiedSubject: automaticSubject));
+      late final ({RecoveryPreview value, String key}) opened;
+      try {
+        opened = imported ?? await verify(keys!);
+      } on BackupKeyRequired {
+        if (!automatic || !mounted) rethrow;
+        automaticSubject = null;
+        final earlier = await _keys(googleOpen: true);
+        if (earlier == null || !mounted) return;
+        opened = await verify(earlier);
+      }
       final preview = opened.value;
       final key = opened.key;
       if (!mounted) return;
@@ -184,7 +217,7 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
                         child: const Text('Restore and restart'))
                   ]));
       if (approved != true || !mounted) return;
-      if (project != null) {
+      if (widget.verifiedOwnerId != null) {
         await AuthService()
             .backupAuthorization(freshOwner: widget.verifiedOwnerId!);
         if (!mounted) return;
@@ -192,6 +225,10 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
       setState(() => _phase = 'Preparing recovery…');
       await recovery.stage(file, key, preview);
       _staged = true;
+      if ((drive || project != null) && temporary != null) {
+        final subject = temporary.drive.auth.subject;
+        if (subject != null) await temporary.rememberRestoredDrive(subject);
+      }
       await BackupRuntime.instance.restartForRestore();
     } on BackupKeyRequired {
       if (mounted) {
@@ -205,6 +242,9 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
             : error.toString().replaceFirst('Bad state: ', ''));
       }
     } finally {
+      if (!_staged && temporary != null && temporary.drive.auth.connected) {
+        await temporary.drive.auth.forgetLocalConnection();
+      }
       if (mounted) setState(() => _phase = null);
       if (drive && project == null && file != null && await file.exists()) {
         await file.delete();
@@ -230,8 +270,8 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
                         : 'Account verified. No local company is linked on this PC.'),
                     const SizedBox(height: 10),
                     Text(widget.verifiedOwnerId == null
-                        ? 'Use the original key for offline recovery. To use an enrolled mobile number, sign in online first.'
-                        : 'Use the original backup key or a number set up for that key. Your login password cannot unlock a backup. After restore, connect Drive in Backup & Restore to enable new uploads.'),
+                        ? 'Use your emergency recovery file or original key offline. Sign in to use Google recovery.'
+                        : 'Use your company Google account to review the latest backup. Earlier copies may need your registered mobile number or an emergency recovery file.'),
                     if (_project != null && !_staged) ...[
                       const Divider(height: 24),
                       Text('Project backup on this PC',

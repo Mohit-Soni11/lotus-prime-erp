@@ -44,7 +44,7 @@ class _DriveRecoveryPickerState extends State<DriveRecoveryPicker> {
                           style: TextStyle(
                               color: Theme.of(context).colorScheme.error)),
                     const Text(
-                        'Only changes saved in this backup can be recovered. A local copy may be newer. Use your enrolled mobile number or original recovery key to review the records.'),
+                        'Only changes saved in this backup can be recovered. A local copy may be newer. Lotus ERP will check your verified account first.'),
                   ]))),
           actions: [
             TextButton(

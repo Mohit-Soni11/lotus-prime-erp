@@ -134,6 +134,21 @@ class GoogleDriveAuth {
       base64UrlEncode(sha256.convert(utf8.encode(verifier)).bytes)
           .replaceAll('=', '');
 
+  String? _loginHint;
+  bool _renewConsent = false;
+
+  Future<void> signInFor(String ownerEmail, {bool renewConsent = false}) async {
+    if (_cancel != null) throw StateError('Google sign-in is already in progress.');
+    _loginHint = ownerEmail.trim().toLowerCase();
+    _renewConsent = renewConsent;
+    try {
+      await signIn();
+    } finally {
+      _loginHint = null;
+      _renewConsent = false;
+    }
+  }
+
   Future<void> signIn() async {
     if (_client == null) {
       throw StateError(
@@ -195,7 +210,8 @@ class GoogleDriveAuth {
         'code_challenge': challenge(verifier),
         'code_challenge_method': 'S256',
         'access_type': 'offline',
-        'prompt': 'consent select_account',
+        if (_loginHint?.isNotEmpty == true) 'login_hint': _loginHint!,
+        if (_renewConsent) 'prompt': 'consent',
       });
       final waiting = Future.any<String>([
         code.future,
@@ -237,6 +253,10 @@ class GoogleDriveAuth {
       }
       final identity = await verify(
           _fetchVerifiedIdentity(tokens['access_token'] as String));
+      if (_loginHint?.isNotEmpty == true &&
+          identity.email.trim().toLowerCase() != _loginHint) {
+        throw StateError('Use the Google account matching your company email.');
+      }
       final verifiedTokens = {
         ...tokens,
         'client_id': _client!.clientId,
@@ -269,6 +289,10 @@ class GoogleDriveAuth {
 
   Future<VerifiedGoogleIdentity> verifiedIdentity() async {
     final identity = await _fetchVerifiedIdentity(await accessToken());
+    if (email == identity.email && subject == identity.subject) return identity;
+    if (!connected || (subject != null && subject != identity.subject)) {
+      throw StateError('Google account changed. Reconnect the company account.');
+    }
     _tokens = {
       ..._tokens!,
       'email': identity.email,
@@ -322,10 +346,14 @@ class GoogleDriveAuth {
   }
 
   Future<String> _refresh() async {
+    final previous = _tokens!['refresh_token'];
     final response = await _tokenRequest({
       'grant_type': 'refresh_token',
       'refresh_token': _tokens!['refresh_token'] as String
     });
+    if (!connected || _tokens!['refresh_token'] != previous) {
+      throw StateError('Google account changed. Retry the operation.');
+    }
     _tokens = {
       ..._tokens!,
       'access_token': response['access_token'],

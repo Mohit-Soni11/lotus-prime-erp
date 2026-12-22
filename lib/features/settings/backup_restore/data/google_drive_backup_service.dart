@@ -30,7 +30,7 @@ class GoogleDriveBackupService {
 
   static String _product(String? scope) {
     if (scope == null) return 'lotus-erp';
-    if (!RegExp(r'^lotus-(live|recovery)-(prod|dev)-[a-f0-9]{32}$')
+    if (!RegExp(r'^lotus-(live|recovery|owner)-(prod|dev)-[a-f0-9]{32}$')
         .hasMatch(scope)) {
       throw const FormatException('Invalid company sync scope.');
     }

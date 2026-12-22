@@ -66,7 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
           _hasCompanyProfile = hasCompanyProfile;
           if (!canCreateOwner && BackupRuntime.instance.restoredAtStartup) {
             _companyConnectionStatus =
-                'Company restored. Sign in, then reconnect Drive in Backup & Restore.';
+                'Company restored. Sign in to verify the owner and resume backups.';
           }
           _registrationChecked = true;
           _registrationCheckFailed = false;

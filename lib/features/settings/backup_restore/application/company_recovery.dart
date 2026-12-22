@@ -34,13 +34,14 @@ class CompanyRecovery {
 
   Future<RecoveryPreview> preview(File file, String key,
       {String? ownerId,
+      String? verifiedSubject,
       ({String subject, String mobile})? projectOwner}) async {
     final snapshot = await Isolate.run(VerifyLocalBackupJob(
             locations, file.path,
             key: key, encryptedOnly: true)
         .call);
     try {
-      if (projectOwner != null) {
+      if (projectOwner != null || verifiedSubject != null) {
         final shop = locations.resources.singleWhere((r) => r.id == 'shop');
         final db =
             sqlite3.open(snapshot.resourcePath(shop), mode: OpenMode.readOnly);
@@ -49,13 +50,18 @@ class CompanyRecovery {
           final row = db
               .select('SELECT * FROM local_owner_account WHERE id=1')
               .singleOrNull;
-          if (ownerId == null ||
+          if (verifiedSubject != null &&
+              (verifiedSubject.isEmpty || ownerId == null || row?['firebase_uid'] != ownerId ||
+                  row?['recovery_google_subject'] != verifiedSubject)) {
+            throw StateError('The backup belongs to a different owner or Google account.');
+          }
+          if (projectOwner != null && (ownerId == null ||
               ownerId.isEmpty ||
               projectOwner.subject.isEmpty ||
               !RegExp(r'^[0-9]{10}$').hasMatch(projectOwner.mobile) ||
               row?['firebase_uid'] != ownerId ||
               row?['recovery_google_subject'] != projectOwner.subject ||
-              row?['mobile'] != projectOwner.mobile) {
+              row?['mobile'] != projectOwner.mobile)) {
             throw StateError(
                 'The project backup does not match this owner, Google account and registered number. No records were changed.');
           }
@@ -85,7 +91,7 @@ class CompanyRecovery {
   }
 
   static Future<File?> fromDrive(GoogleDriveBackupService drive, String email,
-          Future<BackupRecord?> Function(List<BackupRecord>) choose) =>
+          Future<BackupRecord?> Function(List<BackupRecord>) choose, {bool retainVerified = false}) =>
       withVerifiedDrive(drive, email, () async {
         final records = await drive.list();
         if (records.isEmpty) {
@@ -96,21 +102,24 @@ class CompanyRecovery {
         final cache = await AppTemporaryFiles()
             .createSession(AppTemporaryFiles.cloudDownloads);
         return drive.download(selected, cache);
-      });
+      }, retainVerified: retainVerified);
 
   static Future<T> withVerifiedDrive<T>(GoogleDriveBackupService drive,
-      String email, Future<T> Function() action) async {
+      String email, Future<T> Function() action, {bool retainVerified = false}) async {
     final connected = drive.auth.connected;
+    var keep = connected;
     try {
-      if (!connected) await drive.auth.signIn();
+      if (!connected) await drive.auth.signInFor(email);
       final identity = await drive.auth.verifiedIdentity();
       if (identity.email.trim().toLowerCase() != email.trim().toLowerCase()) {
         throw StateError(
             'Select the Google account that matches your verified email.');
       }
-      return await action();
+      final result = await action();
+      keep = connected || retainVerified;
+      return result;
     } finally {
-      if (!connected) await drive.auth.forgetLocalConnection();
+      if (!keep) await drive.auth.forgetLocalConnection();
     }
   }
 }

@@ -22,6 +22,7 @@ import 'windows_backup_task.dart';
 
 part 'backup_cloud_catalog.dart';
 part 'drive_connection.dart';
+part 'owner_protection.dart';
 
 class BackupCoordinator extends ChangeNotifier {
   BackupCoordinator(
@@ -35,8 +36,14 @@ class BackupCoordinator extends ChangeNotifier {
       this.requireRestoreOwner,
       this.requireUploadOwner,
       this.recoveryLinker,
+      this.ownerAuth,
       this.keyProvider});
   final Future<String> Function()? keyProvider;
+  final AuthService? ownerAuth;
+  RecoveryState recoveryState = RecoveryState.pending;
+  bool _provisioning = false;
+  (String,String)? _checkedBinding;
+  DateTime? _checkAfter;
 
   Future<void> setUpMobileRecovery(String number, String password) =>
       _operation('Verifying mobile recovery', () async {
@@ -152,14 +159,15 @@ class BackupCoordinator extends ChangeNotifier {
 
   Future<void>? _refreshingConnection;
   Future<void> refreshCompanyConnection() {
-    if (busy) return Future.value();
+    if (busy || _provisioning) return Future.value();
     return _refreshingConnection ??=
         _reloadConnection().whenComplete(() => _refreshingConnection = null);
   }
 
   Future<void> _reloadConnection() async {
     await drive.auth.load();
-    final linked = await recoveryLinker?.isLinked(drive.auth.subject) ?? false;
+    if (ownerAuth != null && ownerAuth!.currentUserId == null) return;
+    final linked = drive.auth.subject != null && (await recoveryLinker?.isLinked(drive.auth.subject) ?? false);
     var disconnected = false;
     if (recoveryLinker != null && !linked && drive.auth.connected) {
       await drive.auth.forgetLocalConnection();
@@ -187,6 +195,10 @@ class BackupCoordinator extends ChangeNotifier {
       if (value.googleDriveEnabled) await _requireCompanyDrive();
       await store.saveSettings(value);
       settings = value;
+      if (!value.googleDriveEnabled && ownerAuth != null) {
+        await drive.auth.secrets.delete(OwnerProtection._setup);
+        await drive.auth.secrets.delete(OwnerProtection._restore);
+      }
     });
   }
 
@@ -219,7 +231,7 @@ class BackupCoordinator extends ChangeNotifier {
           await recoveryLinker!.link(identity, password);
           recoveryLinked = true;
         } catch (_) {
-          await drive.auth.disconnect();
+          await drive.auth.forgetLocalConnection();
           recoveryLinked = false;
           rethrow;
         }
@@ -229,6 +241,9 @@ class BackupCoordinator extends ChangeNotifier {
       _operation('Disconnecting Google Drive', () async {
         await requireOwner();
         await recoveryLinker?.unlink();
+        resetProtection();
+        await drive.auth.secrets.delete(OwnerProtection._setup);
+        await drive.auth.secrets.delete(OwnerProtection._restore);
         await drive.auth.disconnect();
         recoveryLinked = false;
         cloudRecords = [];

@@ -64,7 +64,7 @@ class GoogleSyncDrive implements SyncDrive {
           'Connect the owner’s Google Drive in Backup & Restore to use company sync.');
     }
     try {
-      if (!connected) await auth.signIn();
+      if (!connected) await auth.signInFor(email);
       final address =
           interactive ? (await auth.verifiedIdentity()).email : auth.email;
       if (address == null ||

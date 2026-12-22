@@ -51,7 +51,7 @@ class CompanyGoogleEnrollment {
       if (_verificationCancelled) {
         throw StateError('Google sign-in was cancelled. Try again.');
       }
-      await google.signIn();
+      await google.signInFor(email);
       if (_verificationCancelled) {
         throw StateError('Google sign-in was cancelled. Try again.');
       }
@@ -65,7 +65,7 @@ class CompanyGoogleEnrollment {
       _verifiedIdentity = identity;
       _hasPendingConnection = true;
     } catch (_) {
-      await google.disconnect();
+      await google.forgetLocalConnection();
       _hasPendingConnection = false;
       rethrow;
     } finally {
@@ -98,7 +98,7 @@ class CompanyGoogleEnrollment {
       }
     } catch (_) {
       _verifiedIdentity = null;
-      await google.disconnect();
+      await google.forgetLocalConnection();
       _hasPendingConnection = false;
       rethrow;
     }
@@ -116,6 +116,7 @@ class CompanyGoogleEnrollment {
       _verifiedIdentity = null;
       _hasPendingConnection = false;
       try {
+        await backup.markFirstSetup(verified.subject);
         final currentSettings =
             backup.settings ?? await backup.store.settings();
         final linkedSettings =
@@ -130,7 +131,7 @@ class CompanyGoogleEnrollment {
       }
       return AuthResult(
         AuthResultCode.success,
-        '${result.message} Google Drive backup is linked.',
+        '${result.message} Drive is linked. Recovery and the first backup start after verified sign-in.',
       );
     }
     return result;
@@ -143,6 +144,6 @@ class CompanyGoogleEnrollment {
     _verifiedIdentity = null;
     _hasPendingConnection = false;
     final backup = await _coordinator();
-    await backup.drive.auth.disconnect();
+    await backup.drive.auth.forgetLocalConnection();
   }
 }
