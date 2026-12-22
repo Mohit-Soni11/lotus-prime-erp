@@ -107,8 +107,18 @@ class BackupMediaInventory {
       }
     } else if (value is String) {
       if (p.isAbsolute(value) &&
-          !const {'.sqlite', '.db', '.exe', '.dll', '.lotusbackup'}
-              .contains(p.extension(value).toLowerCase())) {
+          !const {
+            '.sqlite',
+            '.db',
+            '.exe',
+            '.dll',
+            '.lotusbackup',
+            '.tmp',
+            '.log',
+            '.part',
+            '.pending',
+            '.crdownload'
+          }.contains(p.extension(value).toLowerCase())) {
         _references.add(value);
       } else if (value.length < 8 * 1024 * 1024 &&
           (value.startsWith('{') || value.startsWith('['))) {

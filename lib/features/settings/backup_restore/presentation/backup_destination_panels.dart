@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../application/backup_coordinator.dart';
 import 'backup_workspace_theme.dart';
@@ -43,6 +44,7 @@ class BackupDestinationPanels extends StatelessWidget {
     final local = BackupPanel(
       title: 'Local Backup',
       icon: Icons.folder_outlined,
+      inlineAction: true,
       trailing: _DestinationButton(
         label: 'Local Backup',
         selected: localSelected,
@@ -101,6 +103,7 @@ class BackupDestinationPanels extends StatelessWidget {
     final cloud = BackupPanel(
       title: 'Google Drive Backup',
       icon: Icons.add_to_drive_rounded,
+      inlineAction: true,
       trailing: _DestinationButton(
         label: 'Google Drive Backup',
         selected: driveSelected,
@@ -150,14 +153,19 @@ class BackupDestinationPanels extends StatelessWidget {
                 icon: const Icon(Icons.password_rounded, size: 18),
                 label: const Text('Link to this company')),
         ]),
-        if (connected && recoveryLinked) ...[
+        if (connected) ...[
           const SizedBox(height: 10),
-          const Text('This Drive account is linked to your company.',
-              style: TextStyle(
+          Text(
+              controller.lastCloud == null
+                  ? 'Connected · No verified copy listed yet'
+                  : 'Last verified · ${DateFormat('d MMM, h:mm a').format(controller.lastCloud!.confirmedAt!.toLocal())}',
+              style: const TextStyle(
                   fontSize: 13,
                   color: BackupWorkspaceTheme.green,
                   fontWeight: FontWeight.w700)),
         ],
+        if (connected && controller.storage != null)
+          _DriveUsage(controller.storage!),
         if (orphanedConnection) ...[
           const SizedBox(height: 10),
           const Text(
@@ -179,18 +187,45 @@ class BackupDestinationPanels extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) => constraints.maxWidth < 1050
           ? Column(children: [local, const SizedBox(height: 16), cloud])
-          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
-                  child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 202),
-                      child: local)),
-              const SizedBox(width: 16),
-              Expanded(
-                  child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 202),
-                      child: cloud)),
-            ]),
+          : IntrinsicHeight(
+              child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                  Expanded(child: local),
+                  const SizedBox(width: 16),
+                  Expanded(child: cloud)
+                ])),
     );
+  }
+}
+
+class _DriveUsage extends StatelessWidget {
+  const _DriveUsage(this.space);
+  final ({int used, int? limit}) space;
+  String _size(int bytes) => bytes >= 1000000000
+      ? '${(bytes / 1e9).toStringAsFixed(2)} GB'
+      : '${(bytes / 1e6).toStringAsFixed(1)} MB';
+  @override
+  Widget build(BuildContext context) {
+    final limit = space.limit;
+    final used = space.used;
+    final ratio =
+        limit == null || limit <= 0 ? null : (used / limit).clamp(0.0, 1.0);
+    return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (ratio != null)
+            LinearProgressIndicator(
+                value: ratio,
+                color:
+                    ratio > .9 ? Colors.deepOrange : BackupWorkspaceTheme.green,
+                backgroundColor: BackupWorkspaceTheme.border),
+          const SizedBox(height: 6),
+          Text(
+              'Google storage · ${_size(used)} used${limit == null ? '' : ' · ${_size((limit - used).clamp(0, limit))} free'}',
+              style: const TextStyle(
+                  fontSize: 12, color: BackupWorkspaceTheme.muted))
+        ]));
   }
 }
 

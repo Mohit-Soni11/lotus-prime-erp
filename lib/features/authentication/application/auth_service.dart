@@ -46,6 +46,36 @@ class AuthService
   final SyncRuntime? sync;
   CompanyWorkspace? _nextWorkspace;
   RecoveryRequired? recovery;
+  ({CloudSession session, DateTime expires})? _backupLogin;
+
+  void endBackupLogin() => _backupLogin = null;
+
+  Future<CloudSession> backupAuthorization(
+      {String? freshOwner, String? password, String? mobile}) async {
+    if (freshOwner != null) {
+      final pending = _backupLogin;
+      if (_owner != null ||
+          pending == null ||
+          pending.session.uid != freshOwner ||
+          !_clock().isBefore(pending.expires) ||
+          !CompanyWorkspace.active.matches(freshOwner)) {
+        throw const CloudAuthException('Sign in again to recover your backup.');
+      }
+      return pending.session;
+    }
+    if (_offline || _owner == null) throw _mismatch;
+    final verified = password == null
+        ? await _syncSession()
+        : await _reauthenticate(password);
+    final account = await _current();
+    _checkIdentity(account, verified);
+    if (mobile != null && account['mobile'] != mobile) {
+      throw const CloudAuthException(
+          'Enter the mobile number registered in your owner profile.');
+    }
+    return CloudSession(verified.uid, verified.email, verified.idToken, '');
+  }
+
   void _expireBilling() {
     if (_owner != null) unawaited(signOut());
   }
@@ -294,6 +324,7 @@ class AuthService
       {required String username, required String password}) async {
     _nextWorkspace = null;
     recovery = null;
+    endBackupLogin();
     final generation = ++_generation;
     try {
       final email = username.trim().toLowerCase();
@@ -329,6 +360,11 @@ class AuthService
       }
       if (account == null) {
         // A verified login can start recovery, never grant access to unrelated files.
+        _backupLogin = (
+          session:
+              CloudSession(session.uid, session.email, session.idToken, ''),
+          expires: _clock().add(const Duration(minutes: 10))
+        );
         return AuthResult(AuthResultCode.recoveryRequired,
             'Account verified. Restore your company backup to use it on this computer.',
             verifiedOwnerId: session.uid);
@@ -338,8 +374,11 @@ class AuthService
       return const AuthResult(AuthResultCode.success, 'Signed in.');
     } on RecoveryRequired catch (error) {
       recovery = error;
-      return const AuthResult(
-          AuthResultCode.deviceRecovery, 'Another laptop has billing access.');
+      return AuthResult(
+          AuthResultCode.deviceRecovery,
+          error is DriveRestoreRequired
+              ? 'Company found. Restore from Google Drive to continue.'
+              : 'Another laptop has billing access.');
     } on SyncFailure catch (error) {
       return AuthResult(AuthResultCode.failure, error.message);
     } on CloudAuthException catch (error) {
@@ -380,6 +419,7 @@ class AuthService
 
   @override
   Future<void> signOut() async {
+    endBackupLogin();
     recovery = null;
     ++_generation;
     sync?.stop();

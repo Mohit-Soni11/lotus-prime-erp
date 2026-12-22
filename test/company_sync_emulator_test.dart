@@ -7,6 +7,7 @@ import 'package:lotus_erp/features/settings/backup_restore/data/backup_cipher.da
 import 'package:uuid/uuid.dart';
 
 import 'company_sync_scenarios.dart';
+import 'mobile_recovery_scenarios.dart';
 
 /// Uses only the loopback Firebase emulator and synthetic owner accounts.
 String _mockUser(String uid, {bool verified = true, int age = 0}) {
@@ -125,4 +126,6 @@ void main() {
     expect((await store.current()).head!.frozen, isTrue);
   });
   syncScenarios((uid) => client(uid));
+  mobileRecoveryScenarios(() => client('mobileRecovery'),
+      () => client('mobileRecovery', asUser: 'otherOwner'));
 }

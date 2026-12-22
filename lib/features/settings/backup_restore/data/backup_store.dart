@@ -22,6 +22,9 @@ abstract interface class BusinessPreferences {
 class SharedBusinessPreferences implements BusinessPreferences {
   bool _included(String key) =>
       !key.startsWith('backup.') &&
+      !key.startsWith('cache.') &&
+      !key.startsWith('temp.') &&
+      !key.startsWith('debug.') &&
       !key.contains('owner_session') &&
       !key.contains('access_token') &&
       !key.contains('refresh_token');
@@ -113,12 +116,14 @@ class BackupStore {
         'Backup settings or history could not be read and were preserved for recovery. Your business data and backup files are unchanged. Choose your backup folder or use Restore Local File.';
   }
 
+  Future<void> replaceCatalog(List<BackupRecord> items) =>
+      writeBackupJson(_catalog, items.map((item) => item.toJson()).toList());
+
   Future<void> put(BackupRecord record) async {
     final items = await records();
     items.removeWhere((item) => item.id == record.id);
     items.add(record);
     items.sort((left, right) => right.createdAt.compareTo(left.createdAt));
-    await writeBackupJson(
-        _catalog, items.map((item) => item.toJson()).toList());
+    await replaceCatalog(items);
   }
 }

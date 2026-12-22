@@ -3,6 +3,7 @@ import '../../settings/backup_restore/data/backup_file_safety.dart';
 import '../data/company_snapshot.dart';
 import '../data/realtime_store.dart';
 import '../data/sync_binding.dart';
+import '../data/sync_drive.dart';
 
 enum OpenCompany { local, active, restart }
 
@@ -87,7 +88,7 @@ class CompanySync {
   }
 
   Future<OpenCompany> open(RealtimeStore remote,
-      {required bool fresh, String? recoverTag}) async {
+      {required bool fresh, String? recoverTag, SyncDrive? drive}) async {
     final stored = await _read(remote.uid);
     final version = await remote.current();
     final head = version.head;
@@ -115,7 +116,11 @@ class CompanySync {
           _now < head.until) {
         throw RecoveryRequired(head, version.tag);
       }
-    } else if (recoverTag != null) {
+    } else if (recoverTag != null &&
+        (recoverTag != version.tag ||
+            !DriveReference.matches(head.chain.first) ||
+            (head.writer != SyncHead.released &&
+                state?.access != BillingAccess.receiving))) {
       throw _conflict;
     }
     if (!recovery && state != null && head.writer == state.device) {
@@ -124,7 +129,9 @@ class CompanySync {
           throw _conflict;
         }
         if (state.operation != null && state.operation != head.copy) {
-          await _discard(remote, state.operation!);
+          if (!head.parents.any((part) => part.copy == state.operation)) {
+            await _retire(remote, drive, {state.operation!});
+          }
         }
         await _accept(remote, version, state);
         return OpenCompany.active;
@@ -138,7 +145,17 @@ class CompanySync {
           return OpenCompany.active;
         }
         if (head.revision != state.revision) throw _conflict;
-        await _publish(remote, version, state, false);
+        // Replace the old ETag before login finishes. Drive linking requires
+        // an active owner session and can resume on the next background tick.
+        final remaining = head.until - _now;
+        await _accept(remote, version, state,
+            reserve: remaining > SyncHead.grant.inMilliseconds
+                ? Duration(milliseconds: remaining)
+                : SyncHead.grant);
+        if (state.operation != null &&
+            !head.chain.any((part) => part.copy == state.operation)) {
+          await _retire(remote, drive, {state.operation!});
+        }
         return OpenCompany.active;
       }
       if (state.access == BillingAccess.receiving &&
@@ -153,10 +170,16 @@ class CompanySync {
       throw _conflict;
     }
     if (await local.restore.pending.exists()) return OpenCompany.restart;
+    if (!recovery &&
+        DriveReference.matches(head.chain.first) &&
+        recoverTag == null) {
+      throw DriveRestoreRequired(head, version.tag);
+    }
     final device = state ?? SyncBinding.first(remote.uid);
     final scratch = await local.scratch();
     try {
-      final incoming = await local.archive.receive(remote, head, scratch);
+      final incoming =
+          await local.archive.receive(remote, head, scratch, drive: drive);
       final review =
           await local.inspect(incoming.file, incoming.head, remote.uid, fresh);
       if (!fresh && state?.fingerprint != review.current.fingerprint) {
@@ -179,7 +202,8 @@ class CompanySync {
   }
 
   Future<void> publish(RealtimeStore remote,
-      {bool enable = false,
+      {SyncDrive? drive,
+      bool enable = false,
       bool release = false,
       bool approveRestore = false}) async {
     final state = await _read(remote.uid);
@@ -208,13 +232,13 @@ class CompanySync {
         throw _conflict;
       }
     }
-    await _publish(
-        remote, version, state ?? SyncBinding.first(remote.uid), release);
+    await _publish(remote, version, state ?? SyncBinding.first(remote.uid),
+        release, drive);
     if (review) await local.acknowledgeReview();
   }
 
   Future<void> _publish(RealtimeStore remote, RemoteVersion version,
-      SyncBinding state, bool release) async {
+      SyncBinding state, bool release, SyncDrive? drive) async {
     if (await local.restore.pending.exists()) {
       throw const SyncFailure('Finish the pending restore before syncing.');
     }
@@ -222,41 +246,42 @@ class CompanySync {
     final previous = version.head;
     final revision = previous?.revision ?? 0;
     try {
+      final linked =
+          previous != null && DriveReference.matches(previous.chain.first);
+      if (linked && drive == null) {
+        throw const SyncFailure(
+            'Reconnect Google Drive to continue company sync.');
+      }
+      // Never append to a chain whose Drive checkpoint has disappeared.
+      final rebuild = linked && !await drive!.available(previous);
       final saved = await local.capture(scratch, remote.uid, revision + 1,
           release ? SyncHead.released : state.device,
-          previous: previous);
+          previous: rebuild ? null : previous, lightweight: drive != null);
       if (saved == null) {
-        // A pending release must be fenced even if no business bytes changed.
-        if (state.access == BillingAccess.releasing) {
-          final renewed = previous!.claim(state.device, deadline: _deadline);
-          await remote.commit(version.tag, renewed);
-          await bindings.save(state.change(
-              BillingAccess.active, renewed.revision,
-              until: renewed.until - SyncHead.safety.inMilliseconds,
-              grantedAt: _now,
-              operation: renewed.copy));
-        } else {
-          await _accept(remote, version, state);
-        }
+        await _accept(remote, version, state);
         return;
       }
       var next = saved.head;
       final abandoned = state.operation;
       if (abandoned != null &&
-          abandoned != previous?.copy &&
+          previous?.chain.any((part) => part.copy == abandoned) != true &&
           state.access == BillingAccess.active) {
-        await _discard(remote, abandoned);
+        await _retire(remote, drive, {abandoned});
       }
       // Persist upload identity before sending bytes. A retry can reconcile
       // an acknowledged version even if the first HTTP response was lost.
-      final access = state.access == BillingAccess.releasing
-          ? BillingAccess.releasing
-          : BillingAccess.active;
-      await bindings.save(state.change(access, revision,
+      await bindings.save(state.change(BillingAccess.active, revision,
           operation: next.copy, fingerprint: state.fingerprint));
-      await remote.upload(next.copy, saved.file);
+      var payload = saved.file;
+      if (saved.external) {
+        final reference = await DriveReference.upload(drive!, next, payload);
+        next = reference.head;
+        payload = reference.file;
+      }
+      await remote.upload(next.copy, payload);
       if (release) {
-        final verified = await local.archive.receive(remote, next, scratch);
+        final verified =
+            await local.archive.receive(remote, next, scratch, drive: drive);
         await local.inspect(verified.file, verified.head, remote.uid, false);
         if (await local.fingerprint() != saved.fingerprint) {
           throw const SyncFailure(
@@ -280,18 +305,32 @@ class CompanySync {
           fingerprint: release ? saved.fingerprint : null));
       await local.archive.remember(scratch);
       if (previous != null && next.parents.isEmpty) {
-        for (final part in previous.chain) {
-          await _discard(remote, part.copy);
-        }
+        await _retire(
+            remote, drive, previous.chain.map((part) => part.copy).toSet(),
+            live: previous.chain
+                .where(DriveReference.matches)
+                .map((part) => part.copy)
+                .toSet());
       }
     } finally {
       await deleteBackupEntity(scratch.path);
     }
   }
 
-  Future<void> _discard(RealtimeStore remote, String copy) async {
+  Future<void> _retire(
+      RealtimeStore remote, SyncDrive? drive, Set<String> copies,
+      {Set<String>? live}) async {
+    final retired = <String>{};
+    for (final copy in copies) {
+      try {
+        await remote.discard(copy);
+        if (live == null || live.contains(copy)) retired.add(copy);
+      } on SyncFailure {
+        // The server refuses to discard any part still in the current chain.
+      }
+    }
     try {
-      await remote.discard(copy);
+      if (retired.isNotEmpty) await drive?.retire(retired);
     } on SyncFailure {
       // Never roll back an acknowledged version because cleanup failed.
     }

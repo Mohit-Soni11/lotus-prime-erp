@@ -5,6 +5,44 @@ import 'package:lotus_erp/features/settings/backup_restore/presentation/drive_re
 import 'package:lotus_erp/features/settings/backup_restore/presentation/pending_backup_button.dart';
 
 void main() {
+  testWidgets(
+      'latest Drive preview shows size, missing files and selects the newest backup',
+      (tester) async {
+    final copies = [
+      for (final day in [1, 3, 2])
+        BackupRecord(
+            id: '$day',
+            name: 'copy',
+            createdAt: DateTime(2026, 1, day),
+            size: 41305,
+            sha256: 'hash',
+            missingMediaCount: 1)
+    ];
+    BackupRecord? chosen;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Builder(
+                builder: (context) => TextButton(
+                    onPressed: () async {
+                      chosen = await showDialog<BackupRecord>(
+                          context: context,
+                          builder: (_) => DriveRecoveryPicker(
+                              records: copies, latestFirst: true));
+                    },
+                    child: const Text('Open'))))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('41 KB'), findsOneWidget);
+    expect(find.textContaining('Missing attachments'), findsOneWidget);
+    await tester.tap(find.text('Earlier copies'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a Drive backup'), findsOneWidget);
+    await tester.tap(find.text('Back to latest'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Review latest backup'));
+    await tester.pumpAndSettle();
+    expect(chosen?.id, '3');
+  });
   testWidgets('pending Drive badge opens backup and clears when retries finish',
       (tester) async {
     final count = ValueNotifier(0);

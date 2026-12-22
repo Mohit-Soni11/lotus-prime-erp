@@ -1,0 +1,140 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart' show sha256;
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../authentication/domain/cloud_auth_gateway.dart';
+import '../../../company_sync/data/realtime_store.dart';
+import '../data/backup_cipher.dart';
+import '../data/backup_file_safety.dart';
+import '../data/google_drive_backup_service.dart';
+import '../domain/backup_record.dart';
+
+/// The number is authenticated context, never an encryption key or a login.
+/// Drive holds only the sealed archive key. The independently random wrapping
+/// key lives in an immutable object under the verified Firebase owner's UID.
+class MobileRecovery {
+  MobileRecovery(this.drive, this.session, {this.storeFactory});
+  final GoogleDriveBackupService drive;
+  final CloudSession session;
+  final RealtimeStore Function()? storeFactory;
+  static final _cipher = AesGcm.with256bits();
+  static bool isNumber(String input) => RegExp(r'^[0-9]{10}$').hasMatch(input);
+  static const _size = 12 + 32 + 16;
+  static const _failure =
+      'No matching mobile recovery link. Check the number used during setup or use the original recovery key.';
+
+  Future<void> enroll(String number, String key,
+      {required String linkedSubject}) async {
+    BackupCipher.validate(key);
+    await _access(number, enrollKey: key, linkedSubject: linkedSubject);
+  }
+
+  Future<List<String>> unlock(String number) => _access(number);
+
+  Future<List<String>> _access(String number,
+      {String? enrollKey, String? linkedSubject}) async {
+    if (!isNumber(number)) {
+      throw StateError('Enter the registered 10-digit mobile number.');
+    }
+    final identity = await drive.auth.verifiedIdentity();
+    if (identity.email.trim().toLowerCase() !=
+            session.email.trim().toLowerCase() ||
+        (linkedSubject != null && linkedSubject != identity.subject)) {
+      throw StateError(
+          'Use the same Google account as the verified Lotus ERP owner.');
+    }
+    final owner =
+        sha256.convert(utf8.encode(session.uid)).toString().substring(0, 32);
+    final scope = 'lotus-recovery-${kReleaseMode ? 'prod' : 'dev'}-$owner';
+    final remote =
+        storeFactory?.call() ?? RealtimeStore(session.uid, session.idToken);
+    Directory? scratch;
+    try {
+      if (remote.uid != session.uid) {
+        throw StateError('Sign in again with the original owner.');
+      }
+      final folder =
+          scratch = await Directory.systemTemp.createTemp('lotus-recovery-');
+      List<int> context(String id) => utf8.encode(jsonEncode([
+            'lotus-recovery-v1',
+            scope,
+            session.uid,
+            identity.subject,
+            id,
+            number
+          ]));
+
+      Future<String?> read(BackupRecord item) async {
+        if (item.size != _size || item.name != 'Recovery-${item.id}.bin') {
+          return null;
+        }
+        final secret = await remote.recoverySecret(item.id);
+        if (secret == null) return null;
+        final file = await drive.download(item, folder);
+        final box = SecretBox.fromConcatenation(await file.readAsBytes(),
+            nonceLength: 12, macLength: 16);
+        try {
+          final bytes = await _cipher.decrypt(box,
+              secretKey: SecretKey(base64Url.decode(secret)),
+              aad: context(item.id));
+          return base64Url.encode(bytes);
+        } on SecretBoxAuthenticationError {
+          return null;
+        }
+      }
+
+      final keys = <String>{};
+      for (final item in await drive.list(liveScope: scope)) {
+        final key = await read(item);
+        if (key != null) keys.add(key);
+      }
+      if (enrollKey == null) {
+        if (keys.isEmpty) throw StateError(_failure);
+        return keys.toList();
+      }
+      if (keys.contains(enrollKey)) return keys.toList();
+      final id = const Uuid().v4();
+      final wrapping = BackupCipher.generate();
+      final sealed = await _cipher.encrypt(base64Url.decode(enrollKey),
+          secretKey: SecretKey(base64Url.decode(wrapping)), aad: context(id));
+      final file = await File('${folder.path}/wrapped.bin')
+          .writeAsBytes(sealed.concatenation(), flush: true);
+      final record = BackupRecord(
+          id: id,
+          name: 'Recovery-$id.bin',
+          createdAt: DateTime.now().toUtc(),
+          size: await file.length(),
+          localPath: file.path,
+          sha256: await backupFileHash(file));
+      await remote.recoverySecret(id, create: wrapping);
+      final saved =
+          record.uploaded(await drive.upload(record, liveScope: scope));
+      if (await read(saved) != enrollKey) {
+        throw StateError(
+            'Setup could not be verified. Keep the original key and retry.');
+      }
+      return [enrollKey];
+    } finally {
+      remote.close();
+      if (scratch != null) await deleteBackupEntity(scratch.path);
+    }
+  }
+}
+
+/// An owner can have backups protected on different computers. Let the normal
+/// authenticated archive reader verify every candidate and the entire file.
+Future<({T value, String key})> openWithRecoveryKeys<T>(
+    List<String> keys, Future<T> Function(String key) verify) async {
+  for (final key in keys) {
+    try {
+      return (value: await verify(key), key: key);
+    } on BackupKeyRequired {
+      continue;
+    }
+  }
+  throw const BackupKeyRequired();
+}

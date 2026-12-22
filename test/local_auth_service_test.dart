@@ -48,6 +48,25 @@ void main() {
   tearDown(() => db.close());
 
   test(
+      'mobile enrollment requires the registered number and current owner password',
+      () async {
+    await create();
+    expect(await login(initial), isTrue);
+    await expectLater(
+        auth.backupAuthorization(password: 'bad', mobile: '9876543210'),
+        throwsException);
+    await expectLater(
+        auth.backupAuthorization(password: initial, mobile: '1111111111'),
+        throwsException);
+    final session =
+        await auth.backupAuthorization(password: initial, mobile: '9876543210');
+    expect(session.uid, cloud.uid);
+    expect(session.refreshToken, isEmpty);
+    await auth.signOut();
+    await expectLater(auth.backupAuthorization(), throwsException);
+  });
+
+  test(
       'registration requires cloud access and unique email, no local credentials',
       () async {
     cloud.online = false;
@@ -127,6 +146,13 @@ void main() {
     final result = await auth.loginUser(username: email, password: initial);
     expect(result.code, AuthResultCode.recoveryRequired);
     expect(result.verifiedOwnerId, cloud.uid);
+    await expectLater(
+        auth.backupAuthorization(freshOwner: 'other'), throwsException);
+    expect(
+        (await auth.backupAuthorization(freshOwner: cloud.uid)).uid, cloud.uid);
+    auth.endBackupLogin();
+    await expectLater(
+        auth.backupAuthorization(freshOwner: cloud.uid), throwsException);
     expect(auth.currentUserId, isNull);
     expect(sessions.token, isNull);
     expect(await accounts.read(), isNull);

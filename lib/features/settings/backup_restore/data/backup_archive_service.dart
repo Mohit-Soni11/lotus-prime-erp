@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
@@ -76,7 +77,7 @@ class BackupArchiveService {
   }
 
   Future<BackupRecord> create(String folder, Map<String, Object> preferences,
-      {BackupRecord? previous}) async {
+      {BackupRecord? previous, BackupRecord? verifiedDrive}) async {
     locations.validateDestination(folder);
     await requireNoLinks(folder);
     final id = const Uuid().v4();
@@ -90,6 +91,13 @@ class BackupArchiveService {
     await workspace.create(recursive: true);
     try {
       final manifest = await capturePayload(workspace, preferences, id, at);
+      final digest = Hmac(sha256, utf8.encode(key ?? 'local'))
+          .convert(utf8.encode(canonicalContents(manifest)))
+          .toString();
+      if (verifiedDrive?.driveId != null &&
+          verifiedDrive?.contentId == digest) {
+        return verifiedDrive!;
+      }
       if (previous != null &&
           await _matchesPrevious(folder, previous, manifest)) {
         return previous;
@@ -114,6 +122,7 @@ class BackupArchiveService {
       await pending.rename(output.path);
       return BackupRecord(
           id: id,
+          contentId: digest,
           name: name,
           createdAt: at,
           size: await output.length(),
@@ -134,7 +143,7 @@ class BackupArchiveService {
     final path = previous.localPath;
     if (path == null ||
         !p.equals(p.dirname(path), folder) ||
-        !previous.localRequested) {
+        (!previous.localRequested && previous.cloudError == null)) {
       return false;
     }
     final file = File(path);

@@ -1,3 +1,4 @@
+import 'sidebar_backup_card.dart';
 import 'package:lotus_erp/ui/shared/lotus_animated_size.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -76,6 +77,15 @@ class _CustomSidebarState extends State<CustomSidebar> {
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 1.5))),
                     for (final item in SidebarMenu.menuItems) _group(item),
+                    const SizedBox(height: 16),
+                    SidebarBackupCard(
+                        collapsed: _collapsed,
+                        onTap: () {
+                          if (widget.drawer) {
+                            Scaffold.maybeOf(context)?.closeDrawer();
+                          }
+                          context.push(RoutePaths.settingsBackupRestore);
+                        }),
                   ])),
               const Divider(height: 1, color: LotusColors.outline),
               Padding(

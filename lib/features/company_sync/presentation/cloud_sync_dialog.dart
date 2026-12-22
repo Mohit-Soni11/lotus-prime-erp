@@ -76,10 +76,10 @@ class _CloudSyncDialogState extends State<CloudSyncDialog> {
                           children: [
                         if (confirm)
                           const Text(
-                              'Finish all bills before transferring. Lotus ERP will verify the latest cloud copy, stop offline billing here and sign you out. Sign in on the next PC with the same company account.'),
+                              'Finish all bills first. Lotus ERP will verify your Google Drive copy and recent changes, stop billing here and sign you out. Use the same owner login and Google account on the next PC.'),
                         if (!confirm && !enabled)
                           const Text(
-                              'Enable sync to store your company records and documents in Firebase in Singapore. The verified owner account can download the company and its sync key. Storage and network limits apply.'),
+                              'Connect the owner’s Google Drive in Backup & Restore first. Drive stores the encrypted company copy and attachments. Firebase stores recent changes, sync keys and billing access. Keep a separate backup and its recovery key.'),
                         if (runtime.needsReview)
                           CheckboxListTile(
                               contentPadding: EdgeInsets.zero,

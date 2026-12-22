@@ -12,6 +12,9 @@ void main() {
       'obsolete': true,
       'owner_session': 'session',
       'google_refresh_token': 'secret',
+      'cache.thumbnail': 'temporary',
+      'temp.work': 'staging',
+      'debug.trace': 'local',
       'backup.folder': 'local-only'
     });
     final preferences = SharedBusinessPreferences();

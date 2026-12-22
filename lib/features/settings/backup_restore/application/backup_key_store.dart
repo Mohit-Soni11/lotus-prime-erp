@@ -3,7 +3,8 @@ import '../../../../core/storage/company_workspace.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../data/backup_cipher.dart';
 
-/// Only the OS vault and the owner's offline copy hold the recovery key.
+/// The device key stays in the OS vault. Opt-in online recovery stores
+/// a sealed copy separately from its wrapping key.
 class BackupKeyStore {
   static const _storage = FlutterSecureStorage();
   static String get _name => CompanyWorkspace.active.scoped(kReleaseMode

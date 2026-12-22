@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../application/backup_coordinator.dart';
+import 'mobile_recovery_dialog.dart';
 import '../../../finance/ledger/data/ledger_reconciliation.dart';
 
 class BackupProtectionPanel extends StatelessWidget {
@@ -31,7 +32,7 @@ class BackupProtectionPanel extends StatelessWidget {
                                 fontFamily: 'monospace', fontSize: 17)),
                         const SizedBox(height: 16),
                         const Text(
-                            'You will need it after changing computers or losing Windows credentials. Resetting your sign-in password cannot recover it.'),
+                            'Keep this for offline recovery or if you lose access to either account. A password reset alone cannot open a backup.'),
                       ]))),
               actions: [
                 TextButton(
@@ -56,13 +57,26 @@ class BackupProtectionPanel extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Backup protection and record checks',
+              Text('Recovery on another PC',
                   style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 6),
-              const Text(
-                  'New local and Drive backups are encrypted. Save the recovery key separately before changing devices. Older backups keep their original format.'),
+              Text(controller.companyDriveConnected
+                  ? 'Set up mobile recovery once per backup key. Use it online with the same owner and Google accounts. Keep your original key for offline recovery.'
+                  : 'Connect your owner Google account to set up mobile recovery. Keep your original recovery key for offline recovery.'),
               const SizedBox(height: 12),
               Wrap(spacing: 12, runSpacing: 8, children: [
+                FilledButton.icon(
+                    onPressed: !controller.companyDriveConnected ||
+                            controller.busy ||
+                            controller.restorePending
+                        ? null
+                        : () => showDialog<void>(
+                            context: context,
+                            barrierDismissible: false,
+                            builder: (_) =>
+                                MobileRecoveryDialog(controller: controller)),
+                    icon: const Icon(Icons.phonelink_lock_outlined),
+                    label: const Text('Set up mobile recovery')),
                 OutlinedButton.icon(
                     onPressed: controller.busy || controller.restorePending
                         ? null
@@ -128,7 +142,8 @@ class LedgerReviewDialog extends StatelessWidget {
   }
 }
 
-Future<String?> requestBackupKey(BuildContext context) async {
+Future<String?> requestBackupKey(BuildContext context,
+    {bool allowMobile = false}) async {
   String value = '';
   return showDialog<String>(
       context: context,
@@ -138,8 +153,9 @@ Future<String?> requestBackupKey(BuildContext context) async {
                   width: 430,
                   child: SingleChildScrollView(
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Text(
-                        'Enter the recovery key from the original computer. It will only be used for this restore.'),
+                    Text(allowMobile
+                        ? 'Enter the 10-digit number used during mobile recovery setup, or paste the original backup key. Mobile recovery requires the same Google account and internet.'
+                        : 'Enter the original backup recovery key. For mobile recovery, sign in online with the owner account and connect Google Drive.'),
                     const SizedBox(height: 16),
                     TextField(
                         obscureText: true,
@@ -147,9 +163,11 @@ Future<String?> requestBackupKey(BuildContext context) async {
                         enableSuggestions: false,
                         inputFormatters: [LengthLimitingTextInputFormatter(64)],
                         onChanged: (text) => value = text.trim(),
-                        decoration: const InputDecoration(
-                            labelText: 'Backup recovery key',
-                            border: OutlineInputBorder()))
+                        decoration: InputDecoration(
+                            labelText: allowMobile
+                                ? 'Mobile number or recovery key'
+                                : 'Backup recovery key',
+                            border: const OutlineInputBorder()))
                   ]))),
               actions: [
                 TextButton(

@@ -8,6 +8,7 @@ abstract final class BackupDatabaseSnapshot {
   static Future<void> capture(
       BackupLocations locations, Directory workspace) async {
     final guards = <Database>[];
+    final readers = <BackupResource, Database>{};
     try {
       for (final resource in locations.resources.where((r) => r.isDatabase)) {
         await requireNoLinks(resource.path);
@@ -22,29 +23,39 @@ abstract final class BackupDatabaseSnapshot {
       }
       for (final resource in locations.resources.where((r) => r.isDatabase)) {
         final source = sqlite3.open(resource.path, mode: OpenMode.readOnly);
+        readers[resource] = source;
+        source.execute('PRAGMA busy_timeout=5000');
+        source.execute('BEGIN');
+        source.select('SELECT count(*) FROM sqlite_master');
+      }
+      // Pin both read snapshots together, then let WAL writers continue while copying.
+      for (final guard in guards) {
+        guard.execute('ROLLBACK');
+      }
+      for (final entry in readers.entries) {
+        final resource = entry.key;
+        final source = entry.value;
         Database? destination;
         try {
           final target = File(p.join(
               workspace.path, 'payload', resource.id, 'database.sqlite'));
           await target.parent.create(recursive: true);
           destination = sqlite3.open(target.path);
-          verify(source, resource);
+
           await source.backup(destination).drain<void>();
+          source.execute('ROLLBACK');
           destination.execute('PRAGMA journal_mode=DELETE');
+          verify(destination, resource);
         } finally {
           destination?.dispose();
-          source.dispose();
         }
       }
     } finally {
+      for (final reader in readers.values) {
+        reader.dispose();
+      }
       for (final guard in guards.reversed) {
-        try {
-          guard.execute('ROLLBACK');
-        } on SqliteException {
-          // A failed lock acquisition has no transaction to roll back.
-        } finally {
-          guard.dispose();
-        }
+        guard.dispose();
       }
     }
   }

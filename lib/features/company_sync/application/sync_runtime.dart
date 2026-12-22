@@ -2,11 +2,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../authentication/domain/cloud_auth_gateway.dart';
 import '../../settings/backup_restore/application/backup_key_store.dart';
+import '../../settings/backup_restore/application/backup_runtime.dart';
 import '../../settings/backup_restore/data/backup_locations.dart';
 import '../../settings/backup_restore/data/backup_store.dart';
 import '../data/company_snapshot.dart';
 import '../data/realtime_store.dart';
 import '../data/sync_binding.dart';
+import '../data/sync_drive.dart';
 import 'company_sync.dart';
 import 'billing_grant.dart';
 
@@ -79,12 +81,29 @@ class SyncRuntime extends ChangeNotifier {
   Future<bool> offlineAllowed(String uid) async =>
       !busy && await (await engine()).offlineAllowed(uid);
 
+  GoogleSyncDrive _drive(CloudSession session, {bool interactive = false}) {
+    final generation = _generation;
+    return GoogleSyncDrive(session.uid, session.email, () async {
+      final backup = await BackupRuntime.instance.coordinator();
+      if (generation != _generation) {
+        throw const SyncFailure('Account changed.');
+      }
+      if (!interactive && !backup.companyDriveConnected) {
+        throw const SyncFailure(
+            'Connect the owner’s Google Drive in Backup & Restore to continue company sync.');
+      }
+      return backup.drive;
+    }, interactive: interactive);
+  }
+
   Future<OpenCompany> check(CloudSession session,
       {required bool fresh, String? recoverTag}) async {
     final result = await _run(
         session,
-        (sync, remote) =>
-            sync.open(remote, fresh: fresh, recoverTag: recoverTag));
+        (sync, remote) => sync.open(remote,
+            fresh: fresh,
+            recoverTag: recoverTag,
+            drive: _drive(session, interactive: recoverTag != null)));
     enabled = result == OpenCompany.active;
     return result;
   }
@@ -130,6 +149,12 @@ class SyncRuntime extends ChangeNotifier {
       }
     } catch (_) {
       if (generation == _generation) {
+        final pending = error;
+        if (enabled && running && grant.writable && !busy) {
+          await renew();
+          if (generation != _generation) return;
+          error ??= pending;
+        }
         error ??=
             'Sync pending. Keep billing on this PC until transfer succeeds.';
         notifyListeners();
@@ -151,7 +176,9 @@ class SyncRuntime extends ChangeNotifier {
       final binding = await _bindings.read();
       if (generation != _generation) return;
       _install(binding);
-      if (!needsReview) error = null;
+      if (!needsReview && _sent == _committed && _stamp != null) {
+        error = null;
+      }
     } on BillingRevoked {
       if (generation == _generation) _reject();
     } catch (_) {
@@ -195,7 +222,10 @@ class SyncRuntime extends ChangeNotifier {
       final remote = RealtimeStore(session.uid, session.idToken);
       try {
         await sync.publish(remote,
-            enable: enable, release: release, approveRestore: approveRestore);
+            drive: _drive(session),
+            enable: enable,
+            release: release,
+            approveRestore: approveRestore);
       } finally {
         remote.close();
       }

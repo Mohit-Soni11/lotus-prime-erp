@@ -120,6 +120,10 @@ class RecoveryRequired extends SyncFailure {
   final SyncHead head;
 }
 
+class DriveRestoreRequired extends RecoveryRequired {
+  const DriveRestoreRequired(super.head, super.tag);
+}
+
 class BillingRevoked extends SyncFailure {
   const BillingRevoked()
       : super(
@@ -259,5 +263,29 @@ class RealtimeStore {
   Future<void> discard(String id) async {
     if (!RegExp(r'^[a-f0-9-]{36}$').hasMatch(id)) return;
     await _request('DELETE', 'copies/$id');
+  }
+}
+
+/// A recovery object is an immutable owner-only chunk, never a billing head.
+/// Keep the wrapping key in memory and out of the temporary files directory.
+extension RecoveryObjectStore on RealtimeStore {
+  Future<String?> recoverySecret(String id, {String? create}) async {
+    if (!RegExp(
+            r'^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$')
+        .hasMatch(id)) {
+      throw const SyncFailure('Invalid recovery reference.');
+    }
+    final path = 'copies/$id/c0';
+    if (create != null) {
+      BackupCipher.validate(create);
+      await _request('PUT', path, value: create);
+    }
+    final result = (await _request('GET', path)).value;
+    if (result == null && create == null) return null;
+    if (result is! String || (create != null && result != create)) {
+      throw const SyncFailure('The recovery link could not be verified.');
+    }
+    BackupCipher.validate(result);
+    return result;
   }
 }

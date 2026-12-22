@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:lotus_erp/features/settings/backup_restore/data/backup_cipher.dart';
 import 'dart:convert';
 import 'dart:isolate';
 import 'package:crypto/crypto.dart';
@@ -50,9 +51,18 @@ void main() {
   late BackupCoordinator controller;
   late ReceivePort ownerPort;
   late bool uploadSucceeds;
+  final cloud = <Map<String, dynamic>>[];
+  var uploads = 0;
+  String? patchTarget;
+  final savedBytes = <String, List<int>>{};
+  Map<String, dynamic>? metadata;
   late _FakeGoogleRecoveryLinker recoveryLinker;
   setUp(() async {
     uploadSucceeds = false;
+    cloud.clear();
+    patchTarget = null;
+    savedBytes.clear();
+    uploads = 0;
     recoveryLinker = _FakeGoogleRecoveryLinker();
     ownerPort = ReceivePort();
     fixture = BackupFixture(
@@ -70,16 +80,42 @@ void main() {
         return const BackupHttpResponse(503, {}, Stream.empty());
       }
       if (uri.path == '/drive/v3/files') {
-        return backupJsonResponse({'files': []});
+        return backupJsonResponse({'files': cloud});
       }
-      if (uri.path == '/upload/drive/v3/files') {
+      if (uri.path == '/drive/v3/about') {
+        return backupJsonResponse({
+          'storageQuota': {'limit': '9000', 'usage': '3500'}
+        });
+      }
+      if (uri.path.startsWith('/drive/v3/files/') && method == 'GET') {
+        return BackupHttpResponse(
+            200, {}, Stream.value(savedBytes[uri.pathSegments.last]!));
+      }
+      if (uri.path.startsWith('/upload/drive/v3/files')) {
+        patchTarget = method == 'PATCH' ? uri.pathSegments.last : null;
+        metadata = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
         return backupJsonResponse({}, headers: {
           'location': 'https://www.googleapis.com/upload/session/test'
         });
       }
       if (uri.path == '/upload/session/test') {
+        uploads++;
+        final target = patchTarget ??
+            (uploads == 1 ? 'verified-drive-backup' : 'file-$uploads');
+        if (patchTarget != null) {
+          expect(metadata!.containsKey('parents'), isFalse);
+          expect(cloud.any((e) => e['id'] == patchTarget), isTrue);
+          cloud.removeWhere((e) => e['id'] == patchTarget);
+        }
+        savedBytes[target] = body;
+        cloud.add({
+          ...metadata!,
+          'id': target,
+          'size': '${body.length}',
+          'sha256Checksum': sha256.convert(body).toString()
+        });
         return backupJsonResponse({
-          'id': 'verified-drive-backup',
+          'id': target,
           'md5Checksum': md5.convert(body).toString(),
           'size': '${body.length}'
         });
@@ -102,6 +138,127 @@ void main() {
     controller.dispose();
     ownerPort.close();
     await fixture.directory.delete(recursive: true);
+  });
+
+  Future<void> startDrive({bool local = true}) async {
+    uploadSucceeds = true;
+    recoveryLinker.linked = true;
+    await controller.saveSettings(BackupSettings(
+        localFolder: fixture.locations.local.path,
+        localEnabled: local,
+        googleDriveEnabled: true));
+    await controller.backupNow();
+  }
+
+  test(
+      'Drive outage on repeated backup queues a retry instead of reporting success',
+      () async {
+    await startDrive();
+    uploadSucceeds = false;
+    await controller.backupNow();
+    expect(controller.error, isNotNull);
+    expect(controller.records.single.driveId, isNull);
+    expect(controller.pendingUploads, 1);
+    expect(controller.cloudRecords, isEmpty);
+    uploadSucceeds = true;
+    await controller.retryUpload(controller.records.single);
+    expect(controller.pendingUploads, 0);
+    expect(uploads, 1);
+  });
+
+  test(
+      'encrypted backup can be downloaded, checked and read after four scheduled versions',
+      () async {
+    recoveryLinker.linked = true;
+    uploadSucceeds = true;
+    final key = BackupCipher.generate();
+    final scheduled = BackupCoordinator(
+        locations: fixture.locations,
+        store: controller.store,
+        preferences: fixture.preferences,
+        drive: controller.drive,
+        restore: controller.restore,
+        requireOwner: () async {},
+        keyProvider: () async => key);
+    addTearDown(scheduled.dispose);
+    await scheduled.initialize();
+    for (var i = 1; i <= 4; i++) {
+      final now = DateTime.now();
+      await scheduled.saveSettings(BackupSettings(
+          localFolder: fixture.locations.local.path,
+          googleDriveEnabled: true,
+          rotateDrive: true,
+          schedule: BackupSchedule(
+              frequency: BackupFrequency.daily,
+              hour: 0,
+              lastCompletedAt: now.subtract(const Duration(days: 2)))));
+      await File('${fixture.locations.resources[2].path}/item.jpg')
+          .writeAsBytes([i, 2, 3]);
+      await scheduled.scheduledTick(now);
+      expect(scheduled.error, isNull);
+      expect(scheduled.records.first.automatic, isTrue);
+    }
+    expect(uploads, 4);
+    expect(cloud.length, 3);
+    expect(scheduled.records.length, 4);
+    expect(scheduled.records.last.driveId, isNull);
+    expect(scheduled.pendingUploads, 0);
+    final latest = scheduled.records.first;
+    expect(latest.driveId, 'verified-drive-backup');
+    final file = await scheduled.drive
+        .download(latest, Directory('${fixture.directory.path}/download'));
+    expect(await BackupCipher.protected(file), isTrue);
+    final verified = await scheduled.inspect(file);
+    expect(verified.id, latest.id);
+    expect(
+        await File(
+                '${verified.resourcePath(fixture.locations.resources[2])}/item.jpg')
+            .readAsBytes(),
+        [4, 2, 3]);
+    for (final record in scheduled.records) {
+      expect(await File(record.localPath!).exists(), isTrue);
+    }
+  });
+
+  test('Drive-only reuses unchanged verified content and checks server bytes',
+      () async {
+    await startDrive(local: false);
+    await controller.backupNow();
+    expect(uploads, 1);
+    expect(controller.records.single.localPath, isNull);
+    expect(controller.storage?.used, 3500);
+    cloud.first['sha256Checksum'] = 'b' * 64;
+    await controller.backupNow();
+    expect(uploads, 2);
+  });
+
+  test(
+      'Drive-only offline retry confirms previous identical contents without uploading twice',
+      () async {
+    await startDrive(local: false);
+    final id = controller.records.single.id;
+    uploadSucceeds = false;
+    await controller.backupNow();
+    final staged = controller.records.first;
+    expect(await File(staged.localPath!).exists(), isTrue);
+    uploadSucceeds = true;
+    await controller.retryUpload(staged);
+    expect(controller.records.single.id, id);
+    expect(controller.pendingUploads, 0);
+    expect(uploads, 1);
+    expect(await File(staged.localPath!).exists(), isFalse);
+  });
+
+  test('refresh removes a missing cloud copy and keeps the local retry',
+      () async {
+    await startDrive();
+    cloud.clear();
+    await controller.refreshCloud();
+    expect(controller.cloudRecords, isEmpty);
+    expect(controller.records.single.driveId, isNull);
+    expect(controller.pendingUploads, 1);
+    await controller.retryUpload(controller.records.single);
+    expect(uploads, 2);
   });
 
   test('unchanged backup is reused, changed media and damaged copies are not',

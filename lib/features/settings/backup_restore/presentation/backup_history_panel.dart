@@ -11,6 +11,7 @@ class BackupHistoryPanel extends StatefulWidget {
     required this.enabled,
     required this.connected,
     required this.onRefreshCloud,
+    this.onBrowse,
     required this.onRestore,
     required this.onRetryUpload,
     required this.onPickLocal,
@@ -21,6 +22,7 @@ class BackupHistoryPanel extends StatefulWidget {
   final bool connected;
   final VoidCallback onRefreshCloud;
   final VoidCallback onPickLocal;
+  final ValueChanged<BackupRecord>? onBrowse;
   final ValueChanged<BackupRecord> onRestore;
   final ValueChanged<BackupRecord> onRetryUpload;
 
@@ -78,6 +80,13 @@ class _BackupHistoryPanelState extends State<BackupHistoryPanel> {
             side: const BorderSide(color: BackupWorkspaceTheme.gold),
           ),
         ),
+        if (widget.onBrowse != null)
+          OutlinedButton.icon(
+              onPressed: widget.enabled && _selectedRecord != null
+                  ? () => widget.onBrowse!(_selectedRecord!)
+                  : null,
+              icon: const Icon(Icons.folder_copy_outlined, size: 18),
+              label: const Text('Browse folders')),
         FilledButton.icon(
           onPressed: widget.enabled && _selectedRecord != null
               ? () => widget.onRestore(_selectedRecord!)
@@ -348,6 +357,9 @@ class _BackupIdentity extends StatelessWidget {
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: BackupWorkspaceTheme.ink)),
+            Text(record.automatic ? 'Scheduled' : 'Manual',
+                style: const TextStyle(
+                    fontSize: 12, color: BackupWorkspaceTheme.muted)),
           ]),
         ),
       ]);

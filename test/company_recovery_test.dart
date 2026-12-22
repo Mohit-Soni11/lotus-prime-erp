@@ -11,6 +11,7 @@ import 'package:lotus_erp/features/settings/backup_restore/data/backup_archive_s
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_cipher.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_restore_service.dart';
 import 'backup_restore_test_support.dart';
+import 'package:lotus_erp/features/settings/backup_restore/application/mobile_recovery.dart';
 
 void main() {
   late Directory root;
@@ -76,7 +77,10 @@ void main() {
   });
   test('offline recovery verifies the owner and rebinds to the new PC vault',
       () async {
-    final preview = await recovery.preview(source, key, ownerId: 'owner');
+    final opened = await openWithRecoveryKeys([BackupCipher.generate(), key],
+        (candidate) => recovery.preview(source, candidate, ownerId: 'owner'));
+    expect(opened.key, key);
+    final preview = opened.value;
     expect(preview.review.savedBills, 1);
     await service.prepare(source,
         recoveryKey: key,

@@ -39,18 +39,19 @@ class BackupJobLocations {
 
 class CreateLocalBackupJob {
   CreateLocalBackupJob(BackupLocations locations, this.folder, this.preferences,
-      {this.key, this.previous})
+      {this.key, this.previous, this.verifiedDrive})
       : locations = BackupJobLocations(locations);
 
   final BackupJobLocations locations;
   final String folder;
-  final BackupRecord? previous;
+  final BackupRecord? previous, verifiedDrive;
   final String? key;
   final Map<String, Object> preferences;
 
   Future<BackupRecord> call() =>
-      BackupArchiveService(locations.materialize(), key: key)
-          .create(folder, preferences, previous: previous);
+      BackupArchiveService(locations.materialize(), key: key).create(
+          folder, preferences,
+          previous: previous, verifiedDrive: verifiedDrive);
 }
 
 class VerifyLocalBackupJob {

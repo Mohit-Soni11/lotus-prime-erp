@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../application/backup_runtime.dart';
 import '../application/company_recovery.dart';
+import '../application/mobile_recovery.dart';
+import '../../../authentication/application/auth_service.dart';
 import '../domain/backup_record.dart';
 import 'backup_protection_panel.dart';
 import 'drive_recovery_picker.dart';
@@ -25,9 +27,30 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
 
   Future<BackupRecord?> _choose(List<BackupRecord> records) async {
     if (!mounted) return null;
-    return showDialog<BackupRecord>(
+    final selected = await showDialog<BackupRecord>(
         context: context,
-        builder: (_) => DriveRecoveryPicker(records: records));
+        builder: (_) =>
+            DriveRecoveryPicker(records: records, latestFirst: true));
+    if (mounted && selected != null) {
+      setState(() => _phase = 'Downloading and verifying your Drive backup…');
+    }
+    return selected;
+  }
+
+  Future<List<String>?> _keys({required bool googleOpen}) async {
+    if (!mounted) return null;
+    final uid = widget.verifiedOwnerId;
+    final input = await requestBackupKey(context, allowMobile: uid != null);
+    if (!mounted || input == null) return null;
+    if (uid == null || !MobileRecovery.isNumber(input)) return [input];
+    setState(
+        () => _phase = 'Checking mobile recovery with the owner accounts…');
+    final session = await AuthService().backupAuthorization(freshOwner: uid);
+    final service = (await BackupRuntime.instance.coordinator()).drive;
+    Future<List<String>> unlock() =>
+        MobileRecovery(service, session).unlock(input);
+    if (googleOpen) return unlock();
+    return CompanyRecovery.withVerifiedDrive(service, session.email, unlock);
   }
 
   Future<void> _recover(bool drive) async {
@@ -37,6 +60,7 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
       _error = null;
     });
     File? file;
+    List<String>? keys;
     try {
       if (_staged) {
         await BackupRuntime.instance.restartForRestore();
@@ -49,22 +73,36 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
           : 'Select your backup…');
       if (drive) {
         final controller = await BackupRuntime.instance.coordinator();
-        file = await CompanyRecovery.fromDrive(
-            controller.drive, widget.email!, _choose);
+        file = await CompanyRecovery.fromDrive(controller.drive, widget.email!,
+            (records) async {
+          final selected = await _choose(records);
+          if (selected == null) return null;
+          keys = await _keys(googleOpen: true);
+          if (keys == null || !mounted) return null;
+          setState(
+              () => _phase = 'Downloading and verifying your Drive backup…');
+          return selected;
+        });
       } else {
         final selection = await FilePicker.platform.pickFiles(
             type: FileType.custom,
             allowedExtensions: const ['lotusbackup'],
             dialogTitle: 'Select encrypted Lotus ERP backup');
         final path = selection?.files.single.path;
-        if (path != null) file = File(path);
+        if (path != null) {
+          file = File(path);
+          keys = await _keys(googleOpen: false);
+        }
       }
-      if (file == null || !mounted) return;
-      final key = await requestBackupKey(context);
-      if (key == null || !mounted) return;
+      if (file == null || keys == null || !mounted) return;
       setState(() => _phase = 'Checking owner, records and documents…');
-      final preview =
-          await recovery.preview(file, key, ownerId: widget.verifiedOwnerId);
+      final source = file;
+      final opened = await openWithRecoveryKeys(
+          keys!,
+          (key) =>
+              recovery.preview(source, key, ownerId: widget.verifiedOwnerId));
+      final preview = opened.value;
+      final key = opened.key;
       if (!mounted) return;
       final approved = await showDialog<bool>(
           context: context,
@@ -137,8 +175,9 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
                         ? 'Restore an encrypted local backup on an empty PC.'
                         : 'Account verified. No local company is linked on this PC.'),
                     const SizedBox(height: 10),
-                    const Text(
-                        'You need the original backup recovery key. A password reset cannot replace it. Restoring a local file works offline. The first sign-in requires internet.'),
+                    Text(widget.verifiedOwnerId == null
+                        ? 'Use the original key for offline recovery. To use an enrolled mobile number, sign in online first.'
+                        : 'Use your enrolled mobile number with the same Google account or enter the original recovery key. A password reset alone cannot unlock a backup.'),
                     if (_phase != null) ...[
                       const SizedBox(height: 16),
                       const LinearProgressIndicator(),
@@ -155,12 +194,17 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
                   onPressed:
                       _phase != null ? null : () => Navigator.pop(context),
                   child: const Text('Cancel')),
-            if (!_staged && widget.verifiedOwnerId != null)
+            if (!_staged && widget.verifiedOwnerId != null) ...[
               OutlinedButton(
+                  onPressed: _phase != null ? null : () => _recover(false),
+                  child: const Text('Local backup')),
+              FilledButton.icon(
+                  icon: const Icon(Icons.cloud_download_outlined),
                   onPressed: _phase != null ? null : () => _recover(true),
-                  child: const Text('Google Drive')),
-            FilledButton(
-                onPressed: _phase != null ? null : () => _recover(false),
-                child: Text(_staged ? 'Restart' : 'Local backup')),
+                  label: const Text('Find my Drive backup')),
+            ] else
+              FilledButton(
+                  onPressed: _phase != null ? null : () => _recover(false),
+                  child: Text(_staged ? 'Restart' : 'Local backup')),
           ]));
 }

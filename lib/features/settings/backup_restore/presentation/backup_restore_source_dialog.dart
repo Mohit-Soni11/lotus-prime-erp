@@ -7,12 +7,12 @@ enum BackupRestoreSource { local, googleDrive }
 
 Future<BackupRestoreSource?> selectBackupRestoreSource(
     BuildContext context, BackupRecord record,
-    {required bool googleDriveConnected}) {
+    {required bool googleDriveConnected, bool browse = false}) {
   final hasLocal = record.localPath != null;
   final hasDrive = record.driveId != null;
   if (hasLocal && hasDrive) {
     return chooseBackupRestoreSource(context,
-        googleDriveConnected: googleDriveConnected);
+        googleDriveConnected: googleDriveConnected, browse: browse);
   }
   if (hasLocal) return Future.value(BackupRestoreSource.local);
   if (hasDrive) return Future.value(BackupRestoreSource.googleDrive);
@@ -20,26 +20,30 @@ Future<BackupRestoreSource?> selectBackupRestoreSource(
 }
 
 Future<BackupRestoreSource?> chooseBackupRestoreSource(BuildContext context,
-        {required bool googleDriveConnected}) =>
+        {required bool googleDriveConnected, bool browse = false}) =>
     showDialog<BackupRestoreSource>(
       context: context,
       builder: (dialogContext) => Theme(
         data: BackupWorkspaceTheme.of(dialogContext),
         child: AlertDialog(
-          title: const Text('Choose Restore Source'),
+          title: Text(
+              browse ? 'Choose a copy to browse' : 'Choose Restore Source'),
           content: SizedBox(
             width: 440,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Align(
+              Align(
                 alignment: Alignment.centerLeft,
-                child:
-                    Text('This backup has two copies. Choose one to restore.'),
+                child: Text(browse
+                    ? 'Viewing records is read only. Your current data stays unchanged.'
+                    : 'This backup has two copies. Choose one to restore.'),
               ),
               const SizedBox(height: 18),
               _SourceOption(
                 icon: Icons.folder_outlined,
                 title: 'Local Backup',
-                subtitle: 'Restore the copy saved on this computer.',
+                subtitle: browse
+                    ? 'Open the saved copy on this computer.'
+                    : 'Restore the copy saved on this computer.',
                 onTap: () =>
                     Navigator.pop(dialogContext, BackupRestoreSource.local),
               ),

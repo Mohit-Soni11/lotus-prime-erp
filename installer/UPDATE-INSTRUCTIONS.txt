@@ -41,8 +41,10 @@ a folder in use, close the other application and retry.
 AFTER UPDATING
 1. Open Settings > Backup & Restore > View recovery key. Store the key
    separately in a password manager or another protected location.
-2. Create a fresh backup. New .lotusbackup files require this key when
-   restored on another computer. Retain older keys with your records.
+2. For optional online recovery, connect the matching Google account and
+   choose Set up mobile recovery before changing computers. Verify the
+   registered number and owner password. Save a fresh backup. Retain the
+   original key for offline recovery and any older keys for older files.
 3. Select Check records. Compare flagged references with original receipts
    and transfer documents. This report does not change your records.
 4. Protect the drive containing your data and automatic update copies.

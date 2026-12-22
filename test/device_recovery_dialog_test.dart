@@ -66,6 +66,23 @@ void main() {
     });
   }
 
+  testWidgets(
+      'planned Drive transfer shows a restore prompt without a lost device warning',
+      (tester) async {
+    final auth = await open(tester, waiting: false);
+    auth.recovery = const DriveRestoreRequired(
+        SyncHead(2, SyncHead.released, 'copy', 'hash', 32, 'key'), 'tag');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Business data found'), findsOneWidget);
+    expect(find.text('Restore business data'), findsOneWidget);
+    expect(find.textContaining('same Google account'), findsOneWidget);
+    expect(find.textContaining('old laptop'), findsNothing);
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a frozen device must wait for offline expiry', (tester) async {
     await open(tester, waiting: true, frozen: true);
     expect(find.text('Previous laptop locked'), findsOneWidget);

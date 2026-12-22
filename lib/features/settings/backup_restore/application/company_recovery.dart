@@ -60,29 +60,32 @@ class CompanyRecovery {
   }
 
   static Future<File?> fromDrive(GoogleDriveBackupService drive, String email,
-      Future<BackupRecord?> Function(List<BackupRecord>) choose) async {
-    if (drive.auth.connected) {
-      throw StateError(
-          'A Google connection is already active. Cancel and restart before recovery.');
-    }
+          Future<BackupRecord?> Function(List<BackupRecord>) choose) =>
+      withVerifiedDrive(drive, email, () async {
+        final records = await drive.list();
+        if (records.isEmpty) {
+          throw StateError('No Lotus ERP backups found in this Drive account.');
+        }
+        final selected = await choose(records);
+        if (selected == null) return null;
+        final cache = await AppTemporaryFiles()
+            .createSession(AppTemporaryFiles.cloudDownloads);
+        return drive.download(selected, cache);
+      });
+
+  static Future<T> withVerifiedDrive<T>(GoogleDriveBackupService drive,
+      String email, Future<T> Function() action) async {
+    final connected = drive.auth.connected;
     try {
-      await drive.auth.signIn();
+      if (!connected) await drive.auth.signIn();
       final identity = await drive.auth.verifiedIdentity();
       if (identity.email.trim().toLowerCase() != email.trim().toLowerCase()) {
         throw StateError(
             'Select the Google account that matches your verified email.');
       }
-      final records = await drive.list();
-      if (records.isEmpty) {
-        throw StateError('No Lotus ERP backups found in this Drive account.');
-      }
-      final selected = await choose(records);
-      if (selected == null) return null;
-      final cache = await AppTemporaryFiles()
-          .createSession(AppTemporaryFiles.cloudDownloads);
-      return await drive.download(selected, cache);
+      return await action();
     } finally {
-      await drive.auth.forgetLocalConnection();
+      if (!connected) await drive.auth.forgetLocalConnection();
     }
   }
 }

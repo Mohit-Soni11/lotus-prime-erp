@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../authentication/application/auth_service.dart';
 import '../../authentication/domain/cloud_auth_gateway.dart';
 import '../data/realtime_store.dart';
+import '../data/sync_drive.dart';
 
 class DeviceRecoveryDialog extends StatefulWidget {
   const DeviceRecoveryDialog(
@@ -69,15 +70,23 @@ class _DeviceRecoveryDialogState extends State<DeviceRecoveryDialog> {
     final head = widget.auth.recovery?.head;
     if (head == null) return const SizedBox.shrink();
     final left = head.until - DateTime.now().millisecondsSinceEpoch;
-    final waiting = left > 0;
+    final transfer = widget.auth.recovery is DriveRestoreRequired;
+    final fromDrive = DriveReference.matches(head.chain.first);
+    final waiting = !transfer && left > 0;
     final freeze = waiting && !head.frozen;
     return PopScope(
         canPop: !_busy,
         child: AlertDialog(
-            icon: const Icon(Icons.phonelink_lock_outlined, size: 36),
-            title: Text(head.frozen
-                ? 'Previous laptop locked'
-                : 'Recover a lost or broken laptop'),
+            icon: Icon(
+                transfer
+                    ? Icons.cloud_download_outlined
+                    : Icons.phonelink_lock_outlined,
+                size: 36),
+            title: Text(transfer
+                ? 'Business data found'
+                : head.frozen
+                    ? 'Previous laptop locked'
+                    : 'Recover a lost or broken laptop'),
             content: SizedBox(
                 width: 475,
                 child: SingleChildScrollView(
@@ -92,7 +101,10 @@ class _DeviceRecoveryDialogState extends State<DeviceRecoveryDialog> {
                           ? 'Legacy copy. Last sync time is unavailable.'
                           : 'Latest cloud copy · ${_date(head.savedAt)}'),
                       const Divider(),
-                      if (!head.frozen)
+                      if (fromDrive && !waiting)
+                        const Text(
+                            'Confirm your owner password and use the same Google account. Lotus ERP will verify the Drive copy and apply recent synced changes before restarting.'),
+                      if (!transfer && !head.frozen)
                         const Text(
                             'For a planned move, cancel and use Transfer billing on the previous laptop.'),
                       if (waiting) ...[
@@ -104,9 +116,10 @@ class _DeviceRecoveryDialogState extends State<DeviceRecoveryDialog> {
                             : 'Locking stops further cloud uploads and renewals from the previous laptop. Its offline access must expire first.'),
                       ],
                       const SizedBox(height: 12),
-                      const Text(
-                          'Only synced records can be recovered. Reconcile any later sales, payments and physical stock before issuing bills. Keep the old device offline and preserve its files.'),
-                      if (head.until == 0)
+                      if (!transfer)
+                        const Text(
+                            'Only synced records can be recovered. Reconcile any later sales, payments and physical stock before issuing bills. Keep the old device offline and preserve its files.'),
+                      if (!transfer && head.until == 0)
                         const Text(
                             'An older version may still allow offline sales. Retire it before taking control.'),
                       if (!waiting || freeze) ...[
@@ -117,9 +130,11 @@ class _DeviceRecoveryDialogState extends State<DeviceRecoveryDialog> {
                                 ? null
                                 : (v) => setState(() => _confirmedFreeze =
                                     v == true ? freeze : null),
-                            title: Text(freeze
-                                ? 'Stop the previous laptop from syncing.'
-                                : 'I have stopped billing on the old laptop and will verify stock and receipts before selling.')),
+                            title: Text(transfer
+                                ? 'Restore this company and move billing to this PC.'
+                                : freeze
+                                    ? 'Stop the previous laptop from syncing.'
+                                    : 'I have stopped billing on the old laptop and will verify stock and receipts before selling.')),
                         TextField(
                             controller: _password,
                             enabled: !_busy,
@@ -130,7 +145,12 @@ class _DeviceRecoveryDialogState extends State<DeviceRecoveryDialog> {
                             decoration: const InputDecoration(
                                 labelText: 'Confirm owner password')),
                       ],
-                      if (_busy) const LinearProgressIndicator(),
+                      if (_busy) ...[
+                        const LinearProgressIndicator(),
+                        if (fromDrive && !freeze)
+                          const Text(
+                              'Check your browser for Google sign-in. Keep Lotus ERP open while the records are verified.'),
+                      ],
                       if (_error != null)
                         Text(_error!,
                             style: TextStyle(
@@ -147,9 +167,11 @@ class _DeviceRecoveryDialogState extends State<DeviceRecoveryDialog> {
                             _password.text.isEmpty
                         ? null
                         : () => _submit(freeze),
-                    child: Text(freeze
-                        ? 'Lock previous laptop'
-                        : 'Recover and take control')),
+                    child: Text(transfer
+                        ? 'Restore business data'
+                        : freeze
+                            ? 'Lock previous laptop'
+                            : 'Recover and take control')),
             ]));
   }
 }

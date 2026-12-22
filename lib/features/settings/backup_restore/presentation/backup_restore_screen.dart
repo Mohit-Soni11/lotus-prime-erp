@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../application/backup_coordinator.dart';
 import '../application/backup_runtime.dart';
+import '../application/mobile_recovery.dart';
 import '../application/windows_backup_task.dart';
 import '../data/backup_archive_service.dart';
 import '../data/restore_review.dart';
@@ -15,6 +17,8 @@ import 'backup_protection_panel.dart';
 import 'restore_comparison.dart';
 import '../data/backup_cipher.dart';
 import 'backup_history_panel.dart';
+import '../data/backup_folder_catalog.dart';
+import 'backup_folder_browser.dart';
 import 'backup_restore_source_dialog.dart';
 import 'backup_schedule_panel.dart';
 import 'backup_workspace_app_bar.dart';
@@ -76,8 +80,6 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
       final saved = byId[cloudRecord.id];
       if (saved == null) {
         byId[cloudRecord.id] = cloudRecord;
-      } else if (saved.driveId == null && cloudRecord.driveId != null) {
-        byId[cloudRecord.id] = saved.uploaded(cloudRecord.driveId!);
       }
     }
     final records = byId.values.toList()
@@ -89,6 +91,13 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     final controller =
         widget.controller ?? await BackupRuntime.instance.coordinator();
     await controller.refreshCompanyConnection();
+    if (widget.controller == null &&
+        controller.companyDriveConnected &&
+        !controller.busy &&
+        !controller.restorePending) {
+      // Show cached local history immediately, while checking live Drive status.
+      unawaited(controller.refreshCloud().catchError((Object _) {}));
+    }
     return controller;
   }
 
@@ -117,7 +126,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   }
 
   Future<void> _restore(BackupCoordinator controller,
-      {File? file, BackupRecord? record}) async {
+      {File? file, BackupRecord? record, bool browse = false}) async {
     _showNotice(null);
     VerifiedBackup? preview;
     File? downloaded;
@@ -125,7 +134,8 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
       BackupRestoreSource? restoreSource;
       if (file == null) {
         restoreSource = await selectBackupRestoreSource(context, record!,
-            googleDriveConnected: controller.companyDriveConnected);
+            googleDriveConnected: controller.companyDriveConnected,
+            browse: browse);
         if (restoreSource == null || !mounted) return;
       }
       final source = file ??
@@ -137,13 +147,45 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
         preview = await controller.inspect(source);
       } on BackupKeyRequired {
         if (!mounted) return;
-        recoveryKey = await requestBackupKey(context);
-        if (recoveryKey == null || !mounted) return;
-        preview = await controller.inspect(source, recoveryKey: recoveryKey);
+        final input = await requestBackupKey(context,
+            allowMobile: controller.companyDriveConnected);
+        if (input == null || !mounted) return;
+        final keys =
+            MobileRecovery.isNumber(input) && controller.companyDriveConnected
+                ? await controller.mobileKeys(input)
+                : [input];
+        final opened = await openWithRecoveryKeys(
+            keys, (key) => controller.inspect(source, recoveryKey: key));
+        preview = opened.value;
+        recoveryKey = opened.key;
       }
       if (!mounted) return;
       final review =
           await RestoreReview.read(controller.locations, preview, source);
+      if (record != null &&
+          (record.id != preview.id || record.sha256 != review.digest)) {
+        throw const FormatException(
+            'The selected copy has changed. Select the original backup or refresh Drive.');
+      }
+      if (browse) {
+        if (!mounted) return;
+        final business = controller.locations.resources
+            .singleWhere((r) => r.id == 'business');
+        final catalog = BackupFolderCatalog(preview.resourcePath(business));
+        final created = preview.createdAt;
+        final issues = [
+          ...(preview.manifest['missingIssuedDocuments'] as List? ?? [])
+              .cast<String>(),
+          ...(preview.manifest['missingMedia'] as List? ?? []).cast<String>()
+        ];
+        await showDialog<void>(
+            context: context,
+            builder: (dialogContext) => Theme(
+                data: BackupWorkspaceTheme.of(dialogContext),
+                child: BackupFolderBrowser(
+                    catalog: catalog, created: created, missing: issues)));
+        return;
+      }
       final newer = _recoveryRecords(controller)
           .any((r) => r.createdAt.isAfter(preview!.createdAt));
       if (!mounted) return;
@@ -354,13 +396,15 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                                   .settings!.googleDriveEnabled
                                               ? controller
                                                       .settings!.localEnabled
-                                                  ? 'Backup saved locally and uploaded to Google Drive.'
-                                                  : 'Google Drive backup created and verified.'
+                                                  ? 'Local and Google Drive copies verified.'
+                                                  : 'Google Drive backup verified.'
                                               : 'Local backup created and verified.')),
                                   if (controller.keyProvider != null)
                                     BackupProtectionPanel(
                                         controller: controller, run: _action),
-                                  if (controller.busy && !savingSettings) ...[
+                                  if (controller.busy &&
+                                      !savingSettings &&
+                                      !controller.background) ...[
                                     const SizedBox(height: 16),
                                     LinearProgressIndicator(
                                         value: controller.progress),
@@ -447,6 +491,22 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                       onDriveEnabled: (value) =>
                                           _action(() => controller.saveSettings(controller.settings!.copyWith(googleDriveEnabled: value)))),
                                   const SizedBox(height: 20),
+                                  if (controller.settings!.googleDriveEnabled)
+                                    SwitchListTile.adaptive(
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 12),
+                                      title: const Text(
+                                          'Keep three scheduled Drive backups'),
+                                      subtitle: const Text(
+                                          'After three complete scheduled copies, replace the oldest with the next changed backup. Existing archives, manual backups and local files are kept.'),
+                                      value: controller.settings!.rotateDrive,
+                                      onChanged: enabled
+                                          ? (v) => _action(() => controller
+                                              .saveSettings(controller.settings!
+                                                  .copyWith(rotateDrive: v)))
+                                          : null,
+                                    ),
                                   BackupSchedulePanel(
                                       schedule: controller.settings!.schedule,
                                       enabled: enabled,
@@ -483,6 +543,8 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                       onRefreshCloud: () =>
                                           _action(controller.refreshCloud),
                                       onPickLocal: () => _pickLocal(controller),
+                                      onBrowse: (record) => _restore(controller,
+                                          record: record, browse: true),
                                       onRestore: (record) =>
                                           _restore(controller, record: record),
                                       onRetryUpload: (record) => _action(

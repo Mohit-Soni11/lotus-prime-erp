@@ -14,9 +14,31 @@ class GoogleDriveBackupService {
   GoogleDriveBackupService({required this.auth, required this.http});
   final GoogleDriveAuth auth;
   final BackupHttpTransport http;
-  static const _fields = 'id,name,size,createdTime,md5Checksum,appProperties';
+  static const _fields =
+      'id,name,size,createdTime,md5Checksum,sha256Checksum,appProperties';
 
-  Future<List<BackupRecord>> list() async {
+  Future<({int used, int? limit})> quota() async {
+    final response = await _send(Uri.https('www.googleapis.com',
+        '/drive/v3/about', {'fields': 'storageQuota(usage,limit)'}));
+    await _require(response, {200});
+    final data = (await response.json())['storageQuota'] as Map;
+    return (
+      used: int.parse(data['usage'].toString()),
+      limit: int.tryParse(data['limit'].toString())
+    );
+  }
+
+  static String _product(String? scope) {
+    if (scope == null) return 'lotus-erp';
+    if (!RegExp(r'^lotus-(live|recovery)-(prod|dev)-[a-f0-9]{32}$')
+        .hasMatch(scope)) {
+      throw const FormatException('Invalid company sync scope.');
+    }
+    return scope;
+  }
+
+  Future<List<BackupRecord>> list({String? liveScope}) async {
+    final product = _product(liveScope);
     final records = <BackupRecord>[];
     String? page;
     do {
@@ -24,23 +46,38 @@ class GoogleDriveBackupService {
           await _send(Uri.https('www.googleapis.com', '/drive/v3/files', {
         'spaces': 'appDataFolder',
         'q':
-            "trashed = false and appProperties has { key='lotusProduct' and value='lotus-erp' }",
-        'fields': 'nextPageToken,files($_fields)',
+            "trashed = false and appProperties has { key='lotusProduct' and value='$product' }",
+        'fields': 'nextPageToken,incompleteSearch,files($_fields)',
         'pageSize': '100',
         'orderBy': 'createdTime desc',
         if (page != null) 'pageToken': page,
       }));
       await _require(response, {200});
       final data = await response.json();
+      if (data['incompleteSearch'] == true) {
+        throw StateError('Google Drive returned an incomplete backup list.');
+      }
       for (final value in data['files'] as List? ?? const []) {
         final file = Map<String, dynamic>.from(value as Map);
         final properties =
             Map<String, dynamic>.from(file['appProperties'] as Map? ?? {});
+        if ((liveScope != null || properties.containsKey('lotusProduct')) &&
+            properties['lotusProduct'] != product) {
+          continue;
+        }
         if (properties['lotusBackupId'] is! String ||
             properties['sha256'] is! String) {
           continue;
         }
+        if (file['sha256Checksum'] != null &&
+            file['sha256Checksum'] != properties['sha256']) {
+          continue;
+        }
         records.add(BackupRecord(
+            rotationGroup: properties['rotationGroup'] as String?,
+            automatic: properties['rotationGroup'] != null,
+            confirmedAt:
+                file['sha256Checksum'] == null ? null : DateTime.now().toUtc(),
             id: properties['lotusBackupId'] as String,
             name: file['name'] as String,
             createdAt:
@@ -58,8 +95,76 @@ class GoogleDriveBackupService {
     return records..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
+  Future<BackupRecord?> confirm(
+      BackupRecord record, List<BackupRecord> inventory) async {
+    for (final entry in inventory) {
+      if (entry.id != record.id ||
+          entry.sha256 != record.sha256 ||
+          entry.size != record.size ||
+          entry.driveId == null) {
+        continue;
+      }
+      if (entry.confirmedAt == null) {
+        final response = await _send(Uri.https('www.googleapis.com',
+            '/drive/v3/files/${entry.driveId}', {'alt': 'media'}));
+        await _require(response, {200});
+        if ((await sha256.bind(response.body).first).toString() !=
+            record.sha256) {
+          continue;
+        }
+      }
+      return record.uploaded(entry.driveId!);
+    }
+    return null;
+  }
+
+  // Rotate only explicitly enrolled, complete scheduled copies of this installation.
+  static String? rotationTarget(
+      BackupRecord record, List<BackupRecord> inventory) {
+    if (!record.automatic ||
+        record.rotationGroup == null ||
+        record.missingMediaCount > 0) {
+      return null;
+    }
+    final eligible = inventory
+        .where((r) =>
+            r.rotationGroup == record.rotationGroup &&
+            r.confirmedAt != null &&
+            r.missingMediaCount == 0 &&
+            r.createdAt.isBefore(record.createdAt) &&
+            RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(r.driveId ?? ''))
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return eligible.length >= 3 ? eligible.first.driveId : null;
+  }
+
+  Future<void> retireLiveCopies(String liveScope, Set<String> copies) async {
+    if (!liveScope.startsWith('lotus-live-')) {
+      throw const FormatException('Only live sync files can be retired.');
+    }
+    if (copies.isEmpty) return;
+    for (final entry in await list(liveScope: liveScope)) {
+      if (!copies.contains(entry.id) ||
+          !RegExp(r'^[a-f0-9-]{36}$').hasMatch(entry.id) ||
+          entry.name != 'LotusSync-${entry.id}.bin' ||
+          !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(entry.driveId ?? '')) {
+        continue;
+      }
+      final response = await _send(
+          Uri.https('www.googleapis.com', '/drive/v3/files/${entry.driveId}'),
+          method: 'DELETE');
+      await _require(response, {204, 404});
+      await response.body.drain<void>();
+    }
+  }
+
   Future<String> upload(BackupRecord record,
-      {void Function(double)? onProgress}) async {
+      {void Function(double)? onProgress,
+      bool allowRotation = false,
+      String? liveScope}) async {
+    if (liveScope != null && allowRotation) {
+      throw ArgumentError('Live copies cannot rotate scheduled backups.');
+    }
     final source = File(record.localPath!);
     if (!await source.exists() ||
         await source.length() != record.size ||
@@ -67,25 +172,32 @@ class GoogleDriveBackupService {
       throw StateError(
           'The local backup changed. Create a fresh backup before uploading.');
     }
-    final existing = (await list())
-        .where((item) => item.id == record.id && item.sha256 == record.sha256);
-    if (existing.isNotEmpty) return existing.first.driveId!;
+    final inventory = await list(liveScope: liveScope);
+    final existing = await confirm(record, inventory);
+    if (existing != null) return existing.driveId!;
+    final target = allowRotation ? rotationTarget(record, inventory) : null;
     final metadata = utf8.encode(jsonEncode({
       'name': record.name,
-      'parents': ['appDataFolder'],
+      if (target == null) 'parents': ['appDataFolder'],
       'appProperties': {
-        'lotusProduct': 'lotus-erp',
+        'lotusProduct': _product(liveScope),
         'lotusBackupId': record.id,
         'capturedAt': record.createdAt.toUtc().toIso8601String(),
         'sha256': record.sha256,
         'formatVersion': '1',
+        if (allowRotation && record.rotationGroup != null)
+          'rotationGroup': record.rotationGroup,
         'missingMediaCount': '${record.missingMediaCount}',
       }
     }));
     final start = await _send(
-        Uri.https('www.googleapis.com', '/upload/drive/v3/files',
+        Uri.https(
+            'www.googleapis.com',
+            target == null
+                ? '/upload/drive/v3/files'
+                : '/upload/drive/v3/files/$target',
             {'uploadType': 'resumable', 'fields': _fields}),
-        method: 'POST',
+        method: target == null ? 'POST' : 'PATCH',
         headers: {
           'Content-Type': 'application/json; charset=UTF-8',
           'X-Upload-Content-Type': 'application/octet-stream',
@@ -145,6 +257,10 @@ class GoogleDriveBackupService {
       final result = await response.json();
       final checksum = (await md5.bind(source.openRead()).first).toString();
       if (result['id'] is! String ||
+          (result['id'] as String).isEmpty ||
+          (target != null && result['id'] != target) ||
+          (result['sha256Checksum'] != null &&
+              result['sha256Checksum'] != record.sha256) ||
           result['md5Checksum'] != checksum ||
           int.tryParse(result['size'] as String? ?? '') != record.size) {
         throw StateError(

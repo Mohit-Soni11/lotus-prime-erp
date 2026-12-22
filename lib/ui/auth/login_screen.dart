@@ -271,11 +271,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _recover([String? ownerId]) async {
     _password.clear();
-    await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => CompanyRecoveryDialog(
-            verifiedOwnerId: ownerId, email: _username.text.trim()));
+    try {
+      await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => CompanyRecoveryDialog(
+              verifiedOwnerId: ownerId, email: _username.text.trim()));
+    } finally {
+      _authService.endBackupLogin();
+    }
   }
 
   Future<void> _handleLogin() async {

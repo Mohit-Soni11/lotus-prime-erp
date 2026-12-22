@@ -29,6 +29,58 @@ class BackupRuntime {
   final _keys = BackupKeyStore();
   BackupLocations? _locations;
   Future<BackupCoordinator>? _coordinator;
+  final status =
+      ValueNotifier<({String title, String detail, bool warning, bool busy})>((
+    title: 'Backups',
+    detail: 'Open backup settings',
+    warning: false,
+    busy: false
+  ));
+
+  void _updateStatus(BackupCoordinator c) {
+    final latest = c.records.firstOrNull;
+    final pending = c.pendingUploads;
+    final enabled = c.settings?.googleDriveEnabled == true;
+    final missing = latest?.missingMediaCount ?? 0;
+    final working = c.busy &&
+        (c.background ||
+            c.phase.contains('backup') ||
+            c.phase.contains('Uploading'));
+    final title = working
+        ? 'Backing up…'
+        : pending > 0
+            ? 'Drive pending · $pending'
+            : missing > 0
+                ? 'Files missing · $missing'
+                : c.error != null
+                    ? 'Check backup'
+                    : latest == null
+                        ? 'No backup yet'
+                        : enabled && latest.driveId != null
+                            ? (latest.localPath == null
+                                ? 'Drive backup'
+                                : 'Local & Drive')
+                            : latest.localPath != null
+                                ? 'Local backup'
+                                : 'Drive backup';
+    final date = latest?.createdAt.toLocal();
+    final detail = working
+        ? 'Working in background'
+        : pending > 0
+            ? 'Open to review or retry'
+            : missing > 0
+                ? 'Check documents'
+                : date == null
+                    ? 'Backup & Restore'
+                    : 'Saved ${date.day}/${date.month} · ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+    status.value = (
+      title: title,
+      detail: detail,
+      warning: pending > 0 || missing > 0 || c.error != null || latest == null,
+      busy: working
+    );
+  }
+
   final _pendingUploads = ValueNotifier<int>(0);
   ValueListenable<int> get pendingUploads => _pendingUploads;
   Timer? _timer;
@@ -146,7 +198,9 @@ class BackupRuntime {
       // do not replace the catalog, so avoid rescanning it on every chunk.
       var catalog = coordinator.records;
       _pendingUploads.value = coordinator.pendingUploads;
+      _updateStatus(coordinator);
       coordinator.addListener(() {
+        _updateStatus(coordinator);
         if (identical(catalog, coordinator.records)) return;
         catalog = coordinator.records;
         _pendingUploads.value = coordinator.pendingUploads;

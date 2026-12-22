@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'dart:io';
 import 'dart:isolate';
 import 'package:flutter/foundation.dart';
@@ -13,7 +15,11 @@ import '../domain/backup_record.dart';
 import 'backup_isolate_jobs.dart';
 import '../../../finance/ledger/data/ledger_reconciliation.dart';
 import 'google_recovery_linker.dart';
+import '../../../authentication/application/auth_service.dart';
+import 'mobile_recovery.dart';
 import 'windows_backup_task.dart';
+
+part 'backup_cloud_catalog.dart';
 
 class BackupCoordinator extends ChangeNotifier {
   BackupCoordinator(
@@ -29,6 +35,34 @@ class BackupCoordinator extends ChangeNotifier {
       this.recoveryLinker,
       this.keyProvider});
   final Future<String> Function()? keyProvider;
+
+  Future<void> setUpMobileRecovery(String number, String password) =>
+      _operation('Verifying mobile recovery', () async {
+        await requireOwner();
+        await _requireCompanyDrive();
+        final subject = drive.auth.subject;
+        if (subject == null ||
+            password.isEmpty ||
+            !MobileRecovery.isNumber(number)) {
+          throw StateError(
+              'Check your Google account, mobile number and password.');
+        }
+        final session = await AuthService()
+            .backupAuthorization(password: password, mobile: number);
+        await MobileRecovery(drive, session)
+            .enroll(number, await keyProvider!(), linkedSubject: subject);
+      });
+
+  Future<List<String>> mobileKeys(String number) async {
+    List<String>? result;
+    await _operation('Checking mobile recovery', () async {
+      await requireOwner();
+      await _requireCompanyDrive();
+      final session = await AuthService().backupAuthorization();
+      result = await MobileRecovery(drive, session).unlock(number);
+    });
+    return result!;
+  }
 
   Future<String> revealRecoveryKey() async {
     await requireOwner();
@@ -60,6 +94,13 @@ class BackupCoordinator extends ChangeNotifier {
   bool busy = false;
   bool initialized = false;
   bool runsWhenClosed = false;
+  ({int used, int? limit})? storage;
+  DateTime? lastDriveCheck;
+  bool background = false;
+  BackupRecord? get lastCloud => [...cloudRecords, ...records]
+      .where((r) => r.driveId != null && r.confirmedAt != null)
+      .fold<BackupRecord?>(null,
+          (a, b) => a == null || b.createdAt.isAfter(a.createdAt) ? b : a);
   Future<void> setBackgroundSchedule(bool enabled) =>
       _operation('Updating Windows Task Scheduler', () async {
         await requireOwner();
@@ -115,6 +156,8 @@ class BackupCoordinator extends ChangeNotifier {
     if (recoveryLinker != null && !linked && drive.auth.connected) {
       await drive.auth.forgetLocalConnection();
       cloudRecords = [];
+      storage = null;
+      lastDriveCheck = null;
       disconnected = true;
     }
     if (recoveryLinked == linked) {
@@ -165,7 +208,7 @@ class BackupCoordinator extends ChangeNotifier {
               rethrow;
             }
           }
-          cloudRecords = await drive.list();
+          await _refreshInventory();
         } finally {
           signingIn = false;
         }
@@ -196,6 +239,8 @@ class BackupCoordinator extends ChangeNotifier {
         await drive.auth.disconnect();
         recoveryLinked = false;
         cloudRecords = [];
+        storage = null;
+        lastDriveCheck = null;
         settings = settings!.copyWith(googleDriveEnabled: false);
         await store.saveSettings(settings!);
       });
@@ -204,7 +249,7 @@ class BackupCoordinator extends ChangeNotifier {
       _operation('Loading Google Drive backups', () async {
         await requireOwner();
         await _requireCompanyDrive();
-        cloudRecords = await drive.list();
+        await _refreshInventory();
       });
 
   Future<LedgerReview> reviewLedger() async {
@@ -233,6 +278,7 @@ class BackupCoordinator extends ChangeNotifier {
 
   Future<BackupRecord> _saveBackup(
       {bool closing = false,
+      bool scheduled = false,
       bool deferDrive = false,
       String? overrideFolder}) async {
     late BackupRecord saved;
@@ -253,14 +299,37 @@ class BackupCoordinator extends ChangeNotifier {
       final folder = overrideFolder ?? destination.localFolder;
       locations.validateDestination(folder);
       final values = await preferences.read();
+      final key = await keyProvider?.call();
+      final latest = records.firstOrNull;
+      final verified = keepLocal ? null : await _confirmedPrevious(latest);
       var record = await Isolate.run(CreateLocalBackupJob(
               locations, folder, values,
-              previous: keepLocal && records.isNotEmpty ? records.first : null,
-              key: await keyProvider?.call())
+              previous: latest?.localPath != null &&
+                      (keepLocal || !latest!.localRequested)
+                  ? latest
+                  : null,
+              verifiedDrive: verified,
+              key: key)
           .call);
-      record = record.withLocalPreference(keepLocal);
+      final reused = record.id == latest?.id;
+      if (!reused || record.localPath != null) {
+        record = record.withLocalPreference(keepLocal,
+            scheduled: reused ? null : scheduled,
+            group: !reused &&
+                    scheduled &&
+                    destination.googleDriveEnabled &&
+                    destination.rotateDrive &&
+                    key != null &&
+                    record.missingMediaCount == 0
+                ? Hmac(sha256, utf8.encode(key))
+                    .convert(utf8.encode('lotus-scheduled-drive-v1'))
+                    .toString()
+                : null);
+      }
       // Persist upload intent before network I/O so a crash can be retried.
-      if (destination.googleDriveEnabled && record.driveId == null) {
+      if (destination.googleDriveEnabled &&
+          record.localPath != null &&
+          (!deferDrive || record.driveId == null)) {
         record =
             record.uploadFailed('Cloud backup pending. Local copy verified.');
       }
@@ -270,7 +339,9 @@ class BackupCoordinator extends ChangeNotifier {
       await store.saveSettings(settings!);
       records = await store.records();
       _emit();
-      if (destination.googleDriveEnabled && !deferDrive) {
+      if (destination.googleDriveEnabled &&
+          !deferDrive &&
+          record.localPath != null) {
         try {
           if (keepLocal && requireLocalOwner != null) {
             await (requireUploadOwner ?? requireOwner)();
@@ -285,6 +356,9 @@ class BackupCoordinator extends ChangeNotifier {
           }
           error = record.cloudError;
           _cloudRetryAfter = DateTime.now().add(const Duration(minutes: 5));
+        }
+        if (record.driveId == null) {
+          cloudRecords = cloudRecords.where((r) => r.id != record.id).toList();
         }
         await store.put(record);
         record = await _finalizeDriveBackup(record);
@@ -306,16 +380,27 @@ class BackupCoordinator extends ChangeNotifier {
     phase = 'Uploading backup to Google Drive';
     progress = 0;
     _emit();
-    final id = await drive.upload(record, onProgress: _updateProgress);
+    final existing = await _reusePendingCopy(record);
+    if (existing != null) return existing;
+    final id = await drive.upload(record,
+        onProgress: _updateProgress,
+        allowRotation: settings?.rotateDrive == true);
+    if (record.rotationGroup != null) {
+      await _retireReplacedVersion(id, record.id);
+    }
+    lastDriveCheck = DateTime.now();
+    await _loadQuota();
     return record.uploaded(id);
   }
 
   Future<BackupRecord> _finalizeDriveBackup(BackupRecord record) async {
-    if (record.localRequested || record.driveId == null) return record;
     final path = record.localPath;
-    if (path == null ||
-        p.basename(path) != record.name ||
-        !record.name.endsWith('.lotusbackup')) {
+    if (record.localRequested || record.driveId == null || path == null) {
+      return record;
+    }
+    if (p.basename(path) != record.name ||
+        !record.name.startsWith('Lotus-ERP-') ||
+        !record.name.endsWith('-${record.id}.lotusbackup')) {
       throw StateError('The temporary backup path is invalid.');
     }
     try {
@@ -387,11 +472,21 @@ class BackupCoordinator extends ChangeNotifier {
       });
 
   Future<void> scheduledTick(DateTime now) async {
+    if (busy || background) return;
+    background = true;
+    try {
+      await _scheduled(now);
+    } finally {
+      background = false;
+    }
+  }
+
+  Future<void> _scheduled(DateTime now) async {
     if (!initialized || busy || restorePending || settings == null) return;
     if (!settings!.localEnabled && !settings!.googleDriveEnabled) return;
     if (settings!.schedule.isDue(now)) {
       try {
-        await backupNow();
+        await _saveBackup(scheduled: true);
       } catch (_) {/* The next tick retries a missed backup. */}
       return;
     }

@@ -81,13 +81,14 @@ class CompanySnapshot {
     return Isolate.run(() => RestoreBalances.read(path).fingerprint);
   }
 
-  Future<({File file, SyncHead head, String fingerprint})?> capture(
-      Directory scratch, String uid, int revision, String writer,
-      {SyncHead? previous}) async {
+  Future<({File file, SyncHead head, String fingerprint, bool external})?>
+      capture(Directory scratch, String uid, int revision, String writer,
+          {SyncHead? previous, bool lightweight = false}) async {
     final job = archive;
     final values = await preferences.read();
-    return Isolate.run(
-        () => job.capture(scratch, uid, revision, writer, values, previous));
+    return Isolate.run(() => job.capture(
+        scratch, uid, revision, writer, values, previous,
+        lightweight: lightweight));
   }
 
   Future<RestoreReview> inspect(

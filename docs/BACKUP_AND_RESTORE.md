@@ -14,12 +14,21 @@ owner reviews the replacement. Keep separate recovery copies.
 3. Wait for the local copy to finish verification. A completed file has the
    `.lotusbackup` extension; incomplete work is never listed as a usable backup.
 
-The Google Drive card has an **Also save to Google Drive** switch. With it off,
-**Back Up Now** creates a local backup only. With it on, the same action first
-creates and verifies a local backup, then uploads that package to the connected
-Google account. The status card shows the destination for the next backup.
-The switch also applies to scheduled backups; selecting **Google Drive** in
-**Backups & Recovery** changes which history is displayed, not the destination.
+Select the check controls on **Local Backup** and **Google Drive Backup**.
+**Back Up Now** and scheduled jobs use the selected destinations. Connecting
+a Google account alone does not enable uploads. The Drive card shows the
+account's shared storage estimate when Google returns it. Use **Refresh
+Google Drive backups** to check cloud history. A pending upload keeps a local
+copy for retry. The sidebar under Reports opens the backup workspace.
+
+Select a recovery point under **Backups & Recovery**, then **Browse folders**.
+The app verifies the archive and company before opening a read-only view.
+**Customer accounts** groups profiles and transactions by customer ID, with
+linked bills, dues, advances, stock, purchases, returns, cash, bank and girvi
+records where a reliable reference exists. Unlinked records remain available
+in their module folders. These folders use the snapshot's databases directly.
+No plaintext customer directories are published to Google Drive. Missing
+attachments appear at the top of the folder browser.
 
 The package includes both business and owner/shop databases, business
 preferences, customer and pledged-item photos, shop identity documents,
@@ -48,6 +57,26 @@ The owner login password cannot regenerate a lost recovery key. The app
 keeps the device key in secure storage. A key entered for a portable restore
 does not replace the destination key.
 
+### Optional mobile recovery
+
+From 1.0.28, connect the matching Google account and choose **Set up mobile
+recovery** on the PC that still holds the original key. Enter the registered
+10-digit owner number and current Lotus password. Wait for **Mobile recovery
+verified**. Enrollment reads back the sealed key and verifies it before reporting
+success. It covers existing and future files encrypted with that key. Repeat
+setup for each replacement PC's own key. Changing a profile number does not
+revoke an earlier enrollment. Keep an offline key separately.
+
+The number is a confirmation field. There is no SMS verification. Recovery
+requires a verified owner login and access to the matching Google account.
+A random wrapping key occupies a separate immutable Firebase object in that
+owner's copy storage, outside the billing chain. The AES-GCM sealed archive key
+uses a private Drive product scope separate from live sync and scheduled backup
+rotation. Its authenticated context includes the owner UID, Google subject,
+environment, record ID and number. The number is not published in recovery
+metadata. Protect both accounts, especially if the same mailbox is used for
+password resets. A compromise of both services can expose enrolled backups.
+
 The LOTUSENC1 envelope uses a random 256-bit key, a per-file HKDF-SHA256
 salt, AES-256-GCM and authenticated 1 MiB chunks. Restore verifies the
 encrypted contents and then checks the ZIP, manifest and both databases.
@@ -74,10 +103,16 @@ exit. Both choices retain the verified local archive, including when the
 regular schedule uses Drive only. Check warnings for missing original files.
 Forced termination and power failure can bypass the dialog.
 
-An unchanged, verified latest local copy in the same destination can be
-reused. Changed records or documents create a new complete recovery point.
-History grows with changes. Monitor disk and Drive space. Keep at least one
-verified copy outside the PC and save the recovery key separately.
+An unchanged local copy is verified before reuse. Drive-only jobs can reuse a
+matching verified upload. Upload retries check the remote content before
+reporting success. A previously missing copy may need a new upload.
+
+**Keep three scheduled Drive backups** is optional. Once three eligible copies
+exist, a changed, complete scheduled backup can replace the oldest of those
+copies. The policy applies to new scheduled uploads from the same key group.
+It excludes existing archives from before enrollment, incomplete copies, manual
+backups and local history. Those files can still consume space. Keep an
+independent off-device backup and store the recovery key separately.
 
 ## Automatic schedules
 
@@ -123,7 +158,7 @@ backup upload and restore have not been performed during this setup.
 1. Select **Connect Google Account**. Use the external browser to sign in and
    approve the requested backup permission.
 2. Return to Lotus ERP. The connected account appears in the Google Drive card.
-3. Turn on **Also save to Google Drive** when you want manual and scheduled
+3. Select **Google Drive Backup** when you want manual and scheduled
    backups uploaded to that account. Turn it off for local-only backups.
 
 There is no Google Cloud or JSON-import setup in the customer workspace. A build
@@ -220,8 +255,9 @@ Official references:
 ## Recovery on an empty PC
 
 For a local file, choose company recovery from sign-in. An encrypted
-`.lotusbackup` file and its original recovery key are required. File
-recovery can run offline. For Google Drive, first verify the Firebase
+`.lotusbackup` file and its original recovery key work offline. To use
+an enrolled number for either source, sign in online first and confirm
+the original Google account. For Google Drive, first verify the Firebase
 account, then choose the matching Google account and a backup. Check the
 company name, time and any missing files before confirming. This path
 requires an empty workspace both at preparation and at restart.
@@ -233,8 +269,9 @@ Use one active billing PC per company.
 
 ## Restore
 
-1. Choose **Restore Local File**, or switch to **Google Drive**, refresh and
-   select **Restore** on the required backup.
+1. Choose **Restore Backup File**, or select a recovery point in **Backups &
+   Recovery** and choose **Restore Selected**. If both copies exist, select
+   **Local Backup** or **Google Drive Backup**.
 2. Review its creation time and verification result, including any unavailable
    media. Compare current and saved balances. If the records differ or a
    newer backup is known, acknowledge replacement and type `RESTORE`.

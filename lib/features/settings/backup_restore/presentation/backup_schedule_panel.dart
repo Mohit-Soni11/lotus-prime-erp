@@ -92,6 +92,10 @@ class _BackupSchedulePanelState extends State<BackupSchedulePanel> {
       title: 'Backup Schedule',
       icon: Icons.calendar_month_rounded,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text(
+            'Automatic backups run in the background at your saved frequency. Manual runs only when you request a backup. Pending uploads retry separately.',
+            style: TextStyle(color: BackupWorkspaceTheme.muted)),
+        const SizedBox(height: 12),
         if (!_editing) ...[
           _SavedScheduleSummary(
               schedule: widget.schedule,

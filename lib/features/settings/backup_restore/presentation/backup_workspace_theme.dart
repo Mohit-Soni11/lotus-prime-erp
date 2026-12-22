@@ -137,11 +137,17 @@ abstract final class BackupWorkspaceTheme {
 
 class BackupPanel extends StatelessWidget {
   const BackupPanel(
-      {super.key, this.title, this.icon, this.trailing, required this.child});
+      {super.key,
+      this.title,
+      this.icon,
+      this.trailing,
+      this.inlineAction = false,
+      required this.child});
 
   final String? title;
   final IconData? icon;
   final Widget? trailing;
+  final bool inlineAction;
   final Widget child;
 
   @override
@@ -164,47 +170,29 @@ class BackupPanel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (title != null) ...[
-              LayoutBuilder(builder: (context, constraints) {
-                final heading = Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (icon != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(9),
+              Row(children: [
+                if (icon != null) ...[
+                  Container(
+                      padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color:
-                            BackupWorkspaceTheme.gold.withValues(alpha: 0.20),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                          color:
+                              BackupWorkspaceTheme.gold.withValues(alpha: .18),
+                          borderRadius: BorderRadius.circular(10)),
                       child: Icon(icon,
-                          size: 20, color: BackupWorkspaceTheme.amber),
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-                  Flexible(
+                          size: 20, color: BackupWorkspaceTheme.amber)),
+                  const SizedBox(width: 10)
+                ],
+                Expanded(
                     child: Text(title!,
                         style: const TextStyle(
-                            fontSize: 24,
+                            fontSize: 19,
                             fontWeight: FontWeight.w800,
-                            color: BackupWorkspaceTheme.ink)),
-                  ),
-                ]);
-                if (trailing == null) return heading;
-                if (constraints.maxWidth < 900) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      heading,
-                      const SizedBox(height: 10),
-                      Align(alignment: Alignment.centerRight, child: trailing),
-                    ],
-                  );
-                }
-                return Row(children: [
-                  Expanded(child: heading),
-                  const SizedBox(width: 12),
-                  trailing!,
-                ]);
-              }),
-              const SizedBox(height: 16),
+                            color: BackupWorkspaceTheme.ink))),
+                if (trailing != null && inlineAction) trailing!,
+              ]),
+              if (trailing != null && !inlineAction)
+                Align(alignment: Alignment.centerRight, child: trailing),
+              const SizedBox(height: 14),
             ],
             child,
           ],

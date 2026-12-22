@@ -13,6 +13,7 @@ import '../../settings/backup_restore/data/backup_cipher.dart';
 import '../../settings/backup_restore/data/backup_file_safety.dart';
 import '../../settings/backup_restore/data/backup_locations.dart';
 import 'realtime_store.dart';
+import 'sync_drive.dart';
 
 /// Committed SQLite pages and media blocks are replaced by offset, never
 /// replayed as INSERTs. Each layer identifies its exact predecessor.
@@ -32,13 +33,12 @@ class IncrementalArchive {
     return File(p.joinAll([root.path, ...name.split('/')]));
   }
 
-  Future<({File file, SyncHead head, String fingerprint})?> capture(
-      Directory scratch,
-      String uid,
-      int revision,
-      String writer,
-      Map<String, Object> preferences,
-      SyncHead? previous) async {
+  static const maxInlineBytes = 512 * 1024;
+
+  Future<({File file, SyncHead head, String fingerprint, bool external})?>
+      capture(Directory scratch, String uid, int revision, String writer,
+          Map<String, Object> preferences, SyncHead? previous,
+          {bool lightweight = false}) async {
     final root = await scratch.createTemp('snapshot-');
     final key = BackupCipher.generate();
     final copy = const Uuid().v4();
@@ -77,10 +77,17 @@ class IncrementalArchive {
         .toString();
     await requireNoLinks(_index.path);
     Map? hashes;
+    var baseBytes = previous?.chain.first.bytes ?? 0;
+    var mediaChanged = false;
+    final databasePaths = {
+      for (final resource in locations.resources.where((r) => r.isDatabase))
+        'payload/${resource.id}/database.sqlite',
+    };
     if (previous != null && await _index.exists()) {
       try {
         final cache = jsonDecode(await _index.readAsString());
         if (cache is Map &&
+            (cache['drive'] == true) == lightweight &&
             cache['copy'] == previous.copy &&
             cache['hash'] == previous.sha256 &&
             cache['blocks'] is Map) {
@@ -90,6 +97,7 @@ class IncrementalArchive {
             return null;
           }
           if (previous.parents.length < SyncHead.maxParents) {
+            baseBytes = cache['baseBytes'] as int? ?? baseBytes;
             hashes = cache['blocks'] as Map;
           }
         }
@@ -121,6 +129,9 @@ class IncrementalArchive {
             final page = parts.length;
             if (hashes != null &&
                 (old is! List || page >= old.length || old[page] != hash)) {
+              if (!databasePaths.contains(name) && name != 'preferences.json') {
+                mediaChanged = true;
+              }
               line([i, offset, base64Encode(data)]);
             }
             parts.add(hash);
@@ -135,9 +146,10 @@ class IncrementalArchive {
       await output.close();
     }
     final incremental = hashes != null &&
-        previous!.totalBytes + await changes.length() + 8192 <
-            SyncHead.maxBytes &&
-        await changes.length() < previous.chain.first.bytes;
+        (lightweight ||
+            previous!.totalBytes + await changes.length() + 8192 <
+                SyncHead.maxBytes) &&
+        await changes.length() < baseBytes;
     if (incremental) {
       await BackupCipher.encrypt(changes, payload, key);
     } else {
@@ -151,7 +163,8 @@ class IncrementalArchive {
         await zip.close();
       }
       await BackupCipher.encrypt(plain, payload, key);
-      if (await payload.length() > SyncHead.maxBytes) {
+      baseBytes = await payload.length();
+      if (!lightweight && baseBytes > SyncHead.maxBytes) {
         throw const SyncFailure(
             'This company exceeds the 256 MiB sync limit. Keep a local backup.');
       }
@@ -161,16 +174,29 @@ class IncrementalArchive {
     }
     final head = SyncHead(revision, writer, copy, await backupFileHash(payload),
         await payload.length(), key,
-        parents: incremental ? previous.chain : const []);
+        parents: incremental ? previous!.chain : const []);
+    final external = lightweight &&
+        (!incremental || mediaChanged || head.bytes > maxInlineBytes);
+    if (external && head.bytes > BackupArchiveService.maxBytes) {
+      throw const SyncFailure(
+          'The encrypted company exceeds the Drive recovery size limit.');
+    }
     await candidate.writeAsString(
         jsonEncode({
           'copy': head.copy,
-          'hash': head.sha256,
+          'hash': external ? DriveReference.digest(head.sha256) : head.sha256,
+          'drive': lightweight,
+          'baseBytes': baseBytes,
           'digest': digest,
           'blocks': index
         }),
         flush: true);
-    return (file: payload, head: head, fingerprint: fingerprint);
+    return (
+      file: payload,
+      head: head,
+      fingerprint: fingerprint,
+      external: external
+    );
   }
 
   Future<void> remember(Directory scratch) async {
@@ -184,13 +210,32 @@ class IncrementalArchive {
   }
 
   Future<({File file, SyncHead head})> receive(
-      RealtimeStore remote, SyncHead head, Directory scratch) async {
+      RealtimeStore remote, SyncHead head, Directory scratch,
+      {SyncDrive? drive}) async {
     final layers = <File>[];
     for (final layer in head.chain) {
       final file = File(p.join(scratch.path, 'part-${layer.copy}.enc'));
       await remote.download(layer, file);
       if (await backupFileHash(file) != layer.sha256) throw _bad;
-      layers.add(file);
+      if (DriveReference.matches(layer)) {
+        if (drive == null) {
+          throw const SyncFailure(
+              'Connect the owner’s Google Drive to recover this company.');
+        }
+        final payload = await drive.fetch(layer, scratch);
+        final hash = await backupFileHash(payload);
+        if (DriveReference.digest(hash) != layer.sha256) throw _bad;
+        if (head.parents.isEmpty) {
+          return (
+            file: payload,
+            head: SyncHead(head.revision, head.writer, head.copy, hash,
+                await payload.length(), head.key)
+          );
+        }
+        layers.add(payload);
+      } else {
+        layers.add(file);
+      }
     }
     if (layers.length == 1) return (file: layers.single, head: head);
     return Isolate.run(() => _assemble(layers, head, scratch));

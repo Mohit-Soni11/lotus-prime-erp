@@ -278,6 +278,13 @@ void main() {
           await _pump(tester);
           expect(tester.takeException(), isNull, reason: title);
         }
+        if (width >= 1050) {
+          Size card(String label) => tester.getSize(find
+              .ancestor(
+                  of: find.text(label), matching: find.byType(BackupPanel))
+              .first);
+          expect(card('Local Backup'), card('Google Drive Backup'));
+        }
         expect(find.text('BACKUP & RESTORE'), findsOneWidget);
         expect(find.text('Restore Backup File'), findsOneWidget);
         expect(find.text('Back Up Now'), findsOneWidget);

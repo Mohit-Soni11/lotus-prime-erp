@@ -5,6 +5,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:lotus_erp/features/company_sync/data/realtime_store.dart';
 import 'package:lotus_erp/features/company_sync/data/company_snapshot.dart';
 import 'package:lotus_erp/features/company_sync/data/sync_binding.dart';
+import 'package:lotus_erp/features/company_sync/data/sync_drive.dart';
 import 'package:lotus_erp/features/company_sync/application/company_sync.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_cipher.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_archive_service.dart';
@@ -66,10 +67,37 @@ class _Laptop {
   }
 }
 
+class _Drive implements SyncDrive {
+  final files = <String, List<int>>{};
+  bool fail = false;
+  @override
+  Future<bool> available(SyncHead head) async => head.chain
+      .where(DriveReference.matches)
+      .every((part) => files.containsKey(part.copy));
+  @override
+  Future<void> put(SyncHead part, File payload) async {
+    if (fail) throw const SyncFailure('Drive unavailable');
+    files[part.copy] = await payload.readAsBytes();
+  }
+
+  @override
+  Future<File> fetch(SyncHead part, Directory scratch) async {
+    final data = files[part.copy];
+    if (data == null) throw const SyncFailure('Missing file');
+    return File('${scratch.path}/${part.copy}.bin').writeAsBytes(data);
+  }
+
+  @override
+  Future<void> retire(Set<String> copies) async {
+    files.removeWhere((id, _) => copies.contains(id));
+  }
+}
+
 class _UnreliableCloud implements RealtimeStore {
   _UnreliableCloud(this.delegate);
   final RealtimeStore delegate;
   bool loseReply = false, corrupt = false, interrupt = false;
+  bool failBeforeCommit = false;
   bool shortGrant = false;
   @override
   String get uid => delegate.uid;
@@ -77,6 +105,7 @@ class _UnreliableCloud implements RealtimeStore {
   Future<RemoteVersion> current() => delegate.current();
   @override
   Future<void> commit(String tag, SyncHead next) async {
+    if (failBeforeCommit) throw const SyncFailure('Interrupted before commit');
     if (shortGrant) {
       next = next.published(
           next.savedAt, DateTime.now().millisecondsSinceEpoch + 3500);
@@ -110,6 +139,103 @@ void syncScenarios(RealtimeStore Function(String uid) connect) {
     addTearDown(() => root.delete(recursive: true));
     a = _Laptop(BackupFixture(Directory('${root.path}/counter-a')));
     b = _Laptop(BackupFixture(Directory('${root.path}/counter-b')));
+  });
+  test(
+      'Drive checkpoint with Firebase payment and Drive photo restores once on the next PC',
+      () async {
+    const uid = 'driveTransfer';
+    final remote = connect(uid);
+    final drive = _Drive();
+    await a.seed(uid);
+    await b.seed(uid, empty: true);
+    final original = File('${a.shop.locations.resources[2].path}/item.jpg');
+    final rng = Random(71);
+    final photo = List.generate(180000, (_) => rng.nextInt(256));
+    await original.writeAsBytes(photo);
+    await a.sync.publish(remote, enable: true, drive: drive);
+    final first = (await remote.current()).head!;
+    expect(first.bytes, DriveReference.length);
+    expect(drive.files[first.copy]!.length, greaterThan(170000));
+    a.write(
+        "BEGIN; UPDATE stock_item_units SET status='Sold'; INSERT INTO payments VALUES(2,5000); COMMIT;");
+    await a.sync.publish(remote, drive: drive);
+    final update = (await remote.current()).head!;
+    expect(update.parents.single.copy, first.copy);
+    expect(update.bytes, inInclusiveRange(33, 30000));
+    expect(drive.files.length, 1);
+    photo[0] ^= 1;
+    await original.writeAsBytes(photo);
+    drive.fail = true;
+    await expectLater(
+        a.sync.publish(remote, drive: drive), throwsA(isA<SyncFailure>()));
+    expect((await remote.current()).head!.copy, update.copy);
+    drive.fail = false;
+    await a.sync.publish(remote, drive: drive);
+    expect((await remote.current()).head!.bytes, DriveReference.length);
+    await a.sync.publish(remote, drive: drive, release: true);
+    final released = await remote.current();
+    await expectLater(b.sync.open(remote, fresh: true, drive: drive),
+        throwsA(isA<DriveRestoreRequired>()));
+    expect(b.vault.value, isNull);
+    final id = released.head!.chain.first.copy;
+    final bytes = drive.files.remove(id)!;
+    Future<OpenCompany> restore() => b.sync
+        .open(remote, fresh: true, drive: drive, recoverTag: released.tag);
+    await expectLater(restore(), throwsA(isA<SyncFailure>()));
+    drive.files[id] = [0, 1, 2];
+    await expectLater(restore(), throwsA(isA<SyncFailure>()));
+    expect(b.vault.value, isNull);
+    expect((await remote.current()).tag, released.tag);
+    drive.files[id] = bytes;
+    expect(await restore(), OpenCompany.restart);
+    await b.restart();
+    expect(await b.sync.open(remote, fresh: false, drive: drive),
+        OpenCompany.active);
+    expect(await a.sync.offlineAllowed(uid), isFalse);
+    final db = sqlite3.open(b.shop.locations.resources.first.path);
+    try {
+      expect(
+          db.select('SELECT SUM(amount) AS paid FROM payments').single['paid'],
+          10000);
+      expect(db.select('SELECT status FROM stock_item_units').single['status'],
+          'Sold');
+      expect(db.select('SELECT * FROM bills').length, 1);
+    } finally {
+      db.dispose();
+    }
+    expect(
+        await File('${b.shop.locations.resources[2].path}/item.jpg')
+            .readAsBytes(),
+        photo);
+    await b.sync.publish(remote, drive: drive);
+    expect(drive.files.keys, [(await remote.current()).head!.copy]);
+  });
+
+  test(
+      'legacy sync migrates only after Drive succeeds and repairs a missing base',
+      () async {
+    const uid = 'driveMigration';
+    final remote = connect(uid);
+    final drive = _Drive()..fail = true;
+    await a.seed(uid);
+    await a.sync.publish(remote, enable: true);
+    final old = await remote.current();
+    await expectLater(
+        a.sync.publish(remote, drive: drive), throwsA(isA<SyncFailure>()));
+    expect((await remote.current()).tag, old.tag);
+    drive.fail = false;
+    await a.sync.publish(remote, drive: drive);
+    final migrated = (await remote.current()).head!;
+    expect(migrated.parents, isEmpty);
+    expect(migrated.bytes, DriveReference.length);
+    await a.sync.publish(remote, drive: drive);
+    expect((await remote.current()).head!.copy, migrated.copy);
+    drive.files.clear();
+    await a.sync.publish(remote, drive: drive);
+    final repaired = (await remote.current()).head!;
+    expect(repaired.copy, isNot(migrated.copy));
+    expect(repaired.parents, isEmpty);
+    expect(drive.files.keys, [repaired.copy]);
   });
   test(
       'device recovery waits for the previous grant and restores the last committed delta once',
@@ -350,6 +476,64 @@ void syncScenarios(RealtimeStore Function(String uid) connect) {
     } finally {
       db.dispose();
     }
+  });
+  test(
+      'lost PC recovery from Drive waits for the grant and verifies the original owner',
+      () async {
+    const uid = 'driveLostPC';
+    final remote = _UnreliableCloud(connect(uid))..shortGrant = true;
+    final drive = _Drive();
+    await a.seed(uid);
+    await b.seed(uid, empty: true);
+    await a.sync.publish(remote, enable: true, drive: drive);
+    final version = await remote.current();
+    remote.shortGrant = false;
+    final frozen = await b.sync.freeze(remote, version.tag);
+    await expectLater(
+        b.sync.open(remote, fresh: true, drive: drive, recoverTag: frozen.tag),
+        throwsA(isA<RecoveryRequired>()));
+    await expectLater(a.sync.renew(remote), throwsA(isA<BillingRevoked>()));
+    final remaining =
+        frozen.head.until - DateTime.now().millisecondsSinceEpoch + 250;
+    if (remaining > 0) {
+      await Future<void>.delayed(Duration(milliseconds: remaining));
+    }
+    await expectLater(
+        b.sync
+            .open(remote, fresh: true, drive: _Drive(), recoverTag: frozen.tag),
+        throwsA(isA<SyncFailure>()));
+    expect(b.vault.value, isNull);
+    expect(
+        await b.sync
+            .open(remote, fresh: true, drive: drive, recoverTag: frozen.tag),
+        OpenCompany.restart);
+    await b.restart();
+    expect(await b.sync.open(remote, fresh: false, drive: drive),
+        OpenCompany.active);
+    expect(b.shop.amount(), 10000);
+  });
+  test(
+      'an interrupted Drive release is fenced before the billing PC signs in again',
+      () async {
+    const uid = 'releaseInterrupted';
+    final remote = _UnreliableCloud(connect(uid));
+    final drive = _Drive();
+    await a.seed(uid);
+    await a.sync.publish(remote, enable: true, drive: drive);
+    final original = await remote.current();
+    remote.failBeforeCommit = true;
+    await expectLater(a.sync.publish(remote, release: true, drive: drive),
+        throwsA(isA<SyncFailure>()));
+    expect(a.vault.value!.access, BillingAccess.releasing);
+    expect(await a.sync.offlineAllowed(uid), isFalse);
+    remote.failBeforeCommit = false;
+    expect(await a.sync.open(remote, fresh: false), OpenCompany.active);
+    final accepted = await remote.current();
+    expect(accepted.tag, isNot(original.tag));
+    expect(accepted.head!.copy, original.head!.copy);
+    expect(await a.sync.offlineAllowed(uid), isTrue);
+    await expectLater(remote.commit(original.tag, original.head!),
+        throwsA(isA<SyncFailure>()));
   });
   test('lost release reply cannot let the first laptop bill offline', () async {
     final remote = _UnreliableCloud(connect('lost'));
