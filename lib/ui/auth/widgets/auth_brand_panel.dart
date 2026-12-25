@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/storage/company_workspace.dart';
 
 import 'brand_lotus_logo.dart';
 import 'luxury_auth_palette.dart';
@@ -122,7 +123,10 @@ class AuthBrandPanel extends StatelessWidget {
                               Icon(Icons.storefront_rounded,
                                   color: LuxuryAuthPalette.gold, size: 21),
                               SizedBox(width: 10),
-                              Text('Single-shop workspace',
+                              Text(
+                                  CompanyWorkspace.testCompany
+                                      ? 'Test company · Live cloud'
+                                      : 'Single-shop workspace',
                                   style: TextStyle(
                                       color: Colors.white,
                                       fontSize: 15,

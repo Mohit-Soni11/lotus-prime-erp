@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import '../../core/storage/company_workspace.dart';
 import '../../features/company_sync/presentation/device_recovery_dialog.dart';
@@ -231,15 +232,23 @@ class _LoginScreenState extends State<LoginScreen> {
               !CompanyWorkspace.active.secondary
           ? () => setState(() => _showCompanyCreation = true)
           : null,
-      companyStatus: _companyConnectionStatus ??
-          (_registrationChecked && !_canCreateOwner
-              ? (_hasCompanyProfile
-                  ? 'Current company account is ready. Sign in to continue.'
-                  : 'Owner account created. Sign in to finish company setup.')
-              : null),
+      companyStatus: _companyConnectionStatus ?? _registrationHint,
       onRetryStatus:
           _registrationCheckFailed ? _loadRegistrationAvailability : null,
     );
+  }
+
+  String? get _registrationHint {
+    if (!_registrationChecked || _canCreateOwner) return null;
+    if (kDebugMode &&
+        !CompanyWorkspace.testCompany &&
+        !CompanyWorkspace.active.secondary) {
+      return 'This workspace already has an owner. To test registration, '
+          'run “Lotus ERP - Test Company” in VS Code.';
+    }
+    return _hasCompanyProfile
+        ? 'Current company account is ready. Sign in to continue.'
+        : 'Owner account created. Sign in to finish company setup.';
   }
 
   void _togglePassword() =>

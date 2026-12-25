@@ -13,6 +13,19 @@
       ]
     },
     {
+      "name": "Lotus ERP - Test Company",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "deviceId": "windows",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define=LOTUS_TEST_COMPANY=true",
+        "--dart-define-from-file=config/google-drive.local.json",
+        "--dart-define-from-file=config/email-recovery.json"
+      ]
+    },
+    {
       "name": "Lotus ERP - Windows with Google Drive",
       "request": "launch",
       "type": "dart",

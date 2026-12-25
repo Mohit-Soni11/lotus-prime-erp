@@ -53,7 +53,9 @@ Future<void> main(List<String> arguments) async {
     }
     try {
       await CompanyWorkspace.initialize();
-      if (kReleaseMode || CompanyWorkspace.active.secondary) {
+      if (kReleaseMode ||
+          CompanyWorkspace.testCompany ||
+          CompanyWorkspace.active.secondary) {
         SharedPreferences.setPrefix(CompanyWorkspace.active.preferencePrefix);
       }
     } catch (_) {
