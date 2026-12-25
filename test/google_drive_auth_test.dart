@@ -182,6 +182,8 @@ void main() {
           expect(query['scope'], isNot(contains('gmail.send')));
           expect(query['code_challenge_method'], 'S256');
           expect(query['access_type'], 'offline');
+          expect(query['login_hint'], 'owner@example.test');
+          expect(query.containsKey('prompt'), isFalse);
           expectedChallenge = query['code_challenge'];
           final redirect = Uri.parse(query['redirect_uri']!);
           expect(redirect.host, '127.0.0.1');
@@ -207,7 +209,7 @@ void main() {
           return true;
         });
     await auth.load();
-    await auth.signIn();
+    await auth.signInFor(' Owner@Example.test ');
     expect(auth.connected, isTrue);
     expect(auth.email, 'owner@example.test');
     final identity = await auth.verifiedIdentity();

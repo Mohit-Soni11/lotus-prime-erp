@@ -105,7 +105,7 @@ class _BackupExitDialogState extends State<BackupExitDialog> {
                                       'Change folder for this backup'))),
                           Text(drive
                               ? 'Local only will queue any pending Drive upload for the next connected session.'
-                              : 'Google Drive backup is off. Keep a second copy and your recovery key away from this PC.'),
+                              : 'Google Drive backup is off. Keep a second copy and an emergency recovery file away from this PC.'),
                           if (c.pendingUploads > 0)
                             Text('Pending Drive backups: ${c.pendingUploads}'),
                           if (_notice != null) ...[

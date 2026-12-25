@@ -64,6 +64,17 @@ void main() {
     final candidate =
         (await ProjectBackupRecovery.latest(original.locations.root))!;
     final before = await candidate.file.readAsBytes();
+    final automatic = await recovery.preview(candidate.file, key,
+        ownerId: 'owner', verifiedSubject: 'original-google');
+    expect(automatic.id, record.id);
+    await expectLater(
+        recovery.preview(candidate.file, key,
+            ownerId: 'owner', verifiedSubject: 'other-google'),
+        throwsStateError);
+    await expectLater(
+        recovery.preview(candidate.file, key,
+            ownerId: 'other', verifiedSubject: 'original-google'),
+        throwsStateError);
     Future<RecoveryPreview> check(
             {String? archiveKey,
             String owner = 'owner',

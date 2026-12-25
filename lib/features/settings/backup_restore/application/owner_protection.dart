@@ -12,12 +12,21 @@ extension OwnerProtection on BackupCoordinator {
   Future<void> rememberRestoredDrive(String subject) =>
       drive.auth.secrets.write(_restore, subject);
 
-  Future<void> resumeSetup({required Future<bool> Function() profileReady,
+  Future<void> resumeSetup(
+      {required Future<bool> Function() profileReady,
       required Future<void> Function() startSync}) async {
     final subject = drive.auth.subject;
-    if (subject == null || !companyDriveConnected || busy || restorePending) return;
+    if (subject == null || !companyDriveConnected || busy || restorePending) {
+      return;
+    }
     final vault = drive.auth.secrets;
     final first = await vault.read(_setup) == subject;
+    if (!companyDriveConnected ||
+        drive.auth.subject != subject ||
+        busy ||
+        restorePending) {
+      return;
+    }
     final restored = await vault.read(_restore) == subject;
     if (first || restored) {
       if (!settings!.googleDriveEnabled) {
@@ -27,6 +36,7 @@ extension OwnerProtection on BackupCoordinator {
     }
     if (!settings!.googleDriveEnabled || !companyDriveConnected) return;
     await ensureRecovery();
+    if (ownerAuth != null && ownerAuth!.currentUserId == null) return;
     if (!first || busy || restorePending || !await profileReady()) return;
     if (records.isEmpty) {
       for (final db in locations.resources.where((r) => r.isDatabase)) {
@@ -39,16 +49,26 @@ extension OwnerProtection on BackupCoordinator {
         background = false;
       }
     }
-    if (records.isEmpty || recoveryState != RecoveryState.active ||
-        drive.auth.subject != subject || !companyDriveConnected) return;
+    if (records.isEmpty ||
+        recoveryState != RecoveryState.active ||
+        drive.auth.subject != subject ||
+        !companyDriveConnected) {
+      return;
+    }
     await _requireCompanyDrive();
     await startSync();
     await vault.delete(_setup);
   }
 
   Future<void> ensureRecovery({bool retry = false}) async {
-    if (_provisioning || !companyDriveConnected || restorePending ||
-        keyProvider == null || recoveryLinker == null || busy) return;
+    if (_provisioning ||
+        !companyDriveConnected ||
+        restorePending ||
+        keyProvider == null ||
+        recoveryLinker == null ||
+        busy) {
+      return;
+    }
     final account = ownerAuth ?? AuthService();
     if (account.offline || account.currentUserId == null) return;
     _provisioning = true;
@@ -56,25 +76,32 @@ extension OwnerProtection on BackupCoordinator {
       final subject = drive.auth.subject;
       final owner = await account.getUserDetails();
       final number = owner?['mobile'] as String?;
-      if (subject == null || number == null || !MobileRecovery.isNumber(number)) {
+      if (subject == null ||
+          number == null ||
+          !MobileRecovery.isNumber(number)) {
         throw StateError('Check the registered mobile number.');
       }
       final binding = (subject, number);
-      if (!retry && _checkedBinding == binding &&
-          _checkAfter?.isAfter(DateTime.now()) == true) return;
+      if (!retry &&
+          _checkedBinding == binding &&
+          _checkAfter?.isAfter(DateTime.now()) == true) {
+        return;
+      }
       _checkedBinding = binding;
       recoveryState = RecoveryState.checking;
       _emit();
       final session = await account.backupAuthorization(mobile: number);
       final key = await keyProvider!();
-      final service = MobileRecovery(drive, session);
+      final service = recoveryFactory(drive, session);
       Future<void> check() async {
         if (account.currentUserId != owner!['uid'] ||
-            drive.auth.subject != subject || !companyDriveConnected ||
+            drive.auth.subject != subject ||
+            !companyDriveConnected ||
             !await recoveryLinker!.isLinked(subject)) {
           throw StateError('Company account changed.');
         }
       }
+
       await check();
       await service.enableOwnerRecovery(key, linkedSubject: subject);
       await check();
@@ -91,12 +118,15 @@ extension OwnerProtection on BackupCoordinator {
     }
   }
 
-  String? get recoveryMobile => _checkedBinding?.$2;
+  String? get recoveryMobile =>
+      companyDriveConnected && _checkedBinding?.$1 == drive.auth.subject
+          ? _checkedBinding?.$2
+          : null;
 
   Future<List<String>> automaticKeys() async {
     await _requireCompanyDrive();
     final session = await (ownerAuth ?? AuthService()).backupAuthorization();
-    return MobileRecovery(drive, session).ownerKeys();
+    return recoveryFactory(drive, session).ownerKeys();
   }
 
   void resetProtection() {

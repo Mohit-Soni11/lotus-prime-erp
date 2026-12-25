@@ -20,6 +20,8 @@ import '../data/google_drive_backup_service.dart';
 import 'backup_application_lease.dart';
 import 'backup_coordinator.dart';
 import 'backup_key_store.dart';
+import 'restore_sign_in.dart';
+import '../../../authentication/domain/cloud_auth_gateway.dart';
 import 'google_connection_lifecycle.dart';
 import 'google_recovery_linker.dart';
 
@@ -45,7 +47,8 @@ class BackupRuntime {
     final pending = c.pendingUploads;
     final enabled = c.settings?.googleDriveEnabled == true;
     final missing = latest?.missingMediaCount ?? 0;
-    final retryRecovery = c.companyDriveConnected && c.recoveryState == RecoveryState.retry;
+    final retryRecovery =
+        c.companyDriveConnected && c.recoveryState == RecoveryState.retry;
     final working = c.busy &&
         (c.background ||
             c.phase.contains('backup') ||
@@ -54,33 +57,41 @@ class BackupRuntime {
         ? 'Backing up…'
         : pending > 0
             ? 'Drive pending · $pending'
-            : retryRecovery ? 'Recovery pending' : missing > 0
-                ? 'Files missing · $missing'
-                : c.error != null
-                    ? 'Check backup'
-                    : latest == null
-                        ? 'No backup yet'
-                        : enabled && latest.driveId != null
-                            ? (latest.localPath == null
-                                ? 'Drive backup'
-                                : 'Local & Drive')
-                            : latest.localPath != null
-                                ? 'Local backup'
-                                : 'Drive backup';
+            : retryRecovery
+                ? 'Recovery pending'
+                : missing > 0
+                    ? 'Files missing · $missing'
+                    : c.error != null
+                        ? 'Check backup'
+                        : latest == null
+                            ? 'No backup yet'
+                            : enabled && latest.driveId != null
+                                ? (latest.localPath == null
+                                    ? 'Drive backup'
+                                    : 'Local & Drive')
+                                : latest.localPath != null
+                                    ? 'Local backup'
+                                    : 'Drive backup';
     final date = latest?.createdAt.toLocal();
     final detail = working
         ? 'Working in background'
         : pending > 0
             ? 'Open to review or retry'
-            : retryRecovery ? 'Recovery pending' : missing > 0
-                ? 'Check documents'
-                : date == null
-                    ? 'Backup & Restore'
-                    : 'Saved ${date.day}/${date.month} · ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+            : retryRecovery
+                ? 'Open Backup & Restore to retry'
+                : missing > 0
+                    ? 'Check documents'
+                    : date == null
+                        ? 'Backup & Restore'
+                        : 'Saved ${date.day}/${date.month} · ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
     status.value = (
       title: title,
       detail: detail,
-      warning: retryRecovery || pending > 0 || missing > 0 || c.error != null || latest == null,
+      warning: retryRecovery ||
+          pending > 0 ||
+          missing > 0 ||
+          c.error != null ||
+          latest == null,
       busy: working
     );
   }
@@ -96,6 +107,20 @@ class BackupRuntime {
     await AuthService().offlineAccess?.clear();
   }
 
+  static const _continuation =
+      RestoreSignIn(SecureBackupSecretStore(), SecureLocalSessionStore());
+
+  Future<void> prepareSignIn(CloudSession session) async {
+    try {
+      final paths = _locations ?? await BackupLocations.discover();
+      final restore = BackupRestoreService(paths, SharedBusinessPreferences(),
+          clearSession: _clearAfterRestore);
+      await _continuation.prepare(restore.pending, session);
+    } catch (_) {
+      // A vault failure requires another login, but must never block restore.
+    }
+  }
+
   Future<void> bootstrap({bool waitForPrevious = false}) async {
     _locations = await BackupLocations.discover();
     await _lease.acquire(_locations!, waitForPrevious: waitForPrevious);
@@ -104,6 +129,13 @@ class BackupRuntime {
         clearSession: _clearAfterRestore);
     final recovering = await restore.journal.exists();
     var applied = false;
+    String? resume;
+    try {
+      resume = await _continuation.take(restore.pending,
+          restarting: waitForPrevious && !recovering);
+    } catch (_) {
+      // Continue through normal sign-in if the handoff is unavailable.
+    }
     try {
       final pending = await restore.pending.exists();
       final service = pending && !recovering
@@ -115,6 +147,11 @@ class BackupRuntime {
     } catch (_) {
       throw const BackupStartupException(
           'Restore could not finish. Close Lotus ERP and reopen it to retry recovery. Your recovery files have been kept.');
+    }
+    try {
+      await _continuation.finish(resume, applied: applied);
+    } catch (_) {
+      // Normal sign-in is still available after a successful restore.
     }
     if (!CompanyWorkspace.active.secondary &&
         kReleaseMode &&
@@ -242,7 +279,8 @@ class BackupRuntime {
       if (!AuthService().offline && backup.companyDriveConnected) {
         try {
           await backup.resumeSetup(
-              profileReady: () async => await ShopDatabaseHelper().firstPersistedTenantId() != null,
+              profileReady: () async =>
+                  await ShopDatabaseHelper().firstPersistedTenantId() != null,
               startSync: () async {
                 final sync = SyncRuntime.instance;
                 if (Platform.isWindows && !sync.enabled) {

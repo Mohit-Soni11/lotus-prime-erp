@@ -67,27 +67,29 @@ class GoogleDriveAuth {
   VerifiedGoogleIdentity? get signedInIdentity => _signedInIdentity;
 
   Future<void> load() async {
-    _signedInIdentity = null;
-    _client = null;
-    _tokens = null;
+    final before = _tokens;
     final cachedClient = await secrets.read('google-client');
     final developmentClient = await _localDevelopmentClient();
-    _client = applicationClient.configured
+    final client = applicationClient.configured
         ? applicationClient
         : developmentClient ?? _storedClient(cachedClient);
-    if (_client != null &&
+    if (client != null &&
         (applicationClient.configured || developmentClient != null)) {
       final encodedClient = jsonEncode({
-        'client_id': _client!.clientId,
-        if (_client!.clientSecret.isNotEmpty)
-          'client_secret': _client!.clientSecret,
+        'client_id': client.clientId,
+        if (client.clientSecret.isNotEmpty)
+          'client_secret': client.clientSecret,
       });
       if (cachedClient != encodedClient) {
         await secrets.write('google-client', encodedClient);
       }
     }
     final tokens = await secrets.read('google-tokens');
-    if (_client == null || tokens == null) return;
+    if (before != _tokens || _cancel != null) return;
+    _signedInIdentity = null;
+    _client = client;
+    _tokens = null;
+    if (client == null || tokens == null) return;
     final savedTokens = Map<String, dynamic>.from(jsonDecode(tokens) as Map);
     if (savedTokens['client_id'] == _client!.clientId) {
       _tokens = savedTokens;
@@ -136,9 +138,12 @@ class GoogleDriveAuth {
 
   String? _loginHint;
   bool _renewConsent = false;
+  bool _consentRequired = false;
 
   Future<void> signInFor(String ownerEmail, {bool renewConsent = false}) async {
-    if (_cancel != null) throw StateError('Google sign-in is already in progress.');
+    if (_cancel != null) {
+      throw StateError('Google sign-in is already in progress.');
+    }
     _loginHint = ownerEmail.trim().toLowerCase();
     _renewConsent = renewConsent;
     try {
@@ -211,7 +216,7 @@ class GoogleDriveAuth {
         'code_challenge_method': 'S256',
         'access_type': 'offline',
         if (_loginHint?.isNotEmpty == true) 'login_hint': _loginHint!,
-        if (_renewConsent) 'prompt': 'consent',
+        if (_renewConsent || _consentRequired) 'prompt': 'consent',
       });
       final waiting = Future.any<String>([
         code.future,
@@ -248,6 +253,7 @@ class GoogleDriveAuth {
       final grantedScopes = (tokens['scope'] as String? ?? '').split(' ');
       if (tokens['refresh_token'] is! String ||
           !grantedScopes.contains(driveScope)) {
+        _consentRequired = true;
         throw StateError(
             'Google Drive backup access was not granted. Connect again and approve the backup permission.');
       }
@@ -275,6 +281,7 @@ class GoogleDriveAuth {
         }
         throw StateError('Google sign-in was cancelled.');
       }
+      _consentRequired = false;
       _tokens = verifiedTokens;
       _signedInIdentity = identity;
     } finally {
@@ -291,7 +298,8 @@ class GoogleDriveAuth {
     final identity = await _fetchVerifiedIdentity(await accessToken());
     if (email == identity.email && subject == identity.subject) return identity;
     if (!connected || (subject != null && subject != identity.subject)) {
-      throw StateError('Google account changed. Reconnect the company account.');
+      throw StateError(
+          'Google account changed. Reconnect the company account.');
     }
     _tokens = {
       ..._tokens!,

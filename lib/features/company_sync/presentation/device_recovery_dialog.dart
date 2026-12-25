@@ -36,8 +36,16 @@ class _DeviceRecoveryDialogState extends State<DeviceRecoveryDialog> {
     super.dispose();
   }
 
+  bool get _needsPassword =>
+      widget.auth.recovery is! DriveRestoreRequired ||
+      !widget.auth.canResumeLogin(widget.email);
+
   Future<void> _submit(bool freeze) async {
-    if (_busy || _confirmedFreeze != freeze || _password.text.isEmpty) return;
+    if (_busy ||
+        _confirmedFreeze != freeze ||
+        (_needsPassword && _password.text.isEmpty)) {
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -103,7 +111,7 @@ class _DeviceRecoveryDialogState extends State<DeviceRecoveryDialog> {
                       const Divider(),
                       if (fromDrive && !waiting)
                         const Text(
-                            'Confirm your owner password and use the same Google account. Lotus ERP will verify the Drive copy and apply recent synced changes before restarting.'),
+                            'Use the same Google account. Lotus ERP will verify the Drive copy and apply recent synced changes before restarting.'),
                       if (!transfer && !head.frozen)
                         const Text(
                             'For a planned move, cancel and use Transfer billing on the previous laptop.'),
@@ -135,15 +143,16 @@ class _DeviceRecoveryDialogState extends State<DeviceRecoveryDialog> {
                                 : freeze
                                     ? 'Stop the previous laptop from syncing.'
                                     : 'I have stopped billing on the old laptop and will verify stock and receipts before selling.')),
-                        TextField(
-                            controller: _password,
-                            enabled: !_busy,
-                            obscureText: true,
-                            enableSuggestions: false,
-                            autocorrect: false,
-                            onChanged: (_) => setState(() {}),
-                            decoration: const InputDecoration(
-                                labelText: 'Confirm owner password')),
+                        if (_needsPassword)
+                          TextField(
+                              controller: _password,
+                              enabled: !_busy,
+                              obscureText: true,
+                              enableSuggestions: false,
+                              autocorrect: false,
+                              onChanged: (_) => setState(() {}),
+                              decoration: const InputDecoration(
+                                  labelText: 'Confirm owner password')),
                       ],
                       if (_busy) ...[
                         const LinearProgressIndicator(),
@@ -164,7 +173,7 @@ class _DeviceRecoveryDialogState extends State<DeviceRecoveryDialog> {
                 FilledButton(
                     onPressed: _busy ||
                             _confirmedFreeze != freeze ||
-                            _password.text.isEmpty
+                            (_needsPassword && _password.text.isEmpty)
                         ? null
                         : () => _submit(freeze),
                     child: Text(transfer

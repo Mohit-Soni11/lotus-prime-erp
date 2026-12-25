@@ -139,8 +139,8 @@ class BackupDestinationPanels extends StatelessWidget {
           OutlinedButton.icon(
               onPressed: disabled ? null : onConnectGoogle,
               icon: const Icon(Icons.settings_outlined, size: 18),
-              label:
-                  Text(connected ? 'Change Account' : 'Connect Google Account'),
+              label: Text(
+                  connected ? 'Reconnect Google' : 'Connect Google Account'),
               style: OutlinedButton.styleFrom(
                   foregroundColor: BackupWorkspaceTheme.amber,
                   side: const BorderSide(color: BackupWorkspaceTheme.gold))),

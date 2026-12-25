@@ -38,9 +38,10 @@ void main() {
       ),
     ));
 
-    expect(find.text('Create Company'), findsWidgets);
+    expect(find.text('Create Company'), findsOneWidget);
     expect(find.text('Back to Sign In'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Create Company'));
+    await tester
+        .tap(find.widgetWithText(ElevatedButton, 'Verify & Create Company'));
     await tester.pump();
     expect(submitted, isNull);
 
@@ -54,9 +55,9 @@ void main() {
     expect(
         tester
             .widget<ElevatedButton>(
-                find.widgetWithText(ElevatedButton, 'Create Company'))
+                find.widgetWithText(ElevatedButton, 'Verify & Create Company'))
             .onPressed,
-        isNull);
+        isNotNull);
     await tester
         .ensureVisible(find.widgetWithText(OutlinedButton, 'Verify Email'));
     await tester.tap(find.widgetWithText(OutlinedButton, 'Verify Email'));
@@ -70,9 +71,9 @@ void main() {
     expect(
         tester
             .widget<ElevatedButton>(
-                find.widgetWithText(ElevatedButton, 'Create Company'))
+                find.widgetWithText(ElevatedButton, 'Verify & Create Company'))
             .onPressed,
-        isNull);
+        isNotNull);
     await tester.enterText(fields.at(3), 'OWNER@EXAMPLE.COM');
     await tester.tap(find.widgetWithText(OutlinedButton, 'Verify Email'));
     await tester.pumpAndSettle();
@@ -88,14 +89,16 @@ void main() {
     expect(
         tester
             .widget<ElevatedButton>(
-                find.widgetWithText(ElevatedButton, 'Create Company'))
+                find.widgetWithText(ElevatedButton, 'Verify & Create Company'))
             .onPressed,
-        isNull);
+        isNotNull);
     nextSubmissionStatus = CompanySubmissionStatus.created;
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Verify Email'));
+    await tester.ensureVisible(
+        find.widgetWithText(ElevatedButton, 'Verify & Create Company'));
+    await tester
+        .tap(find.widgetWithText(ElevatedButton, 'Verify & Create Company'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Create Company'));
-    await tester.pump();
+    expect(verificationCount, 3);
 
     expect(tester.takeException(), isNull);
     expect(submissionCount, 2);

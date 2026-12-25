@@ -175,6 +175,8 @@ void main() {
     expect(created.isSuccess, isTrue);
     expect(auth.currentUserId, isNull);
     expect(backup.recoveryLinked, isTrue);
+    expect(await google.secrets.read('company-first-setup-v1'), 'owner-google');
+    expect((await accounts.read())?['mobile'], '9876543210');
     expect(google.disconnected, isFalse);
     expect((await accounts.read())?['email'], 'owner@example.com');
     expect((await accounts.read())?['recovery_google_subject'], 'owner-google');

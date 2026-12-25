@@ -68,9 +68,10 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
       return;
     }
     if (!_emailVerified) {
-      setState(() => _verificationError =
-          'Verify your email before creating the company.');
-      return;
+      await _verifyEmail();
+      if (!mounted || !_emailVerified || !_formKey.currentState!.validate()) {
+        return;
+      }
     }
     setState(() => _isSubmitting = true);
     try {
@@ -264,18 +265,13 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
                         Container(
                           height: 58,
                           decoration: BoxDecoration(
-                            color:
-                                _emailVerified ? null : const Color(0xFFE7EAF0),
-                            gradient: _emailVerified
-                                ? LuxuryAuthPalette.goldGradient
-                                : null,
+                            gradient: LuxuryAuthPalette.goldGradient,
                             borderRadius: BorderRadius.circular(17),
                           ),
                           child: ElevatedButton.icon(
                             onPressed: widget.isLoading ||
                                     _isVerifying ||
-                                    _isSubmitting ||
-                                    !_emailVerified
+                                    _isSubmitting
                                 ? null
                                 : _submit,
                             icon: widget.isLoading || _isSubmitting
@@ -284,7 +280,9 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
                                     child: CircularProgressIndicator(
                                         strokeWidth: 2))
                                 : const Icon(Icons.add_box_outlined, size: 24),
-                            label: const Text('Create Company'),
+                            label: Text(_emailVerified
+                                ? 'Create Company'
+                                : 'Verify & Create Company'),
                             style: ElevatedButton.styleFrom(
                               foregroundColor: LuxuryAuthPalette.ink,
                               disabledForegroundColor:

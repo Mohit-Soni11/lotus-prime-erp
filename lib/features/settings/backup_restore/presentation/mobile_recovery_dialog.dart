@@ -32,7 +32,7 @@ class _MobileRecoveryDialogState extends State<MobileRecoveryDialog> {
       error = null;
     });
     try {
-      await widget.controller.setUpMobileRecovery(number.text, password.text);
+      await widget.controller.changeRecoveryMobile(number.text, password.text);
       if (mounted) setState(() => verified = true);
     } catch (_) {
       if (mounted) {
@@ -56,8 +56,7 @@ class _MobileRecoveryDialogState extends State<MobileRecoveryDialog> {
                   ? Icons.verified_outlined
                   : Icons.phonelink_lock_outlined,
               size: 36),
-          title: Text(
-              verified ? 'Mobile recovery verified' : 'Set up mobile recovery'),
+          title: Text(verified ? 'Mobile updated' : 'Change recovery mobile'),
           content: SizedBox(
               width: 450,
               child: SingleChildScrollView(
@@ -67,17 +66,11 @@ class _MobileRecoveryDialogState extends State<MobileRecoveryDialog> {
                       children: verified
                           ? [
                               const Text(
-                                  'On a new PC, sign in with the same Lotus ERP and Google accounts. Enter this mobile number to open backups protected by this PC’s key.'),
-                              const SizedBox(height: 12),
-                              const Text(
-                                  'Keep the original key for offline recovery. Set up mobile recovery again when a new PC creates its own backup key.')
+                                  'Your owner profile and recovery mobile have been updated. Earlier copies may still accept the previous number with both verified accounts.')
                             ]
                           : [
                               const Text(
-                                  'Use your owner profile number after signing in to Lotus ERP and Google. No SMS will be sent.'),
-                              const SizedBox(height: 10),
-                              const Text(
-                                  'This saves an encrypted copy of this PC’s backup key in Google Drive and a separate unlock key in Firebase. Anyone with access to both accounts and the number can restore these backups.'),
+                                  'This also updates the mobile number on your owner profile. Confirm your Lotus ERP password. No SMS will be sent.'),
                               const SizedBox(height: 16),
                               TextField(
                                   controller: number,
@@ -89,7 +82,7 @@ class _MobileRecoveryDialogState extends State<MobileRecoveryDialog> {
                                   ],
                                   onChanged: (_) => setState(() {}),
                                   decoration: const InputDecoration(
-                                      labelText: 'Registered mobile number',
+                                      labelText: 'New mobile number',
                                       border: OutlineInputBorder())),
                               const SizedBox(height: 12),
                               TextField(
@@ -121,6 +114,6 @@ class _MobileRecoveryDialogState extends State<MobileRecoveryDialog> {
                           password.text.isEmpty
                       ? null
                       : _enable,
-                  child: const Text('Enable and verify')),
+                  child: const Text('Verify and update')),
           ]));
 }

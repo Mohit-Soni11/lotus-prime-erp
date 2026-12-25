@@ -9,8 +9,26 @@ import 'package:lotus_erp/features/settings/backup_restore/data/backup_archive_s
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_cipher.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_http_transport.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/google_drive_backup_service.dart';
+import 'package:lotus_erp/features/authentication/application/auth_service.dart';
+import 'package:lotus_erp/features/authentication/data/local_account_repository.dart';
+import 'package:lotus_erp/features/settings/backup_restore/application/backup_coordinator.dart';
+import 'package:lotus_erp/features/settings/backup_restore/application/google_recovery_linker.dart';
+import 'package:lotus_erp/features/settings/backup_restore/data/backup_restore_service.dart';
+import 'package:lotus_erp/features/settings/backup_restore/data/backup_store.dart';
+import 'cloud_auth_fixture.dart';
 import 'backup_restore_test_support.dart';
 import 'google_drive_backup_test_support.dart';
+
+class _OwnerProfile extends LocalAccountRepository {
+  @override
+  Future<Map<String, Object?>> read() async => {
+        'uid': 'test-owner',
+        'firebase_uid': 'mobileRecovery',
+        'email': 'owner@example.test',
+        'mobile': '9000000001',
+        'recovery_google_subject': 'google-owner',
+      };
+}
 
 void mobileRecoveryScenarios(
     RealtimeStore Function() owner, RealtimeStore Function() stranger) {
@@ -29,12 +47,14 @@ void mobileRecoveryScenarios(
         .create(fixture.locations.local.path, fixture.preferences.values);
     final original = File(archive.localPath!);
     final saved = await original.readAsBytes();
+    var online = true;
     final files = <Map<String, dynamic>>[];
     final bodies = <String, List<int>>{};
     Map<String, dynamic>? pending;
     var email = session.email;
     var subject = 'google-owner';
     final http = FakeBackupHttp((uri, method, headers, body) async {
+      if (!online) throw const SocketException('Offline test');
       if (uri.host == 'openidconnect.googleapis.com') {
         return backupJsonResponse(
             {'email': email, 'email_verified': true, 'sub': subject});
@@ -104,6 +124,67 @@ void mobileRecoveryScenarios(
     expect(verified.value.id, archive.id);
     expect(verified.key, key);
     expect(await original.readAsBytes(), saved);
+    expect(await connect().ownerKeys(), isEmpty);
+    await connect().enableOwnerRecovery(key, linkedSubject: subject);
+    await connect().enableOwnerRecovery(key, linkedSubject: subject);
+    expect(files.length, 3);
+    expect(await connect().ownerKeys(), [key]);
+    expect(await drive.list(), isEmpty);
+    expect(await connect().unlock(number), hasLength(2));
+    await expectLater(
+        connect(stranger).ownerKeys(), throwsA(isA<SyncFailure>()));
+    subject = 'different-subject';
+    await expectLater(connect().ownerKeys(), throwsStateError);
+    await expectLater(
+        connect().enableOwnerRecovery(key, linkedSubject: 'google-owner'),
+        throwsStateError);
+    subject = 'google-owner';
+    expect(await original.readAsBytes(), saved);
+    final company = AuthService.withGateway(_OwnerProfile(),
+        sessionStore: TestSessions(),
+        cloud: TestFirebase()
+          ..email = session.email
+          ..uid = session.uid
+          ..credential = 'test-only-password');
+    await company.loginUser(
+        username: session.email, password: 'test-only-password');
+    final coordinator = BackupCoordinator(
+        locations: fixture.locations,
+        preferences: fixture.preferences,
+        store: BackupStore(fixture.locations),
+        drive: drive,
+        restore: BackupRestoreService(fixture.locations, fixture.preferences,
+            clearSession: () async {}),
+        requireOwner: () async {},
+        ownerAuth: company,
+        keyProvider: () async => key,
+        recoveryLinker: LocalGoogleRecoveryLinker(company),
+        recoveryFactory: (drive, session) =>
+            MobileRecovery(drive, session, storeFactory: owner));
+    addTearDown(coordinator.dispose);
+    await coordinator.initialize();
+    await coordinator.markFirstSetup(subject);
+    var starts = 0;
+    Future<void> resume() => coordinator.resumeSetup(
+        profileReady: () async => true,
+        startSync: () async {
+          starts++;
+        });
+    online = false;
+    await resume();
+    expect(coordinator.recoveryState, RecoveryState.retry);
+    expect(coordinator.records, hasLength(1));
+    expect(coordinator.pendingUploads, 1);
+    expect(starts, 0);
+    online = true;
+    await coordinator.ensureRecovery(retry: true);
+    expect(coordinator.recoveryMobile, number);
+    expect(coordinator.recoveryState, RecoveryState.active);
+    await resume();
+    await resume();
+    expect(starts, 1);
+    expect(coordinator.records, hasLength(1));
+    expect(files.length, 3);
     bodies['record-0']![0] ^= 1;
     await expectLater(connect().unlock(number), throwsFormatException);
   });

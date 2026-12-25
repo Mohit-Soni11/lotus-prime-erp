@@ -18,6 +18,7 @@ import '../../../finance/ledger/data/ledger_reconciliation.dart';
 import 'google_recovery_linker.dart';
 import '../../../authentication/application/auth_service.dart';
 import 'mobile_recovery.dart';
+import '../../../authentication/domain/cloud_auth_gateway.dart';
 import 'windows_backup_task.dart';
 
 part 'backup_cloud_catalog.dart';
@@ -37,38 +38,54 @@ class BackupCoordinator extends ChangeNotifier {
       this.requireUploadOwner,
       this.recoveryLinker,
       this.ownerAuth,
+      this.recoveryFactory = MobileRecovery.new,
       this.keyProvider});
   final Future<String> Function()? keyProvider;
   final AuthService? ownerAuth;
+  final MobileRecovery Function(GoogleDriveBackupService, CloudSession)
+      recoveryFactory;
   RecoveryState recoveryState = RecoveryState.pending;
   bool _provisioning = false;
-  (String,String)? _checkedBinding;
+  (String, String)? _checkedBinding;
   DateTime? _checkAfter;
 
-  Future<void> setUpMobileRecovery(String number, String password) =>
-      _operation('Verifying mobile recovery', () async {
-        await requireOwner();
-        await _requireCompanyDrive();
-        final subject = drive.auth.subject;
-        if (subject == null ||
-            password.isEmpty ||
-            !MobileRecovery.isNumber(number)) {
-          throw StateError(
-              'Check your Google account, mobile number and password.');
-        }
-        final session = await AuthService()
-            .backupAuthorization(password: password, mobile: number);
-        await MobileRecovery(drive, session)
-            .enroll(number, await keyProvider!(), linkedSubject: subject);
-      });
+  Future<void> changeRecoveryMobile(String number, String password) async {
+    await _operation('Updating recovery mobile', () async {
+      await requireOwner();
+      await _requireCompanyDrive();
+      final account = ownerAuth ?? AuthService();
+      final subject = drive.auth.subject;
+      if (subject == null ||
+          !MobileRecovery.isNumber(number) ||
+          password.isEmpty) {
+        throw StateError('Check the mobile number and owner password.');
+      }
+      final profile = await account.getUserDetails();
+      final session = await account.backupAuthorization(password: password);
+      final service = recoveryFactory(drive, session);
+      final key = await keyProvider!();
+      await service.enableOwnerRecovery(key, linkedSubject: subject);
+      await service.enroll(number, key, linkedSubject: subject);
+      if (profile == null ||
+          profile['uid'] != account.currentUserId ||
+          subject != drive.auth.subject) {
+        throw StateError('Company changed. Sign in again.');
+      }
+      final result = await account.updateProfile(
+          name: profile['name'] as String, mobile: number);
+      if (!result.isSuccess) throw StateError(result.message);
+      resetProtection();
+    });
+    await ensureRecovery(retry: true);
+  }
 
   Future<List<String>> mobileKeys(String number) async {
     List<String>? result;
     await _operation('Checking mobile recovery', () async {
       await requireOwner();
       await _requireCompanyDrive();
-      final session = await AuthService().backupAuthorization();
-      result = await MobileRecovery(drive, session).unlock(number);
+      final session = await (ownerAuth ?? AuthService()).backupAuthorization();
+      result = await recoveryFactory(drive, session).unlock(number);
     });
     return result!;
   }
@@ -167,9 +184,11 @@ class BackupCoordinator extends ChangeNotifier {
   Future<void> _reloadConnection() async {
     await drive.auth.load();
     if (ownerAuth != null && ownerAuth!.currentUserId == null) return;
-    final linked = drive.auth.subject != null && (await recoveryLinker?.isLinked(drive.auth.subject) ?? false);
+    final linked = await recoveryLinker?.isLinked(drive.auth.subject) ?? false;
     var disconnected = false;
+    if (ownerAuth != null && ownerAuth!.currentUserId == null) return;
     if (recoveryLinker != null && !linked && drive.auth.connected) {
+      resetProtection();
       await drive.auth.forgetLocalConnection();
       cloudRecords = [];
       storage = null;
@@ -218,6 +237,11 @@ class BackupCoordinator extends ChangeNotifier {
           _connection = null;
         }
       });
+
+  Future<void> reconnectOwnerDrive() async {
+    await connectGoogle(enableBackup: true);
+    unawaited(ensureRecovery(retry: true));
+  }
 
   Future<void> linkConnectedGoogleForRecovery(String password) =>
       _operation('Linking account recovery', () async {

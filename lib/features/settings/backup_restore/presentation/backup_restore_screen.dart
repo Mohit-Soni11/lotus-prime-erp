@@ -50,6 +50,18 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
       _showNotice('Google Drive is unavailable in this build.', error: true);
       return;
     }
+    if (connectDrive && controller.ownerAuth != null) {
+      final user = await controller.ownerAuth!.getUserDetails();
+      if (!mounted) return;
+      if (user != null &&
+          await controller.ownerAuth!.isRecoveryLinkedToGoogle()) {
+        if (!mounted) return;
+        await _action(() => controller.reconnectOwnerDrive(),
+            success: 'Company Google Drive connected.');
+        return;
+      }
+    }
+    if (!mounted) return;
     var enableBackup = false;
     final password = await showGoogleRecoveryPasswordDialog(context,
         onEnableBackup: connectDrive && !controller.settings!.googleDriveEnabled
@@ -110,7 +122,14 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
         !controller.busy &&
         !controller.restorePending) {
       // Show cached local history immediately, while checking live Drive status.
-      unawaited(controller.refreshCloud().catchError((Object _) {}));
+      unawaited(controller
+          .refreshCloud()
+          .catchError((Object _) {})
+          .whenComplete(() async {
+        if (controller.settings?.googleDriveEnabled == true) {
+          await controller.ensureRecovery();
+        }
+      }));
     }
     return controller;
   }
@@ -175,18 +194,18 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
           preview = result.value;
           recoveryKey = result.key;
         } on BackupKeyRequired {
-        if (!mounted) return;
-        final input = await requestBackupKey(context,
-            allowMobile: controller.companyDriveConnected);
-        if (input == null || !mounted) return;
-        final keys =
-            MobileRecovery.isNumber(input) && controller.companyDriveConnected
-                ? await controller.mobileKeys(input)
-                : [input];
-        final opened = await openWithRecoveryKeys(
-            keys, (key) => controller.inspect(source, recoveryKey: key));
-        preview = opened.value;
-        recoveryKey = opened.key;
+          if (!mounted) return;
+          final input = await requestBackupKey(context,
+              allowMobile: controller.companyDriveConnected);
+          if (input == null || !mounted) return;
+          final keys =
+              MobileRecovery.isNumber(input) && controller.companyDriveConnected
+                  ? await controller.mobileKeys(input)
+                  : [input];
+          final opened = await openWithRecoveryKeys(
+              keys, (key) => controller.inspect(source, recoveryKey: key));
+          preview = opened.value;
+          recoveryKey = opened.key;
         }
       }
       if (!mounted) return;

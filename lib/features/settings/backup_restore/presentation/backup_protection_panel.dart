@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../data/backup_cipher.dart';
 import '../application/backup_coordinator.dart';
 import 'mobile_recovery_dialog.dart';
+import 'emergency_file_dialog.dart';
 import '../../../finance/ledger/data/ledger_reconciliation.dart';
 
 class BackupProtectionPanel extends StatelessWidget {
@@ -11,36 +12,32 @@ class BackupProtectionPanel extends StatelessWidget {
   final BackupCoordinator controller;
   final Future<void> Function(Future<void> Function()) run;
 
-  Future<void> _showKey(BuildContext context) async {
-    final key = await controller.revealRecoveryKey();
-    if (!context.mounted) return;
-    await showDialog<void>(
+  Future<void> _export(BuildContext context) async {
+    final saved = await showDialog<String>(
         context: context,
-        builder: (dialog) => AlertDialog(
-              title: const Text('Your backup recovery key'),
-              content: SizedBox(
-                  width: 460,
-                  child: SingleChildScrollView(
-                      child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                        const Text(
-                            'Keep this key in a password manager or another safe place away from the backup. Anyone with the key and the file can read your records.'),
-                        const SizedBox(height: 16),
-                        SelectableText(key,
-                            style: const TextStyle(
-                                fontFamily: 'monospace', fontSize: 17)),
-                        const SizedBox(height: 16),
-                        const Text(
-                            'Keep this for offline recovery or if you lose access to either account. A password reset alone cannot open a backup.'),
-                      ]))),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(dialog),
-                    child: const Text('Close'))
-              ],
-            ));
+        barrierDismissible: false,
+        builder: (_) => EmergencyFileDialog(exportFrom: controller));
+    if (saved == 'saved' && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Emergency recovery file saved and verified.')));
+    }
+  }
+
+  String get _status {
+    if (!controller.companyDriveConnected) {
+      return 'Connect the company Google account to resume automatic recovery.';
+    }
+    if (controller.settings?.googleDriveEnabled != true) {
+      return 'Drive backup is off. Local recovery is available.';
+    }
+    return switch (controller.recoveryState) {
+      RecoveryState.active =>
+        'Active · Use the same Lotus ERP and Google accounts on another PC.',
+      RecoveryState.checking => 'Verifying account recovery in the background…',
+      RecoveryState.pending => 'Recovery will be checked after online sign-in.',
+      RecoveryState.retry =>
+        'Recovery pending. Check your connection. Lotus ERP will retry automatically.',
+    };
   }
 
   Future<void> _review(BuildContext context) async {
@@ -58,39 +55,66 @@ class BackupProtectionPanel extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Recovery on another PC',
+              Text('Account & recovery',
                   style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 6),
-              Text(controller.companyDriveConnected
-                  ? 'Set up mobile recovery once per backup key. Use it online with the same owner and Google accounts. Keep your original key for offline recovery.'
-                  : 'Connect your owner Google account to set up mobile recovery. Keep your original recovery key for offline recovery.'),
+              Text(_status),
               const SizedBox(height: 12),
-              Wrap(spacing: 12, runSpacing: 8, children: [
-                FilledButton.icon(
-                    onPressed: !controller.companyDriveConnected ||
-                            controller.busy ||
-                            controller.restorePending
-                        ? null
-                        : () => showDialog<void>(
-                            context: context,
-                            barrierDismissible: false,
-                            builder: (_) =>
-                                MobileRecoveryDialog(controller: controller)),
-                    icon: const Icon(Icons.phonelink_lock_outlined),
-                    label: const Text('Set up mobile recovery')),
-                OutlinedButton.icon(
-                    onPressed: controller.busy || controller.restorePending
-                        ? null
-                        : () => run(() => _showKey(context)),
-                    icon: const Icon(Icons.key),
-                    label: const Text('View recovery key')),
+              Wrap(spacing: 10, runSpacing: 8, children: [
+                if (controller.recoveryMobile case final String number)
+                  OutlinedButton.icon(
+                      onPressed: controller.busy
+                          ? null
+                          : () => showDialog<void>(
+                              context: context,
+                              builder: (dialog) => AlertDialog(
+                                      title: const Text(
+                                          'Registered recovery mobile'),
+                                      content: Text(number),
+                                      actions: [
+                                        TextButton(
+                                            onPressed: () =>
+                                                Navigator.pop(dialog),
+                                            child: const Text('Close'))
+                                      ])),
+                      icon: const Icon(Icons.phone_android),
+                      label:
+                          Text('View mobile · ••••••${number.substring(6)}')),
+                if (controller.companyDriveConnected)
+                  OutlinedButton(
+                      onPressed: controller.busy ||
+                              controller.restorePending ||
+                              controller.recoveryState == RecoveryState.checking
+                          ? null
+                          : () => showDialog<void>(
+                              context: context,
+                              builder: (_) =>
+                                  MobileRecoveryDialog(controller: controller)),
+                      child: const Text('Change mobile')),
+                if (controller.companyDriveConnected &&
+                    controller.recoveryState == RecoveryState.retry)
+                  TextButton(
+                      onPressed: () => controller.ensureRecovery(retry: true),
+                      child: const Text('Retry recovery check')),
                 FilledButton.tonalIcon(
-                    onPressed: controller.busy || controller.restorePending
+                    onPressed: controller.busy
                         ? null
                         : () => run(() => _review(context)),
                     icon: const Icon(Icons.fact_check_outlined),
-                    label: const Text('Check records')),
-              ])
+                    label: const Text('Check records'))
+              ]),
+              ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: const Text('Advanced recovery'),
+                  children: [
+                    ListTile(
+                        title: const Text('Export emergency recovery file'),
+                        subtitle:
+                            const Text('For offline restore on another PC'),
+                        leading: const Icon(Icons.save_alt),
+                        enabled: !controller.busy && !controller.restorePending,
+                        onTap: () => _export(context)),
+                  ])
             ])),
       );
 }
@@ -157,8 +181,8 @@ Future<String?> requestBackupKey(BuildContext context,
                   child: SingleChildScrollView(
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                     Text(allowMobile
-                        ? 'Enter the 10-digit number used during mobile recovery setup, or paste the original backup key. Mobile recovery requires the same Google account and internet.'
-                        : 'Enter the original backup recovery key. For mobile recovery, sign in online with the owner account and connect Google Drive.'),
+                        ? 'Automatic unlock is unavailable for this copy. Use your earlier recovery mobile with the same Google account, a recovery file or the original key.'
+                        : 'Choose your emergency recovery file below or enter the original key. For Google recovery, sign in online.'),
                     const SizedBox(height: 16),
                     Form(
                         key: form,
@@ -209,6 +233,17 @@ Future<String?> requestBackupKey(BuildContext context,
                               ))
                   ]))),
               actions: [
+                TextButton(
+                    onPressed: () async {
+                      final key = await showDialog<String>(
+                          context: dialog,
+                          barrierDismissible: false,
+                          builder: (_) => const EmergencyFileDialog());
+                      if (key != null && dialog.mounted) {
+                        Navigator.pop(dialog, key);
+                      }
+                    },
+                    child: const Text('Use recovery file')),
                 TextButton(
                     onPressed: () => Navigator.pop(dialog),
                     child: const Text('Cancel')),

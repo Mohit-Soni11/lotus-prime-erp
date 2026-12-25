@@ -51,17 +51,21 @@ class CompanyRecovery {
               .select('SELECT * FROM local_owner_account WHERE id=1')
               .singleOrNull;
           if (verifiedSubject != null &&
-              (verifiedSubject.isEmpty || ownerId == null || row?['firebase_uid'] != ownerId ||
+              (verifiedSubject.isEmpty ||
+                  ownerId == null ||
+                  row?['firebase_uid'] != ownerId ||
                   row?['recovery_google_subject'] != verifiedSubject)) {
-            throw StateError('The backup belongs to a different owner or Google account.');
+            throw StateError(
+                'The backup belongs to a different owner or Google account.');
           }
-          if (projectOwner != null && (ownerId == null ||
-              ownerId.isEmpty ||
-              projectOwner.subject.isEmpty ||
-              !RegExp(r'^[0-9]{10}$').hasMatch(projectOwner.mobile) ||
-              row?['firebase_uid'] != ownerId ||
-              row?['recovery_google_subject'] != projectOwner.subject ||
-              row?['mobile'] != projectOwner.mobile)) {
+          if (projectOwner != null &&
+              (ownerId == null ||
+                  ownerId.isEmpty ||
+                  projectOwner.subject.isEmpty ||
+                  !RegExp(r'^[0-9]{10}$').hasMatch(projectOwner.mobile) ||
+                  row?['firebase_uid'] != ownerId ||
+                  row?['recovery_google_subject'] != projectOwner.subject ||
+                  row?['mobile'] != projectOwner.mobile)) {
             throw StateError(
                 'The project backup does not match this owner, Google account and registered number. No records were changed.');
           }
@@ -91,7 +95,8 @@ class CompanyRecovery {
   }
 
   static Future<File?> fromDrive(GoogleDriveBackupService drive, String email,
-          Future<BackupRecord?> Function(List<BackupRecord>) choose, {bool retainVerified = false}) =>
+          Future<BackupRecord?> Function(List<BackupRecord>) choose,
+          {bool retainVerified = false}) =>
       withVerifiedDrive(drive, email, () async {
         final records = await drive.list();
         if (records.isEmpty) {
@@ -104,8 +109,9 @@ class CompanyRecovery {
         return drive.download(selected, cache);
       }, retainVerified: retainVerified);
 
-  static Future<T> withVerifiedDrive<T>(GoogleDriveBackupService drive,
-      String email, Future<T> Function() action, {bool retainVerified = false}) async {
+  static Future<T> withVerifiedDrive<T>(
+      GoogleDriveBackupService drive, String email, Future<T> Function() action,
+      {bool retainVerified = false}) async {
     final connected = drive.auth.connected;
     var keep = connected;
     try {
@@ -115,9 +121,10 @@ class CompanyRecovery {
         throw StateError(
             'Select the Google account that matches your verified email.');
       }
-      final result = await action();
+      // A retained grant belongs to the verified recovery dialog until
+      // staging succeeds. Retry and changing backup sources share the grant.
       keep = connected || retainVerified;
-      return result;
+      return await action();
     } finally {
       if (!keep) await drive.auth.forgetLocalConnection();
     }

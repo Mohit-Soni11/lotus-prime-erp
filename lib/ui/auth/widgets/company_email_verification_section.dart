@@ -60,7 +60,7 @@ class CompanyEmailVerificationSection extends StatelessWidget {
                               ? 'Complete Google sign-in in your browser. If you closed it, cancel and retry.'
                               : isVerified
                                   ? 'Email verified and linked to Google Drive backup.'
-                                  : 'Verify this email with your Google account.'),
+                                  : 'Use this Google account for Drive backup, automatic recovery and company sync.'),
                       style: TextStyle(
                         color: error != null
                             ? const Color(0xFFB42318)

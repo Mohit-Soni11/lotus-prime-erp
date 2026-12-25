@@ -170,10 +170,13 @@ void main() {
     await _pump(tester);
     expect(find.text('Check records'), findsOneWidget);
     expect(find.text('TEST_KEY'), findsNothing);
-    await tester.ensureVisible(find.text('View recovery key'));
-    await tester.tap(find.text('View recovery key'));
-    await _pump(tester);
-    expect(find.text('TEST_KEY'), findsOneWidget);
+    expect(find.text('View recovery key'), findsNothing);
+    expect(find.text('Set up mobile recovery'), findsNothing);
+    await tester.ensureVisible(find.text('Advanced recovery'));
+    await tester.tap(find.text('Advanced recovery'));
+    await tester.pumpAndSettle();
+    expect(find.text('Export emergency recovery file'), findsOneWidget);
+    expect(find.text('TEST_KEY'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -477,7 +480,7 @@ void main() {
     expect(data.$2.drive.auth.connected, isTrue, reason: data.$2.error);
     expect(data.$2.settings!.googleDriveEnabled, isFalse);
     expect(find.text('owner@example.test'), findsOneWidget);
-    expect(find.text('Change Account'), findsOneWidget);
+    expect(find.text('Reconnect Google'), findsOneWidget);
     await tester.runAsync(() async {
       await tester.tap(find.byTooltip('Google Drive Backup not selected'));
       await Future.doWhile(() async {

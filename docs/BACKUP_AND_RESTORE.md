@@ -50,9 +50,7 @@ rebased to the destination installation during restore.
 SQLite snapshots include committed WAL data. Brief write locks cover database
 snapshot creation; compression and verification run outside the UI isolate.
 From 1.0.21 the app encrypts new local, scheduled, Drive and pre-restore
-recovery packages. In Backup & Restore, choose **View recovery key** and
-save the displayed key separately before relying on any backup. Keep the
-original key for older files when changing Windows profiles or computers.
+recovery packages. Use **Backup & Restore → Advanced recovery → Export emergency recovery file** to save an encrypted `.lotuskey` for this PC. Choose a separate passphrase of 12 or more characters. Keep the file and passphrase separately from the backup. Preserve old keys for older archives.
 The owner login password cannot regenerate a lost recovery key. The app
 keeps the device key in secure storage. A key entered for a portable restore
 does not replace the destination key.
@@ -63,8 +61,7 @@ For an archive previously enrolled in the project, the Windows sign-in
 recovery dialog offers an explicit project mobile lookup. This reads only
 the project enrollment for the verified owner and Google account. Normal
 enrollment and backup settings continue to use the installed app's scope.
-After restoring, reconnect Drive, enable it as a destination, enroll the
-new device key and verify a fresh upload before retiring the original PC.
+After restoring, check the Drive address and automatic recovery status. Verify a fresh upload before retiring the original PC.
 
 On a Windows profile shared with a development company, use Standard
 uninstall. From 1.0.30, Full uninstall stops if it detects shared settings alongside
@@ -84,15 +81,11 @@ Project and installed mobile enrollments are separate. After switching,
 set up recovery and take a fresh backup in the installed app. Stop billing
 in the project copy to avoid two independent sets of records.
 
-### Optional mobile recovery
+### Automatic owner recovery
 
-From 1.0.28, connect the matching Google account and choose **Set up mobile
-recovery** on the PC that still holds the original key. Enter the registered
-10-digit owner number and current Lotus password. Wait for **Mobile recovery
-verified**. Enrollment reads back the sealed key and verifies it before reporting
-success. It covers existing and future files encrypted with that key. Repeat
-setup for each replacement PC's own key. Changing a profile number does not
-revoke an earlier enrollment. Keep an offline key separately.
+Create Company requests the owner's Google approval. After Firebase email verification and the first online login, the app enrolls the device key automatically and checks the stored copy. Once the shop profile and both databases are present, new companies start an initial backup and company sync. Existing companies with Drive backup enabled enroll the current key during an authorized session. Keep older keys and emergency files.
+
+**Account & recovery** shows the last check. A pending check retries in the background. A new device gets its own key. The owner can change the registered mobile after password confirmation. Earlier mobile links remain valid with both owner accounts.
 
 The number is a confirmation field. There is no SMS verification. Recovery
 requires a verified owner login and access to the matching Google account.
@@ -100,7 +93,7 @@ A random wrapping key occupies a separate immutable Firebase object in that
 owner's copy storage, outside the billing chain. The AES-GCM sealed archive key
 uses a private Drive product scope separate from live sync and scheduled backup
 rotation. Its authenticated context includes the owner UID, Google subject,
-environment, record ID and number. The number is not published in recovery
+environment and record ID. The mobile fallback also binds the number. The automatic owner link has a separate namespace. The number is not published in recovery
 metadata. Protect both accounts, especially if the same mailbox is used for
 password resets. A compromise of both services can expose enrolled backups.
 
@@ -182,8 +175,7 @@ settings. Initial account sign-in, account identification and the private Drive
 backup listing have been verified in the development build. A live business
 backup upload and restore have not been performed during this setup.
 
-1. Select **Connect Google Account**. Use the external browser to sign in and
-   approve the requested backup permission.
+1. Approve Google access when creating your company. Use **Connect Google Account** only if the connection is missing or expired.
 2. Return to Lotus ERP. The connected account appears in the Google Drive card.
 3. Select **Google Drive Backup** when you want manual and scheduled
    backups uploaded to that account. Turn it off for local-only backups.
@@ -281,16 +273,11 @@ Official references:
 
 ## Recovery on an empty PC
 
-For a local file, choose company recovery from sign-in. An encrypted
-`.lotusbackup` file and its original recovery key work offline. To use
-an enrolled number for either source, sign in online first and confirm
-the original Google account. For Google Drive, first verify the Firebase
-account, then choose the matching Google account and a backup. Check the
-company name, time and any missing files before confirming. This path
-requires an empty workspace both at preparation and at restart.
+For a local file, choose company recovery from sign-in. Select the encrypted backup, then **Use recovery file** and enter its passphrase, or use the original key. This offline step opens the archive. Company login still requires owner verification.
 
-After recovery sign in online. Save the destination PC's recovery key for
-new backups. Keep the old key for old files. Drive stores snapshots. Two
+Online recovery first checks for a synced company. When no live company is available on an empty PC, review the proposed Drive backup. Current owner recovery requires both the verified Firebase owner and the matching Google account. Older archives may require the corresponding mobile link or original key. Confirm the time, records and missing attachments. The destination must still be empty at restart.
+
+The verified sign-in can resume once after an approved restart. If it expires or cannot be verified, sign in again. Export an emergency file for the replacement PC and retain the old file for previous backups. Drive stores snapshots. Two
 independently edited copies of one shop cannot be merged through restore.
 Use one active billing PC per company.
 

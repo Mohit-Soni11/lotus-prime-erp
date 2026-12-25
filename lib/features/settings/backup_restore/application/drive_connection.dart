@@ -40,7 +40,11 @@ class _DriveConnection {
     final linker = c.recoveryLinker;
     _phase('Checking the company owner…');
     await _check(c.requireOwner);
-    if (linker != null) {
+    final reconnect = linker != null &&
+        password == null &&
+        c.ownerAuth != null &&
+        await c.ownerAuth!.isRecoveryLinkedToGoogle();
+    if (linker != null && !reconnect) {
       if (password == null || password.isEmpty) {
         throw StateError('Enter your current Lotus ERP password.');
       }
@@ -51,7 +55,16 @@ class _DriveConnection {
         'Choose your company Google account in the browser. Return here after approval.');
     auth.onBrowserApproval = () => _phase('Verifying Google Drive access…');
     try {
-      await auth.signIn();
+      final owner = await c.ownerAuth?.getUserDetails();
+      if (_cancelled.isCompleted) {
+        throw StateError('Google connection cancelled.');
+      }
+      final email = owner?['username'] as String?;
+      if (email != null) {
+        await auth.signInFor(email, renewConsent: auth.connected);
+      } else {
+        await auth.signIn();
+      }
     } finally {
       auth.onBrowserApproval = null;
     }
@@ -63,8 +76,16 @@ class _DriveConnection {
         if (identity == null) {
           throw StateError('Google did not verify the selected account.');
         }
-        await linker.link(identity, password!);
+        if (reconnect) {
+          if (!await linker.isLinked(identity.subject)) {
+            throw StateError(
+                'Choose the original Google account for this company.');
+          }
+        } else {
+          await linker.link(identity, password!);
+        }
         c.recoveryLinked = true;
+        c.resetProtection();
       } catch (_) {
         c.recoveryLinked = false;
         await auth.forgetLocalConnection();

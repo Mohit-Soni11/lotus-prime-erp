@@ -334,7 +334,10 @@ class _LoginScreenState extends State<LoginScreen> {
           barrierDismissible: false,
           builder: (_) => DeviceRecoveryDialog(
               email: _username.text.trim(), auth: _authService));
-      if (!mounted || recovered != true) return;
+      if (!mounted || recovered != true) {
+        _authService.endBackupLogin();
+        return;
+      }
     }
     if (result.code == AuthResultCode.syncRestart ||
         result.code == AuthResultCode.deviceRecovery) {
@@ -344,7 +347,7 @@ class _LoginScreenState extends State<LoginScreen> {
           builder: (dialog) => AlertDialog(
                 title: const Text('Company downloaded'),
                 content: const Text(
-                    'Your latest records have been verified. Restart Lotus ERP and sign in again to open them.'),
+                    'Your latest records have been verified. Restart Lotus ERP to continue with the verified account.'),
                 actions: [
                   FilledButton(
                       onPressed: () => Navigator.pop(dialog),
@@ -352,6 +355,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
               ));
       try {
+        await _authService.prepareRestoreRestart();
         await BackupRuntime.instance.restartForRestore();
       } catch (_) {
         if (mounted) {

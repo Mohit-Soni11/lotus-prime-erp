@@ -37,7 +37,8 @@ class MobileRecovery {
 
   // Separate from legacy mobile links. Only a verified Firebase owner with
   // the corresponding Google identity can retrieve both halves.
-  Future<void> enableOwnerRecovery(String key, {required String linkedSubject}) async {
+  Future<void> enableOwnerRecovery(String key,
+      {required String linkedSubject}) async {
     BackupCipher.validate(key);
     await _access(null, enrollKey: key, linkedSubject: linkedSubject);
   }

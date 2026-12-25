@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../authentication/domain/cloud_auth_gateway.dart';
 import '../../settings/backup_restore/application/backup_key_store.dart';
 import '../../settings/backup_restore/application/backup_runtime.dart';
+import '../../settings/backup_restore/application/backup_coordinator.dart';
 import '../../settings/backup_restore/data/backup_locations.dart';
 import '../../settings/backup_restore/data/backup_store.dart';
 import '../data/company_snapshot.dart';
@@ -104,6 +105,19 @@ class SyncRuntime extends ChangeNotifier {
             fresh: fresh,
             recoverTag: recoverTag,
             drive: _drive(session, interactive: recoverTag != null)));
+    if (fresh && recoverTag != null && result == OpenCompany.restart) {
+      final backup = await BackupRuntime.instance.coordinator();
+      final subject = backup.drive.auth.subject;
+      if (subject != null &&
+          backup.drive.auth.email?.toLowerCase() ==
+              session.email.toLowerCase()) {
+        try {
+          await backup.rememberRestoredDrive(subject);
+        } catch (_) {
+          // The transferred company can still open if the Windows vault is busy.
+        }
+      }
+    }
     enabled = result == OpenCompany.active;
     return result;
   }

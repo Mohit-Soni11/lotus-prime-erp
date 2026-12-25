@@ -3,6 +3,7 @@ import 'dart:io';
 import '../../../core/storage/company_workspace.dart';
 import '../data/offline_access.dart';
 import '../../company_sync/application/company_sync.dart';
+import '../../settings/backup_restore/application/backup_runtime.dart';
 import '../../company_sync/application/sync_runtime.dart';
 import '../../company_sync/data/realtime_store.dart';
 
@@ -48,7 +49,27 @@ class AuthService
   RecoveryRequired? recovery;
   ({CloudSession session, DateTime expires})? _backupLogin;
 
-  void endBackupLogin() => _backupLogin = null;
+  ({CloudSession value, DateTime expires})? _recentLogin;
+
+  void endBackupLogin() {
+    _backupLogin = null;
+    _recentLogin = null;
+  }
+
+  bool canResumeLogin(String email) {
+    final recent = _recentLogin;
+    return recent != null &&
+        _owner == null &&
+        recent.value.email == email.trim().toLowerCase() &&
+        _clock().isBefore(recent.expires);
+  }
+
+  Future<void> prepareRestoreRestart() async {
+    final recent = _recentLogin;
+    if (recent == null || !canResumeLogin(recent.value.email)) return;
+    await BackupRuntime.instance.prepareSignIn(recent.value);
+    endBackupLogin();
+  }
 
   Future<CloudSession> backupAuthorization(
       {String? freshOwner, String? password, String? mobile}) async {
@@ -341,6 +362,7 @@ class AuthService
     recovery = null;
     endBackupLogin();
     final generation = ++_generation;
+    CloudSession? verifiedLogin;
     try {
       final email = username.trim().toLowerCase();
       if (!_validEmail(email) || password.isEmpty) {
@@ -367,14 +389,22 @@ class AuthService
             'Open the verified account in a separate company workspace.');
       }
       if (account != null) _checkIdentity(account, session);
+      verifiedLogin = session;
       if (sync != null &&
           await sync!.check(session, fresh: account == null) ==
               OpenCompany.restart) {
+        if (generation != _generation) throw _mismatch;
+        _recentLogin =
+            (value: session, expires: _clock().add(const Duration(minutes: 4)));
         return const AuthResult(AuthResultCode.syncRestart,
             'Latest company records verified. Restart to finish opening this company.');
       }
       if (account == null) {
         // A verified login can start recovery, never grant access to unrelated files.
+        _recentLogin = (
+          value: session,
+          expires: _clock().add(const Duration(minutes: 10))
+        );
         _backupLogin = (
           session:
               CloudSession(session.uid, session.email, session.idToken, ''),
@@ -388,6 +418,13 @@ class AuthService
       _changes.add(_owner);
       return const AuthResult(AuthResultCode.success, 'Signed in.');
     } on RecoveryRequired catch (error) {
+      if (verifiedLogin == null || generation != _generation) {
+        return const AuthResult(AuthResultCode.failure, 'Sign in again.');
+      }
+      _recentLogin = (
+        value: verifiedLogin,
+        expires: _clock().add(const Duration(minutes: 4))
+      );
       recovery = error;
       return AuthResult(
           AuthResultCode.deviceRecovery,
@@ -410,7 +447,12 @@ class AuthService
     final generation = _generation;
     if (pending == null || sync == null || _owner != null) throw _mismatch;
     final normalized = email.trim().toLowerCase();
-    final verified = await _cloud.signIn(normalized, password);
+    final verified = !freeze &&
+            pending is DriveRestoreRequired &&
+            canResumeLogin(normalized) &&
+            password.isEmpty
+        ? _recentLogin!.value
+        : await _cloud.signIn(normalized, password);
     final account = await _accounts.read();
     if (account != null) _checkIdentity(account, verified);
     if (generation != _generation ||
@@ -428,6 +470,8 @@ class AuthService
     if (result != OpenCompany.restart) {
       throw const SyncFailure('Company state changed. Sign in again.');
     }
+    _recentLogin =
+        (value: verified, expires: _clock().add(const Duration(minutes: 2)));
     recovery = null;
     return true;
   }
