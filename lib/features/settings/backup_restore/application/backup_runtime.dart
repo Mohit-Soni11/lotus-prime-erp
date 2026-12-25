@@ -54,7 +54,7 @@ class BackupRuntime {
             c.phase.contains('backup') ||
             c.phase.contains('Uploading'));
     final title = working
-        ? 'Backing up…'
+        ? (c.uploading ? 'Uploading to Drive' : 'Backing up…')
         : pending > 0
             ? 'Drive pending · $pending'
             : retryRecovery
@@ -240,11 +240,16 @@ class BackupRuntime {
       // This coordinator lives for the application lifetime. Progress events
       // do not replace the catalog, so avoid rescanning it on every chunk.
       var catalog = coordinator.records;
+      var uploading = coordinator.uploadingId;
       _pendingUploads.value = coordinator.pendingUploads;
       _updateStatus(coordinator);
       coordinator.addListener(() {
         _updateStatus(coordinator);
-        if (identical(catalog, coordinator.records)) return;
+        if (identical(catalog, coordinator.records) &&
+            uploading == coordinator.uploadingId) {
+          return;
+        }
+        uploading = coordinator.uploadingId;
         catalog = coordinator.records;
         _pendingUploads.value = coordinator.pendingUploads;
       });

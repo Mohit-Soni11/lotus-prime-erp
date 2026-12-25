@@ -229,6 +229,7 @@ class _CompanyCreationPanelState extends State<CompanyCreationPanel> {
                         if (_email.text.trim().isNotEmpty) ...[
                           const SizedBox(height: 10),
                           CompanyEmailVerificationSection(
+                            email: _email.text.trim().toLowerCase(),
                             canVerify: !widget.isLoading &&
                                 !_isSubmitting &&
                                 AuthFieldValidator.email(_email.text) == null,

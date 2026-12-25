@@ -104,8 +104,15 @@ class BackupCoordinator extends ChangeNotifier {
   final Future<void> Function()? requireLocalOwner;
   final Future<void> Function()? requireRestoreOwner;
   final Future<void> Function()? requireUploadOwner;
+  // The catalog retains the retry marker until the upload is durable, even
+  // while the UI shows this record as actively transferring.
+  String? _uploadingId;
+  String? get uploadingId => _uploadingId;
+  bool get uploading => _uploadingId != null;
+  bool get backgroundBackup => busy && background;
   int get pendingUploads => records
       .where((entry) =>
+          entry.id != _uploadingId &&
           entry.cloudError != null &&
           entry.driveId == null &&
           entry.localPath != null)
@@ -122,6 +129,11 @@ class BackupCoordinator extends ChangeNotifier {
   bool runsWhenClosed = false;
   ({int used, int? limit})? storage;
   DateTime? lastDriveCheck;
+  int _operationVersion = 0;
+  Future<void>? _catalogCommit;
+  int? _historyRevision;
+  bool get checkingHistory => _historyRevision == _operationVersion;
+  String? historyWarning;
   bool background = false;
   BackupRecord? get lastCloud => [...cloudRecords, ...records]
       .where((r) => r.driveId != null && r.confirmedAt != null)
@@ -190,6 +202,7 @@ class BackupCoordinator extends ChangeNotifier {
     if (recoveryLinker != null && !linked && drive.auth.connected) {
       resetProtection();
       await drive.auth.forgetLocalConnection();
+      historyWarning = null;
       cloudRecords = [];
       storage = null;
       lastDriveCheck = null;
@@ -270,6 +283,7 @@ class BackupCoordinator extends ChangeNotifier {
         await drive.auth.secrets.delete(OwnerProtection._restore);
         await drive.auth.disconnect();
         recoveryLinked = false;
+        historyWarning = null;
         cloudRecords = [];
         storage = null;
         lastDriveCheck = null;
@@ -279,6 +293,7 @@ class BackupCoordinator extends ChangeNotifier {
 
   Future<void> refreshCloud() =>
       _operation('Loading Google Drive backups', () async {
+        historyWarning = null;
         await requireOwner();
         await _requireCompanyDrive();
         await _refreshInventory();
@@ -365,15 +380,20 @@ class BackupCoordinator extends ChangeNotifier {
         record =
             record.uploadFailed('Cloud backup pending. Local copy verified.');
       }
+      final uploadNow = destination.googleDriveEnabled &&
+          !deferDrive &&
+          record.localPath != null;
+      if (uploadNow) {
+        _uploadingId = record.id;
+        phase = 'Local copy verified. Preparing Google Drive upload…';
+      }
       await store.put(record);
       settings = destination.copyWith(
           schedule: destination.schedule.completed(DateTime.now()));
       await store.saveSettings(settings!);
       records = await store.records();
       _emit();
-      if (destination.googleDriveEnabled &&
-          !deferDrive &&
-          record.localPath != null) {
+      if (uploadNow) {
         try {
           if (keepLocal && requireLocalOwner != null) {
             await (requireUploadOwner ?? requireOwner)();
@@ -421,7 +441,8 @@ class BackupCoordinator extends ChangeNotifier {
       await _retireReplacedVersion(id, record.id);
     }
     lastDriveCheck = DateTime.now();
-    await _loadQuota();
+    historyWarning = null;
+    unawaited(_loadQuota());
     return record.uploaded(id);
   }
 
@@ -447,6 +468,8 @@ class BackupCoordinator extends ChangeNotifier {
 
   Future<void> retryUpload(BackupRecord record) =>
       _operation('Uploading saved backup', () async {
+        _uploadingId = record.id;
+        _emit();
         await (requireUploadOwner ?? requireOwner)();
         await _requireCompanyDrive();
         var uploaded = await _upload(record);
@@ -580,12 +603,17 @@ class BackupCoordinator extends ChangeNotifier {
     if (restorePending) {
       throw StateError('Restart Lotus ERP to complete the prepared restore.');
     }
+    _operationVersion++;
     busy = true;
     phase = label;
     error = null;
     progress = null;
     _emit();
     try {
+      // Network reads never hold the operations lock. Only the short atomic
+      // catalog write must finish before the next operation uses its records.
+      final commit = _catalogCommit;
+      if (commit != null) await commit;
       final refreshing = _refreshingConnection;
       if (refreshing != null) {
         try {
@@ -602,6 +630,7 @@ class BackupCoordinator extends ChangeNotifier {
           .replaceFirst('FormatException: ', '');
       rethrow;
     } finally {
+      _uploadingId = null;
       busy = false;
       signingIn = false;
       progress = null;

@@ -30,6 +30,20 @@ class BackupDestinationPanels extends StatelessWidget {
   final ValueChanged<bool> onLocalEnabled;
   final ValueChanged<bool> onDriveEnabled;
 
+  String _driveStatus(bool enabled) {
+    if (!enabled) return 'Connected · Drive backup is off';
+    if (controller.uploading) {
+      return 'Connected · Uploading to Google Drive…';
+    }
+    if (controller.checkingHistory) {
+      return 'Connected · Checking Drive history…';
+    }
+    if (controller.historyWarning case final String warning) return warning;
+    final confirmed = controller.lastCloud?.confirmedAt;
+    if (confirmed == null) return 'Connected · No verified copy listed yet';
+    return 'Last verified · ${DateFormat('d MMM, h:mm a').format(confirmed.toLocal())}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final savingSelection =
@@ -93,7 +107,9 @@ class BackupDestinationPanels extends StatelessWidget {
                       side:
                           const BorderSide(color: BackupWorkspaceTheme.gold))),
               OutlinedButton.icon(
-                  onPressed: disabled ? null : onOpenFolder,
+                  onPressed: disabled && !controller.backgroundBackup
+                      ? null
+                      : onOpenFolder,
                   icon: const Icon(Icons.folder_open_rounded, size: 18),
                   label: const Text('Open Folder')),
             ]),
@@ -160,12 +176,7 @@ class BackupDestinationPanels extends StatelessWidget {
         ]),
         if (connected) ...[
           const SizedBox(height: 10),
-          Text(
-              !driveSelected
-                  ? 'Connected · Drive backup is off'
-                  : controller.lastCloud == null
-                      ? 'Connected · No verified copy listed yet'
-                      : 'Last verified · ${DateFormat('d MMM, h:mm a').format(controller.lastCloud!.confirmedAt!.toLocal())}',
+          Text(_driveStatus(driveSelected),
               style: const TextStyle(
                   fontSize: 13,
                   color: BackupWorkspaceTheme.ink,

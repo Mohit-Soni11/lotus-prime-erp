@@ -5,6 +5,7 @@ import 'luxury_auth_palette.dart';
 class CompanyEmailVerificationSection extends StatelessWidget {
   const CompanyEmailVerificationSection({
     super.key,
+    required this.email,
     required this.canVerify,
     required this.isVerifying,
     required this.isVerified,
@@ -13,6 +14,7 @@ class CompanyEmailVerificationSection extends StatelessWidget {
     this.error,
   });
 
+  final String email;
   final bool canVerify;
   final bool isVerifying;
   final bool isVerified;
@@ -57,10 +59,10 @@ class CompanyEmailVerificationSection extends StatelessWidget {
                     child: Text(
                       error ??
                           (isVerifying
-                              ? 'Complete Google sign-in in your browser. If you closed it, cancel and retry.'
+                              ? 'Verify $email in your browser. If it is missing, select “Use another account”.'
                               : isVerified
                                   ? 'Email verified and linked to Google Drive backup.'
-                                  : 'Use this Google account for Drive backup, automatic recovery and company sync.'),
+                                  : 'Use this email for Drive backup, recovery and sync. On Windows, we look for a matching Chrome profile on this PC.'),
                       style: TextStyle(
                         color: error != null
                             ? const Color(0xFFB42318)

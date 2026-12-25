@@ -171,6 +171,8 @@ void main() {
     await tester.pump();
     expect(
         find.widgetWithText(OutlinedButton, 'Cancel & Retry'), findsOneWidget);
+    expect(find.textContaining('Verify owner@example.com in your browser'),
+        findsOneWidget);
 
     await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel & Retry'));
     await tester.pumpAndSettle();

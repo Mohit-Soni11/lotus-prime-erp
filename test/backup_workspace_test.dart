@@ -62,6 +62,53 @@ Future<void> _pump(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('background backup keeps folder and schedule editing available',
+      (tester) async {
+    late (BackupFixture, BackupCoordinator) data;
+    await tester.runAsync(() async {
+      data = await _controller();
+    });
+    final controller = data.$2;
+    await tester.binding.setSurfaceSize(const Size(1366, 1000));
+    addTearDown(() async {
+      controller.dispose();
+      await tester.runAsync(() => data.$1.directory.delete(recursive: true));
+      await tester.binding.setSurfaceSize(null);
+    });
+    controller
+      ..background = true
+      ..busy = true
+      ..phase = 'Creating a verified local backup';
+    await tester.pumpWidget(MaterialApp(
+        home: BackupRestoreScreen(controller: controller, onBack: () {})));
+    await _pump(tester);
+    expect(find.textContaining('Working in the background'), findsOneWidget);
+    expect(find.text('LOADING DATA'), findsNothing);
+    expect(
+        tester
+            .widget<OutlinedButton>(
+                find.widgetWithText(OutlinedButton, 'Open Folder'))
+            .onPressed,
+        isNotNull);
+    expect(
+        tester
+            .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Back Up Now'))
+            .onPressed,
+        isNull);
+    expect(
+        tester
+            .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Save Schedule'))
+            .onPressed,
+        isNull);
+    final frequency = find.byKey(const ValueKey('backup-frequency'));
+    await tester.ensureVisible(frequency);
+    await tester.tap(frequency);
+    await _pump(tester);
+    expect(find.text('Weekly'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('exit can stop a pending owner check and enable local backup',
       (tester) async {
     final pending = Completer<void>();

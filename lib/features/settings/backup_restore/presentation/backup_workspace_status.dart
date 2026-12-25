@@ -41,9 +41,7 @@ class BackupWorkspaceOverview extends StatelessWidget {
         final backupType = _SummaryDetail(
           icon: Icons.storage_rounded,
           label: 'Backup Type',
-          value: controller.pendingUploads > 0
-              ? 'Drive pending (${controller.pendingUploads})'
-              : _backupType(latest),
+          value: _backupType(latest),
         );
         // The primary summary intentionally remains a single information bar on
         // desktop, matching the Backup & Restore workspace layout.
@@ -75,7 +73,19 @@ class BackupWorkspaceOverview extends StatelessWidget {
   }
 
   String _backupType(BackupRecord? record) {
-    if (record == null) return 'No destination selected';
+    if (controller.uploading) return 'Uploading to Drive…';
+    if (controller.pendingUploads > 0) {
+      return 'Drive pending (${controller.pendingUploads})';
+    }
+    if (record == null) {
+      final settings = controller.settings!;
+      if (settings.googleDriveEnabled) {
+        return settings.localEnabled
+            ? 'Local + Google Drive'
+            : 'Google Drive Backup';
+      }
+      return settings.localEnabled ? 'Local only' : 'No destination selected';
+    }
     if (record.localPath != null && record.driveId != null) {
       return 'Local + Google Drive';
     }

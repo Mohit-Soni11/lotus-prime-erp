@@ -75,6 +75,8 @@ void main() {
 
   test('company and backup consent excludes sensitive Gmail permission',
       () async {
+    var googleEmail = 'other@example.test';
+    final secrets = MemoryBackupSecrets();
     final http = FakeBackupHttp((uri, method, headers, body) async {
       if (uri.path == '/token') {
         return backupJsonResponse({
@@ -85,17 +87,19 @@ void main() {
         });
       }
       return backupJsonResponse({
-        'email': 'owner@example.test',
+        'email': googleEmail,
         'sub': 'owner-google',
         'email_verified': true,
       });
     });
     final auth = GoogleDriveAuth(
       http: http,
-      secrets: MemoryBackupSecrets(),
+      secrets: secrets,
       applicationClient:
           const GoogleDriveClient(clientId: 'test.apps.googleusercontent.com'),
       openBrowser: (uri) async {
+        expect(uri.queryParameters['login_hint'], 'owner@example.test');
+        expect(uri.queryParameters['prompt'], 'select_account');
         final scopes = uri.queryParameters['scope']!.split(' ');
         expect(scopes, contains(GoogleDriveAuth.driveScope));
         expect(scopes,
@@ -118,7 +122,16 @@ void main() {
       },
     );
     await auth.load();
-    await auth.signIn();
+    Future<void> verify() =>
+        auth.signInFor(' Owner@Example.test ', companyRegistration: true);
+    await expectLater(
+        verify(),
+        throwsA(isA<StateError>().having((e) => e.message, 'expected account',
+            contains('owner@example.test'))));
+    expect(auth.connected, isFalse);
+    expect(secrets.values.containsKey('google-tokens'), isFalse);
+    googleEmail = 'owner@example.test';
+    await verify();
     expect(auth.connected, isTrue);
   });
 

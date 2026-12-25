@@ -51,7 +51,7 @@ class CompanyGoogleEnrollment {
       if (_verificationCancelled) {
         throw StateError('Google sign-in was cancelled. Try again.');
       }
-      await google.signInFor(email);
+      await google.signInFor(email, companyRegistration: true);
       if (_verificationCancelled) {
         throw StateError('Google sign-in was cancelled. Try again.');
       }

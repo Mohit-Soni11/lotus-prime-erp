@@ -10,6 +10,8 @@ class BackupHistoryPanel extends StatefulWidget {
     required this.records,
     required this.enabled,
     required this.connected,
+    this.allowSelection = false,
+    this.refreshing = false,
     required this.onRefreshCloud,
     this.onBrowse,
     required this.onRestore,
@@ -20,6 +22,8 @@ class BackupHistoryPanel extends StatefulWidget {
   final List<BackupRecord> records;
   final bool enabled;
   final bool connected;
+  final bool allowSelection;
+  final bool refreshing;
   final VoidCallback onRefreshCloud;
   final VoidCallback onPickLocal;
   final ValueChanged<BackupRecord>? onBrowse;
@@ -64,7 +68,9 @@ class _BackupHistoryPanelState extends State<BackupHistoryPanel> {
         if (widget.connected)
           IconButton(
             tooltip: 'Refresh Google Drive backups',
-            onPressed: widget.enabled ? widget.onRefreshCloud : null,
+            onPressed: widget.enabled && !widget.refreshing
+                ? widget.onRefreshCloud
+                : null,
             icon: const Icon(Icons.refresh_rounded),
             style: IconButton.styleFrom(
               foregroundColor: BackupWorkspaceTheme.amber,
@@ -111,8 +117,8 @@ class _BackupHistoryPanelState extends State<BackupHistoryPanel> {
               label: label,
               records: records,
               selectedRecordId: _selectedRecordId,
-              enabled: widget.enabled,
-              connected: widget.connected,
+              enabled: widget.enabled || widget.allowSelection,
+              connected: widget.connected && widget.enabled,
               onSelect: (record) =>
                   setState(() => _selectedRecordId = record.id),
               onRetryUpload: widget.onRetryUpload,

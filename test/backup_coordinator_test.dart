@@ -53,6 +53,9 @@ void main() {
   late BackupCoordinator controller;
   late ReceivePort ownerPort;
   late bool uploadSucceeds;
+  Completer<void>? historyGate;
+  Completer<void>? historyStarted;
+  Completer<void>? quotaGate;
   final cloud = <Map<String, dynamic>>[];
   var uploads = 0;
   String? patchTarget;
@@ -60,6 +63,9 @@ void main() {
   Map<String, dynamic>? metadata;
   late _FakeGoogleRecoveryLinker recoveryLinker;
   setUp(() async {
+    historyGate = null;
+    historyStarted = null;
+    quotaGate = null;
     uploadSucceeds = false;
     cloud.clear();
     patchTarget = null;
@@ -82,9 +88,15 @@ void main() {
         return const BackupHttpResponse(503, {}, Stream.empty());
       }
       if (uri.path == '/drive/v3/files') {
-        return backupJsonResponse({'files': cloud});
+        final result = backupJsonResponse({'files': cloud});
+        if (historyGate != null) {
+          historyStarted!.complete();
+          await historyGate!.future;
+        }
+        return result;
       }
       if (uri.path == '/drive/v3/about') {
+        if (quotaGate != null) await quotaGate!.future;
         return backupJsonResponse({
           'storageQuota': {'limit': '9000', 'usage': '3500'}
         });
@@ -249,6 +261,74 @@ void main() {
         googleDriveEnabled: true));
     await controller.backupNow();
   }
+
+  test('a page refresh cannot block a backup or apply stale Drive history',
+      () async {
+    uploadSucceeds = true;
+    recoveryLinker.linked = true;
+    await controller.refreshCompanyConnection();
+    await controller
+        .saveSettings(controller.settings!.copyWith(googleDriveEnabled: true));
+    historyStarted = Completer<void>();
+    final gate = historyGate = Completer<void>();
+    final refresh = controller.checkDriveHistory();
+    await historyStarted!.future;
+    expect(controller.checkingHistory, isTrue);
+    expect(controller.busy, isFalse);
+    await controller.checkDriveHistory();
+    historyGate = null;
+    await controller.backupNow();
+    gate.complete();
+    await refresh;
+    expect(controller.checkingHistory, isFalse);
+    expect(controller.cloudRecords.single.driveId, isNotNull);
+    expect((await controller.store.records()).single.driveId, isNotNull);
+    expect(controller.pendingUploads, 0);
+    expect(controller.error, isNull);
+  });
+
+  test('Drive history errors keep cached copies and allow a later refresh',
+      () async {
+    await startDrive();
+    await controller.refreshCompanyConnection();
+    uploadSucceeds = false;
+    await controller.checkDriveHistory();
+    expect(controller.historyWarning, isNotNull);
+    expect(controller.records.single.driveId, isNotNull);
+    expect(controller.busy, isFalse);
+    uploadSucceeds = true;
+    cloud.clear();
+    await controller.checkDriveHistory();
+    expect(controller.historyWarning, isNull);
+    expect(controller.pendingUploads, 1);
+    expect(controller.records.single.localPath, isNotNull);
+  });
+
+  test('active upload is retryable after a crash but not shown as pending',
+      () async {
+    uploadSucceeds = true;
+    recoveryLinker.linked = true;
+    await controller.saveSettings(controller.settings!.copyWith(
+        googleDriveEnabled: true,
+        schedule: const BackupSchedule(frequency: BackupFrequency.hourly)));
+    historyStarted = Completer<void>();
+    historyGate = Completer<void>();
+    quotaGate = Completer<void>();
+    final backup = controller.scheduledTick(DateTime(2030, 1, 2, 14));
+    await historyStarted!.future;
+    expect(controller.backgroundBackup, isTrue);
+    expect(controller.uploadingId, controller.records.single.id);
+    expect(controller.pendingUploads, 0);
+    expect((await controller.store.records()).single.cloudError, isNotNull);
+    historyGate!.complete();
+    await backup.timeout(const Duration(seconds: 4));
+    expect(controller.uploading, isFalse);
+    expect(controller.busy, isFalse);
+    expect(controller.records.single.driveId, isNotNull);
+    expect(controller.pendingUploads, 0);
+    expect(controller.storage, isNull);
+    quotaGate!.complete();
+  });
 
   test(
       'Drive outage on repeated backup queues a retry instead of reporting success',

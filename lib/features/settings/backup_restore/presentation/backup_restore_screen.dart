@@ -93,7 +93,11 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
 
   List<BackupRecord> _recoveryRecords(BackupCoordinator controller) {
     final byId = <String, BackupRecord>{
-      for (final record in controller.records) record.id: record,
+      for (final record in controller.records)
+        record.id:
+            record.id == controller.uploadingId && record.cloudError != null
+                ? record.localOnly
+                : record,
     };
     for (final cloudRecord in controller.cloudRecords) {
       final saved = byId[cloudRecord.id];
@@ -122,10 +126,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
         !controller.busy &&
         !controller.restorePending) {
       // Show cached local history immediately, while checking live Drive status.
-      unawaited(controller
-          .refreshCloud()
-          .catchError((Object _) {})
-          .whenComplete(() async {
+      unawaited(controller.checkDriveHistory().whenComplete(() async {
         if (controller.settings?.googleDriveEnabled == true) {
           await controller.ensureRecovery();
         }
@@ -428,7 +429,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                             onBack: controller.restorePending
                                 ? null
                                 : widget.onBack,
-                            busy: controller.busy && !savingSettings),
+                            busy: controller.busy &&
+                                !savingSettings &&
+                                !controller.backgroundBackup),
                         body: SingleChildScrollView(
                             padding: EdgeInsets.all(
                                 MediaQuery.sizeOf(context).width < 600
@@ -451,15 +454,19 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                   if (controller.keyProvider != null)
                                     BackupProtectionPanel(
                                         controller: controller, run: _action),
-                                  if (controller.busy &&
-                                      !savingSettings &&
-                                      !controller.background) ...[
+                                  if (controller.busy && !savingSettings) ...[
                                     const SizedBox(height: 16),
                                     LinearProgressIndicator(
-                                        value: controller.progress),
+                                        value: controller.progress == 0
+                                            ? null
+                                            : controller.progress),
                                     const SizedBox(height: 8),
                                     Row(children: [
-                                      Expanded(child: Text(controller.phase)),
+                                      Expanded(
+                                          child: Text(controller
+                                                  .backgroundBackup
+                                              ? '${controller.phase} · Working in the background'
+                                              : controller.phase)),
                                       if (controller.signingIn)
                                         TextButton(
                                             onPressed: controller.cancelSignIn,
@@ -564,7 +571,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                     ),
                                   BackupSchedulePanel(
                                       schedule: controller.settings!.schedule,
-                                      enabled: enabled,
+                                      enabled: enabled ||
+                                          controller.backgroundBackup,
+                                      canSave: !controller.busy,
                                       localEnabled:
                                           controller.settings!.localEnabled,
                                       googleDriveEnabled: controller
@@ -592,11 +601,14 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                     ),
                                   BackupHistoryPanel(
                                       records: _recoveryRecords(controller),
+                                      allowSelection:
+                                          controller.backgroundBackup,
+                                      refreshing: controller.checkingHistory,
                                       connected:
                                           controller.companyDriveConnected,
                                       enabled: enabled,
                                       onRefreshCloud: () =>
-                                          _action(controller.refreshCloud),
+                                          _action(controller.checkDriveHistory),
                                       onPickLocal: () => _pickLocal(controller),
                                       onBrowse: (record) => _restore(controller,
                                           record: record, browse: true),

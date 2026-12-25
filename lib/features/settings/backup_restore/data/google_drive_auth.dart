@@ -1,5 +1,4 @@
 import 'dart:async';
-import '../../../../core/storage/company_workspace.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -7,6 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../../core/platform/company_verification_browser.dart';
+import '../../../../core/storage/company_workspace.dart';
 import '../domain/google_drive_client.dart';
 import 'backup_http_transport.dart';
 
@@ -45,8 +46,15 @@ class GoogleDriveAuth {
       this.localDevelopmentConfigPath,
       Future<bool> Function(Uri)? openBrowser})
       : secrets = secrets ?? const SecureBackupSecretStore(),
-        openBrowser = openBrowser ??
-            ((uri) => launchUrl(uri, mode: LaunchMode.externalApplication));
+        openBrowser = openBrowser ?? _openDefault,
+        _registrationBrowser = openBrowser == null
+            ? const CompanyVerificationBrowser(openDefault: _openDefault)
+            : CompanyVerificationBrowser(
+                openDefault: openBrowser, lookup: (_) async => null);
+
+  static Future<bool> _openDefault(Uri uri) =>
+      launchUrl(uri, mode: LaunchMode.externalApplication);
+  final CompanyVerificationBrowser _registrationBrowser;
   final BackupHttpTransport http;
   final BackupSecretStore secrets;
   final GoogleDriveClient applicationClient;
@@ -138,19 +146,23 @@ class GoogleDriveAuth {
 
   String? _loginHint;
   bool _renewConsent = false;
+  bool _companyRegistration = false;
   bool _consentRequired = false;
 
-  Future<void> signInFor(String ownerEmail, {bool renewConsent = false}) async {
+  Future<void> signInFor(String ownerEmail,
+      {bool renewConsent = false, bool companyRegistration = false}) async {
     if (_cancel != null) {
       throw StateError('Google sign-in is already in progress.');
     }
     _loginHint = ownerEmail.trim().toLowerCase();
     _renewConsent = renewConsent;
+    _companyRegistration = companyRegistration;
     try {
       await signIn();
     } finally {
       _loginHint = null;
       _renewConsent = false;
+      _companyRegistration = false;
     }
   }
 
@@ -223,8 +235,13 @@ class GoogleDriveAuth {
         cancellation.future
             .then((_) => throw StateError('Google sign-in was cancelled.')),
       ]);
+      final opening = _companyRegistration
+          ? _registrationBrowser.open(authorize,
+              cancelled: () =>
+                  cancellation.isCompleted || _cancel != cancellation)
+          : openBrowser(authorize);
       final responses = await Future.wait<String>([
-        openBrowser(authorize).then((opened) {
+        opening.then((opened) {
           if (!opened) {
             throw StateError('Could not open your browser for Google sign-in.');
           }
@@ -261,7 +278,8 @@ class GoogleDriveAuth {
           _fetchVerifiedIdentity(tokens['access_token'] as String));
       if (_loginHint?.isNotEmpty == true &&
           identity.email.trim().toLowerCase() != _loginHint) {
-        throw StateError('Use the Google account matching your company email.');
+        throw StateError(
+            'Google returned a different account. Choose $_loginHint or select “Use another account” and sign in with that email.');
       }
       final verifiedTokens = {
         ...tokens,

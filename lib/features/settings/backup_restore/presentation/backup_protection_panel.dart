@@ -63,7 +63,7 @@ class BackupProtectionPanel extends StatelessWidget {
               Wrap(spacing: 10, runSpacing: 8, children: [
                 if (controller.recoveryMobile case final String number)
                   OutlinedButton.icon(
-                      onPressed: controller.busy
+                      onPressed: controller.busy && !controller.backgroundBackup
                           ? null
                           : () => showDialog<void>(
                               context: context,

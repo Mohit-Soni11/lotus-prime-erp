@@ -12,6 +12,7 @@ class BackupSchedulePanel extends StatefulWidget {
     super.key,
     required this.schedule,
     required this.enabled,
+    this.canSave = true,
     required this.localEnabled,
     required this.googleDriveEnabled,
     required this.localFolder,
@@ -20,6 +21,7 @@ class BackupSchedulePanel extends StatefulWidget {
 
   final BackupSchedule schedule;
   final bool enabled;
+  final bool canSave;
   final bool localEnabled;
   final bool googleDriveEnabled;
   final String localFolder;
@@ -162,6 +164,7 @@ class _BackupSchedulePanelState extends State<BackupSchedulePanel> {
             children: [
               FilledButton.icon(
                 onPressed: !widget.enabled ||
+                        !widget.canSave ||
                         (automatic &&
                             !widget.localEnabled &&
                             !widget.googleDriveEnabled)

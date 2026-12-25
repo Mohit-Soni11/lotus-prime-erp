@@ -1,5 +1,48 @@
 part of 'backup_coordinator.dart';
 
+extension BackupHistoryRefresh on BackupCoordinator {
+  /// A page visit must not block a backup or overwrite a newer catalog.
+  Future<void> checkDriveHistory() async {
+    if (_disposed ||
+        busy ||
+        restorePending ||
+        checkingHistory ||
+        !companyDriveConnected) {
+      return;
+    }
+    final revision = _operationVersion;
+    final subject = drive.auth.subject;
+    final owner = ownerAuth?.currentUserId;
+    bool current() =>
+        !_disposed &&
+        !busy &&
+        !restorePending &&
+        _operationVersion == revision &&
+        companyDriveConnected &&
+        drive.auth.subject == subject &&
+        ownerAuth?.currentUserId == owner;
+    _historyRevision = revision;
+    historyWarning = null;
+    _emit();
+    try {
+      await requireOwner().timeout(const Duration(seconds: 20));
+      if (!current()) return;
+      await _requireCompanyDrive();
+      if (current()) await _refreshInventory(current: current);
+    } catch (_) {
+      if (current()) {
+        historyWarning =
+            'Drive history could not refresh. Showing saved records. Retry with Refresh in Backups & Recovery.';
+      }
+    } finally {
+      if (_historyRevision == revision) {
+        _historyRevision = null;
+        _emit();
+      }
+    }
+  }
+}
+
 extension _BackupCloudCatalog on BackupCoordinator {
   /// A Drive-only job may have staged a second archive during an outage.
   /// Reconcile it only with the immediately preceding, verified recovery point.
@@ -41,12 +84,23 @@ extension _BackupCloudCatalog on BackupCoordinator {
   }
 
   Future<void> _loadQuota() async {
+    final subject = drive.auth.subject;
+    final revision = _operationVersion;
+    ({int used, int? limit})? quota;
     try {
-      storage = await drive.quota().timeout(const Duration(seconds: 5));
+      quota = await drive.quota().timeout(const Duration(seconds: 5));
     } catch (_) {
       // A missing quota estimate does not invalidate an acknowledged upload.
-      storage = null;
+      return;
     }
+    if (_disposed ||
+        revision != _operationVersion ||
+        subject != drive.auth.subject ||
+        !drive.auth.connected) {
+      return;
+    }
+    storage = quota;
+    _emit();
   }
 
   Future<BackupRecord?> _confirmedPrevious(BackupRecord? latest) async {
@@ -60,7 +114,7 @@ extension _BackupCloudCatalog on BackupCoordinator {
       final checked = await drive.confirm(latest, await drive.list());
       if (checked != null) {
         lastDriveCheck = DateTime.now();
-        await _loadQuota();
+        unawaited(_loadQuota());
       }
       return checked;
     } catch (_) {
@@ -69,10 +123,11 @@ extension _BackupCloudCatalog on BackupCoordinator {
     }
   }
 
-  Future<void> _refreshInventory() async {
+  Future<void> _refreshInventory({bool Function()? current}) async {
     final remote = await drive.list().timeout(const Duration(seconds: 15),
         onTimeout: () => throw StateError(
             'Drive history took too long. Local backups are available. Refresh to retry.'));
+    if (current?.call() == false) return;
     final indexed = {for (final r in remote) r.id: r};
     final reconciled = <BackupRecord>[];
     var missing = 0;
@@ -81,7 +136,9 @@ extension _BackupCloudCatalog on BackupCoordinator {
       if (candidate != null &&
           candidate.sha256 == local.sha256 &&
           candidate.size == local.size) {
-        final confirmed = await drive.confirm(local, [candidate]);
+        final confirmed = await drive
+            .confirm(local, [candidate]).timeout(const Duration(seconds: 15));
+        if (current?.call() == false) return;
         if (confirmed != null) {
           reconciled.add(confirmed);
           continue;
@@ -100,15 +157,27 @@ extension _BackupCloudCatalog on BackupCoordinator {
                     'Drive copy missing. Upload this local copy again.'));
       }
     }
+    if (current?.call() == false) return;
+    final commit = _commitHistory(reconciled, remote, missing);
+    _catalogCommit = commit;
+    try {
+      await commit;
+    } finally {
+      _catalogCommit = null;
+    }
+    if (current?.call() != false) unawaited(_loadQuota());
+  }
+
+  Future<void> _commitHistory(List<BackupRecord> reconciled,
+      List<BackupRecord> remote, int missing) async {
+    await store.replaceCatalog(reconciled);
     if (missing > 0) {
       error =
           '$missing previously listed Drive copies could not be verified. Check your account and create a fresh backup.';
     }
-    await store.replaceCatalog(reconciled);
     records = reconciled;
     cloudRecords = remote;
     lastDriveCheck = DateTime.now();
-    await _loadQuota();
   }
 
   Future<void> _retireReplacedVersion(String fileId, String newId) async {
