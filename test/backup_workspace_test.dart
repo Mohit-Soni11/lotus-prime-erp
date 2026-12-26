@@ -62,6 +62,30 @@ Future<void> _pump(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+      'restore receipt is visible before any new backup or cloud refresh',
+      (tester) async {
+    late (BackupFixture, BackupCoordinator) data;
+    await tester.runAsync(() async {
+      data = await _controller();
+    });
+    final controller = data.$2;
+    await tester.binding.setSurfaceSize(const Size(1366, 1000));
+    addTearDown(() async {
+      controller.dispose();
+      await tester.runAsync(() => data.$1.directory.delete(recursive: true));
+      await tester.binding.setSurfaceSize(null);
+    });
+    controller.settings = controller.settings!
+        .copyWith(restoredFrom: DateTime(2026, 12, 26, 11, 46));
+    await tester.pumpWidget(MaterialApp(
+        home: BackupRestoreScreen(controller: controller, onBack: () {})));
+    await _pump(tester);
+    expect(find.text('Restored from'), findsOneWidget);
+    expect(find.text('26 Dec 2026, 11:46 AM'), findsOneWidget);
+    expect(find.text('No backup yet'), findsNothing);
+  });
+
   testWidgets('background backup keeps folder and schedule editing available',
       (tester) async {
     late (BackupFixture, BackupCoordinator) data;
@@ -227,7 +251,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('recovery keeps every destination in one labelled list',
+  testWidgets('recovery shows only the latest across all destinations',
       (tester) async {
     final records = [
       BackupRecord(
@@ -267,8 +291,9 @@ void main() {
                     onRetryUpload: (_) {},
                     onPickLocal: () {})))));
     await tester.pump();
-    expect(find.text('Local'), findsWidgets);
-    expect(find.text('Google Drive'), findsWidgets);
+    expect(find.byKey(const ValueKey('backup-row-local')), findsNothing);
+    expect(find.byKey(const ValueKey('backup-row-drive')), findsNothing);
+    expect(find.byKey(const ValueKey('backup-row-both')), findsOneWidget);
     expect(find.text('Local + Google Drive'), findsWidgets);
     expect(find.byType(SegmentedButton<bool>), findsNothing);
     expect(find.text('Restore Backup File'), findsOneWidget);
@@ -302,8 +327,7 @@ void main() {
                 onRetryUpload: (_) {},
                 onPickLocal: () {}))));
 
-    final restoreSelected =
-        find.widgetWithText(FilledButton, 'Restore Selected');
+    final restoreSelected = find.widgetWithText(FilledButton, 'Restore Latest');
     expect(tester.widget<FilledButton>(restoreSelected).onPressed, isNull);
     await tester.tap(find.byKey(const ValueKey('backup-row-drive')));
     await tester.pump();
@@ -312,7 +336,7 @@ void main() {
     expect(restored?.id, 'drive');
   });
 
-  testWidgets('repeated backups share one destination card and keep history',
+  testWidgets('old copies are never selectable from the latest recovery card',
       (tester) async {
     final older = BackupRecord(
         id: 'older',
@@ -340,15 +364,13 @@ void main() {
                     onRestore: (record) => restored = record,
                     onRetryUpload: (_) {},
                     onPickLocal: () {})))));
-    expect(find.text('2 recovery points'), findsOneWidget);
-    expect(find.text('Earlier recovery points (1)'), findsOneWidget);
-    expect(find.byKey(const ValueKey('backup-row-latest')), findsOneWidget);
-    await tester.tap(find.text('Earlier recovery points (1)'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('backup-row-older')));
+    expect(find.text('Latest backup'), findsOneWidget);
+    expect(find.textContaining('Earlier recovery points'), findsNothing);
+    expect(find.byKey(const ValueKey('backup-row-older')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('backup-row-latest')));
     await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Restore Selected'));
-    expect(restored?.id, 'older');
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore Latest'));
+    expect(restored?.id, 'latest');
   });
 
   for (final width in [500.0, 1600.0]) {

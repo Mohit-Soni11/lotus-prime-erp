@@ -110,7 +110,16 @@ class BackupCoordinator extends ChangeNotifier {
   String? get uploadingId => _uploadingId;
   bool get uploading => _uploadingId != null;
   bool get backgroundBackup => busy && background;
-  int get pendingUploads => records
+  Iterable<BackupRecord> get _uploadQueue {
+    final current = records.firstOrNull;
+    // A complete managed snapshot supersedes earlier pending snapshots.
+    if (current != null && current.rolling && current.missingMediaCount == 0) {
+      return [current];
+    }
+    return records;
+  }
+
+  int get pendingUploads => _uploadQueue
       .where((entry) =>
           entry.id != _uploadingId &&
           entry.cloudError != null &&
@@ -135,6 +144,17 @@ class BackupCoordinator extends ChangeNotifier {
   bool get checkingHistory => _historyRevision == _operationVersion;
   String? historyWarning;
   bool background = false;
+  BackupRecord? get latestBackup {
+    final local = records.firstOrNull;
+    if (!companyDriveConnected) return local;
+    final cloud = lastCloud;
+    if (cloud != null &&
+        (local == null || cloud.createdAt.isAfter(local.createdAt))) {
+      return cloud;
+    }
+    return local;
+  }
+
   BackupRecord? get lastCloud => [...cloudRecords, ...records]
       .where((r) => r.driveId != null && r.confirmedAt != null)
       .fold<BackupRecord?>(null,
@@ -362,15 +382,8 @@ class BackupCoordinator extends ChangeNotifier {
       if (!reused || record.localPath != null) {
         record = record.withLocalPreference(keepLocal,
             scheduled: reused ? null : scheduled,
-            group: !reused &&
-                    scheduled &&
-                    destination.googleDriveEnabled &&
-                    destination.rotateDrive &&
-                    key != null &&
-                    record.missingMediaCount == 0
-                ? Hmac(sha256, utf8.encode(key))
-                    .convert(utf8.encode('lotus-scheduled-drive-v1'))
-                    .toString()
+            group: !reused && key != null
+                ? 'latest-v1-${Hmac(sha256, utf8.encode(key)).convert(utf8.encode('lotus-current-backup-v1'))}'
                 : null);
       }
       // Persist upload intent before network I/O so a crash can be retried.
@@ -387,7 +400,7 @@ class BackupCoordinator extends ChangeNotifier {
         _uploadingId = record.id;
         phase = 'Local copy verified. Preparing Google Drive upload…';
       }
-      await store.put(record);
+      record = await store.publish(record);
       settings = destination.copyWith(
           schedule: destination.schedule.completed(DateTime.now()));
       await store.saveSettings(settings!);
@@ -434,9 +447,7 @@ class BackupCoordinator extends ChangeNotifier {
     _emit();
     final existing = await _reusePendingCopy(record);
     if (existing != null) return existing;
-    final id = await drive.upload(record,
-        onProgress: _updateProgress,
-        allowRotation: settings?.rotateDrive == true);
+    final id = await drive.upload(record, onProgress: _updateProgress);
     if (record.rotationGroup != null) {
       await _retireReplacedVersion(id, record.id);
     }
@@ -453,11 +464,19 @@ class BackupCoordinator extends ChangeNotifier {
     }
     if (p.basename(path) != record.name ||
         !record.name.startsWith('Lotus-ERP-') ||
-        !record.name.endsWith('-${record.id}.lotusbackup')) {
+        !(record.rolling && BackupRecord.managedName(record.name)) &&
+            !record.name.endsWith('-${record.id}.lotusbackup')) {
       throw StateError('The temporary backup path is invalid.');
     }
     try {
-      await deleteBackupEntity(path);
+      await requireNoLinks(path);
+      final file = File(path);
+      if (await file.exists()) {
+        if (await backupFileHash(file) != record.sha256) {
+          throw StateError('Staged backup changed after upload.');
+        }
+        await file.delete();
+      }
       return record.withoutLocalCopy();
     } catch (_) {
       error =
@@ -468,6 +487,11 @@ class BackupCoordinator extends ChangeNotifier {
 
   Future<void> retryUpload(BackupRecord record) =>
       _operation('Uploading saved backup', () async {
+        if (!_uploadQueue
+            .any((r) => r.id == record.id && r.sha256 == record.sha256)) {
+          throw StateError(
+              'A newer backup has replaced this upload. Refresh the backup status.');
+        }
         _uploadingId = record.id;
         _emit();
         await (requireUploadOwner ?? requireOwner)();
@@ -508,13 +532,30 @@ class BackupCoordinator extends ChangeNotifier {
     return verified!;
   }
 
+  void requireLatestRestore(DateTime created, String id) {
+    final latest = BackupRecord.latest([...records, ...cloudRecords]);
+    final restored = settings?.restoredFrom;
+    if ((latest != null &&
+            (created.isBefore(latest.createdAt) ||
+                (created.isAtSameMomentAs(latest.createdAt) &&
+                    latest.id != id))) ||
+        (restored != null && created.isBefore(restored))) {
+      throw StateError(
+          'A newer backup is available. Restore the latest backup to keep subsequent stock and payment changes.');
+    }
+  }
+
   Future<void> prepareRestore(File file,
           {String? recoveryKey,
           String? expectedId,
           String? expectedHash,
+          DateTime? sourceDate,
           String? currentFingerprint}) =>
       _operation('Preparing safe restore', () async {
         await (requireRestoreOwner ?? requireOwner)();
+        if (sourceDate != null && expectedId != null) {
+          requireLatestRestore(sourceDate, expectedId);
+        }
         // Staging is filesystem-only; platform preferences are applied at boot.
         await Isolate.run(PrepareLocalRestoreJob(locations, file.path,
                 key: await keyProvider?.call(),
@@ -548,7 +589,7 @@ class BackupCoordinator extends ChangeNotifier {
     if (settings!.googleDriveEnabled &&
         drive.auth.connected &&
         (_cloudRetryAfter == null || !now.isBefore(_cloudRetryAfter!))) {
-      final pending = records
+      final pending = _uploadQueue
           .where((record) =>
               record.localPath != null &&
               record.cloudError != null &&

@@ -15,7 +15,22 @@ import 'company_recovery.dart';
 /// Explicit one-way import into an empty installed workspace. The source
 /// catalog, project files and Windows keys are never updated by this path.
 class ProjectBackupRecovery {
-  ProjectBackupRecovery._(this.file, this.record);
+  ProjectBackupRecovery._(this.file, this.record, this.customFolder);
+  final String? customFolder;
+
+  Future<String?> matchingFolder(String id, String digest) async {
+    if (customFolder == null || id != record.id || digest != record.sha256) {
+      return null;
+    }
+    await requireNoLinks(file.path);
+    return await backupFileHash(file) == digest ? customFolder : null;
+  }
+
+  static Future<String?> folderFor(String id, String digest) async {
+    final project = await discover();
+    return project?.matchingFolder(id, digest);
+  }
+
   final File file;
   final BackupRecord record;
 
@@ -47,12 +62,36 @@ class ProjectBackupRecovery {
         !record.name.endsWith('.lotusbackup')) {
       return null;
     }
-    final file = File(p.join(root.path, 'Local', record.name));
-    if (!p.equals(file.path, record.localPath!) || !await file.exists()) {
+    final path = record.localPath!;
+    if (!p.isAbsolute(path) ||
+        p.split(path).any((part) => part == '.' || part == '..') ||
+        p.basename(path) != record.name) {
       return null;
     }
+    final file = File(p.normalize(path));
+    final folder = p.dirname(file.path);
+    final custom = !p.equals(folder, p.join(root.path, 'Local'));
+    if (custom) {
+      // Do not follow arbitrary paths from a catalog. Only the explicitly
+      // configured backup folder on a local volume can be discovered.
+      final settings = File(p.join(root.path, 'settings.json'));
+      await requireNoLinks(settings.path);
+      if (!await settings.exists()) return null;
+      final saved = jsonDecode(await settings.readAsString()) as Map;
+      final selected = saved['localFolder'];
+      if (selected is! String ||
+          !p.isAbsolute(selected) ||
+          !p.equals(folder, selected) ||
+          (Platform.isWindows &&
+              !RegExp(r'^[A-Za-z]:[\\/]').hasMatch(folder))) {
+        return null;
+      }
+    }
     await requireNoLinks(file.path);
-    return ProjectBackupRecovery._(file, record);
+    if (!await file.exists() || await file.length() != record.size) {
+      return null;
+    }
+    return ProjectBackupRecovery._(file, record, custom ? folder : null);
   }
 
   Future<({RecoveryPreview value, String key})> open(CompanyRecovery recovery,

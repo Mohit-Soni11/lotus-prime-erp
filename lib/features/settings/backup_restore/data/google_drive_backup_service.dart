@@ -75,7 +75,9 @@ class GoogleDriveBackupService {
         }
         records.add(BackupRecord(
             rotationGroup: properties['rotationGroup'] as String?,
-            automatic: properties['rotationGroup'] != null,
+            automatic: properties['automatic'] == 'true' ||
+                (properties['automatic'] == null &&
+                    properties['rotationGroup'] != null),
             confirmedAt:
                 file['sha256Checksum'] == null ? null : DateTime.now().toUtc(),
             id: properties['lotusBackupId'] as String,
@@ -118,24 +120,25 @@ class GoogleDriveBackupService {
     return null;
   }
 
-  // Rotate only explicitly enrolled, complete scheduled copies of this installation.
+  // Only a managed copy from the same installation may be updated.
+  // Keep the last complete backup intact if any linked files are missing.
   static String? rotationTarget(
       BackupRecord record, List<BackupRecord> inventory) {
-    if (!record.automatic ||
-        record.rotationGroup == null ||
-        record.missingMediaCount > 0) {
-      return null;
+    if (!record.rolling) return null;
+    final current = BackupRecord.latest(inventory.where((r) =>
+        r.rotationGroup == record.rotationGroup &&
+        (r.missingMediaCount == 0) == (record.missingMediaCount == 0)));
+    if (current == null) return null;
+    if (!record.createdAt.isAfter(current.createdAt)) {
+      throw StateError(
+          'Drive already has a newer backup. Refresh before uploading.');
     }
-    final eligible = inventory
-        .where((r) =>
-            r.rotationGroup == record.rotationGroup &&
-            r.confirmedAt != null &&
-            r.missingMediaCount == 0 &&
-            r.createdAt.isBefore(record.createdAt) &&
-            RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(r.driveId ?? ''))
-        .toList()
-      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    return eligible.length >= 3 ? eligible.first.driveId : null;
+    if (current.confirmedAt == null ||
+        !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(current.driveId ?? '')) {
+      throw StateError(
+          'Could not verify the previous Drive backup. Its contents are unchanged.');
+    }
+    return current.driveId;
   }
 
   Future<void> retireLiveCopies(String liveScope, Set<String> copies) async {
@@ -162,7 +165,7 @@ class GoogleDriveBackupService {
       {void Function(double)? onProgress,
       bool allowRotation = false,
       String? liveScope}) async {
-    if (liveScope != null && allowRotation) {
+    if (liveScope != null && (allowRotation || record.rolling)) {
       throw ArgumentError('Live copies cannot rotate scheduled backups.');
     }
     final source = File(record.localPath!);
@@ -175,7 +178,7 @@ class GoogleDriveBackupService {
     final inventory = await list(liveScope: liveScope);
     final existing = await confirm(record, inventory);
     if (existing != null) return existing.driveId!;
-    final target = allowRotation ? rotationTarget(record, inventory) : null;
+    final target = rotationTarget(record, inventory);
     final metadata = utf8.encode(jsonEncode({
       'name': record.name,
       if (target == null) 'parents': ['appDataFolder'],
@@ -185,8 +188,8 @@ class GoogleDriveBackupService {
         'capturedAt': record.createdAt.toUtc().toIso8601String(),
         'sha256': record.sha256,
         'formatVersion': '1',
-        if (allowRotation && record.rotationGroup != null)
-          'rotationGroup': record.rotationGroup,
+        if (record.rolling) 'automatic': record.automatic.toString(),
+        if (record.rolling) 'rotationGroup': record.rotationGroup,
         'missingMediaCount': '${record.missingMediaCount}',
       }
     }));

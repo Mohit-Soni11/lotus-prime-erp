@@ -51,10 +51,9 @@ class IncrementalArchive {
           'Transfer paused. Check missing documents in Backup & Restore.');
     }
     final snapshot = VerifiedBackup(root, manifest);
-    final db = sqlite3.open(
-        snapshot.resourcePath(
-            locations.resources.singleWhere((r) => r.id == 'shop')),
-        mode: OpenMode.readOnly);
+    final shopPath = snapshot
+        .resourcePath(locations.resources.singleWhere((r) => r.id == 'shop'));
+    final db = sqlite3.open(shopPath, mode: OpenMode.readOnly);
     try {
       if (db
               .select('SELECT firebase_uid FROM local_owner_account WHERE id=1')
@@ -67,8 +66,10 @@ class IncrementalArchive {
       db.dispose();
     }
     final fingerprint = writer == SyncHead.released
-        ? RestoreBalances.read(snapshot.resourcePath(
-                locations.resources.singleWhere((r) => r.id == 'business')))
+        ? RestoreBalances.read(
+                snapshot.resourcePath(
+                    locations.resources.singleWhere((r) => r.id == 'business')),
+                shopPath: shopPath)
             .fingerprint
         : '';
     final candidate = File(p.join(scratch.path, 'blocks.json'));

@@ -347,7 +347,7 @@ void main() {
   });
 
   test(
-      'encrypted backup can be downloaded, checked and read after four scheduled versions',
+      'scheduled, manual and exit backups update one verified local and Drive copy',
       () async {
     recoveryLinker.linked = true;
     uploadSucceeds = true;
@@ -362,26 +362,48 @@ void main() {
         keyProvider: () async => key);
     addTearDown(scheduled.dispose);
     await scheduled.initialize();
+    String? localPath;
+    BackupRecord? first;
     for (var i = 1; i <= 4; i++) {
       final now = DateTime.now();
       await scheduled.saveSettings(BackupSettings(
           localFolder: fixture.locations.local.path,
           googleDriveEnabled: true,
-          rotateDrive: true,
           schedule: BackupSchedule(
               frequency: BackupFrequency.daily,
               hour: 0,
               lastCompletedAt: now.subtract(const Duration(days: 2)))));
       await File('${fixture.locations.resources[2].path}/item.jpg')
           .writeAsBytes([i, 2, 3]);
-      await scheduled.scheduledTick(now);
+      if (i == 2) {
+        await scheduled.backupNow();
+      } else if (i == 3) {
+        await scheduled.backupForExit(uploadNow: true);
+      } else {
+        await scheduled.scheduledTick(now);
+      }
+      final current = scheduled.records.single;
+      localPath ??= current.localPath;
+      first ??= current;
+      expect(current.localPath, localPath);
+      expect(current.driveId, 'verified-drive-backup');
+      expect(current.automatic, i == 1 || i == 4);
+      expect(cloud, hasLength(1));
+      expect(
+          fixture.locations.local
+              .listSync()
+              .where((entry) => entry.path.endsWith('.lotusbackup')),
+          hasLength(1));
       expect(scheduled.error, isNull);
-      expect(scheduled.records.first.automatic, isTrue);
     }
     expect(uploads, 4);
-    expect(cloud.length, 3);
-    expect(scheduled.records.length, 4);
-    expect(scheduled.records.last.driveId, isNull);
+    expect(cloud.length, 1);
+    expect(scheduled.records.length, 1);
+    expect(() => scheduled.requireLatestRestore(first!.createdAt, first.id),
+        throwsStateError);
+    await expectLater(scheduled.retryUpload(first!), throwsStateError);
+    await scheduled.backupNow();
+    expect(uploads, 4);
     expect(scheduled.pendingUploads, 0);
     final latest = scheduled.records.first;
     expect(latest.driveId, 'verified-drive-backup');
@@ -398,6 +420,125 @@ void main() {
     for (final record in scheduled.records) {
       expect(await File(record.localPath!).exists(), isTrue);
     }
+  });
+
+  test(
+      'offline edits replace the pending snapshot and retry only the latest stock',
+      () async {
+    recoveryLinker.linked = true;
+    final key = BackupCipher.generate();
+    final c = BackupCoordinator(
+        locations: fixture.locations,
+        store: controller.store,
+        preferences: fixture.preferences,
+        drive: controller.drive,
+        restore: controller.restore,
+        requireOwner: () async {},
+        keyProvider: () async => key);
+    addTearDown(c.dispose);
+    await c.initialize();
+    await c.saveSettings(BackupSettings(
+        localFolder: fixture.locations.local.path, googleDriveEnabled: true));
+    uploadSucceeds = true;
+    await c.backupNow();
+    final first = c.records.single;
+    uploadSucceeds = false;
+    for (final n in [5, 6]) {
+      await File('${fixture.locations.resources[2].path}/item.jpg')
+          .writeAsBytes([n, 9]);
+      await c.backupForExit(uploadNow: false);
+      expect(c.pendingUploads, 1);
+      expect(c.records.single.localPath, first.localPath);
+    }
+    final latest = c.records.single;
+    uploadSucceeds = true;
+    await c.scheduledTick(DateTime.now());
+    expect(c.pendingUploads, 0);
+    expect(cloud, hasLength(1));
+    expect(c.records.single.driveId, first.driveId);
+    expect(c.records.single.id, latest.id);
+    expect(uploads, 2);
+    final file = await c.drive.download(
+        c.records.single, Directory('${fixture.directory.path}/download'));
+    final checked = await c.inspect(file);
+    expect(
+        await File(
+                '${checked.resourcePath(fixture.locations.resources[2])}/item.jpg')
+            .readAsBytes(),
+        [6, 9]);
+  });
+
+  test(
+      'interrupted local publication repairs the catalog without losing legacy backups',
+      () async {
+    final store = controller.store;
+    final legacy = await controller.backupForExit(uploadNow: false);
+    final original = await File(legacy.localPath!).readAsBytes();
+    final key = BackupCipher.generate();
+    final c = BackupCoordinator(
+        locations: fixture.locations,
+        store: store,
+        preferences: fixture.preferences,
+        drive: controller.drive,
+        restore: controller.restore,
+        requireOwner: () async {},
+        keyProvider: () async => key);
+    addTearDown(c.dispose);
+    await c.initialize();
+    await c.backupNow();
+    final current = c.records.first;
+    expect(current.rolling, isTrue);
+    final file = File(current.localPath!);
+    final path = fixture.locations.root.path;
+    final receipt = File('$path/publish-latest.json');
+    await writeBackupJson(
+        receipt, {'next': current.toJson(), 'source': current.toJson()});
+    await store.replaceCatalog([legacy]);
+    final repaired = await BackupStore(fixture.locations).records();
+    expect(repaired.first.id, current.id);
+    expect(repaired.last.id, legacy.id);
+    expect(await receipt.exists(), isFalse);
+    await file.writeAsBytes([5, 4, 3]);
+    await c.backupNow();
+    expect(c.records.first.localPath, isNot(current.localPath));
+    expect(await file.readAsBytes(), [5, 4, 3]);
+    expect(await File(legacy.localPath!).readAsBytes(), original);
+    await expectLater(
+        c.prepareRestore(File(legacy.localPath!),
+            sourceDate: legacy.createdAt, expectedId: legacy.id),
+        throwsStateError);
+    expect(await c.restore.pending.exists(), isFalse);
+  });
+
+  test(
+      'Drive-only backups replace the cloud file and clear only verified staging',
+      () async {
+    uploadSucceeds = true;
+    recoveryLinker.linked = true;
+    final key = BackupCipher.generate();
+    final c = BackupCoordinator(
+        locations: fixture.locations,
+        store: controller.store,
+        preferences: fixture.preferences,
+        drive: controller.drive,
+        restore: controller.restore,
+        requireOwner: () async {},
+        keyProvider: () async => key);
+    addTearDown(c.dispose);
+    await c.initialize();
+    await c.saveSettings(BackupSettings(
+        localFolder: fixture.locations.local.path,
+        localEnabled: false,
+        googleDriveEnabled: true));
+    for (final n in [1, 2, 3]) {
+      await File('${fixture.locations.resources[2].path}/item.jpg')
+          .writeAsBytes([n]);
+      await c.backupNow();
+      expect(c.records.single.driveId, 'verified-drive-backup');
+      expect(c.records.single.localPath, isNull);
+      expect(cloud, hasLength(1));
+    }
+    expect(uploads, 3);
   });
 
   test('Drive-only reuses unchanged verified content and checks server bytes',

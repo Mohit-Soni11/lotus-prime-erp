@@ -42,7 +42,10 @@ abstract final class BackupDatabaseSnapshot {
           await target.parent.create(recursive: true);
           destination = sqlite3.open(target.path);
 
-          await source.backup(destination).drain<void>();
+          // The driver pauses 250 ms between steps. Its default of five pages
+          // adds ~12 seconds per MiB, including during pre-restore rollback.
+          // Copy in ~16 MiB steps (4 KiB pages) on the pinned read snapshot.
+          await source.backup(destination, nPage: 4096).drain<void>();
           source.execute('ROLLBACK');
           destination.execute('PRAGMA journal_mode=DELETE');
           verify(destination, resource);

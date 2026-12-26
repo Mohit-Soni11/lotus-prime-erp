@@ -21,7 +21,9 @@ class RestoreReview {
 
   static Future<RestoreReview> read(
           BackupLocations locations, VerifiedBackup backup, File source,
-          {String? verifiedOwnerId, bool fresh = false}) =>
+          {String? verifiedOwnerId,
+          String? verifiedSubject,
+          bool fresh = false}) =>
       Isolate.run(() async {
         final shop = locations.resources.singleWhere((r) => r.id == 'shop');
         final business =
@@ -30,6 +32,15 @@ class RestoreReview {
         final current = _owner(shop.path);
         final savedId = saved?['firebase_uid'] as String? ?? '';
         final currentId = current?['firebase_uid'] as String?;
+        if (verifiedSubject != null &&
+            (verifiedSubject.isEmpty ||
+                current?['recovery_google_subject'] != verifiedSubject ||
+                saved?['recovery_google_subject'] != verifiedSubject ||
+                savedId.isEmpty ||
+                savedId != currentId)) {
+          throw StateError(
+              'The backup belongs to a different owner or Google account.');
+        }
         if (fresh) {
           await requireEmptyWorkspace(locations);
           if (savedId.isEmpty ||
@@ -47,8 +58,9 @@ class RestoreReview {
         return RestoreReview(
             saved?['registration_company_name'] as String? ?? 'Company backup',
             savedId,
-            RestoreBalances.read(business.path),
-            RestoreBalances.read(backup.resourcePath(business)),
+            RestoreBalances.read(business.path, shopPath: shop.path),
+            RestoreBalances.read(backup.resourcePath(business),
+                shopPath: backup.resourcePath(shop)),
             backup.sourceDigest ?? await backupFileHash(source));
       });
 
@@ -63,10 +75,26 @@ class RestoreReview {
   }
 
   /// No account does not necessarily mean there are no business records.
-  static Future<void> requireEmptyWorkspace(BackupLocations locations) async {
+  static Future<void> requireEmptyWorkspace(BackupLocations locations,
+      {bool allowUnopenedBusiness = false}) async {
     for (final resource in locations.resources) {
       await requireNoLinks(resource.path);
       if (resource.isDatabase) {
+        // Drift may not have created the business DB yet at sign-in. The
+        // actual preview, staging and restart still require both databases.
+        if (allowUnopenedBusiness &&
+            resource.id == 'business' &&
+            await FileSystemEntity.type(resource.path, followLinks: false) ==
+                FileSystemEntityType.notFound) {
+          for (final suffix in ['-wal', '-shm', '-journal']) {
+            if (await FileSystemEntity.type('${resource.path}$suffix',
+                    followLinks: false) !=
+                FileSystemEntityType.notFound) {
+              throw StateError('Unresolved database files found.');
+            }
+          }
+          continue;
+        }
         final db = sqlite3.open(resource.path, mode: OpenMode.readOnly);
         try {
           final tables = db.select(

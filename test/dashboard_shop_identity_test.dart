@@ -44,6 +44,26 @@ void main() {
       expect(identity.logoShape, 'square');
     });
 
+    test('registration fills an empty shop card only for an active owner',
+        () async {
+      final owner = <String, dynamic>{
+        'role': 'OWNER',
+        'isActive': true,
+        'registrationCompanyName': 'Test Jewels',
+        'name': 'Shop Owner',
+        'mobile': '9000000001',
+        'username': 'owner@example.test',
+      };
+      final repository = ShopIdentityRepository(
+          payloadLoader: () async => null, ownerLoader: () async => owner);
+      final identity = await repository.load();
+      expect(identity.isConfigured, isTrue);
+      expect(identity.displayName, 'Test Jewels');
+      expect(identity.ownerName, 'Shop Owner');
+      expect(identity.gstin, isEmpty);
+      owner['isActive'] = false;
+      expect((await repository.load()).isConfigured, isFalse);
+    });
     test('returns an explicit not-configured state without master data',
         () async {
       final identity = await ShopIdentityRepository(

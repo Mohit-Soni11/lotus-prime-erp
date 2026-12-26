@@ -18,6 +18,8 @@ import 'restore_balances.dart';
 class BackupRestoreService {
   BackupRestoreService(this.locations, this.preferences,
       {required this.clearSession,
+      this.onFreshRestore,
+      this.projectFolderFor,
       this.key,
       Future<void> Function(String)? cleanupDelete})
       : cleanupDelete = cleanupDelete ?? deleteBackupEntity;
@@ -25,6 +27,8 @@ class BackupRestoreService {
   final String? key;
   final BusinessPreferences preferences;
   final Future<void> Function() clearSession;
+  final Future<void> Function(String restoreId)? onFreshRestore;
+  final Future<String?> Function(String id, String digest)? projectFolderFor;
   final Future<void> Function(String) cleanupDelete;
   File get pending => File(p.join(locations.root.path, 'restore-pending.json'));
   File get journal => File(p.join(locations.root.path, 'restore-journal.json'));
@@ -36,6 +40,30 @@ class BackupRestoreService {
     if (id is String) {
       await writeBackupJson(syncReceipt, {'id': id});
     } else {
+      if (state['emptyOnly'] == true) {
+        final restoreId = state['id'] as String;
+        _validateId(restoreId);
+        await onFreshRestore?.call(restoreId);
+        // Older journals lack this optional receipt. Never apply preferences
+        // to an uncommitted restore, a sync, or a populated workspace.
+        final created = state['sourceCreated'];
+        if (created is String) {
+          String? folder;
+          if (state['sourceHash'] is String && state['sourceId'] is String) {
+            try {
+              folder = await projectFolderFor?.call(
+                  state['sourceId'] as String, state['sourceHash'] as String);
+            } catch (_) {
+              // Project metadata is optional on a replacement PC.
+            }
+          }
+          await BackupStore(locations).afterFreshRestore(
+            DateTime.parse(created),
+            DateTime.parse(state['installedAt'] as String),
+            projectFolder: folder,
+          );
+        }
+      }
       await writeBackupJson(syncReceipt, {'manual': true});
     }
   }
@@ -93,6 +121,7 @@ class BackupRestoreService {
       await writeBackupJson(pending, {
         'id': const Uuid().v4(),
         'sha256': await backupFileHash(_package),
+        if (emptyOnly && expectedHash != null) 'sourceHash': expectedHash,
         if (syncId != null) 'syncId': syncId,
         if (currentFingerprint != null)
           'currentFingerprint': currentFingerprint,
@@ -137,8 +166,10 @@ class BackupRestoreService {
       if (request['currentFingerprint'] != null) {
         final path =
             locations.resources.singleWhere((r) => r.id == 'business').path;
-        if (RestoreBalances.read(path).fingerprint !=
-            request['currentFingerprint']) {
+        final shopPath =
+            locations.resources.singleWhere((r) => r.id == 'shop').path;
+        if (!RestoreBalances.read(path, shopPath: shopPath)
+            .matchesFingerprint(request['currentFingerprint'] as String)) {
           throw StateError(
               'Business records changed after preview. Review your latest records before restoring again.');
         }
@@ -176,7 +207,14 @@ class BackupRestoreService {
       state = {
         'id': id,
         'phase': 'applying',
+        if (request['emptyOnly'] == true) ...{
+          'sourceCreated': backup.createdAt.toUtc().toIso8601String(),
+          'sourceId': backup.id,
+          'sourceHash': request['sourceHash'],
+          'installedAt': DateTime.now().toUtc().toIso8601String(),
+        },
         'existed': existed,
+        'emptyOnly': request['emptyOnly'] == true,
         if (request['syncId'] != null) 'syncId': request['syncId']
       };
       await writeBackupJson(journal, state);

@@ -14,9 +14,31 @@ import 'company_sync.dart';
 import 'billing_grant.dart';
 
 class SyncRuntime extends ChangeNotifier {
-  SyncRuntime._();
+  SyncRuntime._()
+      : _bindings = const WindowsBindingStore(),
+        _connect = ((session) => RealtimeStore(session.uid, session.idToken)),
+        _customDrive = null,
+        _interval = const Duration(seconds: 30);
+
+  /// Runs the same retry loop against isolated devices without reading the
+  /// Windows billing grant or connecting to the production Firebase project.
+  SyncRuntime.isolated(
+    CompanySync sync, {
+    required RealtimeStore Function(CloudSession) connect,
+    required SyncDrive Function() drive,
+    Duration interval = const Duration(seconds: 30),
+  })  : _bindings = sync.bindings,
+        _connect = connect,
+        _customDrive = drive,
+        _interval = interval {
+    if (!kDebugMode) throw UnsupportedError('Debug only');
+    _engine = Future.value(sync);
+  }
   static final instance = SyncRuntime._();
-  final _bindings = const WindowsBindingStore();
+  final BindingStore _bindings;
+  final RealtimeStore Function(CloudSession) _connect;
+  final SyncDrive Function()? _customDrive;
+  final Duration _interval;
   final grant = BillingGrant();
   DateTime? deadline;
   Timer? _debounce;
@@ -82,7 +104,8 @@ class SyncRuntime extends ChangeNotifier {
   Future<bool> offlineAllowed(String uid) async =>
       !busy && await (await engine()).offlineAllowed(uid);
 
-  GoogleSyncDrive _drive(CloudSession session, {bool interactive = false}) {
+  SyncDrive _drive(CloudSession session, {bool interactive = false}) {
+    if (_customDrive != null) return _customDrive();
     final generation = _generation;
     return GoogleSyncDrive(session.uid, session.email, () async {
       final backup = await BackupRuntime.instance.coordinator();
@@ -145,8 +168,7 @@ class SyncRuntime extends ChangeNotifier {
           'Sync paused after restore. Review the local company before uploading.';
     }
     notifyListeners();
-    _timer =
-        Timer.periodic(const Duration(seconds: 30), (_) => unawaited(_tick()));
+    _timer = Timer.periodic(_interval, (_) => unawaited(_tick()));
     unawaited(_tick());
   }
 
@@ -233,7 +255,7 @@ class SyncRuntime extends ChangeNotifier {
       if (generation != _generation) {
         throw const SyncFailure('Account changed.');
       }
-      final remote = RealtimeStore(session.uid, session.idToken);
+      final remote = _connect(session);
       try {
         await sync.publish(remote,
             drive: _drive(session),
@@ -281,7 +303,7 @@ class SyncRuntime extends ChangeNotifier {
       Future<T> Function(CompanySync, RealtimeStore) action) async {
     if (busy) throw const SyncFailure('Wait for the current sync to finish.');
     busy = true;
-    final remote = RealtimeStore(session.uid, session.idToken);
+    final remote = _connect(session);
     try {
       return await action(await engine(), remote);
     } finally {

@@ -26,19 +26,14 @@ void main() {
                     onPressed: () async {
                       chosen = await showDialog<BackupRecord>(
                           context: context,
-                          builder: (_) => DriveRecoveryPicker(
-                              records: copies, latestFirst: true));
+                          builder: (_) => DriveRecoveryPicker(records: copies));
                     },
                     child: const Text('Open'))))));
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     expect(find.textContaining('41 KB'), findsOneWidget);
     expect(find.textContaining('Missing attachments'), findsOneWidget);
-    await tester.tap(find.text('Earlier copies'));
-    await tester.pumpAndSettle();
-    expect(find.text('Choose a Drive backup'), findsOneWidget);
-    await tester.tap(find.text('Back to latest'));
-    await tester.pumpAndSettle();
+    expect(find.text('Earlier copies'), findsNothing);
     await tester.tap(find.text('Review latest backup'));
     await tester.pumpAndSettle();
     expect(chosen?.id, '3');
@@ -63,7 +58,7 @@ void main() {
     expect(find.byType(IconButton), findsNothing);
   });
   testWidgets(
-      'Drive recovery marks the newest capture and checks older selections',
+      'Drive recovery offers only the newest capture without mutating history',
       (tester) async {
     BackupRecord record(int day) => BackupRecord(
         id: '$day',
@@ -85,15 +80,10 @@ void main() {
                     })))));
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Latest on Drive'), findsOneWidget);
+    expect(find.textContaining('Latest on Google Drive'), findsOneWidget);
     expect(find.textContaining('2.0 MB'), findsOneWidget);
-    await tester.tap(find.textContaining('1.0 MB'));
-    await tester.pumpAndSettle();
-    expect(find.text('Use an earlier backup?'), findsOneWidget);
-    await tester.tap(find.text('Review backups'));
-    await tester.pumpAndSettle();
-    expect(selected, isNull);
-    await tester.tap(find.textContaining('Latest on Drive'));
+    expect(find.textContaining('1.0 MB'), findsNothing);
+    await tester.tap(find.text('Review latest backup'));
     await tester.pumpAndSettle();
     expect(selected, files.last);
     expect(files.first.id, '1');

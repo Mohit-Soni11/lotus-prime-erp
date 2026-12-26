@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:lotus_erp/core/domain/units/jewellery_unit_resolver.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
+import 'package:lotus_erp/features/stock/shared/data/repositories/stock_unit_huid_sql.dart';
 
 import '../../../helpers/search/fuzzy_search_helper.dart';
 import '../../../models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
@@ -172,9 +173,7 @@ class PosStockLookupRepository {
         u.segment AS segment,
         u.item_name AS item_name,
         u.huid AS huid,
-        COALESCE((SELECT GROUP_CONCAT(ph.huid, ',') FROM purchase_item_huids ph
-          WHERE ph.stock_item_id=u.stock_item_id AND (u.purchase_voucher_item_id IS NULL
-          OR ph.purchase_voucher_item_id=u.purchase_voucher_item_id)), '') AS huid_list,
+        COALESCE($stockUnitHuidListSql, '') AS huid_list,
         CASE
           WHEN $_stockBalanceUnitExpression THEN COALESCE(s.gross_weight, u.gross_weight)
           ELSE u.gross_weight
@@ -236,8 +235,7 @@ class PosStockLookupRepository {
           WHERE INSTR(LOWER(unit_code),?3)>0
         UNION ALL SELECT u.id, LOWER(TRIM(ph.huid))
           FROM purchase_item_huids ph CROSS JOIN stock_item_units u
-            ON u.stock_item_id=ph.stock_item_id
-            AND (u.purchase_voucher_item_id IS NULL OR u.purchase_voucher_item_id=ph.purchase_voucher_item_id)
+            ON $stockUnitHuidMatchSql
           WHERE INSTR(LOWER(ph.huid),?3)>0
       ), targets AS (
         SELECT u.stock_item_id

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/backup_record.dart';
 import '../domain/backup_schedule.dart';
 import 'backup_locations.dart';
+import 'backup_file_safety.dart';
 
 Future<void> writeBackupJson(File file, Object value) async {
   await file.parent.create(recursive: true);
@@ -82,8 +83,130 @@ class BackupStore {
         BackupSettings(localFolder: locations.local.path));
   }
 
+  Future<void> afterFreshRestore(DateTime sourceDate, DateTime installedAt,
+      {String? projectFolder}) async {
+    final current = await settings();
+    if (warning != null) return;
+    String? folder;
+    if (projectFolder != null &&
+        p.equals(current.localFolder, locations.local.path)) {
+      try {
+        locations.validateDestination(projectFolder);
+        await requireNoLinks(projectFolder);
+        final dir = Directory(projectFolder);
+        if (await dir.exists()) {
+          // Check the selected destination without modifying any archive.
+          final probe = await dir.createTemp('.lotus-folder-check-');
+          await probe.delete();
+          folder = dir.path;
+        }
+      } on FileSystemException {
+        // A disconnected or read-only drive must not prevent recovery.
+      } on StateError {
+        // Protected directories and links are never imported.
+      }
+    }
+    final schedule = current.schedule;
+    final startHere =
+        schedule.startedAt == null && schedule.lastCompletedAt == null;
+    await saveSettings(current.copyWith(
+      localFolder: folder,
+      restoredFrom: sourceDate,
+      schedule: startHere
+          ? BackupSchedule.fromJson({
+              ...schedule.toJson(),
+              'startedAt': installedAt.toUtc().toIso8601String(),
+            })
+          : schedule,
+    ));
+  }
+
   Future<void> saveSettings(BackupSettings settings) =>
       writeBackupJson(_settings, settings.toJson());
+  File get _publishing =>
+      File(p.join(locations.root.path, 'publish-latest.json'));
+
+  // Publish only an already verified archive. A separate file is
+  // kept until the replacement is ready. Never overwrite an external copy.
+  Future<BackupRecord> publish(BackupRecord record) async {
+    final source = record.localPath;
+    if (!record.rolling || source == null) {
+      await put(record);
+      return record;
+    }
+    final items = await records();
+    final previous = items
+        .where((r) =>
+            r.rotationGroup == record.rotationGroup &&
+            r.localRequested == record.localRequested &&
+            (r.missingMediaCount == 0) == (record.missingMediaCount == 0) &&
+            BackupRecord.managedName(r.name) &&
+            r.localPath != null &&
+            p.equals(p.dirname(r.localPath!), p.dirname(source)))
+        .firstOrNull;
+    if (previous?.id == record.id) {
+      await put(record);
+      return record;
+    }
+    final folder = p.dirname(source);
+    final targetName =
+        previous?.name ?? 'Lotus-ERP-Latest-${record.id}.lotusbackup';
+    final target = File(p.join(folder, targetName));
+    locations.validateDestination(folder);
+    if (!BackupRecord.managedName(targetName) ||
+        (previous != null && !p.equals(previous.localPath!, target.path)) ||
+        !p.equals(p.dirname(target.path), folder)) {
+      throw StateError(
+          'Unexpected backup destination. Choose a different folder.');
+    }
+    await requireNoLinks(source);
+    await requireNoLinks(target.path);
+    if (previous != null && !record.createdAt.isAfter(previous.createdAt)) {
+      throw StateError(
+          'Check the PC clock before replacing the current backup.');
+    }
+    if (await target.exists() &&
+        (previous == null || await backupFileHash(target) != previous.sha256)) {
+      // Leave changed or damaged files untouched and start a new managed file.
+      final separate =
+          File(p.join(folder, 'Lotus-ERP-Latest-${record.id}.lotusbackup'));
+      await requireNoLinks(separate.path);
+      if (await separate.exists()) {
+        throw StateError('This backup name is already in use.');
+      }
+      return _publishFile(record, separate, items);
+    }
+    return _publishFile(record, target, items);
+  }
+
+  Future<BackupRecord> _publishFile(
+      BackupRecord record, File target, List<BackupRecord> items) async {
+    final next = record.atLocalPath(target.path, p.basename(target.path));
+    final file = File(record.localPath!);
+    if (await backupFileHash(file) != record.sha256) {
+      throw StateError(
+          'Backup changed before publication. The previous backup is unchanged.');
+    }
+    await writeBackupJson(
+        _publishing, {'next': next.toJson(), 'source': record.toJson()});
+    await file.rename(target.path);
+    await _commitPublished(items, next);
+    return next;
+  }
+
+  Future<void> _commitPublished(
+      List<BackupRecord> items, BackupRecord next) async {
+    items.removeWhere((r) =>
+        r.id == next.id ||
+        (r.rotationGroup == next.rotationGroup &&
+            r.localPath != null &&
+            p.equals(r.localPath!, next.localPath!)));
+    items.add(next);
+    items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    await replaceCatalog(items);
+    await _publishing.delete();
+  }
+
   Future<List<BackupRecord>> records() async {
     final items = await _read(
         _catalog,
@@ -92,6 +215,29 @@ class BackupStore {
                 BackupRecord.fromJson(Map<String, dynamic>.from(item as Map)))
             .toList(),
         <BackupRecord>[]);
+    if (await _publishing.exists()) {
+      // After a power loss the rename may or may not have happened. Reindex
+      // the verified bytes wherever they landed, without moving any files.
+      final state = jsonDecode(await _publishing.readAsString()) as Map;
+      for (final field in ['next', 'source']) {
+        final r = BackupRecord.fromJson(state[field] as Map<String, dynamic>);
+        if (!r.rolling ||
+            r.localPath == null ||
+            p.basename(r.localPath!) != r.name) {
+          continue;
+        }
+        final file = File(r.localPath!);
+        await requireNoLinks(file.path);
+        if (await file.exists() && await backupFileHash(file) == r.sha256) {
+          await _commitPublished(items, r);
+          break;
+        }
+      }
+      if (await _publishing.exists()) {
+        throw StateError(
+            'Reconnect the local backup folder to finish the interrupted backup.');
+      }
+    }
     items.sort((left, right) => right.createdAt.compareTo(left.createdAt));
     return items;
   }

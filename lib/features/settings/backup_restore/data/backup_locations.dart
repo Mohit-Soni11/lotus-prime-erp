@@ -44,7 +44,11 @@ class BackupLocations {
     final localAppData =
         Platform.isWindows ? Platform.environment['LOCALAPPDATA'] : null;
     final base = localAppData ?? (await getApplicationSupportDirectory()).path;
-    return BackupLocations(
+    return BackupLocations.forDirectories(
+      documents: documents,
+      shop: shop,
+      support: support,
+      legacySupport: legacySupport,
       protectedFolders: [
         Directory.systemTemp.path,
         if (Platform.isWindows)
@@ -58,6 +62,20 @@ class BackupLocations {
           ? p.join(base, AppStoragePaths.productionFolder, 'Backups')
           : p.join(base, '${AppStoragePaths.productionFolder} Development',
               'Backups'))),
+    );
+  }
+
+  factory BackupLocations.forDirectories({
+    required Directory documents,
+    required Directory shop,
+    required Directory support,
+    required Directory root,
+    Directory? legacySupport,
+    List<String> protectedFolders = const [],
+  }) {
+    return BackupLocations(
+      root: root,
+      protectedFolders: protectedFolders,
       legacyIssuedInvoicesPath: legacySupport == null
           ? null
           : p.join(legacySupport.path, 'lotus_erp', 'issued_invoices'),

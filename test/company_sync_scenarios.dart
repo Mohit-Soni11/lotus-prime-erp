@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'dart:math';
+import 'package:lotus_erp/features/authentication/domain/cloud_auth_gateway.dart';
+import 'package:lotus_erp/features/company_sync/application/sync_runtime.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:lotus_erp/features/company_sync/data/realtime_store.dart';
@@ -99,6 +101,7 @@ class _UnreliableCloud implements RealtimeStore {
   bool loseReply = false, corrupt = false, interrupt = false;
   bool failBeforeCommit = false;
   bool shortGrant = false;
+  void Function()? afterUpload;
   @override
   String get uid => delegate.uid;
   @override
@@ -117,6 +120,7 @@ class _UnreliableCloud implements RealtimeStore {
   @override
   Future<void> upload(String copy, File source) async {
     await delegate.upload(copy, source);
+    afterUpload?.call();
     if (interrupt) throw const SyncFailure('Simulated disconnect');
   }
 
@@ -140,6 +144,75 @@ void syncScenarios(RealtimeStore Function(String uid) connect) {
     a = _Laptop(BackupFixture(Directory('${root.path}/counter-a')));
     b = _Laptop(BackupFixture(Directory('${root.path}/counter-b')));
   });
+  test('reinstall with old billing metadata can reach verified backup recovery',
+      () async {
+    const uid = 'freshInstall';
+    final remote = connect(uid);
+    await b.seed(uid, empty: true);
+    final business = File(b.shop.locations.resources.first.path);
+    await business.delete(); // Drift is lazy on the sign-in screen.
+    for (final prior in ['previousOwner', uid]) {
+      final old = SyncBinding.first(prior).change(BillingAccess.active, 9);
+      await b.vault.save(old);
+      expect(await b.sync.open(remote, fresh: true), OpenCompany.local);
+      expect(b.vault.value!.encode(), old.encode());
+      expect((await remote.current()).head, isNull);
+      expect(await business.exists(), isFalse);
+      await expectLater(
+          b.sync.open(remote, fresh: false), throwsA(isA<SyncFailure>()));
+    }
+  });
+
+  test('recovery cannot ignore bills, documents or a pending restore',
+      () async {
+    const uid = 'protectedInstall';
+    final remote = connect(uid);
+    await b.seed(uid, empty: true);
+    final old =
+        SyncBinding.first('previousOwner').change(BillingAccess.active, 3);
+    await b.vault.save(old);
+    Future<void> blocked() async {
+      await expectLater(
+          b.sync.open(remote, fresh: true), throwsA(isA<SyncFailure>()));
+      expect(b.vault.value!.encode(), old.encode());
+      expect((await remote.current()).head, isNull);
+    }
+
+    b.write('INSERT INTO bills(id,amount) VALUES(1, 10000)');
+    await blocked();
+    expect(b.shop.amount(), 10000);
+    b.write('DELETE FROM bills');
+    final doc = File('${b.shop.locations.resources[2].path}/bill.pdf');
+    await doc.writeAsString('keep');
+    await blocked();
+    expect(await doc.readAsString(), 'keep');
+    await doc.delete();
+    final pending = b.sync.local.restore.pending;
+    await pending.create(recursive: true);
+    await blocked();
+    expect(await pending.exists(), isTrue);
+  });
+
+  test('empty reinstall with another owner link still requires cloud handover',
+      () async {
+    const uid = 'freshTransfer';
+    final remote = connect(uid);
+    await a.seed(uid);
+    await b.seed(uid, empty: true);
+    await a.sync.publish(remote, enable: true);
+    await b.vault
+        .save(SyncBinding.first('old').change(BillingAccess.active, 99));
+    await expectLater(
+        b.sync.open(remote, fresh: true), throwsA(isA<RecoveryRequired>()));
+    expect(b.vault.value!.uid, 'old');
+    await a.sync.publish(remote, release: true);
+    expect(await b.sync.open(remote, fresh: true), OpenCompany.restart);
+    await b.restart();
+    expect(await b.sync.open(remote, fresh: false), OpenCompany.active);
+    expect(b.vault.value!.uid, uid);
+    expect(b.shop.amount(), 10000);
+  });
+
   test(
       'Drive checkpoint with Firebase payment and Drive photo restores once on the next PC',
       () async {
@@ -573,6 +646,101 @@ void syncScenarios(RealtimeStore Function(String uid) connect) {
     expect(await a.sync.local.needsReview(), isFalse);
     expect((await remote.current()).head!.revision, 2);
   });
+  test(
+      'shop changes during release keep billing and previous cloud version on A',
+      () async {
+    const uid = 'shopDuringRelease';
+    final remote = _UnreliableCloud(connect(uid));
+    await a.seed(uid);
+    await a.sync.publish(remote, enable: true);
+    final initial = await remote.current();
+    remote.afterUpload = () =>
+        a.write("UPDATE local_owner_account SET username='changed'", index: 1);
+    await expectLater(
+        a.sync.publish(remote, release: true), throwsA(isA<SyncFailure>()));
+    expect((await remote.current()).tag, initial.tag);
+    expect(await a.sync.offlineAllowed(uid), isTrue);
+    remote.afterUpload = null;
+    await a.sync.publish(remote, release: true);
+    expect(await a.sync.offlineAllowed(uid), isFalse);
+  });
+
+  test('shop-only changes since release prevent a silent overwrite', () async {
+    const uid = 'shopAfterRelease';
+    final remote = connect(uid);
+    await a.seed(uid);
+    await a.sync.publish(remote, enable: true);
+    await a.sync.publish(remote, release: true);
+    a.write("UPDATE local_owner_account SET username='changed'", index: 1);
+    await expectLater(
+        a.sync.open(remote, fresh: false), throwsA(isA<SyncFailure>()));
+    expect(await a.sync.local.restore.pending.exists(), isFalse);
+    expect((await remote.current()).head!.writer, SyncHead.released);
+  });
+
+  test(
+      'timer retries an offline payment without manual sync or duplicate posting',
+      () async {
+    const uid = 'autoRetry';
+    final initial = connect(uid);
+    final drive = _Drive();
+    await a.seed(uid);
+    await b.seed(uid, empty: true);
+    await a.sync.publish(initial, enable: true, drive: drive);
+    final baseline = (await initial.current()).head!;
+    final runtime = SyncRuntime.isolated(a.sync,
+        connect: (_) => connect(uid),
+        drive: () => drive,
+        interval: const Duration(milliseconds: 800));
+    var offline = true;
+    try {
+      await runtime.start(() async {
+        if (offline) throw const SocketException('offline');
+        return const CloudSession(uid, 'owner@example.com', '', '');
+      }, () => fail('Grant expired'));
+      Future<void> until(bool Function() ready) async {
+        final timer = Stopwatch()..start();
+        while (!ready()) {
+          if (timer.elapsed.inSeconds > 12) {
+            fail('Retry timed out: ${runtime.error}');
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 40));
+        }
+      }
+
+      await until(() => runtime.error != null && !runtime.busy);
+      expect(runtime.grant.writable, isTrue);
+      a.write(
+          "BEGIN; UPDATE stock_item_units SET status='Sold'; INSERT INTO payments VALUES(2,5000); COMMIT;");
+      expect((await initial.current()).head!.copy, baseline.copy);
+      offline = false;
+      await until(() => runtime.lastSent != null && !runtime.busy);
+      expect(runtime.error, isNull);
+      expect((await initial.current()).head!.revision, baseline.revision + 1);
+    } finally {
+      runtime.stop();
+      runtime.grant.dispose();
+      runtime.dispose();
+    }
+    await a.sync.publish(initial, drive: drive, release: true);
+    expect(
+        await b.sync.open(initial,
+            fresh: true,
+            drive: drive,
+            recoverTag: (await initial.current()).tag),
+        OpenCompany.restart);
+    await b.restart();
+    final db = sqlite3.open(b.shop.locations.resources.first.path);
+    try {
+      expect(db.select('SELECT SUM(amount) FROM payments').single.values.single,
+          10000);
+      expect(db.select('SELECT status FROM stock_item_units').single['status'],
+          'Sold');
+    } finally {
+      db.dispose();
+    }
+  });
+
   test('corrupted download and later local edits block replacement', () async {
     final remote = _UnreliableCloud(connect('damaged'));
     await a.seed('damaged');

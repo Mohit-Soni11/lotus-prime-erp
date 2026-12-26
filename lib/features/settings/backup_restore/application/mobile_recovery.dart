@@ -11,6 +11,7 @@ import '../../../company_sync/data/realtime_store.dart';
 import '../data/backup_cipher.dart';
 import '../data/backup_file_safety.dart';
 import '../data/google_drive_backup_service.dart';
+import '../data/google_drive_auth.dart';
 import '../domain/backup_record.dart';
 
 /// The number is authenticated context, never an encryption key or a login.
@@ -45,6 +46,31 @@ class MobileRecovery {
 
   Future<List<String>> ownerKeys() => _access(null);
 
+  /// Used only after the owner selected a backup for restore. Installed
+  /// Windows can also read an earlier project enrollment for the same
+  /// Firebase UID and Google subject. Never enroll in the other scope.
+  Future<List<String>> restoreKeys({bool? includeProject}) async {
+    if (!(includeProject ?? (kReleaseMode && Platform.isWindows))) {
+      return ownerKeys();
+    }
+    final verified = await drive.auth.verifiedIdentity();
+    final keys = <String>{};
+    Object? failure;
+    for (final project in [false, true]) {
+      try {
+        keys.addAll(await _access(null,
+            projectImport: project, installedOwner: verified));
+      } catch (error) {
+        failure ??= error;
+      }
+    }
+    if (!drive.auth.connected || drive.auth.subject != verified.subject) {
+      throw StateError('The Google account changed during recovery.');
+    }
+    if (keys.isEmpty && failure != null) throw failure;
+    return keys.toList();
+  }
+
   /// Only for explicit migration from the project. Enrollment and regular
   /// recovery always use this build's own scope.
   Future<List<String>> unlockProject(String number) =>
@@ -53,12 +79,13 @@ class MobileRecovery {
   Future<List<String>> _access(String? number,
       {String? enrollKey,
       String? linkedSubject,
-      bool projectImport = false}) async {
+      bool projectImport = false,
+      VerifiedGoogleIdentity? installedOwner}) async {
     final automatic = number == null;
     if (number != null && !isNumber(number)) {
       throw StateError('Enter the registered 10-digit mobile number.');
     }
-    final identity = await drive.auth.verifiedIdentity();
+    final identity = installedOwner ?? await drive.auth.verifiedIdentity();
     if (identity.email.trim().toLowerCase() !=
             session.email.trim().toLowerCase() ||
         (linkedSubject != null && linkedSubject != identity.subject)) {
@@ -70,7 +97,7 @@ class MobileRecovery {
     final kind = automatic ? 'owner' : 'recovery';
     final prefix = automatic ? 'Owner' : 'Recovery';
     final scope =
-        'lotus-$kind-${kReleaseMode && !projectImport ? 'prod' : 'dev'}-$owner';
+        'lotus-$kind-${(kReleaseMode || installedOwner != null) && !projectImport ? 'prod' : 'dev'}-$owner';
     final remote =
         storeFactory?.call() ?? RealtimeStore(session.uid, session.idToken);
     Directory? scratch;
@@ -93,7 +120,8 @@ class MobileRecovery {
         if (item.size != _size || item.name != '$prefix-${item.id}.bin') {
           return null;
         }
-        final secret = await remote.recoverySecret(item.id);
+        final secret =
+            await remote.recoverySecret(item.id, projectImport: projectImport);
         if (secret == null) return null;
         final file = await drive.download(item, folder);
         final box = SecretBox.fromConcatenation(await file.readAsBytes(),

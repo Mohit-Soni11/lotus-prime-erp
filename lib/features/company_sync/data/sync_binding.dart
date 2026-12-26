@@ -74,6 +74,27 @@ class WindowsBindingStore implements BindingStore {
     return text == null ? null : SyncBinding.decode(text);
   }
 
+  /// The committed restore journal retries this step after an interruption.
+  /// Never carry the previous installation's right to bill into a new company.
+  Future<void> retireAfterFreshRestore(String restoreId) async {
+    final active = _key;
+    final previous = await _vault.read(key: active);
+    if (previous == null) return;
+    final archive = '$active.retired.$restoreId';
+    final existing = await _vault.read(key: archive);
+    if (existing == null) {
+      await _vault.write(key: archive, value: previous);
+    }
+    if (await _vault.read(key: archive) != previous ||
+        await _vault.read(key: active) != previous) {
+      throw const SyncFailure('Could not preserve the previous billing link.');
+    }
+    await _vault.delete(key: active);
+    if (await _vault.read(key: active) != null) {
+      throw const SyncFailure('Could not retire the previous billing link.');
+    }
+  }
+
   @override
   Future<void> save(SyncBinding binding) async {
     final value = binding.encode();

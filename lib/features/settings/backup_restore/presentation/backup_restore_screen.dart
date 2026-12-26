@@ -177,6 +177,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
               ? File(record!.localPath!)
               : downloaded = await controller.download(record!));
       String? recoveryKey;
+      String? verifiedSubject;
       try {
         preview = await controller.inspect(source);
       } on BackupKeyRequired {
@@ -184,7 +185,14 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
         final candidates = <String>[];
         if (controller.companyDriveConnected) {
           try {
-            candidates.addAll(await controller.automaticKeys());
+            final subject = controller.drive.auth.subject;
+            final keys = await controller.automaticKeys();
+            if (subject != null &&
+                controller.companyDriveConnected &&
+                controller.drive.auth.subject == subject) {
+              verifiedSubject = subject;
+              candidates.addAll(keys);
+            }
           } catch (_) {
             // An offline emergency file can still open an older copy.
           }
@@ -196,6 +204,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
           recoveryKey = result.key;
         } on BackupKeyRequired {
           if (!mounted) return;
+          verifiedSubject = null;
           final input = await requestBackupKey(context,
               allowMobile: controller.companyDriveConnected);
           if (input == null || !mounted) return;
@@ -210,8 +219,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
         }
       }
       if (!mounted) return;
-      final review =
-          await RestoreReview.read(controller.locations, preview, source);
+      final review = await RestoreReview.read(
+          controller.locations, preview, source,
+          verifiedSubject: verifiedSubject);
       if (record != null &&
           (record.id != preview.id || record.sha256 != review.digest)) {
         throw const FormatException(
@@ -236,12 +246,11 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                     catalog: catalog, created: created, missing: issues)));
         return;
       }
-      final newer = _recoveryRecords(controller)
-          .any((r) => r.createdAt.isAfter(preview!.createdAt));
+      controller.requireLatestRestore(preview.createdAt, preview.id);
       if (!mounted) return;
       var allowReplace = false;
       var confirmedDifference = false;
-      final needsReview = newer || review.differs;
+      final needsReview = review.differs;
       final approved = await showDialog<bool>(
           context: context,
           barrierDismissible: false,
@@ -260,8 +269,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                     children: [
                                   Text(review.company),
                                   RestoreComparison(review: review),
-                                  if (newer ||
-                                      review.currentBills > review.savedBills)
+                                  if (review.currentBills > review.savedBills)
                                     const Text(
                                         'Newer records may be available. Cancel to select a more recent backup.',
                                         style: TextStyle(
@@ -368,6 +376,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
       await controller.prepareRestore(source,
           recoveryKey: recoveryKey,
           expectedId: preview.id,
+          sourceDate: preview.createdAt,
           currentFingerprint: review.current.fingerprint,
           expectedHash: review.digest);
       await deleteBackupEntity(preview.directory.path);
@@ -553,22 +562,6 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                                       onDriveEnabled: (value) =>
                                           _action(() => controller.saveSettings(controller.settings!.copyWith(googleDriveEnabled: value)))),
                                   const SizedBox(height: 20),
-                                  if (controller.settings!.googleDriveEnabled)
-                                    SwitchListTile.adaptive(
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                              horizontal: 12),
-                                      title: const Text(
-                                          'Keep three scheduled Drive backups'),
-                                      subtitle: const Text(
-                                          'After three complete scheduled copies, replace the oldest with the next changed backup. Existing archives, manual backups and local files are kept.'),
-                                      value: controller.settings!.rotateDrive,
-                                      onChanged: enabled
-                                          ? (v) => _action(() => controller
-                                              .saveSettings(controller.settings!
-                                                  .copyWith(rotateDrive: v)))
-                                          : null,
-                                    ),
                                   BackupSchedulePanel(
                                       schedule: controller.settings!.schedule,
                                       enabled: enabled ||

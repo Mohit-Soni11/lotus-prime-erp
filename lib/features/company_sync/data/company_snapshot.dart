@@ -21,6 +21,25 @@ class CompanySnapshot {
   IncrementalArchive get archive => IncrementalArchive(locations);
   BackupRestoreService get restore =>
       BackupRestoreService(locations, preferences, clearSession: () async {});
+
+  Future<void> requireVacantForRecovery() async {
+    final service = restore;
+    if (await service.pending.exists() ||
+        await service.journal.exists() ||
+        await service.cleanupPending.exists()) {
+      throw const SyncFailure(
+          'A previous restore is pending. Restart Lotus ERP before continuing.');
+    }
+    try {
+      final paths = locations;
+      await Isolate.run(() => RestoreReview.requireEmptyWorkspace(paths,
+          allowUnopenedBusiness: true));
+    } catch (_) {
+      throw const SyncFailure(
+          'Could not confirm that this workspace is empty. Local records are protected. Use a clean workspace for recovery.');
+    }
+  }
+
   Future<bool> applied(String? operation) async {
     final receipt = restore.syncReceipt;
     return operation != null &&
@@ -78,7 +97,9 @@ class CompanySnapshot {
   Future<String> fingerprint() {
     final path =
         locations.resources.singleWhere((r) => r.id == 'business').path;
-    return Isolate.run(() => RestoreBalances.read(path).fingerprint);
+    final shop = locations.resources.singleWhere((r) => r.id == 'shop').path;
+    return Isolate.run(
+        () => RestoreBalances.read(path, shopPath: shop).fingerprint);
   }
 
   Future<({File file, SyncHead head, String fingerprint, bool external})?>

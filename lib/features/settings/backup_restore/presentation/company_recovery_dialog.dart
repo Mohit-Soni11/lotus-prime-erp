@@ -70,7 +70,7 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
   String? _error;
   bool _staged = false;
   ProjectBackupRecovery? _project;
-  final _number = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -94,29 +94,30 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
     }
   }
 
-  @override
-  void dispose() {
-    _number.dispose();
-    super.dispose();
-  }
-
   String _date(DateTime date) =>
       DateFormat('d MMM yyyy, h:mm a').format(date.toLocal());
 
+  BackupRecord? _latestDrive;
   Future<BackupRecord?> _choose(List<BackupRecord> records) async {
     if (!mounted) return null;
+    _latestDrive = BackupRecord.latest(records);
     return showDialog<BackupRecord>(
         context: context,
-        builder: (_) =>
-            DriveRecoveryPicker(records: records, latestFirst: true));
+        builder: (_) => DriveRecoveryPicker(records: records));
   }
 
-  Future<List<String>?> _keys({required bool googleOpen}) async {
+  Future<List<String>?> _keys(
+      {required bool googleOpen, BackupRecord? selected}) async {
     if (!mounted) return null;
     final uid = widget.verifiedOwnerId;
-    var projectImport = false;
+    final project = _project?.record;
+    var projectImport = project != null &&
+        selected != null &&
+        project.id == selected.id &&
+        project.sha256 == selected.sha256;
     final input = await requestBackupKey(context,
         allowMobile: uid != null,
+        preferProject: projectImport,
         onProjectImport: kReleaseMode && uid != null && Platform.isWindows
             ? (value) => projectImport = value
             : null);
@@ -143,7 +144,8 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
     final subject = controller.drive.auth.subject;
     if (subject == null || !controller.drive.auth.connected) return null;
     try {
-      final keys = await MobileRecovery(controller.drive, session).ownerKeys();
+      final keys =
+          await MobileRecovery(controller.drive, session).restoreKeys();
       if (keys.isNotEmpty && controller.drive.auth.subject == subject) {
         return (keys: keys, subject: subject);
       }
@@ -151,6 +153,40 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
       // Older links and emergency recovery files are independent of this lookup.
     }
     return null;
+  }
+
+  Future<String?> _legacyProjectNumber() {
+    var number = '';
+    return showDialog<String>(
+        context: context,
+        builder: (dialog) => StatefulBuilder(
+            builder: (context, update) => AlertDialog(
+                  title: const Text('Older project backup'),
+                  content: TextField(
+                    autofocus: true,
+                    obscureText: true,
+                    keyboardType: TextInputType.phone,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(10)
+                    ],
+                    decoration: const InputDecoration(
+                        labelText: 'Registered mobile number',
+                        helperText:
+                            'Automatic recovery unavailable. Enter 10 digits.'),
+                    onChanged: (value) => update(() => number = value),
+                  ),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(dialog),
+                        child: const Text('Cancel')),
+                    FilledButton(
+                        onPressed: MobileRecovery.isNumber(number)
+                            ? () => Navigator.pop(dialog, number)
+                            : null,
+                        child: const Text('Verify'))
+                  ],
+                )));
   }
 
   Future<void> _recover(bool drive, {ProjectBackupRecovery? project}) async {
@@ -164,7 +200,7 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
     BackupRecord? selectedRecord;
     var automatic = false;
     List<String>? keys;
-    ({RecoveryPreview value, String key})? imported;
+
     try {
       if (_staged) {
         await BackupRuntime.instance.restartForRestore();
@@ -179,8 +215,16 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
         file = project.file;
         final controller = await _driveForOwner();
         if (!mounted) return;
-        imported = await project.open(
-            recovery, controller.drive, widget.verifiedOwnerId!, _number.text);
+        final session = await AuthService()
+            .backupAuthorization(freshOwner: widget.verifiedOwnerId!);
+        final match = await CompanyRecovery.withVerifiedDrive(
+            controller.drive, session.email, () => _automatic(controller),
+            retainVerified: true);
+        if (!mounted) return;
+        automaticSubject = match?.subject;
+        automatic = match != null;
+        keys = match?.keys ?? const [];
+        selectedRecord = project.record;
       } else if (drive) {
         final controller = await _driveForOwner();
         if (!mounted) return;
@@ -192,7 +236,8 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
           final match = await _automatic(controller);
           automaticSubject = match?.subject;
           automatic = match != null;
-          keys = match?.keys ?? await _keys(googleOpen: true);
+          keys =
+              match?.keys ?? await _keys(googleOpen: true, selected: selected);
           if (keys == null || !mounted) return null;
           setState(
               () => _phase = 'Downloading and verifying your Drive backup…');
@@ -206,7 +251,9 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
         final path = selection?.files.single.path;
         if (path != null) {
           file = File(path);
-          final active = _temporary;
+          final active = widget.verifiedOwnerId == null
+              ? null
+              : await BackupRuntime.instance.coordinator();
           final match = active == null ? null : await _automatic(active);
           automaticSubject = match?.subject;
           automatic = match != null;
@@ -214,7 +261,7 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
               await _keys(googleOpen: active?.drive.auth.connected == true);
         }
       }
-      if (file == null || (keys == null && imported == null) || !mounted) {
+      if (file == null || keys == null || !mounted) {
         return;
       }
       setState(() => _phase = 'Checking owner, records and documents…');
@@ -228,13 +275,23 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
                   verifiedSubject: automaticSubject));
       late final ({RecoveryPreview value, String key}) opened;
       try {
-        opened = imported ?? await verify(keys!);
+        opened = await verify(keys!);
       } on BackupKeyRequired {
-        if (!automatic || !mounted) rethrow;
-        automaticSubject = null;
-        final earlier = await _keys(googleOpen: true);
-        if (earlier == null || !mounted) return;
-        opened = await verify(earlier);
+        if (!mounted) return;
+        if (project != null) {
+          final number = await _legacyProjectNumber();
+          if (number == null || !mounted) return;
+          final controller = await _driveForOwner();
+          opened = await project.open(
+              recovery, controller.drive, widget.verifiedOwnerId!, number);
+        } else {
+          if (!automatic) rethrow;
+          automaticSubject = null;
+          final earlier =
+              await _keys(googleOpen: true, selected: selectedRecord);
+          if (earlier == null || !mounted) return;
+          opened = await verify(earlier);
+        }
       }
       final preview = opened.value;
       final key = opened.key;
@@ -243,6 +300,11 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
               selectedRecord!.sha256 != preview.review.digest)) {
         throw const FormatException(
             'The selected backup changed. Select it again.');
+      }
+      final known = _latestDrive;
+      if (known != null && known.createdAt.isAfter(preview.created)) {
+        throw StateError(
+            'Drive has a newer backup. Review the latest backup to keep later payments and stock changes.');
       }
       if (!mounted) return;
       final approved = await showDialog<bool>(
@@ -294,12 +356,13 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
       if (widget.verifiedOwnerId != null) {
         await AuthService().prepareRestoreRestart();
       }
-      final temporary = _temporary;
-      if (temporary != null && (drive || project != null || automatic)) {
-        final subject = temporary.drive.auth.subject;
+      if (widget.verifiedOwnerId != null &&
+          (drive || project != null || automatic)) {
+        final controller = await BackupRuntime.instance.coordinator();
+        final subject = controller.drive.auth.subject;
         if (subject != null) {
           try {
-            await temporary.rememberRestoredDrive(subject);
+            await controller.rememberRestoredDrive(subject);
           } catch (_) {
             // The staged copy is usable even if Drive preferences cannot be saved.
           }
@@ -354,26 +417,12 @@ class _CompanyRecoveryDialogState extends State<CompanyRecoveryDialog> {
                       Text(_date(_project!.record.createdAt)),
                       const SizedBox(height: 6),
                       const Text(
-                          'Use the saved Windows key and your original Google account. Enter the owner number saved in the backup. You can review the records before restoring.'),
-                      const SizedBox(height: 12),
-                      TextField(
-                          controller: _number,
-                          enabled: _phase == null,
-                          keyboardType: TextInputType.phone,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(10)
-                          ],
-                          onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(
-                              labelText: 'Registered mobile number',
-                              border: OutlineInputBorder())),
+                          'Review with your verified Google account. Older backups may need your registered mobile number.'),
                       const SizedBox(height: 10),
                       FilledButton.icon(
                           icon: const Icon(Icons.computer_outlined),
                           label: const Text('Review project backup'),
-                          onPressed: _phase != null ||
-                                  !MobileRecovery.isNumber(_number.text)
+                          onPressed: _phase != null
                               ? null
                               : () => _recover(false, project: _project)),
                     ],

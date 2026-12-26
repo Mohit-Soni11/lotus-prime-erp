@@ -89,11 +89,21 @@ class CompanySync {
 
   Future<OpenCompany> open(RealtimeStore remote,
       {required bool fresh, String? recoverTag, SyncDrive? drive}) async {
-    final stored = await _read(remote.uid);
+    // A reinstall can leave a previous owner's billing grant in Windows.
+    // Never use it as authority for a new workspace or discard it on cancel.
+    var stored = await bindings.read();
+    if (stored != null && stored.uid != remote.uid) {
+      if (!fresh) throw _conflict;
+      await local.requireVacantForRecovery();
+      stored = null;
+    }
     final version = await remote.current();
     final head = version.head;
     if (head == null) {
-      if (stored != null && stored.revision != 0) throw _conflict;
+      if (stored != null && stored.revision != 0) {
+        if (!fresh) throw _conflict;
+        await local.requireVacantForRecovery();
+      }
       return OpenCompany.local;
     }
     if (!fresh && stored == null) throw _conflict;
@@ -182,7 +192,7 @@ class CompanySync {
           await local.archive.receive(remote, head, scratch, drive: drive);
       final review =
           await local.inspect(incoming.file, incoming.head, remote.uid, fresh);
-      if (!fresh && state?.fingerprint != review.current.fingerprint) {
+      if (!fresh && !review.current.matchesFingerprint(state?.fingerprint)) {
         throw _conflict;
       }
       final claim = head.writer == SyncHead.released || recovery

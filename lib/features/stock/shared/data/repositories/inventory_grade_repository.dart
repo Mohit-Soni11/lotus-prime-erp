@@ -1,6 +1,7 @@
 import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:drift/drift.dart' show QueryRow, Variable;
 import '../../domain/models/stock_item/stock_enums.dart';
+import 'stock_unit_huid_sql.dart';
 part 'inventory_grade_queries.dart';
 part 'inventory_grade_records.dart';
 
@@ -191,7 +192,7 @@ class InventoryGradeRepository {
         u.segment AS segment,
         u.item_name AS item_name,
         u.huid AS huid,
-        COALESCE(ph.huid_list, u.huid, '') AS huid_list,
+        COALESCE($stockUnitHuidListSql, u.huid, '') AS huid_list,
         u.gross_weight AS gross_weight,
         u.less_weight AS less_weight,
         u.net_weight AS net_weight,
@@ -280,28 +281,6 @@ class InventoryGradeRepository {
       INNER JOIN stock_items s ON s.id = u.stock_item_id
       LEFT JOIN purchase_voucher_items pvi ON pvi.id = u.purchase_voucher_item_id
       LEFT JOIN purchase_vouchers pv ON pv.id = u.purchase_voucher_id
-      LEFT JOIN (
-        SELECT
-          purchase_voucher_item_id,
-          stock_item_id,
-          GROUP_CONCAT(huid, ', ') AS huid_list
-        FROM (
-          SELECT
-            purchase_voucher_item_id,
-            stock_item_id,
-            NULLIF(TRIM(huid), '') AS huid,
-            piece_no,
-            id
-          FROM purchase_item_huids
-          WHERE NULLIF(TRIM(huid), '') IS NOT NULL
-          ORDER BY piece_no ASC, id ASC
-        ) purchase_huids
-        GROUP BY purchase_voucher_item_id, stock_item_id
-      ) ph ON ph.stock_item_id = u.stock_item_id
-          AND (
-            ph.purchase_voucher_item_id = u.purchase_voucher_item_id
-            OR u.purchase_voucher_item_id IS NULL
-          )
       $_inventorySoldWeightJoin
       WHERE lower(u.metal_type) = ?
         AND (? = 1 OR $groupExpression = ?)

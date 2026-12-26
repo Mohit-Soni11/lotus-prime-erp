@@ -1,3 +1,12 @@
+import 'dart:io';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:lotus_erp/features/company_sync/application/company_sync.dart';
+import 'package:lotus_erp/features/company_sync/application/sync_runtime.dart';
+import 'package:lotus_erp/features/company_sync/data/sync_binding.dart';
+import 'package:lotus_erp/features/company_sync/data/sync_drive.dart';
+import 'package:lotus_erp/features/company_sync/data/company_snapshot.dart';
+import 'backup_restore_test_support.dart';
+import 'support/test_memory_cloud.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/database/local_database/shop_database_helper.dart';
 import 'package:lotus_erp/database/local_database/shop_database_schema.dart';
@@ -46,6 +55,51 @@ void main() {
     auth = open();
   });
   tearDown(() => db.close());
+
+  test(
+      'installed sign-in reaches recovery after reinstall, never a blank session',
+      () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    const store = WindowsBindingStore();
+    await store
+        .save(SyncBinding.first('former').change(BillingAccess.active, 7));
+    final root = await Directory.systemTemp.createTemp('lotus-login-');
+    addTearDown(() => root.delete(recursive: true));
+    final empty = BackupFixture(root);
+    await empty.seed();
+    for (final r in empty.locations.resources) {
+      if (r.id == 'shop') {
+        final shop = await openDatabase(r.path);
+        await shop.delete('local_owner_account');
+        await shop.close();
+      } else if (r.isDatabase) {
+        await File(r.path).delete();
+      } else if (await Directory(r.path).exists()) {
+        await Directory(r.path).delete(recursive: true);
+      }
+    }
+    cloud.credential = initial;
+    final runtime = SyncRuntime.isolated(
+        CompanySync(
+            CompanySnapshot(empty.locations, empty.preferences,
+                () => throw StateError('Must not create a key on sign-in')),
+            store),
+        connect: (s) => TestMemoryCloud(s.uid),
+        drive: () => GoogleSyncDrive(cloud.uid, email,
+            () => throw StateError('Recovery UI should request Drive later')));
+    addTearDown(runtime.dispose);
+    auth = AuthService.withGateway(accounts,
+        sessionStore: sessions, cloud: cloud, sync: runtime);
+    expect(await login('wrong'), isFalse);
+    final result = await auth.loginUser(username: email, password: initial);
+    expect(result.code, AuthResultCode.recoveryRequired,
+        reason: result.message);
+    expect(result.verifiedOwnerId, cloud.uid);
+    expect(auth.currentUserId, isNull);
+    expect(sessions.token, isNull);
+    expect((await store.read())!.uid, 'former');
+    expect(await accounts.read(), isNull);
+  });
 
   test(
       'mobile enrollment requires the registered number and current owner password',

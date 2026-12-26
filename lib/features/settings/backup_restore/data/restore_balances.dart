@@ -7,21 +7,44 @@ import '../../../invoice_center/data/invoice_due_sql.dart';
 /// Read a consistent view, including committed pages still in the WAL.
 /// The fingerprint covers every user table, even when headline totals match.
 class RestoreBalances {
-  const RestoreBalances(this.bills, this.totals, this.fingerprint);
+  const RestoreBalances(this.bills, this.totals, this.businessFingerprint,
+      [this._shopFingerprint]);
   final int bills;
   final Map<String, num> totals;
-  final String fingerprint;
+  final String businessFingerprint;
+  final String? _shopFingerprint;
+  // Restore and billing transfer both replace the business and shop databases.
+  String get fingerprint => _shopFingerprint == null
+      ? businessFingerprint
+      : '$businessFingerprint:$_shopFingerprint';
 
-  static RestoreBalances read(String path) {
+  // Older versions only saved the business digest in the local binding.
+  bool matchesFingerprint(String? saved) =>
+      saved == fingerprint || saved == businessFingerprint;
+
+  static List<String> _tables(Database db) => db
+      .select(
+          "SELECT name FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*' ORDER BY name")
+      .map((row) => row['name'] as String)
+      .toList();
+
+  static String _shopDigest(String path) {
     final db = sqlite3.open(path, mode: OpenMode.readOnly);
     try {
       db.execute('PRAGMA trusted_schema=OFF');
       db.execute('BEGIN');
-      final tables = db
-          .select(
-              "SELECT name FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*' ORDER BY name")
-          .map((row) => row['name'] as String)
-          .toList();
+      return _fingerprint(db, _tables(db));
+    } finally {
+      db.dispose();
+    }
+  }
+
+  static RestoreBalances read(String path, {String? shopPath}) {
+    final db = sqlite3.open(path, mode: OpenMode.readOnly);
+    try {
+      db.execute('PRAGMA trusted_schema=OFF');
+      db.execute('BEGIN');
+      final tables = _tables(db);
       final totals = <String, num>{};
       void measure(
           String table, String field, String label, String expression) {
@@ -65,7 +88,8 @@ class RestoreBalances {
       return RestoreBalances(
           db.select('SELECT COUNT(*) FROM bills').single.values.first as int,
           totals,
-          _fingerprint(db, tables));
+          _fingerprint(db, tables),
+          shopPath == null ? null : _shopDigest(shopPath));
     } finally {
       db.dispose();
     }

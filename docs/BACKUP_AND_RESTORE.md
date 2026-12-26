@@ -21,7 +21,7 @@ account's shared storage estimate when Google returns it. Use **Refresh
 Google Drive backups** to check cloud history. A pending upload keeps a local
 copy for retry. The sidebar under Reports opens the backup workspace.
 
-Select a recovery point under **Backups & Recovery**, then **Browse folders**.
+Select the latest backup under **Backups & Recovery**, then **Browse folders**.
 The app verifies the archive and company before opening a read-only view.
 **Customer accounts** groups profiles and transactions by customer ID, with
 linked bills, dues, advances, stock, purchases, returns, cash, bank and girvi
@@ -127,12 +127,16 @@ An unchanged local copy is verified before reuse. Drive-only jobs can reuse a
 matching verified upload. Upload retries check the remote content before
 reporting success. A previously missing copy may need a new upload.
 
-**Keep three scheduled Drive backups** is optional. Once three eligible copies
-exist, a changed, complete scheduled backup can replace the oldest of those
-copies. The policy applies to new scheduled uploads from the same key group.
-It excludes existing archives from before enrollment, incomplete copies, manual
-backups and local history. Those files can still consume space. Keep an
-independent off-device backup and store the recovery key separately.
+**Backups & Recovery** shows the newest backup across local storage and
+Google Drive. Manual, scheduled and exit backups update the same managed
+copy for each destination on this installation. The local file is verified
+before replacement. If offline, the latest complete copy waits for upload.
+The next upload updates the same Drive file when possible.
+
+Files created before this change, copies in a different folder or from
+another installation, and pre-restore safety copies are preserved. A backup
+with missing attachments updates a separate copy to protect the last
+complete one. Check the attachment warning before relying on it.
 
 ## Automatic schedules
 
@@ -283,14 +287,14 @@ Use one active billing PC per company.
 
 ## Restore
 
-1. Choose **Restore Backup File**, or select a recovery point in **Backups &
-   Recovery** and choose **Restore Selected**. If both copies exist, select
-   **Local Backup** or **Google Drive Backup**.
-2. Review its creation time and verification result, including any unavailable
-   media. Compare current and saved balances. If the records differ or a
-   newer backup is known, acknowledge replacement and type `RESTORE`.
-   Restoring an older file can bring back earlier dues and stock. Changes
-   made after that snapshot are absent from it.
+1. Select the latest backup in **Backups & Recovery** and choose
+   **Restore Latest**. Choose local or Drive if both are available. Use
+   **Restore Backup File** for a separate local file.
+2. Lotus ERP blocks a file if a newer backup is known. Refresh Drive when
+   online. An offline PC cannot check unseen updates on other computers.
+   Compare the saved time, attachments and balances against current records.
+   If the records differ, acknowledge replacement and type `RESTORE`.
+   A backup only contains changes saved before its capture time.
 3. The selected file is copied into a checked staging area. The application
    restarts and applies it before authentication or database startup.
    The app checks the reviewed archive and stops if the business database

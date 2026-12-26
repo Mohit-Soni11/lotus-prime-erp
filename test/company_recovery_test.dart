@@ -5,6 +5,12 @@ import 'package:lotus_erp/features/settings/backup_restore/data/restore_review.d
 import 'package:lotus_erp/features/settings/backup_restore/application/scheduled_backup_worker.dart';
 import 'package:lotus_erp/features/settings/backup_restore/application/windows_backup_task.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path/path.dart' as p;
+import 'package:lotus_erp/features/company_sync/data/sync_binding.dart';
+import 'package:lotus_erp/features/company_sync/data/company_snapshot.dart';
+import 'package:lotus_erp/features/company_sync/application/company_sync.dart';
+import 'support/test_memory_cloud.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:lotus_erp/features/settings/backup_restore/application/company_recovery.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_archive_service.dart';
@@ -13,6 +19,7 @@ import 'package:lotus_erp/features/settings/backup_restore/data/backup_restore_s
 import 'backup_restore_test_support.dart';
 import 'package:lotus_erp/features/settings/backup_restore/application/project_backup_recovery.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_store.dart';
+import 'package:lotus_erp/features/settings/backup_restore/domain/backup_record.dart';
 import 'package:lotus_erp/features/settings/backup_restore/application/mobile_recovery.dart';
 
 void main() {
@@ -100,6 +107,119 @@ void main() {
     expect(target.amount(), 10000);
     expect(await candidate.file.readAsBytes(), before);
     await expectLater(check(), throwsStateError);
+  });
+
+  test(
+      'verified empty recovery retires only the orphaned grant and survives restart',
+      () async {
+    FlutterSecureStorage.setMockInitialValues({'unrelated': 'keep'});
+    const bindings = WindowsBindingStore();
+    final previous =
+        SyncBinding.first('oldOwner').change(BillingAccess.active, 3);
+    await bindings.save(previous);
+    final sync = CompanySync(
+        CompanySnapshot(target.locations, target.preferences, () async => key),
+        bindings);
+    final remote = TestMemoryCloud('owner');
+    expect(await sync.open(remote, fresh: true), OpenCompany.local);
+    final review = await recovery.preview(source, key, ownerId: 'owner');
+    await service.prepare(source,
+        recoveryKey: key,
+        expectedId: review.id,
+        expectedHash: review.review.digest,
+        emptyOnly: true);
+    expect((await bindings.read())!.encode(), previous.encode());
+    var interrupted = true;
+    final startup = BackupRestoreService(target.locations, target.preferences,
+        key: service.key,
+        clearSession: () async {}, onFreshRestore: (id) async {
+      if (interrupted) throw StateError('Vault busy after commit');
+      await bindings.retireAfterFreshRestore(id);
+    });
+    await expectLater(startup.applyPending(), throwsStateError);
+    expect(await startup.journal.exists(), isTrue);
+    interrupted = false;
+    expect(await startup.applyPending(), isTrue);
+    expect(await startup.applyPending(), isFalse);
+    expect(await bindings.read(), isNull);
+    final kept = await const FlutterSecureStorage().readAll();
+    expect(kept['unrelated'], 'keep');
+    expect(kept.values, contains(previous.encode()));
+    expect(await sync.open(remote, fresh: false), OpenCompany.local);
+    expect(await sync.local.needsReview(), isTrue);
+    expect(target.amount(), 10000);
+    expect((await remote.current()).head, isNull);
+  });
+
+  test(
+      'fresh restore adopts only a matching writable project folder and records the source once',
+      () async {
+    final folder = Directory(p.join(root.path, 'project-custom'));
+    final record = await BackupArchiveService(original.locations, key: key)
+        .create(folder.path, original.preferences.values);
+    final store = BackupStore(original.locations);
+    await store.saveSettings(BackupSettings(localFolder: folder.path));
+    await store.put(record);
+    final candidate =
+        (await ProjectBackupRecovery.latest(original.locations.root))!;
+    expect(await candidate.matchingFolder('other', record.sha256), isNull);
+    expect(await candidate.matchingFolder(record.id, 'wrong'), isNull);
+    final before = await candidate.file.readAsBytes();
+    final installed = BackupStore(target.locations);
+    final restore = BackupRestoreService(target.locations, target.preferences,
+        key: BackupCipher.generate(),
+        clearSession: () async {},
+        projectFolderFor: candidate.matchingFolder);
+    final download =
+        await candidate.file.copy(p.join(root.path, 'download.lotusbackup'));
+    await restore.prepare(download,
+        recoveryKey: key,
+        expectedId: record.id,
+        expectedHash: record.sha256,
+        emptyOnly: true);
+    expect((await installed.settings()).restoredFrom, isNull);
+    await restore.applyPending();
+    final settings = await installed.settings();
+    expect(settings.localFolder, folder.path);
+    expect(settings.restoredFrom!.isAtSameMomentAs(record.createdAt), isTrue);
+    expect(settings.schedule.isDue(settings.schedule.startedAt!.toLocal()),
+        isFalse);
+    expect(await installed.records(), isEmpty);
+    expect(await candidate.file.readAsBytes(), before);
+    expect(target.amount(), 10000);
+    expect(await restore.applyPending(), isFalse);
+  });
+
+  test('schedule starts on recovery day and keeps a chosen installed folder',
+      () async {
+    final store = BackupStore(target.locations);
+    final now = DateTime(2026, 12, 26, 15, 40);
+    await store.afterFreshRestore(now.subtract(const Duration(hours: 4)), now,
+        projectFolder: p.join(root.path, 'missing'));
+    final settings = await store.settings();
+    expect(settings.localFolder, target.locations.local.path);
+    expect(settings.schedule.isDue(now), isFalse);
+    expect(settings.schedule.nextRun(now), DateTime(2026, 12, 26, 18));
+    expect(settings.schedule.isDue(DateTime(2026, 12, 26, 18)), isTrue);
+    final existing = p.join(root.path, 'existing');
+    await store.saveSettings(settings.copyWith(localFolder: existing));
+    await store.afterFreshRestore(now, now, projectFolder: root.path);
+    expect((await store.settings()).localFolder, existing);
+  });
+
+  test('project discovery accepts a backup in the saved custom folder',
+      () async {
+    final folder = Directory('${root.path}/custom');
+    final record = await BackupArchiveService(original.locations, key: key)
+        .create(folder.path, original.preferences.values);
+    final store = BackupStore(original.locations);
+    await store.put(record);
+    await store.saveSettings(BackupSettings(localFolder: folder.path));
+    final found = await ProjectBackupRecovery.latest(original.locations.root);
+    expect(found?.record.id, record.id);
+    expect(p.equals(found!.file.path, record.localPath!), isTrue);
+    await store.saveSettings(BackupSettings(localFolder: '${root.path}/other'));
+    expect(await ProjectBackupRecovery.latest(original.locations.root), isNull);
   });
 
   test('project migration refuses external paths and leaves the source alone',

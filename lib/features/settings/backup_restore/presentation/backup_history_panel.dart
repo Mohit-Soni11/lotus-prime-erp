@@ -38,10 +38,8 @@ class _BackupHistoryPanelState extends State<BackupHistoryPanel> {
   String? _selectedRecordId;
 
   BackupRecord? get _selectedRecord {
-    for (final record in widget.records) {
-      if (record.id == _selectedRecordId) return record;
-    }
-    return null;
+    final record = BackupRecord.latest(widget.records);
+    return record?.id == _selectedRecordId ? record : null;
   }
 
   @override
@@ -54,13 +52,7 @@ class _BackupHistoryPanelState extends State<BackupHistoryPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final groups = <String, List<BackupRecord>>{};
-    for (final record in widget.records) {
-      groups.putIfAbsent(_destinationLabel(record), () => []).add(record);
-    }
-    for (final records in groups.values) {
-      records.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    }
+    final latest = BackupRecord.latest(widget.records);
     return BackupPanel(
       title: 'Backups & Recovery',
       icon: Icons.storage_rounded,
@@ -98,110 +90,42 @@ class _BackupHistoryPanelState extends State<BackupHistoryPanel> {
               ? () => widget.onRestore(_selectedRecord!)
               : null,
           icon: const Icon(Icons.restore_rounded, size: 18),
-          label: const Text('Restore Selected'),
+          label: const Text('Restore Latest'),
         ),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (widget.records.isEmpty)
+        if (latest == null)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 32),
             child: _EmptyBackupHistory(),
+          )
+        else ...[
+          const Text('Latest backup',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: BackupWorkspaceTheme.ink)),
+          const SizedBox(height: 6),
+          const Text(
+              'Select the latest backup to review its records before restoring. Each verified update replaces the previous version.',
+              style: TextStyle(color: BackupWorkspaceTheme.muted)),
+          const SizedBox(height: 12),
+          _BackupHistoryRow(
+            record: latest,
+            selected: _selectedRecordId == latest.id,
+            enabled: widget.enabled || widget.allowSelection,
+            onSelect: () => setState(() => _selectedRecordId = latest.id),
+            onRetryUpload: widget.connected &&
+                    widget.enabled &&
+                    latest.localPath != null &&
+                    latest.cloudError != null
+                ? () => widget.onRetryUpload(latest)
+                : null,
           ),
-        for (final label in const [
-          'Local',
-          'Google Drive',
-          'Local + Google Drive'
-        ])
-          if (groups[label] case final records?)
-            _BackupGroup(
-              label: label,
-              records: records,
-              selectedRecordId: _selectedRecordId,
-              enabled: widget.enabled || widget.allowSelection,
-              connected: widget.connected && widget.enabled,
-              onSelect: (record) =>
-                  setState(() => _selectedRecordId = record.id),
-              onRetryUpload: widget.onRetryUpload,
-            ),
+        ],
       ]),
     );
   }
-}
-
-class _BackupGroup extends StatelessWidget {
-  const _BackupGroup({
-    required this.label,
-    required this.records,
-    required this.selectedRecordId,
-    required this.enabled,
-    required this.connected,
-    required this.onSelect,
-    required this.onRetryUpload,
-  });
-
-  final String label;
-  final List<BackupRecord> records;
-  final String? selectedRecordId;
-  final bool enabled;
-  final bool connected;
-  final ValueChanged<BackupRecord> onSelect;
-  final ValueChanged<BackupRecord> onRetryUpload;
-
-  Widget _row(BackupRecord record) => _BackupHistoryRow(
-        record: record,
-        selected: record.id == selectedRecordId,
-        enabled: enabled,
-        onSelect: () => onSelect(record),
-        onRetryUpload:
-            connected && record.localPath != null && record.cloudError != null
-                ? () => onRetryUpload(record)
-                : null,
-      );
-
-  @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: BackupWorkspaceTheme.surfaceLow,
-          border: Border.all(color: BackupWorkspaceTheme.border),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Icon(
-              label == 'Local'
-                  ? Icons.folder_outlined
-                  : label == 'Google Drive'
-                      ? Icons.add_to_drive_rounded
-                      : Icons.cloud_done_outlined,
-              color: BackupWorkspaceTheme.amber,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(label,
-                  style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: BackupWorkspaceTheme.ink)),
-            ),
-            Text(
-                '${records.length} recovery ${records.length == 1 ? 'point' : 'points'}',
-                style: const TextStyle(color: BackupWorkspaceTheme.muted)),
-          ]),
-          const SizedBox(height: 12),
-          _row(records.first),
-          if (records.length > 1)
-            ExpansionTile(
-              key: PageStorageKey('backup-history-$label'),
-              title: Text('Earlier recovery points (${records.length - 1})'),
-              tilePadding: EdgeInsets.zero,
-              childrenPadding: EdgeInsets.zero,
-              children: [for (final record in records.skip(1)) _row(record)],
-            ),
-        ]),
-      );
 }
 
 class _EmptyBackupHistory extends StatelessWidget {

@@ -82,11 +82,12 @@ void main() {
     expect(await file.readAsBytes(), before);
   });
 
-  test(
-      'rotation only replaces an older verified scheduled copy from the same group',
+  test('Drive replaces only a verified managed copy and refuses stale retries',
       () {
     BackupRecord copy(int n,
-            {String? group = 'same', int missing = 0, bool checked = true}) =>
+            {String? group = 'latest-v1-same',
+            int missing = 0,
+            bool checked = true}) =>
         BackupRecord(
             id: 'id$n',
             name: 'name',
@@ -100,19 +101,21 @@ void main() {
             missingMediaCount: missing);
     final rows = [
       copy(1, group: null),
-      copy(2, group: 'other'),
+      copy(2, group: 'latest-v1-other'),
       copy(3, missing: 1),
-      copy(4, checked: false),
-      copy(5),
-      copy(6)
+      copy(4, group: 'legacy'),
     ];
     expect(GoogleDriveBackupService.rotationTarget(copy(8), rows), isNull);
-    rows.add(copy(7));
+    rows.add(copy(5));
     expect(GoogleDriveBackupService.rotationTarget(copy(8), rows), 'file5');
     expect(GoogleDriveBackupService.rotationTarget(copy(8, missing: 1), rows),
-        isNull);
+        'file3');
     expect(GoogleDriveBackupService.rotationTarget(copy(8, group: null), rows),
         isNull);
-    expect(GoogleDriveBackupService.rotationTarget(copy(4), rows), isNull);
+    expect(() => GoogleDriveBackupService.rotationTarget(copy(4), rows),
+        throwsStateError);
+    rows.add(copy(6, checked: false));
+    expect(() => GoogleDriveBackupService.rotationTarget(copy(8), rows),
+        throwsStateError);
   });
 }

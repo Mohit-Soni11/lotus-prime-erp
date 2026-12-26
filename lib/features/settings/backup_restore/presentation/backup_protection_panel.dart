@@ -168,9 +168,11 @@ class LedgerReviewDialog extends StatelessWidget {
 }
 
 Future<String?> requestBackupKey(BuildContext context,
-    {bool allowMobile = false, ValueChanged<bool>? onProjectImport}) async {
+    {bool allowMobile = false,
+    ValueChanged<bool>? onProjectImport,
+    bool preferProject = false}) async {
   final form = GlobalKey<FormState>();
-  var projectImport = false;
+  var projectImport = preferProject;
   String value = '';
   return showDialog<String>(
       context: context,

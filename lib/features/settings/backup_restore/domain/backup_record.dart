@@ -5,32 +5,34 @@ class BackupSettings {
       {required this.localFolder,
       this.localEnabled = true,
       this.googleDriveEnabled = false,
-      this.rotateDrive = false,
+      this.restoredFrom,
       this.schedule = const BackupSchedule()});
   final String localFolder;
   final bool localEnabled;
   final bool googleDriveEnabled;
-  final bool rotateDrive;
+  // Timestamp of the verified source, not a claim that a new copy was saved.
+  final DateTime? restoredFrom;
   final BackupSchedule schedule;
   BackupSettings copyWith({
     String? localFolder,
     bool? localEnabled,
     bool? googleDriveEnabled,
-    bool? rotateDrive,
+    DateTime? restoredFrom,
     BackupSchedule? schedule,
   }) =>
       BackupSettings(
         localFolder: localFolder ?? this.localFolder,
         localEnabled: localEnabled ?? this.localEnabled,
         googleDriveEnabled: googleDriveEnabled ?? this.googleDriveEnabled,
-        rotateDrive: rotateDrive ?? this.rotateDrive,
+        restoredFrom: restoredFrom ?? this.restoredFrom,
         schedule: schedule ?? this.schedule,
       );
   Map<String, dynamic> toJson() => {
         'localFolder': localFolder,
         'localEnabled': localEnabled,
         'googleDriveEnabled': googleDriveEnabled,
-        'rotateDrive': rotateDrive,
+        if (restoredFrom != null)
+          'restoredFrom': restoredFrom!.toUtc().toIso8601String(),
         'schedule': schedule.toJson()
       };
   factory BackupSettings.fromJson(
@@ -39,7 +41,7 @@ class BackupSettings {
         localFolder: json['localFolder'] as String? ?? defaultFolder,
         localEnabled: json['localEnabled'] != false,
         googleDriveEnabled: json['googleDriveEnabled'] == true,
-        rotateDrive: json['rotateDrive'] == true,
+        restoredFrom: DateTime.tryParse(json['restoredFrom'] as String? ?? ''),
         schedule: BackupSchedule.fromJson(
             Map<String, dynamic>.from(json['schedule'] as Map? ?? {})),
       );
@@ -71,6 +73,17 @@ class BackupRecord {
   final String? cloudError;
   final String? contentId, rotationGroup;
   final bool automatic;
+  static bool managedName(String value) =>
+      RegExp(r'^Lotus-ERP-Latest-[a-f0-9-]{36}\.lotusbackup$').hasMatch(value);
+  bool get rolling => rotationGroup?.startsWith('latest-v1-') == true;
+
+  static BackupRecord? latest(Iterable<BackupRecord> records) =>
+      records.fold<BackupRecord?>(null,
+          (a, b) => a == null || b.createdAt.isAfter(a.createdAt) ? b : a);
+
+  BackupRecord atLocalPath(String filePath, String fileName) =>
+      BackupRecord.fromJson(
+          {...toJson(), 'localPath': filePath, 'name': fileName});
   final DateTime? confirmedAt;
   final bool localRequested;
   final int missingMediaCount;

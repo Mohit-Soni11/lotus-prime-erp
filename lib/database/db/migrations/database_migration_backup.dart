@@ -26,7 +26,8 @@ class DatabaseMigrationBackup {
       pending = File('${backup.path}.pending');
       final destination = sqlite3.open(pending.path);
       try {
-        await source.backup(destination).drain<void>();
+        // Avoid the driver's 250 ms pause every five pages at startup.
+        await source.backup(destination, nPage: 4096).drain<void>();
       } finally {
         destination.dispose();
       }

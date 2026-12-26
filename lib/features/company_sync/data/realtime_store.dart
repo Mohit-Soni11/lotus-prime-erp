@@ -134,13 +134,23 @@ typedef RemoteVersion = ({SyncHead? head, String tag});
 
 /// Firebase REST client. Never surface URLs or error bodies containing credentials.
 class RealtimeStore {
-  RealtimeStore(this.uid, this._token)
-      : _base = Uri.https(_host,
-            '/companySyncV1/${kReleaseMode ? 'production' : 'development'}/$uid/');
+  RealtimeStore(this.uid, this._token) : _base = _endpoint(uid, kReleaseMode);
+  static Uri _endpoint(String uid, bool release) => Uri.https(
+      _host, '/companySyncV1/${release ? 'production' : 'development'}/$uid/');
+
+  /// Only the standalone smoke test uses an ephemeral verified Firebase user.
+  RealtimeStore.productionTest(this.uid, this._token)
+      : _base = _endpoint(uid, true) {
+    if (!kDebugMode || !RegExp(r'^lotusqa_[a-f0-9]{32}$').hasMatch(uid)) {
+      throw ArgumentError('Expected a disposable QA account.');
+    }
+  }
+
   @visibleForTesting
-  RealtimeStore.loopback(this.uid, this._token, int port)
-      : _base =
-            Uri.parse('http://127.0.0.1:$port/companySyncV1/development/$uid/');
+  RealtimeStore.loopback(this.uid, this._token, int port,
+      {bool production = false})
+      : _base = _endpoint(uid, production)
+            .replace(scheme: 'http', host: '127.0.0.1', port: port);
   static const _host =
       'lotus-erp-production-6d7c6-default-rtdb.asia-southeast1.firebasedatabase.app';
   final Uri _base;
@@ -150,12 +160,15 @@ class RealtimeStore {
   void close() => _http.close(force: true);
 
   Future<({String? tag, Object? value})> _request(String method, String path,
-      {Object? value, String? expected}) async {
+      {Object? value, String? expected, bool projectRecovery = false}) async {
     if (!RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(uid) || _token.isEmpty) {
       throw const SyncFailure('Verify the company account online.');
     }
     try {
-      final url = _base.resolve('$path.json').replace(queryParameters: {
+      final base = projectRecovery && method == 'GET'
+          ? _base.replace(path: _endpoint(uid, false).path)
+          : _base;
+      final url = base.resolve('$path.json').replace(queryParameters: {
         if (_base.host == '127.0.0.1') 'ns': 'demo-lotus-sync',
         'auth': _token,
         if (method != 'GET' && expected == null) 'print': 'silent'
@@ -269,7 +282,11 @@ class RealtimeStore {
 /// A recovery object is an immutable owner-only chunk, never a billing head.
 /// Keep the wrapping key in memory and out of the temporary files directory.
 extension RecoveryObjectStore on RealtimeStore {
-  Future<String?> recoverySecret(String id, {String? create}) async {
+  Future<String?> recoverySecret(String id,
+      {String? create, bool projectImport = false}) async {
+    if (projectImport && create != null) {
+      throw const SyncFailure('Project recovery is read-only.');
+    }
     if (!RegExp(
             r'^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$')
         .hasMatch(id)) {
@@ -280,7 +297,8 @@ extension RecoveryObjectStore on RealtimeStore {
       BackupCipher.validate(create);
       await _request('PUT', path, value: create);
     }
-    final result = (await _request('GET', path)).value;
+    final result =
+        (await _request('GET', path, projectRecovery: projectImport)).value;
     if (result == null && create == null) return null;
     if (result is! String || (create != null && result != create)) {
       throw const SyncFailure('The recovery link could not be verified.');

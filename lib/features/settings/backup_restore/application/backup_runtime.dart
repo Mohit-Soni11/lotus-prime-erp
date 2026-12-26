@@ -5,6 +5,7 @@ import '../../../../database/local_database/shop_database_helper.dart';
 import 'package:flutter/foundation.dart';
 import '../../../../core/storage/company_workspace.dart';
 import '../../../company_sync/application/sync_runtime.dart';
+import '../../../company_sync/data/sync_binding.dart';
 import 'package:path/path.dart' as p;
 import 'package:lotus_erp/features/authentication/domain/auth_result.dart';
 import 'package:lotus_erp/features/authentication/application/auth_service.dart';
@@ -20,6 +21,7 @@ import '../data/google_drive_backup_service.dart';
 import 'backup_application_lease.dart';
 import 'backup_coordinator.dart';
 import 'backup_key_store.dart';
+import 'project_backup_recovery.dart';
 import 'restore_sign_in.dart';
 import '../../../authentication/domain/cloud_auth_gateway.dart';
 import 'google_connection_lifecycle.dart';
@@ -43,7 +45,8 @@ class BackupRuntime {
   ));
 
   void _updateStatus(BackupCoordinator c) {
-    final latest = c.records.firstOrNull;
+    final latest = c.latestBackup;
+    final restored = c.settings?.restoredFrom;
     final pending = c.pendingUploads;
     final enabled = c.settings?.googleDriveEnabled == true;
     final missing = latest?.missingMediaCount ?? 0;
@@ -64,7 +67,11 @@ class BackupRuntime {
                     : c.error != null
                         ? 'Check backup'
                         : latest == null
-                            ? 'No backup yet'
+                            ? (restored != null
+                                ? 'Restored backup'
+                                : c.checkingHistory
+                                    ? 'Checking Drive…'
+                                    : 'No backup yet')
                             : enabled && latest.driveId != null
                                 ? (latest.localPath == null
                                     ? 'Drive backup'
@@ -72,7 +79,7 @@ class BackupRuntime {
                                 : latest.localPath != null
                                     ? 'Local backup'
                                     : 'Drive backup';
-    final date = latest?.createdAt.toLocal();
+    final date = (latest?.createdAt ?? restored)?.toLocal();
     final detail = working
         ? 'Working in background'
         : pending > 0
@@ -83,7 +90,7 @@ class BackupRuntime {
                     ? 'Check documents'
                     : date == null
                         ? 'Backup & Restore'
-                        : 'Saved ${date.day}/${date.month} · ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+                        : '${latest == null ? 'From' : 'Saved'} ${date.day}/${date.month} · ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
     status.value = (
       title: title,
       detail: detail,
@@ -91,7 +98,7 @@ class BackupRuntime {
           pending > 0 ||
           missing > 0 ||
           c.error != null ||
-          latest == null,
+          (latest == null && restored == null),
       busy: working
     );
   }
@@ -124,9 +131,15 @@ class BackupRuntime {
   Future<void> bootstrap({bool waitForPrevious = false}) async {
     _locations = await BackupLocations.discover();
     await _lease.acquire(_locations!, waitForPrevious: waitForPrevious);
-    final restore = BackupRestoreService(
-        _locations!, SharedBusinessPreferences(),
-        clearSession: _clearAfterRestore);
+    BackupRestoreService startupRestore({String? key}) =>
+        BackupRestoreService(_locations!, SharedBusinessPreferences(),
+            key: key,
+            clearSession: _clearAfterRestore,
+            projectFolderFor: ProjectBackupRecovery.folderFor,
+            onFreshRestore: Platform.isWindows
+                ? const WindowsBindingStore().retireAfterFreshRestore
+                : null);
+    final restore = startupRestore();
     final recovering = await restore.journal.exists();
     var applied = false;
     String? resume;
@@ -139,8 +152,7 @@ class BackupRuntime {
     try {
       final pending = await restore.pending.exists();
       final service = pending && !recovering
-          ? BackupRestoreService(_locations!, SharedBusinessPreferences(),
-              key: await _keys.load(), clearSession: _clearAfterRestore)
+          ? startupRestore(key: await _keys.load())
           : restore;
       applied = await service.applyPending();
       _restoredAtStartup = applied;

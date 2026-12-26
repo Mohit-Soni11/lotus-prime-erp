@@ -126,7 +126,7 @@ extension OwnerProtection on BackupCoordinator {
   Future<List<String>> automaticKeys() async {
     await _requireCompanyDrive();
     final session = await (ownerAuth ?? AuthService()).backupAuthorization();
-    return recoveryFactory(drive, session).ownerKeys();
+    return recoveryFactory(drive, session).restoreKeys();
   }
 
   void resetProtection() {

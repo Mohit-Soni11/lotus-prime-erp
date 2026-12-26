@@ -1,3 +1,4 @@
+import 'package:lotus_erp/features/authentication/application/auth_service.dart';
 import 'package:lotus_erp/database/local_database/shop_database_helper.dart';
 import 'package:lotus_erp/features/dashboard/shop_identity/domain/shop_identity.dart';
 import 'package:lotus_erp/repositories/setting/shop_setup/shop_session_manager.dart';
@@ -9,16 +10,39 @@ abstract interface class ShopIdentityReader {
 class ShopIdentityRepository implements ShopIdentityReader {
   ShopIdentityRepository({
     Future<Map<String, dynamic>?> Function()? payloadLoader,
-  }) : _payloadLoader = payloadLoader ?? _loadPersistedPayload;
+    Future<Map<String, dynamic>?> Function()? ownerLoader,
+  })  : _payloadLoader = payloadLoader ?? _loadPersistedPayload,
+        _ownerLoader = ownerLoader ??
+            (payloadLoader == null ? AuthService().getUserDetails : null);
+
+  final Future<Map<String, dynamic>?> Function()? _ownerLoader;
 
   final Future<Map<String, dynamic>?> Function() _payloadLoader;
 
   @override
   Future<ShopIdentity> load() async {
-    final payload = await _payloadLoader();
-    if (payload == null) return const ShopIdentity.notConfigured();
-
+    final payload = await _payloadLoader() ?? <String, dynamic>{};
     final basicInfo = _section(payload, 'basic_info');
+    if (_firstValue([
+      basicInfo['brand_display_name'],
+      basicInfo['display_name'],
+      basicInfo['legal_name']
+    ]).isEmpty) {
+      // Display registration details only for the active local owner. Do not
+      // create a tax profile or mark Shop Setup complete in the database.
+      final owner = await _ownerLoader?.call();
+      if (owner == null ||
+          owner['role'] != 'OWNER' ||
+          owner['isActive'] != true) {
+        return const ShopIdentity.notConfigured();
+      }
+      basicInfo.addAll({
+        'display_name': owner['registrationCompanyName'],
+        'owner_name': owner['name'],
+        'shop_phone': owner['mobile'],
+        'business_email': owner['username'],
+      });
+    }
     final address = _section(payload, 'address');
     final tax = _section(payload, 'tax_compliance');
     final branding = _section(payload, 'branding_social');
@@ -56,7 +80,7 @@ class ShopIdentityRepository implements ShopIdentityReader {
     String key,
   ) {
     final rawValue = payload[key];
-    if (rawValue is! Map) return const <String, dynamic>{};
+    if (rawValue is! Map) return <String, dynamic>{};
     return rawValue.map(
       (mapKey, value) => MapEntry(mapKey.toString(), value),
     );

@@ -14,7 +14,8 @@ class BackupWorkspaceOverview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final latest = controller.records.isEmpty ? null : controller.records.first;
+    final latest = controller.latestBackup;
+    final date = latest?.createdAt ?? controller.settings?.restoredFrom;
     return BackupPanel(
       child: LayoutBuilder(builder: (context, constraints) {
         final action = FilledButton.icon(
@@ -32,11 +33,13 @@ class BackupWorkspaceOverview extends StatelessWidget {
         );
         final lastBackup = _SummaryDetail(
           icon: Icons.calendar_month_outlined,
-          label: 'Last Backup',
-          value: latest == null
-              ? 'No backup yet'
-              : DateFormat('d MMM yyyy, hh:mm a')
-                  .format(latest.createdAt.toLocal()),
+          label:
+              latest == null && date != null ? 'Restored from' : 'Last Backup',
+          value: date == null
+              ? (controller.checkingHistory
+                  ? 'Checking Drive…'
+                  : 'No backup yet')
+              : DateFormat('d MMM yyyy, hh:mm a').format(date.toLocal()),
         );
         final backupType = _SummaryDetail(
           icon: Icons.storage_rounded,

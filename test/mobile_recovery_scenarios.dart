@@ -129,6 +129,17 @@ void mobileRecoveryScenarios(
     await connect().enableOwnerRecovery(key, linkedSubject: subject);
     expect(files.length, 3);
     expect(await connect().ownerKeys(), [key]);
+    final beforeRestore = files.length;
+    final installedKeys = await connect().restoreKeys(includeProject: true);
+    expect(installedKeys, [key]);
+    final recovered = await openWithRecoveryKeys(
+        installedKeys,
+        (key) =>
+            BackupArchiveService(fixture.locations, key: key).verify(original));
+    expect(recovered.value.id, archive.id);
+    expect(files.length, beforeRestore);
+    await expectLater(connect(stranger).restoreKeys(includeProject: true),
+        throwsA(isA<SyncFailure>()));
     expect(await drive.list(), isEmpty);
     expect(await connect().unlock(number), hasLength(2));
     await expectLater(
