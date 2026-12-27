@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../../../company_sync/data/sync_binding.dart';
 import 'package:sqlite3/sqlite3.dart';
 import '../data/backup_locations.dart';
 import '../data/backup_http_transport.dart';
@@ -45,6 +46,12 @@ class ScheduledBackupWorker {
       await requireNoLinks(shop.path);
       final owner = readOwner(shop.path);
       if (owner == null) return 1;
+      final binding = await const WindowsBindingStore().read();
+      if (binding != null &&
+          (binding.uid != owner.id || binding.access != BillingAccess.active)) {
+        // A transferred PC must not publish its stale copy on a timer.
+        return 0;
+      }
       final key = await BackupKeyStore().existing();
       if (key == null) return 1;
       Future<void> verifyOwner() async {

@@ -22,7 +22,10 @@ class TestFirebase implements CloudAuthGateway {
   @override
   bool get isConfigured => true;
   void requireOnline() {
-    if (!online) throw const CloudAuthException('Internet required');
+    if (!online) {
+      throw const CloudAuthException('Internet required',
+          networkUnavailable: true);
+    }
   }
 
   CloudSession get session =>

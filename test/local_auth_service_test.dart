@@ -213,43 +213,55 @@ void main() {
   });
 
   test(
-      'trusted PC requires Windows approval, matching identity and a valid time window',
+      'one verified login enables normal offline password login across restarts, logout and long outages',
       () async {
     String? saved;
-    var confirmed = true;
     var now = DateTime.utc(2026, 12, 21);
     final device = OfflineAccess(
         read: () async => saved,
-        write: (value) async {
-          saved = value;
-        },
-        confirm: () async => confirmed);
-    auth = AuthService.withGateway(accounts,
+        write: (v) async {
+          saved = v;
+        });
+    AuthService restart() => AuthService.withGateway(accounts,
         sessionStore: sessions,
         cloud: cloud,
         clock: () => now,
         offlineAccess: device);
+    auth = restart();
     await create();
-    expect((await auth.unlockOffline()).isSuccess, isFalse);
-    expect(await login(initial), isTrue);
-    await expectLater(auth.enableOffline('wrong'), throwsA(isA<Exception>()));
-    expect(saved, isNull);
-    await auth.enableOffline(initial);
-    await auth.signOut();
     cloud.online = false;
-    confirmed = false;
-    expect((await auth.unlockOffline()).isSuccess, isFalse);
-    confirmed = true;
-    expect((await auth.unlockOffline()).isSuccess, isTrue);
+    expect(await login(initial), isFalse);
+    cloud.online = true;
+    expect(await login(initial), isTrue);
+    expect(saved, isNot(contains(initial)));
+    expect(saved, isNot(contains(cloud.refreshToken)));
+    cloud.online = false;
+    now = now.add(const Duration(days: 7));
+    expect((await auth.validateCurrentSession()).isAuthorized, isTrue);
+    await auth.signOut();
+    auth = restart();
+    expect(await login('wrong'), isFalse);
+    expect(
+        (await auth.loginUser(username: 'other@example.com', password: initial))
+            .isSuccess,
+        isFalse);
+    expect(await login(initial), isTrue);
     expect(auth.offline, isTrue);
     expect(sessions.token, isNull);
     expect((await auth.validateCurrentSession()).isAuthorized, isTrue);
+    cloud.online = true;
+    expect((await auth.validateCurrentSession()).isAuthorized, isTrue);
+    expect(auth.offline, isFalse);
     await auth.signOut();
     await db.update('local_owner_account', {'firebase_uid': 'other'});
-    expect((await auth.unlockOffline()).isSuccess, isFalse);
+    cloud.online = false;
+    expect(await login(initial), isFalse);
     await db.update('local_owner_account', {'firebase_uid': cloud.uid});
-    now = now.add(OfflineAccess.lifetime);
-    expect((await auth.unlockOffline()).isSuccess, isFalse);
+    cloud.online = true;
+    cloud.credential = changed;
+    expect(await login(initial), isFalse);
+    cloud.online = false;
+    expect(await login(initial), isFalse);
     expect(auth.currentUserId, isNull);
   });
 

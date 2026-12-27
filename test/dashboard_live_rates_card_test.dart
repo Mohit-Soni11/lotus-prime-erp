@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/models/live_rates/live_rates_model.dart';
 import 'package:lotus_erp/ui/dashboard/live_rates_card.dart';
+import 'package:lotus_erp/ui/dashboard/live_rates/metal_rate_panel.dart';
 
 void main() {
   final rates = LiveRatesModel(
@@ -26,7 +27,7 @@ void main() {
           purity: '700',
           perGram: '190',
           perBaseUnit: '1,90,000',
-          description: 'Local Jewellery'),
+          description: 'Local'),
     ],
   );
 
@@ -67,16 +68,27 @@ void main() {
     expect(find.text('₹2,45,130'), findsOneWidget);
     expect(find.text('14K'), findsNothing);
     expect(find.text('800'), findsNothing);
-    expect(find.text('Local Jewellery'), findsOneWidget);
+    void checkAlignedRates() {
+      final panels = find.byType(MetalRatePanel);
+      final gold = tester.getRect(panels.first);
+      final silver = tester.getRect(panels.last);
+      expect(gold.top, closeTo(silver.top, .01));
+      expect(gold.bottom, closeTo(silver.bottom, .01));
+      expect(find.text('Local'), findsOneWidget);
+      expect(find.text('Local Jewellery'), findsNothing);
+    }
+
+    checkAlignedRates();
     expect(find.text('₹1,90,000'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('gold-rates-expand')));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('14K'), findsOneWidget);
     expect(find.text('9K'), findsOneWidget);
+    checkAlignedRates();
     await tester.tap(find.byKey(const ValueKey('silver-rates-expand')));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('800'), findsOneWidget);
-    expect(find.text('Local Jewellery'), findsOneWidget);
+    checkAlignedRates();
     expect(find.textContaining('Change (vs yesterday)'), findsNothing);
     expect(tester.takeException(), isNull);
 
@@ -97,6 +109,7 @@ void main() {
 
     tester.view.physicalSize = const Size(760, 700);
     await tester.pump();
+    checkAlignedRates();
     expect(tester.takeException(), isNull);
   });
 

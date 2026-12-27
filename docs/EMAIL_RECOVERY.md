@@ -31,20 +31,18 @@ Gmail sending is not requested. Use the verified company email to sign in.
   startup, during protected backup operations and every five minutes while
   signed in. A rejected session invalidates offline approval when detected.
   Sign out clears the session. Restoring a backup requires a new online sign-in.
-- On a private Windows account, enable Windows Hello offline access from
-  the profile menu with the current password and Windows verification.
-  Approval lasts 24 hours from enrollment and survives normal sign-out.
-  Synced companies also require an unexpired billing grant on the active
-  PC. Its shorter deadline can end offline access earlier.
-  Anyone able to verify that Windows account can reopen the local shop
-  during this time. Disable approval before sharing the PC. The device
-  cannot check remote revocation while disconnected.
+- On a private Windows account, sign in with the company password online
+  after setup, upgrade or restore. The standard login form accepts the same
+  email and password during a network outage. An Argon2id-derived key seals
+  a refresh credential with AES-GCM in Windows secure storage, bound to
+  the local owner, Firebase UID and email. Normal logout preserves offline
+  sign-in. A local password change or restore clears it.
+  A disconnected computer cannot learn of a remote reset or revocation
+  until it reconnects. Stop using any lost or replaced billing PC.
 - A verified account on an empty PC can recover from a saved company archive.
   See [Backup and Restore](BACKUP_AND_RESTORE.md) for recovery keys and steps.
 - An owner who enabled [Company sync](COMPANY_SYNC.md) can also transfer
   billing or recover a failed PC through verified online sign-in.
-  Windows Hello enrollment keeps a protected refresh credential for sync
-  after offline unlock. Use only a private Windows account.
 - The shop schema 18 upgrade rebuilds the owner table with profile fields
   only. It removes password and recovery hashes, salts, counters and pending
   reset timestamps. Existing backups may still contain older hashes. Protect

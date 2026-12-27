@@ -276,6 +276,13 @@ void main() {
     await tester.tap(account);
     await settle();
     expect(find.text('Logout'), findsOneWidget);
+    expect(find.byType(PopupMenuItem<String>), findsOneWidget);
+    expect(find.byType(PopupMenuDivider), findsNothing);
+    expect(tester.getTopLeft(find.text('Logout')).dy,
+        greaterThan(tester.getBottomRight(account).dy));
+    expect(find.text('Company cloud sync'), findsNothing);
+    expect(find.text('Transfer billing and sign out'), findsNothing);
+    expect(find.text('Windows Hello offline access'), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle();
     await mouse.removePointer();

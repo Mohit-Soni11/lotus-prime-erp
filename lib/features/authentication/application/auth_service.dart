@@ -19,11 +19,7 @@ import '../data/local_session_store.dart';
 import '../domain/password_policy.dart';
 import '../domain/password_recovery_actions.dart';
 
-class AuthService
-    implements
-        AuthSessionGateway,
-        OfflineUnlockGateway,
-        PasswordRecoveryActions {
+class AuthService implements AuthSessionGateway, PasswordRecoveryActions {
   AuthService.withGateway(this._accounts,
       {required LocalSessionStore sessionStore,
       required CloudAuthGateway cloud,
@@ -122,14 +118,27 @@ class AuthService
       _checkIdentity(owner, cached);
       return cached;
     }
-    final token =
-        _refreshToken ?? await offlineAccess?.syncCredential(owner, _clock());
+    final token = _refreshToken;
     if (token == null) {
       throw const SyncFailure('Sign in online to resume cloud sync.');
     }
-    final session = await _cloud.refresh(token);
-    if (generation != _generation) throw _mismatch;
-    _checkIdentity(owner, session);
+    CloudSession session;
+    try {
+      session = await _cloud.refresh(token);
+      if (generation != _generation) throw _mismatch;
+      _checkIdentity(owner, session);
+    } on CloudAuthException catch (error) {
+      if (generation == _generation && error.rejected) {
+        try {
+          await offlineAccess?.clear();
+        } finally {
+          if (generation == _generation) await signOut();
+        }
+      }
+      rethrow;
+    }
+    _refreshToken = session.refreshToken;
+    _offline = false;
     _verified = session;
     _verifiedAt = _clock();
     return session;
@@ -171,43 +180,36 @@ class AuthService
   Future<bool> hasOwnerAccount() async => await _accounts.read() != null;
 
   Future<bool> canUnlockOffline() async =>
-      await offlineAccess?.valid(await _accounts.read(), _clock()) ?? false;
+      await offlineAccess?.valid(await _accounts.read()) ?? false;
 
-  Future<void> enableOffline(String password) async {
-    final generation = _generation;
-    final owner = await _current();
-    final session = await _reauthenticate(password);
-    if (generation != _generation || offlineAccess == null) throw _mismatch;
-    await offlineAccess!.enable(owner, _clock(),
-        syncCredential: sync == null ? null : session.refreshToken);
-    if (generation != _generation) {
-      await offlineAccess!.clear();
-      throw _mismatch;
-    }
-  }
-
-  @override
-  Future<AuthResult> unlockOffline() async {
-    final generation = ++_generation;
+  Future<AuthResult> _offlineLogin(
+      String email, String password, int generation) async {
     const denied = AuthResult(AuthResultCode.failure,
-        'Offline access unavailable. Sign in online to renew Windows Hello access.');
-    final access = offlineAccess;
+        'Cannot sign in offline. Check your email and password or sign in online on this PC first.');
     try {
-      final owner = await _accounts.read();
-      if (access == null ||
-          owner == null ||
-          !await access.valid(owner, _clock()) ||
-          (sync != null &&
-              !await sync!.offlineAllowed(owner['firebase_uid'] as String)) ||
-          !await access.confirm() ||
-          !await access.valid(await _accounts.read(), _clock()) ||
+      final account = await _accounts.read();
+      if (account == null || account['email'] != email || _owner != null) {
+        return denied;
+      }
+      final uid = account['firebase_uid'];
+      if (uid is! String ||
+          !CompanyWorkspace.active.matches(uid) ||
+          (sync != null && !await sync!.offlineAllowed(uid))) {
+        return denied;
+      }
+      final token = await offlineAccess?.unlock(account, password);
+      if (token == null || generation != _generation) return denied;
+      final current = await _accounts.read();
+      if (current?['uid'] != account['uid'] ||
+          current?['firebase_uid'] != uid ||
+          current?['email'] != email ||
           generation != _generation) {
         return denied;
       }
-      _refreshToken = null;
+      _refreshToken = token;
       _verified = null;
       _offline = true;
-      _owner = owner['uid'] as String;
+      _owner = account['uid'] as String;
       await _startSync(generation);
       _changes.add(_owner);
       return const AuthResult(AuthResultCode.success, 'Working offline.');
@@ -299,7 +301,7 @@ class AuthService
       await sync?.start(_syncSession, _expireBilling);
       if (generation != _generation) throw _mismatch;
     } catch (_) {
-      // The grant can expire while Windows Hello is open.
+      // A handoff or revocation may have changed the local binding.
       if (generation == _generation) await signOut();
       rethrow;
     }
@@ -313,11 +315,6 @@ class AuthService
     final generation = _generation;
     final token = _refreshToken;
     if (_owner == null) return _signedOut;
-    if (_offline && token == null) {
-      return await canUnlockOffline() && generation == _generation
-          ? const SessionCheck(SessionCheckStatus.authorized, 'Working offline')
-          : _signedOut;
-    }
     if (token == null) return _signedOut;
     try {
       final account = await _accounts.read();
@@ -330,15 +327,19 @@ class AuthService
       _checkIdentity(account, session);
       if (generation != _generation) return _signedOut;
       _offline = false;
+      _verified = session;
+      _verifiedAt = _clock();
+      _refreshToken = session.refreshToken;
       if (token != session.refreshToken) {
-        await _accept(account, session, generation);
+        await _sessions.writeRefreshToken(session.refreshToken);
       }
       return const SessionCheck(SessionCheckStatus.authorized, '');
     } on CloudAuthException catch (error) {
       if (error.rejected && generation == _generation) {
         await offlineAccess?.clear();
       } else if (!error.rejected &&
-          await canUnlockOffline() &&
+          offlineAccess != null &&
+          await hasActiveLocalOwner() &&
           generation == _generation) {
         _offline = true;
         return const SessionCheck(
@@ -369,7 +370,25 @@ class AuthService
         return const AuthResult(
             AuthResultCode.failure, 'Email or password is incorrect.');
       }
-      final session = await _cloud.signIn(email, password);
+      CloudSession session;
+      try {
+        session = await _cloud.signIn(email, password);
+      } on CloudAuthException catch (e) {
+        if (e.networkUnavailable && !e.rejected && offlineAccess != null) {
+          return _offlineLogin(email, password, generation);
+        }
+        if (e.rejected && offlineAccess != null && generation == _generation) {
+          final local = await _accounts.read();
+          // A rejected previously valid password can indicate a remote reset.
+          if (local != null &&
+              local['email'] == email &&
+              await offlineAccess!.unlock(local, password) != null &&
+              generation == _generation) {
+            await offlineAccess!.clear();
+          }
+        }
+        rethrow;
+      }
       if (generation != _generation ||
           session.email != email ||
           session.uid.isEmpty) {
@@ -415,8 +434,31 @@ class AuthService
             verifiedOwnerId: session.uid);
       }
       await _accept(account, session, generation);
+      if (offlineAccess != null) {
+        try {
+          await offlineAccess!.remember(
+              {...account, 'firebase_uid': session.uid},
+              password,
+              session.refreshToken);
+          if (generation != _generation) await offlineAccess!.clear();
+        } catch (_) {
+          try {
+            await offlineAccess!.clear();
+          } catch (_) {}
+          if (generation != _generation) throw _mismatch;
+          _changes.add(_owner);
+          return const AuthResult(AuthResultCode.success,
+              'Signed in. Offline sign-in could not be saved on this PC.');
+        }
+      }
+      if (generation != _generation) throw _mismatch;
       _changes.add(_owner);
       return const AuthResult(AuthResultCode.success, 'Signed in.');
+    } on SyncOffline catch (error) {
+      if (verifiedLogin != null && offlineAccess != null) {
+        return _offlineLogin(verifiedLogin.email, password, generation);
+      }
+      return AuthResult(AuthResultCode.failure, error.message);
     } on RecoveryRequired catch (error) {
       if (verifiedLogin == null || generation != _generation) {
         return const AuthResult(AuthResultCode.failure, 'Sign in again.');

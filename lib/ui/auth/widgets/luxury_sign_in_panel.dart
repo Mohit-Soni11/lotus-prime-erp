@@ -18,7 +18,7 @@ class LuxurySignInPanel extends StatelessWidget {
     required this.companyStatus,
     this.onRetryStatus,
     this.onRecoverCompany,
-    this.onUnlockOffline,
+    this.offlineAvailable = false,
     this.onPrimaryCompany,
   });
 
@@ -34,7 +34,7 @@ class LuxurySignInPanel extends StatelessWidget {
   final String? companyStatus;
   final VoidCallback? onRetryStatus;
   final VoidCallback? onRecoverCompany;
-  final VoidCallback? onUnlockOffline;
+  final bool offlineAvailable;
   final VoidCallback? onPrimaryCompany;
 
   @override
@@ -69,9 +69,9 @@ class LuxurySignInPanel extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        onUnlockOffline == null
-                            ? 'Sign in with your company email. Internet access is required.'
-                            : 'Sign in online or use Windows Hello for existing local records.',
+                        offlineAvailable
+                            ? 'Use your company email and password, even when offline.'
+                            : 'Connect to the internet for your first sign-in on this PC.',
                         style: const TextStyle(
                           color: LuxuryAuthPalette.mutedInk,
                           fontSize: 18,
@@ -210,12 +210,6 @@ class LuxurySignInPanel extends StatelessWidget {
                           ),
                         ),
                       ],
-                      if (onUnlockOffline != null)
-                        TextButton.icon(
-                            onPressed: isLoading ? null : onUnlockOffline,
-                            icon: const Icon(Icons.fingerprint),
-                            label:
-                                const Text('Work offline with Windows Hello')),
                       if (onPrimaryCompany != null)
                         TextButton.icon(
                             onPressed: isLoading ? null : onPrimaryCompany,

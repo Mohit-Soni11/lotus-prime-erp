@@ -315,7 +315,7 @@ class GoogleDriveBackupService {
         throw const FormatException(
             'Google Drive backup verification failed. Download the backup again.');
       }
-      await pending.rename(target.path);
+      await renameBackupEntity(pending.path, target.path);
       return target;
     } finally {
       if (await pending.exists()) await pending.delete();

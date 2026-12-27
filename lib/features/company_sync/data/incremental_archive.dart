@@ -38,7 +38,9 @@ class IncrementalArchive {
   Future<({File file, SyncHead head, String fingerprint, bool external})?>
       capture(Directory scratch, String uid, int revision, String writer,
           Map<String, Object> preferences, SyncHead? previous,
-          {bool lightweight = false}) async {
+          {bool lightweight = false,
+          String? verifiedContent,
+          String? archiveKey}) async {
     final root = await scratch.createTemp('snapshot-');
     final key = BackupCipher.generate();
     final copy = const Uuid().v4();
@@ -84,6 +86,16 @@ class IncrementalArchive {
       for (final resource in locations.resources.where((r) => r.isDatabase))
         'payload/${resource.id}/database.sqlite',
     };
+    // Compare every database, preference and attachment with the verified
+    // ordinary backup. Never fold a later sale into an older backup receipt.
+    final covered = lightweight &&
+        previous != null &&
+        verifiedContent != null &&
+        archiveKey != null &&
+        (manifest['missingMedia'] as List).isEmpty &&
+        (manifest['missingIssuedDocuments'] as List).isEmpty &&
+        BackupArchiveService.contentIdentity(manifest, archiveKey) ==
+            verifiedContent;
     if (previous != null && await _index.exists()) {
       try {
         final cache = jsonDecode(await _index.readAsString());
@@ -94,10 +106,13 @@ class IncrementalArchive {
             cache['blocks'] is Map) {
           if (writer == previous.writer &&
               writer != SyncHead.released &&
-              cache['digest'] == digest) {
+              cache['digest'] == digest &&
+              (!covered ||
+                  (previous.parents.isEmpty &&
+                      DriveReference.matches(previous)))) {
             return null;
           }
-          if (previous.parents.length < SyncHead.maxParents) {
+          if (!covered && previous.parents.length < SyncHead.maxParents) {
             baseBytes = cache['baseBytes'] as int? ?? baseBytes;
             hashes = cache['blocks'] as Map;
           }

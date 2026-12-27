@@ -12,7 +12,7 @@ Future<void> writeBackupJson(File file, Object value) async {
   final pending = File('${file.path}.pending');
   await pending.writeAsString(jsonEncode(value), flush: true);
   // File.rename replaces an existing regular destination on supported desktops.
-  await pending.rename(file.path);
+  await renameBackupEntity(pending.path, file.path);
 }
 
 abstract interface class BusinessPreferences {
@@ -189,7 +189,7 @@ class BackupStore {
     }
     await writeBackupJson(
         _publishing, {'next': next.toJson(), 'source': record.toJson()});
-    await file.rename(target.path);
+    await renameBackupEntity(file.path, target.path);
     await _commitPublished(items, next);
     return next;
   }

@@ -124,13 +124,15 @@ class _RatesContent extends StatelessWidget {
                 children: [gold, const SizedBox(height: 9), silver],
               );
             }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: gold),
-                const SizedBox(width: 9),
-                Expanded(child: silver),
-              ],
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: gold),
+                  const SizedBox(width: 9),
+                  Expanded(child: silver),
+                ],
+              ),
             );
           },
         ),

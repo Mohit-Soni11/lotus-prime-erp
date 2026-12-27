@@ -37,7 +37,14 @@ extension OwnerProtection on BackupCoordinator {
     if (!settings!.googleDriveEnabled || !companyDriveConnected) return;
     await ensureRecovery();
     if (ownerAuth != null && ownerAuth!.currentUserId == null) return;
-    if (!first || busy || restorePending || !await profileReady()) return;
+    if (busy || restorePending || !await profileReady()) return;
+    // Older installs can have a verified backup but no first-setup marker.
+    // A manual restore still needs explicit review on the billing PC.
+    if (!first &&
+        (records.firstOrNull?.verifiedSyncContent == null ||
+            settings?.restoredFrom != null)) {
+      return;
+    }
     if (records.isEmpty) {
       for (final db in locations.resources.where((r) => r.isDatabase)) {
         if (!await File(db.path).exists()) return;
@@ -57,7 +64,7 @@ extension OwnerProtection on BackupCoordinator {
     }
     await _requireCompanyDrive();
     await startSync();
-    await vault.delete(_setup);
+    if (first) await vault.delete(_setup);
   }
 
   Future<void> ensureRecovery({bool retry = false}) async {

@@ -91,9 +91,7 @@ class BackupArchiveService {
     await workspace.create(recursive: true);
     try {
       final manifest = await capturePayload(workspace, preferences, id, at);
-      final digest = Hmac(sha256, utf8.encode(key ?? 'local'))
-          .convert(utf8.encode(canonicalContents(manifest)))
-          .toString();
+      final digest = contentIdentity(manifest, key ?? 'local');
       if (verifiedDrive?.driveId != null &&
           verifiedDrive?.contentId == digest) {
         return verifiedDrive!;
@@ -119,7 +117,7 @@ class BackupArchiveService {
       if (key != null) await BackupCipher.encrypt(zip, pending, key!);
       final checked = await verify(pending);
       await deleteBackupEntity(checked.directory.path);
-      await pending.rename(output.path);
+      await renameBackupEntity(pending.path, output.path);
       return BackupRecord(
           id: id,
           contentId: digest,
@@ -166,6 +164,11 @@ class BackupArchiveService {
       if (snapshot != null) await deleteBackupEntity(snapshot.directory.path);
     }
   }
+
+  static String contentIdentity(Map<String, dynamic> manifest, String key) =>
+      Hmac(sha256, utf8.encode(key))
+          .convert(utf8.encode(canonicalContents(manifest)))
+          .toString();
 
   static String canonicalContents(Map<String, dynamic> manifest) {
     final files = (manifest['files'] as List).cast<Map>().toList()

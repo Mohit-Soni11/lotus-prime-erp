@@ -120,16 +120,16 @@ class _DeviceRecoveryDialogState extends State<DeviceRecoveryDialog> {
                         Text(
                             'Recovery available after ${_date(head.until)} · ${(left / 1000).ceil()} seconds remaining.'),
                         Text(head.frozen
-                            ? 'Previous offline access must expire first. You can close this window and sign in later.'
-                            : 'Locking stops further cloud uploads and renewals from the previous laptop. Its offline access must expire first.'),
+                            ? 'Waiting for the previous cloud session to expire. An offline PC can still issue bills.'
+                            : 'Locking stops cloud uploads from the previous laptop. It can still issue bills while offline.'),
                       ],
                       const SizedBox(height: 12),
                       if (!transfer)
                         const Text(
                             'Only synced records can be recovered. Reconcile any later sales, payments and physical stock before issuing bills. Keep the old device offline and preserve its files.'),
-                      if (!transfer && head.until == 0)
+                      if (!transfer && !waiting)
                         const Text(
-                            'An older version may still allow offline sales. Retire it before taking control.'),
+                            'Stop billing on the old laptop before taking control. Offline sales cannot be merged.'),
                       if (!waiting || freeze) ...[
                         CheckboxListTile(
                             contentPadding: EdgeInsets.zero,

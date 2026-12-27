@@ -40,10 +40,19 @@ class SyncRuntime extends ChangeNotifier {
   final SyncDrive Function()? _customDrive;
   final Duration _interval;
   final grant = BillingGrant();
-  DateTime? deadline;
   Timer? _debounce;
   int _committed = 0, _sent = 0;
   void Function()? _expire;
+  String? _verifiedContent;
+
+  // Startup also sees completed uploads from the closed-app scheduler.
+  // In-flight captures keep their sequence so a newer receipt queues a retry.
+  void observeBackup(String? content) {
+    if (_verifiedContent == content) return;
+    _verifiedContent = content;
+    if (content != null) _changed();
+  }
+
   void _changed() {
     if (!enabled || !running) return;
     _committed++;
@@ -55,9 +64,6 @@ class SyncRuntime extends ChangeNotifier {
 
   void _install(SyncBinding? binding) {
     grant.install(binding);
-    deadline = binding == null
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(binding.until);
     if (!grant.writable) throw const BillingRevoked();
   }
 
@@ -89,9 +95,7 @@ class SyncRuntime extends ChangeNotifier {
     _debounce = null;
     if (enabled) grant.lock();
     grant.onCommit = null;
-    grant.onExpired = null;
     _expire = null;
-    deadline = null;
     _timer?.cancel();
     _session = null;
     lastSent = null;
@@ -159,7 +163,6 @@ class SyncRuntime extends ChangeNotifier {
     if (generation != _generation) return;
     enabled = binding?.access == BillingAccess.active && binding!.revision > 0;
     _expire = expire;
-    grant.onExpired = expire;
     grant.onCommit = _changed;
     _install(binding);
     needsReview = enabled && review;
@@ -198,17 +201,15 @@ class SyncRuntime extends ChangeNotifier {
     }
   }
 
-  Future<void> renew({bool reserveDay = false}) async {
+  Future<void> renew() async {
     final provider = _session;
     if (provider == null || !enabled || busy) return;
     final generation = _generation;
     try {
       final session = await provider();
       if (generation != _generation || busy) return;
-      await _run(
-          session,
-          (sync, remote) => sync.renew(remote,
-              reserve: reserveDay ? const Duration(hours: 24) : null));
+      await _run(session,
+          (sync, remote) => sync.renew(remote, drive: _drive(session)));
       final binding = await _bindings.read();
       if (generation != _generation) return;
       _install(binding);
@@ -220,7 +221,7 @@ class SyncRuntime extends ChangeNotifier {
     } catch (_) {
       if (generation == _generation) {
         error =
-            'Offline billing time could not be renewed. Check internet and sign in online.';
+            'Sync pending. Bills are saved on this PC. Reconnect before switching PCs.';
       }
     } finally {
       notifyListeners();
@@ -259,6 +260,7 @@ class SyncRuntime extends ChangeNotifier {
       try {
         await sync.publish(remote,
             drive: _drive(session),
+            verifiedContent: _verifiedContent,
             enable: enable,
             release: release,
             approveRestore: approveRestore);

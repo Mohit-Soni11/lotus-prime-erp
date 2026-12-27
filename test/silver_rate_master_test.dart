@@ -115,6 +115,7 @@ void main() {
     expect(dashboard.silverRates.first.perBaseUnit, '1,75,000');
     expect(dashboard.silverRates.first.perGram, '175');
     expect(dashboard.silverRates[1].perBaseUnit, '1,65,000');
+    expect(dashboard.silverRates.last.description, 'Local');
     expect(dashboard.silverRates.last.perBaseUnit, '1,10,000');
     expect(dashboard.oldSilverBuy, '12,000');
   });

@@ -1,3 +1,6 @@
+import 'dart:io';
+import '../../../company_sync/application/sync_runtime.dart';
+import '../../../company_sync/presentation/cloud_sync_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../data/backup_cipher.dart';
@@ -96,6 +99,29 @@ class BackupProtectionPanel extends StatelessWidget {
                   TextButton(
                       onPressed: () => controller.ensureRecovery(retry: true),
                       child: const Text('Retry recovery check')),
+                if (Platform.isWindows)
+                  ListenableBuilder(
+                      listenable: SyncRuntime.instance,
+                      builder: (context, _) {
+                        final sync = SyncRuntime.instance;
+                        return OutlinedButton.icon(
+                          icon: Icon(sync.error != null
+                              ? Icons.cloud_off_outlined
+                              : Icons.sync),
+                          label: Text(sync.needsReview
+                              ? 'Review sync'
+                              : sync.error != null
+                                  ? 'Sync pending'
+                                  : 'Company sync'),
+                          onPressed:
+                              controller.busy || controller.restorePending
+                                  ? null
+                                  : () => showDialog<void>(
+                                      context: context,
+                                      barrierDismissible: false,
+                                      builder: (_) => const CloudSyncDialog()),
+                        );
+                      }),
                 FilledButton.tonalIcon(
                     onPressed: controller.busy
                         ? null

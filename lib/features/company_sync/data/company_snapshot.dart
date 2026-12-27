@@ -57,6 +57,44 @@ class CompanySnapshot {
     await writeBackupJson(restore.syncReceipt, {'manual': false});
   }
 
+  File get _cleanup =>
+      File(p.join(locations.root.path, 'CompanySync', 'retire.json'));
+
+  // Recovery objects share the Firebase copies namespace. Accept only exact
+  // sync IDs recorded by this workspace, never an enumeration of that tree.
+  Future<String> _signature(String uid, String body) async =>
+      Hmac(sha256, utf8.encode(await deviceKey()))
+          .convert(utf8.encode(jsonEncode(['sync-retire-v1', uid, body])))
+          .toString();
+
+  Future<Map<String, bool>> pendingCleanup(String uid) async {
+    if (!await _cleanup.exists()) return {};
+    await requireNoLinks(_cleanup.path);
+    final encoded = await _cleanup.readAsString();
+    try {
+      final data = jsonDecode(encoded);
+      if (data is! Map || data['body'] is! String) return {};
+      final body = data['body'] as String;
+      if (data['signature'] != await _signature(uid, body)) return {};
+      return Map<String, bool>.from(jsonDecode(body) as Map);
+    } on FormatException {
+      // A damaged receipt cannot authorize any cleanup or block new sync.
+      return {};
+    }
+  }
+
+  Future<void> saveCleanup(String uid, Map<String, bool> copies) async {
+    await requireNoLinks(_cleanup.path);
+    if (copies.isEmpty) {
+      if (await _cleanup.exists()) await _cleanup.delete();
+      return;
+    }
+    await requireNoLinks('${_cleanup.path}.pending');
+    final body = jsonEncode(copies);
+    await writeBackupJson(
+        _cleanup, {'body': body, 'signature': await _signature(uid, body)});
+  }
+
   Future<Directory> scratch() async {
     final parent = Directory(p.join(locations.root.path, 'CompanySync'));
     await requireNoLinks(parent.path);
@@ -104,12 +142,17 @@ class CompanySnapshot {
 
   Future<({File file, SyncHead head, String fingerprint, bool external})?>
       capture(Directory scratch, String uid, int revision, String writer,
-          {SyncHead? previous, bool lightweight = false}) async {
+          {SyncHead? previous,
+          bool lightweight = false,
+          String? verifiedContent}) async {
     final job = archive;
     final values = await preferences.read();
+    final key = verifiedContent == null ? null : await deviceKey();
     return Isolate.run(() => job.capture(
         scratch, uid, revision, writer, values, previous,
-        lightweight: lightweight));
+        lightweight: lightweight,
+        verifiedContent: verifiedContent,
+        archiveKey: key));
   }
 
   Future<RestoreReview> inspect(

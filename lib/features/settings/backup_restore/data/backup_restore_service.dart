@@ -99,7 +99,7 @@ class BackupRestoreService {
       final encrypted = await BackupCipher.protected(input);
       if (key == null ||
           (encrypted && (recoveryKey == null || recoveryKey == key))) {
-        await input.rename(temporary.path);
+        await renameBackupEntity(input.path, temporary.path);
       } else {
         // Bind a portable or legacy package to the current vault for restart.
         final plain = File(p.join(scratch.path, 'restore.zip'));
@@ -117,7 +117,7 @@ class BackupRestoreService {
       if (expectedId != null && verified.id != expectedId) {
         throw StateError('Backup changed after preview. Select it again.');
       }
-      await temporary.rename(_package.path);
+      await renameBackupEntity(temporary.path, _package.path);
       await writeBackupJson(pending, {
         'id': const Uuid().v4(),
         'sha256': await backupFileHash(_package),

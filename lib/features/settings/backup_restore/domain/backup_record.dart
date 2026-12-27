@@ -75,6 +75,16 @@ class BackupRecord {
   final bool automatic;
   static bool managedName(String value) =>
       RegExp(r'^Lotus-ERP-Latest-[a-f0-9-]{36}\.lotusbackup$').hasMatch(value);
+
+  /// Only a locally catalogued, complete upload can request a sync checkpoint.
+  String? get verifiedSyncContent => driveId?.isNotEmpty == true &&
+          confirmedAt != null &&
+          cloudError == null &&
+          missingMediaCount == 0 &&
+          contentId != null &&
+          RegExp(r'^[a-f0-9]{64}$').hasMatch(contentId!)
+      ? contentId
+      : null;
   bool get rolling => rotationGroup?.startsWith('latest-v1-') == true;
 
   static BackupRecord? latest(Iterable<BackupRecord> records) =>

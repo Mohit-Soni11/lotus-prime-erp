@@ -85,15 +85,34 @@ Future<void> deleteBackupEntity(String path) async {
   }
 }
 
-Future<void> renameBackupEntity(String source, String destination) async {
-  await requireNoLinks(source);
-  await requireNoLinks(destination);
-  final type = await FileSystemEntity.type(source, followLinks: false);
-  if (type == FileSystemEntityType.directory) {
-    await Directory(source).rename(destination);
-  } else if (type == FileSystemEntityType.file) {
-    await File(source).rename(destination);
-  } else {
-    throw StateError('The recovery source is missing.');
+/// Windows can briefly deny replacement while another process reads a file.
+/// Repeat only the rename, keeping both the source and destination intact.
+Future<void> retryBackupRename(Future<void> Function() attempt) async {
+  for (var n = 0;; n++) {
+    try {
+      await attempt();
+      return;
+    } on FileSystemException catch (error) {
+      if (!Platform.isWindows ||
+          n >= 5 ||
+          !const {5, 32, 33}.contains(error.osError?.errorCode)) {
+        rethrow;
+      }
+      await Future<void>.delayed(Duration(milliseconds: 60 << n));
+    }
   }
 }
+
+Future<void> renameBackupEntity(String source, String destination) =>
+    retryBackupRename(() async {
+      await requireNoLinks(source);
+      await requireNoLinks(destination);
+      final type = await FileSystemEntity.type(source, followLinks: false);
+      if (type == FileSystemEntityType.directory) {
+        await Directory(source).rename(destination);
+      } else if (type == FileSystemEntityType.file) {
+        await File(source).rename(destination);
+      } else {
+        throw StateError('The recovery source is missing.');
+      }
+    });

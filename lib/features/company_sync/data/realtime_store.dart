@@ -12,6 +12,12 @@ class SyncFailure implements Exception {
   String toString() => message;
 }
 
+class SyncOffline extends SyncFailure {
+  const SyncOffline()
+      : super(
+            'Cannot reach company sync. Local records are kept. Retry online.');
+}
+
 class SyncHead {
   const SyncHead(
       this.revision, this.writer, this.copy, this.sha256, this.bytes, this.key,
@@ -213,6 +219,10 @@ class RealtimeStore {
       );
     } on SyncFailure {
       rethrow;
+    } on SocketException {
+      throw const SyncOffline();
+    } on TimeoutException {
+      throw const SyncOffline();
     } catch (_) {
       throw const SyncFailure(
           'Cannot reach company sync. Local records are kept. Retry online.');

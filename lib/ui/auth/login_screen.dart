@@ -221,7 +221,7 @@ class _LoginScreenState extends State<LoginScreen> {
       onTogglePassword: _togglePassword,
       onForgotPassword: () => setState(() => _showPasswordRecovery = true),
       onSignIn: _handleLogin,
-      onUnlockOffline: _offlineAvailable ? _unlockOffline : null,
+      offlineAvailable: _offlineAvailable,
       onPrimaryCompany:
           CompanyWorkspace.active.secondary ? _returnToPrimary : null,
       onRecoverCompany: _canCreateOwner && !CompanyWorkspace.active.secondary
@@ -268,17 +268,6 @@ class _LoginScreenState extends State<LoginScreen> {
             type: AppFeedbackType.error,
             message: 'Reopen Lotus ERP to continue with the original company.');
       }
-    }
-  }
-
-  Future<void> _unlockOffline() async {
-    if (_isLoading) return;
-    setState(() => _isLoading = true);
-    final result = await _session.unlockOffline();
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-    if (!result.isSuccess) {
-      AppFeedback.warning(context, message: result.message);
     }
   }
 

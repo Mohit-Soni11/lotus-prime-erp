@@ -7,7 +7,7 @@ import '../data/sync_drive.dart';
 
 enum OpenCompany { local, active, restart }
 
-/// Billing remains exclusive until release or the end of a verified grant.
+/// A single cloud writer publishes. Never merge divergent local histories.
 class CompanySync {
   CompanySync(this.local, this.bindings, {DateTime Function()? clock})
       : clock = clock ?? DateTime.now;
@@ -23,7 +23,8 @@ class CompanySync {
 
   Future<bool> offlineAllowed(String uid) async {
     final binding = await bindings.read();
-    return binding == null || (binding.uid == uid && binding.allowedAt(_now));
+    return binding == null ||
+        (binding.uid == uid && binding.access == BillingAccess.active);
   }
 
   Future<SyncBinding?> _read(String uid) async {
@@ -53,7 +54,8 @@ class CompanySync {
         until: cutoff, grantedAt: _now, operation: head.copy));
   }
 
-  Future<void> renew(RealtimeStore remote, {Duration? reserve}) async {
+  Future<void> renew(RealtimeStore remote,
+      {Duration? reserve, SyncDrive? drive}) async {
     final state = await _read(remote.uid);
     if (state == null || state.access != BillingAccess.active) {
       throw _needsLogin;
@@ -68,6 +70,7 @@ class CompanySync {
       throw _conflict;
     }
     await _accept(remote, version, state, reserve: reserve);
+    if (drive != null) await _retryCleanup(remote, drive, head);
   }
 
   Future<RecoveryRequired> freeze(RealtimeStore remote, String tag) async {
@@ -215,6 +218,7 @@ class CompanySync {
       {SyncDrive? drive,
       bool enable = false,
       bool release = false,
+      String? verifiedContent,
       bool approveRestore = false}) async {
     final state = await _read(remote.uid);
     final version = await remote.current();
@@ -243,12 +247,17 @@ class CompanySync {
       }
     }
     await _publish(remote, version, state ?? SyncBinding.first(remote.uid),
-        release, drive);
+        release, drive, verifiedContent);
     if (review) await local.acknowledgeReview();
   }
 
-  Future<void> _publish(RealtimeStore remote, RemoteVersion version,
-      SyncBinding state, bool release, SyncDrive? drive) async {
+  Future<void> _publish(
+      RealtimeStore remote,
+      RemoteVersion version,
+      SyncBinding state,
+      bool release,
+      SyncDrive? drive,
+      String? verifiedContent) async {
     if (await local.restore.pending.exists()) {
       throw const SyncFailure('Finish the pending restore before syncing.');
     }
@@ -266,9 +275,12 @@ class CompanySync {
       final rebuild = linked && !await drive!.available(previous);
       final saved = await local.capture(scratch, remote.uid, revision + 1,
           release ? SyncHead.released : state.device,
-          previous: rebuild ? null : previous, lightweight: drive != null);
+          previous: rebuild ? null : previous,
+          lightweight: drive != null,
+          verifiedContent: drive == null || release ? null : verifiedContent);
       if (saved == null) {
         await _accept(remote, version, state);
+        if (drive != null) await _retryCleanup(remote, drive, previous!);
         return;
       }
       var next = saved.head;
@@ -289,10 +301,15 @@ class CompanySync {
         payload = reference.file;
       }
       await remote.upload(next.copy, payload);
-      if (release) {
+      // The ordinary rolling Drive file may change at the next backup.
+      // Verify a separate immutable checkpoint before switching the live head.
+      if (release ||
+          (saved.external && next.parents.isEmpty && previous != null)) {
         final verified =
             await local.archive.receive(remote, next, scratch, drive: drive);
         await local.inspect(verified.file, verified.head, remote.uid, false);
+      }
+      if (release) {
         if (await local.fingerprint() != saved.fingerprint) {
           throw const SyncFailure(
               'Data changed during transfer. Keep this PC active and try again.');
@@ -305,6 +322,16 @@ class CompanySync {
           previous != null && previous.until > _deadline
               ? previous.until
               : _deadline);
+      final replacing = previous != null && next.parents.isEmpty;
+      if (replacing && drive != null) {
+        // Write intent before the conditional commit. If the response is lost,
+        // a later authenticated read still protects every live layer.
+        final pending = await local.pendingCleanup(remote.uid);
+        for (final layer in previous.chain) {
+          pending[layer.copy] = DriveReference.matches(layer);
+        }
+        await local.saveCleanup(remote.uid, pending);
+      }
       await remote.commit(version.tag, next);
       await bindings.save(state.change(
           release ? BillingAccess.released : BillingAccess.active,
@@ -314,35 +341,55 @@ class CompanySync {
           operation: next.copy,
           fingerprint: release ? saved.fingerprint : null));
       await local.archive.remember(scratch);
-      if (previous != null && next.parents.isEmpty) {
+      if (drive != null) {
+        await _retryCleanup(remote, drive, next);
+      } else if (replacing) {
         await _retire(
-            remote, drive, previous.chain.map((part) => part.copy).toSet(),
-            live: previous.chain
-                .where(DriveReference.matches)
-                .map((part) => part.copy)
-                .toSet());
+            remote, null, previous.chain.map((layer) => layer.copy).toSet());
       }
     } finally {
       await deleteBackupEntity(scratch.path);
     }
   }
 
-  Future<void> _retire(
+  Future<void> _retryCleanup(
+      RealtimeStore remote, SyncDrive drive, SyncHead current) async {
+    try {
+      final pending = await local.pendingCleanup(remote.uid);
+      if (pending.isEmpty) return;
+      final protected = current.chain.map((part) => part.copy).toSet();
+      final available = pending.keys.toSet().difference(protected);
+      if (available.isEmpty) return;
+      final removed = await _retire(remote, drive, available,
+          live: available.where((id) => pending[id] == true).toSet());
+      if (removed.isNotEmpty) {
+        pending.removeWhere((id, _) => removed.contains(id));
+        await local.saveCleanup(remote.uid, pending);
+      }
+    } on Exception {
+      // The active version is already committed. Retry on the next online tick.
+    }
+  }
+
+  Future<Set<String>> _retire(
       RealtimeStore remote, SyncDrive? drive, Set<String> copies,
       {Set<String>? live}) async {
     final retired = <String>{};
     for (final copy in copies) {
       try {
         await remote.discard(copy);
-        if (live == null || live.contains(copy)) retired.add(copy);
+        retired.add(copy);
       } on SyncFailure {
         // The server refuses to discard any part still in the current chain.
       }
     }
     try {
-      if (retired.isNotEmpty) await drive?.retire(retired);
+      final external = live == null ? retired : retired.intersection(live);
+      if (external.isNotEmpty) await drive?.retire(external);
     } on SyncFailure {
-      // Never roll back an acknowledged version because cleanup failed.
+      if (live == null) return {};
+      retired.removeAll(live);
     }
+    return retired;
   }
 }

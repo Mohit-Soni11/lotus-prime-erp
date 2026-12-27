@@ -18,9 +18,11 @@ abstract interface class CloudAuthGateway {
 }
 
 class CloudAuthException implements Exception {
-  const CloudAuthException(this.message, {this.rejected = false});
+  const CloudAuthException(this.message,
+      {this.rejected = false, this.networkUnavailable = false});
   final String message;
   final bool rejected;
+  final bool networkUnavailable;
   @override
   String toString() => message;
 }

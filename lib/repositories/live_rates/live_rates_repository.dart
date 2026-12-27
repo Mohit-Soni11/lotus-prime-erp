@@ -67,7 +67,7 @@ class LiveRatesRepository {
         perBaseUnit: _format(unit.toMarket(marketRate)),
         description:
             profile.metal == MetalRateMetal.silver && plan.label == '700'
-                ? 'Local Jewellery'
+                ? 'Local'
                 : null,
       );
     }).toList(growable: false);

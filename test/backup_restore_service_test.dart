@@ -12,6 +12,31 @@ import 'package:lotus_erp/features/settings/backup_restore/data/backup_store.dar
 import 'backup_restore_test_support.dart';
 
 void main() {
+  test(
+      'Windows backup publication retries transient file locks and never retries a missing file',
+      () async {
+    var attempts = 0;
+    await retryBackupRename(() async {
+      attempts++;
+      if (attempts == 1) {
+        throw const FileSystemException(
+            'held', 'test.pending', OSError('denied', 5));
+      }
+      if (attempts == 2) {
+        throw const FileSystemException(
+            'held', 'test.pending', OSError('sharing', 32));
+      }
+    });
+    expect(attempts, 3);
+    attempts = 0;
+    await expectLater(retryBackupRename(() async {
+      attempts++;
+      throw const FileSystemException(
+          'missing', 'test.pending', OSError('missing', 2));
+    }), throwsA(isA<FileSystemException>()));
+    expect(attempts, 1);
+  }, skip: !Platform.isWindows);
+
   late BackupFixture original, destination;
   setUp(() async {
     original =

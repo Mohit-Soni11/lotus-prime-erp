@@ -99,21 +99,7 @@ class _CloudSyncDialogState extends State<CloudSyncDialog> {
                               : 'Last successful sync · ${DateFormat('d MMM, h:mm:ss a').format(time)}'),
                           const SizedBox(height: 12),
                           const Text(
-                              'Saved transactions queue automatically. This PC renews billing access online. Use Transfer billing for a planned move.'),
-                          if (runtime.deadline != null) ...[
-                            const Divider(),
-                            Text(
-                                'Offline billing until ${DateFormat('d MMM, h:mm:ss a').format(runtime.deadline!)}'),
-                            const Text(
-                                'A longer reservation delays lost laptop recovery. Enable Windows Hello separately to sign in offline.'),
-                            TextButton.icon(
-                                onPressed: busy
-                                    ? null
-                                    : () => runtime.renew(reserveDay: true),
-                                icon: const Icon(Icons.schedule),
-                                label: const Text(
-                                    'Reserve offline billing for 24 hours')),
-                          ],
+                              'Saved bills stay on this PC during outages. Changes sync automatically when connected. Transfer billing before switching PCs.'),
                         ],
                         if (!confirm) ...[
                           const SizedBox(height: 14),

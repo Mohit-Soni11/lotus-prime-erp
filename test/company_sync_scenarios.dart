@@ -10,6 +10,7 @@ import 'package:lotus_erp/features/company_sync/data/sync_binding.dart';
 import 'package:lotus_erp/features/company_sync/data/sync_drive.dart';
 import 'package:lotus_erp/features/company_sync/application/company_sync.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_cipher.dart';
+import 'package:lotus_erp/features/settings/backup_restore/domain/backup_record.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_archive_service.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_restore_service.dart';
 import 'backup_restore_test_support.dart';
@@ -71,7 +72,7 @@ class _Laptop {
 
 class _Drive implements SyncDrive {
   final files = <String, List<int>>{};
-  bool fail = false;
+  bool fail = false, corruptRead = false;
   @override
   Future<bool> available(SyncHead head) async => head.chain
       .where(DriveReference.matches)
@@ -86,7 +87,8 @@ class _Drive implements SyncDrive {
   Future<File> fetch(SyncHead part, Directory scratch) async {
     final data = files[part.copy];
     if (data == null) throw const SyncFailure('Missing file');
-    return File('${scratch.path}/${part.copy}.bin').writeAsBytes(data);
+    return File('${scratch.path}/${part.copy}.bin')
+        .writeAsBytes(corruptRead ? [1, 2] : data);
   }
 
   @override
@@ -130,8 +132,15 @@ class _UnreliableCloud implements RealtimeStore {
     if (corrupt) await target.writeAsBytes([0, 1, 2]);
   }
 
+  final discarded = <String>{};
+  bool failCleanup = false;
   @override
-  Future<void> discard(String copy) => delegate.discard(copy);
+  Future<void> discard(String copy) async {
+    if (failCleanup) throw const SyncFailure('Interrupted cleanup');
+    await delegate.discard(copy);
+    discarded.add(copy);
+  }
+
   @override
   void close() => delegate.close();
 }
@@ -211,6 +220,90 @@ void syncScenarios(RealtimeStore Function(String uid) connect) {
     expect(await b.sync.open(remote, fresh: false), OpenCompany.active);
     expect(b.vault.value!.uid, uid);
     expect(b.shop.amount(), 10000);
+  });
+
+  test(
+      'verified current backup compacts a 50000 sale once, preserving stock and rejecting stale receipts',
+      () async {
+    const uid = 'checkpointSale';
+    final remote = _UnreliableCloud(connect(uid));
+    final drive = _Drive();
+    await a.seed(uid);
+    await b.seed(uid, empty: true);
+    final random = Random(7);
+    await File('${a.shop.locations.resources[2].path}/item.jpg')
+        .writeAsBytes(List.generate(95000, (_) => random.nextInt(256)));
+    final archive = BackupArchiveService(a.shop.locations, key: a.key);
+    final folder = '${a.shop.directory.path}/receipts';
+    await a.sync.publish(remote, enable: true, drive: drive);
+    final base = (await remote.current()).head!;
+    final old = await archive.create(folder, await a.shop.preferences.read());
+    a.write(
+        "BEGIN; UPDATE bills SET amount=50000; UPDATE stock_item_units SET status='Sold'; COMMIT;");
+    await a.sync.publish(remote, drive: drive);
+    final sale = (await remote.current()).head!;
+    expect(sale.parents.single.copy, base.copy);
+    expect(sale.bytes, greaterThan(DriveReference.length));
+    final copy = await archive.create(folder, await a.shop.preferences.read());
+    expect(copy.verifiedSyncContent, isNull);
+    expect(copy.uploadFailed('pending').verifiedSyncContent, isNull);
+    final partial =
+        BackupRecord.fromJson({...copy.toJson(), 'missingMediaCount': 1});
+    expect(partial.uploaded('partial').verifiedSyncContent, isNull);
+    final verified = copy.uploaded('verified').verifiedSyncContent;
+    expect(verified, isNotNull);
+    Future<void> send(String? receipt) =>
+        a.sync.publish(remote, drive: drive, verifiedContent: receipt);
+    await send(old.uploaded('older').verifiedSyncContent);
+    expect((await remote.current()).head!.copy, sale.copy);
+    drive.corruptRead = true;
+    await expectLater(send(verified), throwsA(isA<SyncFailure>()));
+    expect((await remote.current()).head!.copy, sale.copy);
+    expect(remote.discarded, isNot(contains(sale.copy)));
+    drive.corruptRead = false;
+    remote.failBeforeCommit = true;
+    await expectLater(send(verified), throwsA(isA<SyncFailure>()));
+    expect((await remote.current()).head!.copy, sale.copy);
+    expect(remote.discarded, isNot(contains(sale.copy)));
+    remote.failBeforeCommit = false;
+    remote.failCleanup = true;
+    await send(verified);
+    final compact = (await remote.current()).head!;
+    expect(compact.bytes, DriveReference.length);
+    expect(compact.parents, isEmpty);
+    expect(remote.discarded, isNot(contains(sale.copy)));
+    remote.failCleanup = false;
+    final restarted = CompanySync(a.sync.local, a.vault);
+    await restarted.renew(remote, drive: drive);
+    expect(remote.discarded, containsAll([base.copy, sale.copy]));
+    expect(await a.sync.local.pendingCleanup(uid), isEmpty);
+    expect(remote.discarded, isNot(contains(compact.copy)));
+    await send(verified);
+    expect((await remote.current()).head!.copy, compact.copy);
+    a.write("INSERT INTO payments VALUES(2,45000)");
+    await send(verified);
+    expect((await remote.current()).head!.parents.single.copy, compact.copy);
+    await a.sync.publish(remote, release: true, drive: drive);
+    final version = await remote.current();
+    expect(
+        await b.sync
+            .open(remote, fresh: true, drive: drive, recoverTag: version.tag),
+        OpenCompany.restart);
+    await b.restart();
+    expect(b.shop.amount(), 50000);
+    final db = sqlite3.open(b.shop.locations.resources.first.path);
+    try {
+      expect(db.select('SELECT status FROM stock_item_units').single['status'],
+          'Sold');
+      expect(
+          db
+              .select('SELECT SUM(amount) AS total FROM payments')
+              .single['total'],
+          50000);
+    } finally {
+      db.dispose();
+    }
+    expect(await File(copy.localPath!).exists(), isTrue);
   });
 
   test(
@@ -685,6 +778,9 @@ void syncScenarios(RealtimeStore Function(String uid) connect) {
     final initial = connect(uid);
     final drive = _Drive();
     await a.seed(uid);
+    final random = Random(92);
+    await File('${a.shop.locations.resources[2].path}/item.jpg')
+        .writeAsBytes(List.generate(60000, (_) => random.nextInt(256)));
     await b.seed(uid, empty: true);
     await a.sync.publish(initial, enable: true, drive: drive);
     final baseline = (await initial.current()).head!;
@@ -716,7 +812,19 @@ void syncScenarios(RealtimeStore Function(String uid) connect) {
       offline = false;
       await until(() => runtime.lastSent != null && !runtime.busy);
       expect(runtime.error, isNull);
-      expect((await initial.current()).head!.revision, baseline.revision + 1);
+      final synced = (await initial.current()).head!;
+      expect(synced.revision, baseline.revision + 1);
+      expect(synced.parents.single.copy, baseline.copy);
+      final archive = BackupArchiveService(a.shop.locations, key: a.key);
+      final backup = await archive.create(
+          '${a.shop.directory.path}/online', await a.shop.preferences.read());
+      final sent = runtime.lastSent;
+      runtime.observeBackup(backup.uploaded('verified').verifiedSyncContent);
+      await until(() => runtime.lastSent != sent && !runtime.busy);
+      final compact = (await initial.current()).head!;
+      expect(compact.parents, isEmpty);
+      expect(compact.bytes, DriveReference.length);
+      expect(compact.revision, synced.revision + 1);
     } finally {
       runtime.stop();
       runtime.grant.dispose();

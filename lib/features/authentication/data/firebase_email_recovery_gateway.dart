@@ -179,12 +179,14 @@ final class FirebaseEmailRecoveryGateway implements CloudAuthGateway {
       }
       throw const CloudAuthException(
           'Firebase could not complete the request. Try again later.');
+    } on SocketException {
+      throw CloudAuthException(_unavailable.message, networkUnavailable: true);
     } on IOException {
       throw _unavailable;
     } on FormatException {
       throw _unavailable;
     } on TimeoutException {
-      throw _unavailable;
+      throw CloudAuthException(_unavailable.message, networkUnavailable: true);
     }
   }
 }

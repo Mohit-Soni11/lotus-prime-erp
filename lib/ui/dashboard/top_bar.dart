@@ -1,18 +1,14 @@
 import '../../theme/dashboard/dashboard_palette.dart';
 import '../shared/workspace_card_motion.dart';
 import 'dart:async';
-import 'dart:io';
 import 'package:go_router/go_router.dart';
 import '../../constants/app_routes.dart';
 import '../../features/settings/backup_restore/application/backup_runtime.dart';
 import '../../features/settings/backup_restore/presentation/pending_backup_button.dart';
-import '../../features/company_sync/presentation/cloud_sync_dialog.dart';
 import '../../features/company_sync/application/sync_runtime.dart';
-import '../auth/widgets/offline_access_dialog.dart';
 import '../../features/authentication/application/auth_service.dart';
 import '../../theme/lotus_tokens.dart';
 import 'package:flutter/material.dart';
-import '../../theme/dashboard/topbar/topbar_theme.dart';
 import '../../models/dashboard/user_profile.dart';
 import '../../logic/dashboard/dashboard_repository.dart';
 import '../../features/notifications/domain/notification_item.dart';
@@ -116,69 +112,44 @@ class _TopBarState extends State<TopBar> {
     final RenderBox overlayBox =
         overlay.context.findRenderObject() as RenderBox;
 
-    final RelativeRect position = RelativeRect.fromRect(
-      Rect.fromPoints(
-        button.localToGlobal(Offset.zero, ancestor: overlayBox),
-        button.localToGlobal(button.size.bottomRight(Offset.zero),
-            ancestor: overlayBox),
-      ),
-      Offset.zero & overlayBox.size,
+    final anchor = button.localToGlobal(
+      button.size.bottomRight(Offset.zero) + const Offset(0, 6),
+      ancestor: overlayBox,
     );
-
-    final String? selectedValue = await showMenu<String>(
+    final selectedValue = await showMenu<String>(
       context: context,
-      position: position,
-      color: TopBarColors.sidebarLabelBg,
+      position: RelativeRect.fromRect(
+          anchor & Size.zero, Offset.zero & overlayBox.size),
+      constraints: const BoxConstraints(minWidth: 152, maxWidth: 220),
+      menuPadding: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      color: LotusColors.panel,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
-      elevation: 10,
-      items: [
-        if (Platform.isWindows)
-          PopupMenuItem(
-              value: 'cloud',
-              child: Text(
-                  SyncRuntime.instance.error != null
-                      ? 'Cloud sync · Pending'
-                      : 'Company cloud sync',
-                  style: const TextStyle(color: Colors.white))),
-        if (Platform.isWindows && !AuthService().offline)
-          const PopupMenuItem(
-              value: 'offline',
-              child: Text('Windows Hello offline access',
-                  style: TextStyle(color: Colors.white))),
-        if (SyncRuntime.instance.enabled)
-          const PopupMenuItem(
-              value: 'transfer',
-              child: Text('Transfer billing and sign out',
-                  style: TextStyle(color: Colors.white))),
-        const PopupMenuItem(
-            value: "logout",
-            child: Row(children: [
-              Icon(Icons.logout, color: TopBarColors.notificationRed),
-              SizedBox(width: 10),
-              Text("Logout", style: TextStyle(color: Colors.white))
-            ])),
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: LotusColors.outline),
+      ),
+      elevation: 8,
+      items: const [
+        PopupMenuItem<String>(
+          value: 'logout',
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Icon(Icons.logout_rounded, color: LotusColors.critical, size: 20),
+              SizedBox(width: 12),
+              Text('Logout',
+                  style: TextStyle(
+                    color: LotusColors.heading,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  )),
+            ],
+          ),
+        ),
       ],
     );
 
-    if ((selectedValue == 'cloud' || selectedValue == 'transfer') && mounted) {
-      await showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) =>
-              CloudSyncDialog(transfer: selectedValue == 'transfer'));
-    }
-    if (selectedValue == 'offline' && mounted) {
-      final updated = await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => const OfflineAccessDialog());
-      if (updated == true && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Offline access updated for this Windows account.')));
-      }
-    }
     if (selectedValue == "logout") {
       await AuthSessionController.instance.signOut();
     }

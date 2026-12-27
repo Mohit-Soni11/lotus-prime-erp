@@ -2,7 +2,7 @@ name: lotus_erp
 description: "Lotus ERP - Enterprise Resource Planning System (Professional Edition)"
 publish_to: 'none'
 
-version: 1.0.36+37
+version: 1.0.38+39
 
 environment:
   sdk: '>=3.2.3 <4.0.0'
@@ -62,7 +62,6 @@ dependencies:
   share_plus: ^12.0.1
   camera: ^0.12.0+1
   camera_windows: ^0.2.6+4
-  local_auth: 3.0.0
 
 dev_dependencies:
   flutter_test:

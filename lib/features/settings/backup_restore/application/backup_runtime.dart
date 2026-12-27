@@ -227,6 +227,7 @@ class BackupRuntime {
         requireUploadOwner: () async {
           final auth = AuthService();
           if (!(await auth.validateCurrentSession()).isAuthorized ||
+              auth.offline ||
               !await auth.hasActiveLocalOwner()) {
             throw StateError('Verify the company owner before uploading.');
           }
@@ -255,7 +256,18 @@ class BackupRuntime {
       var uploading = coordinator.uploadingId;
       _pendingUploads.value = coordinator.pendingUploads;
       _updateStatus(coordinator);
+      void observeBackup() {
+        if (!Platform.isWindows) return;
+        SyncRuntime.instance.observeBackup(coordinator.companyDriveConnected &&
+                coordinator.settings?.googleDriveEnabled == true &&
+                !coordinator.restorePending
+            ? coordinator.records.firstOrNull?.verifiedSyncContent
+            : null);
+      }
+
+      observeBackup();
       coordinator.addListener(() {
+        observeBackup();
         _updateStatus(coordinator);
         if (identical(catalog, coordinator.records) &&
             uploading == coordinator.uploadingId) {
@@ -293,17 +305,28 @@ class BackupRuntime {
       } catch (_) {
         // Local scheduling remains available. Upload checks ownership separately.
       }
+      if (AuthService().offline) {
+        final check = await AuthService().validateCurrentSession();
+        if (check.status == SessionCheckStatus.rejected) {
+          await AuthSessionController.instance.retry();
+          return;
+        }
+      }
       if (!AuthService().offline && backup.companyDriveConnected) {
         try {
-          await backup.resumeSetup(
-              profileReady: () async =>
-                  await ShopDatabaseHelper().firstPersistedTenantId() != null,
-              startSync: () async {
-                final sync = SyncRuntime.instance;
-                if (Platform.isWindows && !sync.enabled) {
-                  await sync.send(enable: true);
-                }
-              });
+          await backup.resumeSetup(profileReady: () async {
+            if (await ShopDatabaseHelper().firstPersistedTenantId() != null) {
+              return true;
+            }
+            final details = await AuthService().getUserDetails();
+            final name = details?['registrationCompanyName'];
+            return name is String && name.trim().isNotEmpty;
+          }, startSync: () async {
+            final sync = SyncRuntime.instance;
+            if (Platform.isWindows && !sync.enabled) {
+              await sync.send(enable: true);
+            }
+          });
         } catch (_) {
           // Retry on the next authorized tick. Local backups remain independent.
         }
