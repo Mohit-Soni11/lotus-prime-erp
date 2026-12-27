@@ -16,22 +16,24 @@ class BackupWorkspaceOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     final latest = controller.latestBackup;
     final date = latest?.createdAt ?? controller.settings?.restoredFrom;
-    return BackupPanel(
-      child: LayoutBuilder(builder: (context, constraints) {
-        final action = FilledButton.icon(
-          onPressed: controller.busy ||
-                  controller.restorePending ||
-                  (!controller.settings!.localEnabled &&
-                      !controller.settings!.googleDriveEnabled)
-              ? null
-              : onBackup,
-          icon: const Icon(Icons.cloud_upload_outlined, size: 23),
-          label: const Text('Back Up Now'),
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 18),
-          ),
-        );
-        final lastBackup = _SummaryDetail(
+    return BackupSummaryBar(
+      title: 'Business Data Backup',
+      icon: Icons.verified_user_outlined,
+      action: FilledButton.icon(
+        onPressed: controller.busy ||
+                controller.restorePending ||
+                (!controller.settings!.localEnabled &&
+                    !controller.settings!.googleDriveEnabled)
+            ? null
+            : onBackup,
+        icon: const Icon(Icons.cloud_upload_outlined, size: 23),
+        label: const Text('Back Up Now'),
+        style: FilledButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 18),
+        ),
+      ),
+      details: [
+        BackupSummaryDetail(
           icon: Icons.calendar_month_outlined,
           label:
               latest == null && date != null ? 'Restored from' : 'Last Backup',
@@ -40,38 +42,13 @@ class BackupWorkspaceOverview extends StatelessWidget {
                   ? 'Checking Drive…'
                   : 'No backup yet')
               : DateFormat('d MMM yyyy, hh:mm a').format(date.toLocal()),
-        );
-        final backupType = _SummaryDetail(
+        ),
+        BackupSummaryDetail(
           icon: Icons.storage_rounded,
           label: 'Backup Type',
           value: _backupType(latest),
-        );
-        // The primary summary intentionally remains a single information bar on
-        // desktop, matching the Backup & Restore workspace layout.
-        if (constraints.maxWidth >= 1000) {
-          return Row(children: [
-            const Expanded(flex: 4, child: _SummaryHeading()),
-            const _SummaryDivider(),
-            Expanded(flex: 3, child: lastBackup),
-            const _SummaryDivider(),
-            Expanded(flex: 3, child: backupType),
-            const SizedBox(width: 20),
-            action,
-          ]);
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const _SummaryHeading(),
-            const SizedBox(height: 20),
-            lastBackup,
-            const SizedBox(height: 16),
-            backupType,
-            const SizedBox(height: 20),
-            Align(alignment: Alignment.centerLeft, child: action),
-          ],
-        );
-      }),
+        ),
+      ],
     );
   }
 
@@ -96,27 +73,69 @@ class BackupWorkspaceOverview extends StatelessWidget {
   }
 }
 
-class _SummaryHeading extends StatelessWidget {
-  const _SummaryHeading();
+class BackupSummaryBar extends StatelessWidget {
+  const BackupSummaryBar(
+      {super.key,
+      required this.title,
+      required this.icon,
+      required this.details,
+      required this.action});
+  final String title;
+  final IconData icon;
+  final List<BackupSummaryDetail> details;
+  final Widget action;
 
   @override
-  Widget build(BuildContext context) => const Row(
-        children: [
-          _SummaryIcon(Icons.verified_user_outlined),
-          SizedBox(width: 14),
-          Flexible(
-              child: Text('Business Data Backup',
-                  style: TextStyle(
-                      fontSize: 23,
-                      fontWeight: FontWeight.w800,
-                      color: BackupWorkspaceTheme.ink))),
-        ],
-      );
+  Widget build(BuildContext context) {
+    final heading = Row(children: [
+      _SummaryIcon(icon),
+      const SizedBox(width: 14),
+      Flexible(
+          child: Text(title,
+              style: const TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.w800,
+                  color: BackupWorkspaceTheme.ink))),
+    ]);
+    return BackupPanel(
+      child: LayoutBuilder(builder: (context, constraints) {
+        if (constraints.maxWidth >= 1000 &&
+            MediaQuery.textScalerOf(context).scale(14) <= 18) {
+          return Row(children: [
+            Expanded(flex: 4, child: heading),
+            for (final detail in details) ...[
+              const _SummaryDivider(),
+              Expanded(flex: 3, child: detail),
+            ],
+            const SizedBox(width: 20),
+            action,
+          ]);
+        }
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              heading,
+              for (final detail in details) ...[
+                const SizedBox(height: 16),
+                detail,
+              ],
+              const SizedBox(height: 20),
+              Align(alignment: Alignment.centerLeft, child: action),
+            ]);
+      }),
+    );
+  }
 }
 
-class _SummaryDetail extends StatelessWidget {
-  const _SummaryDetail(
-      {required this.icon, required this.label, required this.value});
+class BackupSummaryDetail extends StatelessWidget {
+  const BackupSummaryDetail(
+      {super.key,
+      required this.icon,
+      required this.label,
+      required this.value,
+      this.style});
+
+  final TextStyle? style;
 
   final IconData icon;
   final String label;
@@ -132,18 +151,20 @@ class _SummaryDetail extends StatelessWidget {
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label,
-                  style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: BackupWorkspaceTheme.muted)),
+                  style: style ??
+                      const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: BackupWorkspaceTheme.muted)),
               const SizedBox(height: 3),
               Text(value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: BackupWorkspaceTheme.ink)),
+                  style: style ??
+                      const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: BackupWorkspaceTheme.ink)),
             ]),
           ),
         ],

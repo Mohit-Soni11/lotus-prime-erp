@@ -28,38 +28,64 @@ class StorageInspector {
   final BackupCoordinator backup;
   final CacheMaintenance cache;
 
-  Future<StorageSummary> inspect() async {
-    await backup.requireOwner();
+  Future<StorageSummary> inspect({
+    void Function(StorageSummary)? onLocalReady,
+  }) async {
+    // These checks only read files on this PC. Backup operations still use
+    // their own authorization before any upload, restore or settings change.
+    await (backup.requireLocalOwner ?? backup.requireOwner)();
+    checkAvailable();
     final days = await cache.days();
-    final report = await cache.files.inspect(maxAge: Duration(days: days));
-    final records = backup.records;
-    final latest = records.where((item) => item.localPath != null).firstOrNull;
-    final status =
-        await Isolate.run(_DatabaseChecks(backup.locations.resources).run);
-    bool? matches;
-    if (latest != null) {
+    final local = backup.records.where((item) => item.localPath != null);
+    final latest = local.firstOrNull;
+    final size = local.fold<int>(0, (n, r) => n + r.size);
+    final (summary, matches) = await (
+      _localSummary(days, latest, size, onLocalReady),
+      _checkArchive(latest),
+    ).wait;
+    return StorageSummary(summary.databases, summary.bytes, summary.cache, days,
+        latest, matches, size);
+  }
+
+  void checkAvailable() {
+    if (backup.busy || backup.restorePending) {
+      throw StateError(
+          'Please finish the backup or restore before checking storage.');
+    }
+    if (backup.settings == null) {
+      throw StateError(
+          'Backup settings are unavailable. Try again in a moment.');
+    }
+  }
+
+  Future<StorageSummary> _localSummary(int days, BackupRecord? latest, int size,
+      void Function(StorageSummary)? onLocalReady) async {
+    final (report, status) = await (
+      cache.files.inspect(maxAge: Duration(days: days)),
+      Isolate.run(_DatabaseChecks(backup.locations.resources).run),
+    ).wait;
+    final summary =
+        StorageSummary(status.$1, status.$2, report, days, latest, null, size);
+    if (latest != null) onLocalReady?.call(summary);
+    return summary;
+  }
+
+  static Future<bool?> _checkArchive(BackupRecord? latest) async {
+    if (latest == null) return null;
+    // Keep the streaming checksum off the Flutter UI isolate.
+    return Isolate.run(() async {
       final file = File(latest.localPath!);
       try {
         await requireNoLinks(file.path);
-        matches = await file.exists() &&
+        return await file.exists() &&
             await file.length() == latest.size &&
             await backupFileHash(file) == latest.sha256;
       } on FileSystemException {
-        matches = false;
+        return false;
       } on StateError {
-        matches = false;
+        return false;
       }
-    }
-    return StorageSummary(
-        status.$1,
-        status.$2,
-        report,
-        days,
-        latest,
-        matches,
-        records
-            .where((r) => r.localPath != null)
-            .fold<int>(0, (n, r) => n + r.size));
+    });
   }
 }
 

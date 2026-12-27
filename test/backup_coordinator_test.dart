@@ -906,6 +906,36 @@ void main() {
     expect(controller.records, isEmpty);
   });
 
+  test('storage reads check the local owner once and never wait on Firebase',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    var localChecks = 0;
+    var allowed = true;
+    final local = BackupCoordinator(
+        locations: fixture.locations,
+        store: controller.store,
+        preferences: fixture.preferences,
+        drive: controller.drive,
+        restore: controller.restore,
+        requireOwner: () async =>
+            fail('Unexpected remote auth for a local read'),
+        requireLocalOwner: () async {
+          localChecks++;
+          if (!allowed) throw StateError('No active owner');
+        });
+    addTearDown(local.dispose);
+    await local.initialize();
+    final inspector = StorageInspector(local,
+        CacheMaintenance(AppTemporaryFiles(systemTemp: fixture.directory)));
+    expect((await inspector.inspect()).databases, isNotEmpty);
+    expect(localChecks, 1);
+    allowed = false;
+    await expectLater(
+        inspector.inspect(onLocalReady: (_) => fail('Owner required')),
+        throwsStateError);
+    expect(localChecks, 2);
+  });
+
   test('storage health checks catch replaced archives and preserve records',
       () async {
     SharedPreferences.setMockInitialValues({});
@@ -913,7 +943,12 @@ void main() {
     final inspector = StorageInspector(controller,
         CacheMaintenance(AppTemporaryFiles(systemTemp: fixture.directory)));
     await controller.backupNow();
-    final status = await inspector.inspect();
+    StorageSummary? early;
+    final status =
+        await inspector.inspect(onLocalReady: (value) => early = value);
+    expect(early!.databases, status.databases);
+    expect(early!.backupBytes, status.backupBytes);
+    expect(early!.archiveMatches, isNull);
     expect(status.databases.values, everyElement('Checks passed'));
     expect(status.archiveMatches, isTrue);
     final copy = File(status.archive!.localPath!);

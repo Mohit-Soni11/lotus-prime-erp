@@ -8,6 +8,7 @@ import 'package:lotus_erp/core/storage/production_storage_bootstrap.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_locations.dart';
 import 'package:lotus_erp/features/settings/storage_maintenance/data/storage_inspector.dart';
 import 'package:lotus_erp/features/settings/storage_maintenance/presentation/storage_screen.dart';
+import 'package:lotus_erp/repositories/customer/customer_media_store.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -46,6 +47,38 @@ void main() {
       expect(await mixed.exists(), isTrue);
       expect(await db.readAsString(), 'keep');
       expect(await old.readAsString(), 'keep');
+    });
+
+    test(
+        'cleanup only removes temporary copies after a customer photo is saved',
+        () async {
+      final edit = await files.createSession(AppTemporaryFiles.imageEdits);
+      final temporary =
+          await File(p.join(edit.path, 'crop_123.png')).writeAsBytes([1, 2, 3]);
+      final store = CustomerMediaStore(root: sandbox);
+      final photo =
+          File((await store.persist(temporary.path, 42, 'portrait'))!);
+      final originals = [
+        photo,
+        await File(p.join(sandbox.path, 'business.db')).writeAsBytes([1, 2, 3]),
+        await File(p.join(sandbox.path, 'invoice.pdf')).writeAsBytes([1, 2, 3]),
+        await File(p.join(sandbox.path, 'latest.lotusbackup'))
+            .writeAsBytes([1, 2, 3]),
+      ];
+      final shared = await files.writeShare('invoice.pdf', [4, 5]);
+      final download =
+          await files.createSession(AppTemporaryFiles.cloudDownloads);
+      final copy = await File(p.join(download.path, 'latest.lotusbackup'))
+          .writeAsBytes([6]);
+      final now = DateTime.now().add(const Duration(days: 8));
+      expect((await files.inspect(now: now)).eligible, 6);
+      expect((await files.inspect(now: now, clean: true)).removed, 6);
+      for (final item in [temporary, shared, copy]) {
+        expect(await item.exists(), isFalse);
+      }
+      for (final item in originals) {
+        expect(await item.readAsBytes(), [1, 2, 3]);
+      }
     });
 
     test('retention is saved and cleanup requests share one job', () async {
@@ -108,7 +141,7 @@ void main() {
       ))));
       expect(find.text('Checks passed'), findsOneWidget);
       expect(find.text('No copy recorded'), findsOneWidget);
-      final button = find.textContaining('Clear expired files');
+      final button = find.textContaining('Clear temporary copies');
       await tester.ensureVisible(button);
       await tester.pumpAndSettle();
       await tester.tap(button);
