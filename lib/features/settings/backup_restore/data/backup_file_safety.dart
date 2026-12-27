@@ -38,6 +38,13 @@ Future<void> requireNoLinks(String path) async {
   }
 }
 
+bool ignoredBackupFile(String name) => const {
+      'desktop.ini',
+      'thumbs.db',
+      '.ds_store',
+      'ehthumbs.db'
+    }.contains(name.toLowerCase());
+
 Future<void> copyBackupTree(String source, String destination) async {
   await requireNoLinks(source);
   final type = await FileSystemEntity.type(source, followLinks: false);
@@ -61,9 +68,7 @@ Future<void> copyBackupTree(String source, String destination) async {
     // Some Windows cloud folders expose a synthetic parent entry to Dart.
     // Neither name can be a real file in a directory.
     if (name == '.' || name == '..') continue;
-    if (child is File &&
-        const {'desktop.ini', 'thumbs.db', '.ds_store', 'ehthumbs.db'}
-            .contains(name.toLowerCase())) {
+    if (child is File && ignoredBackupFile(name)) {
       continue;
     }
     if (child is Link) {

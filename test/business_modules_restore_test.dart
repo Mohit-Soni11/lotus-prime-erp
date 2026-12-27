@@ -15,6 +15,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:lotus_erp/features/settings/backup_restore/application/company_recovery.dart';
+import 'package:lotus_erp/features/settings/backup_restore/application/backup_isolate_jobs.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_archive_service.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_cipher.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_http_transport.dart';
@@ -302,6 +303,11 @@ void main() {
     final preview = await CompanyRecovery(target.locations)
         .preview(file, key, ownerId: 'owner');
     await apply(file, preview.review, fresh: true);
+    Future<bool> isCurrent(BackupRecord record) =>
+        CheckLogoutBackupJob(source.locations, record, settings,
+                key: key, trustDrive: false)
+            .call();
+    expect(await isCurrent(latest), isTrue);
     source.issued(IssuedInvoiceKind.sales, 3, 'INV-3');
     final db = sqlite3.open(source.path('business'));
     try {
@@ -322,9 +328,11 @@ void main() {
       """);
       expect(
           File('${source.path('business')}-wal').lengthSync(), greaterThan(0));
+      expect(await isCurrent(latest), isFalse);
       final sold = await archives.create(source.locations.local.path, settings,
           previous: latest);
       expect(sold.id, isNot(latest.id));
+      expect(await isCurrent(sold), isTrue);
       expect(sold.missingMediaCount, 0);
       final finalCopy = File(sold.localPath!);
       final r = await review(finalCopy);

@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../application/backup_coordinator.dart';
 import '../../../company_sync/application/sync_runtime.dart';
 
 class BackupExitDialog extends StatefulWidget {
-  const BackupExitDialog({super.key, required this.controller});
+  const BackupExitDialog(
+      {super.key, required this.controller, this.logout = false});
+  final bool logout;
   final BackupCoordinator controller;
   @override
   State<BackupExitDialog> createState() => _BackupExitDialogState();
@@ -17,6 +20,59 @@ class _BackupExitDialogState extends State<BackupExitDialog> {
   bool _confirmIncomplete = false;
   bool _driveFailed = false;
   bool _confirmLocalExit = false;
+
+  late bool _checking;
+  bool _showProgress = false;
+  Timer? _delay;
+  String get _action => widget.logout ? 'Log out' : 'Close';
+
+  @override
+  void initState() {
+    super.initState();
+    _checking = widget.logout;
+    if (_checking) {
+      _delay = Timer(const Duration(milliseconds: 350), () {
+        if (mounted && _checking) setState(() => _showProgress = true);
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkLatest());
+    }
+  }
+
+  void _whenIdle() {
+    final c = widget.controller;
+    if (c.busy && !c.signingIn) return;
+    c.removeListener(_whenIdle);
+    _checkLatest();
+  }
+
+  Future<void> _checkLatest() async {
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+    final c = widget.controller;
+    // A scheduled backup may already be saving the last edit.
+    if (c.busy && !c.signingIn) {
+      c.addListener(_whenIdle);
+      return;
+    }
+    final current = !c.signingIn && await c.isLogoutBackupCurrent();
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+    if (c.busy && !c.signingIn) {
+      c.addListener(_whenIdle);
+      return;
+    }
+    _delay?.cancel();
+    if (current || c.restorePending) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() => _checking = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    widget.controller.removeListener(_whenIdle);
+    super.dispose();
+  }
 
   Future<void> _chooseFolder() async {
     final path = await FilePicker.platform
@@ -43,20 +99,26 @@ class _BackupExitDialogState extends State<BackupExitDialog> {
       if (!mounted) return;
       if (record.missingMediaCount > 0 && !_confirmIncomplete) {
         _notice =
-            'Records saved. Missing original documents or photos: ${record.missingMediaCount}. Cancel to check them or confirm closing with the available records.';
+            'Records saved. Missing original documents or photos: ${record.missingMediaCount}. Cancel to check them or confirm ${widget.logout ? "logout" : "closing"} with the available records.';
         _confirmIncomplete = true;
         return;
       }
       if (upload && record.driveId == null) {
         _driveFailed = true;
         _notice =
-            'Local copy verified. Drive is pending. Retry now or close with your local copy.';
+            'Local copy verified. Drive is pending. Retry now or ${_action.toLowerCase()} with your local copy.';
         return;
       }
       if (!_confirmLocalExit && !await SyncRuntime.instance.flushBeforeExit()) {
         _confirmLocalExit = true;
         _notice =
-            'Local backup verified. Company sync is pending. Closing keeps billing on this PC. Sign in here again to retry before transferring.';
+            'Local backup verified. Company sync is pending. ${widget.logout ? "Logging out" : "Closing"} keeps billing on this PC. Sign in here again to retry before transferring.';
+        return;
+      }
+      if (widget.logout &&
+          !await widget.controller.isLogoutBackupCurrent(justSaved: record)) {
+        _notice =
+            'The latest records could not be confirmed in this backup. Check your files and retry before logging out.';
         return;
       }
       if (mounted) Navigator.of(context).pop(true);
@@ -74,6 +136,18 @@ class _BackupExitDialogState extends State<BackupExitDialog> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    if (_checking) {
+      if (!_showProgress) return const SizedBox.shrink();
+      return AlertDialog(
+        title: const Text('Checking latest backup'),
+        content: const SizedBox(width: 340, child: LinearProgressIndicator()),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'))
+        ],
+      );
+    }
     final drive = c.settings!.googleDriveEnabled;
     return ListenableBuilder(
         listenable: c,
@@ -83,7 +157,9 @@ class _BackupExitDialogState extends State<BackupExitDialog> {
               canPop: !_running,
               child: AlertDialog(
                 icon: const Icon(Icons.backup_outlined, size: 32),
-                title: const Text('Back up and close'),
+                title: Text(widget.logout
+                    ? 'Back up and log out'
+                    : 'Back up and close'),
                 content: SizedBox(
                     width: 460,
                     child: SingleChildScrollView(
@@ -91,6 +167,11 @@ class _BackupExitDialogState extends State<BackupExitDialog> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                          if (widget.logout)
+                            const Padding(
+                                padding: EdgeInsets.only(bottom: 10),
+                                child: Text(
+                                    'Back up your latest changes before logging out.')),
                           const Text(
                               'Save any unfinished bill first. This backup includes saved records only.'),
                           const SizedBox(height: 16),
@@ -134,20 +215,22 @@ class _BackupExitDialogState extends State<BackupExitDialog> {
                       onPressed: _running
                           ? null
                           : () => Navigator.of(context).pop(false),
-                      child: Text(c.signingIn ? 'Keep app open' : 'Cancel')),
+                      child: Text(c.signingIn && !widget.logout
+                          ? 'Keep app open'
+                          : 'Cancel')),
                   if (drive)
                     OutlinedButton(
                         onPressed: busy ? null : () => _save(true),
                         child: Text(_driveFailed
                             ? 'Retry Drive'
-                            : 'Local + Drive & Close')),
+                            : 'Local + Drive & $_action')),
                   FilledButton(
                       onPressed: busy ? null : () => _save(false),
                       child: Text(_confirmLocalExit
-                          ? 'Close with local backup'
+                          ? '$_action with local backup'
                           : _confirmIncomplete
-                              ? 'Close with available records'
-                              : 'Local Backup & Close'))
+                              ? '$_action with available records'
+                              : 'Local Backup & $_action'))
                 ],
               ));
         });

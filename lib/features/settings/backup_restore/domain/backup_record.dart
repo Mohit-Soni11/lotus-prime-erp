@@ -58,6 +58,7 @@ class BackupRecord {
       this.driveId,
       this.cloudError,
       this.contentId,
+      this.movementId,
       this.automatic = false,
       this.confirmedAt,
       this.rotationGroup,
@@ -72,6 +73,9 @@ class BackupRecord {
   final String? driveId;
   final String? cloudError;
   final String? contentId, rotationGroup;
+
+  /// Local comparison of saved business data, independent of app version.
+  final String? movementId;
   final bool automatic;
   static bool managedName(String value) =>
       RegExp(r'^Lotus-ERP-Latest-[a-f0-9-]{36}\.lotusbackup$').hasMatch(value);
@@ -118,6 +122,7 @@ class BackupRecord {
           localRequested: keep ?? localRequested,
           missingMediaCount: missingMediaCount,
           contentId: contentId,
+          movementId: movementId,
           automatic: scheduled ?? automatic,
           confirmedAt: checked,
           rotationGroup: group ?? rotationGroup);
@@ -147,6 +152,7 @@ class BackupRecord {
         'cloudError': cloudError,
         'localRequested': localRequested,
         'contentId': contentId,
+        if (movementId != null) 'movementId': movementId,
         'automatic': automatic,
         'confirmedAt': confirmedAt?.toIso8601String(),
         'rotationGroup': rotationGroup,
@@ -163,6 +169,7 @@ class BackupRecord {
       cloudError: json['cloudError'] as String?,
       localRequested: json['localRequested'] != false,
       contentId: json['contentId'] as String?,
+      movementId: json['movementId'] as String?,
       automatic: json['automatic'] == true,
       confirmedAt: DateTime.tryParse(json['confirmedAt'] as String? ?? ''),
       rotationGroup: json['rotationGroup'] as String?,

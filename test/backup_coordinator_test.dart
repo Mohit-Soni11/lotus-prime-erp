@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_cipher.dart';
 import 'dart:convert';
 import 'dart:isolate';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:crypto/crypto.dart';
 import 'package:lotus_erp/core/storage/app_temporary_files.dart';
 import 'package:lotus_erp/core/storage/cache_maintenance.dart';
@@ -548,6 +549,7 @@ void main() {
     expect(uploads, 1);
     expect(controller.records.single.localPath, isNull);
     expect(controller.storage?.used, 3500);
+    expect(await controller.isLogoutBackupCurrent(), isTrue);
     cloud.first['sha256Checksum'] = 'b' * 64;
     await controller.backupNow();
     expect(uploads, 2);
@@ -582,6 +584,86 @@ void main() {
     expect(uploads, 2);
   });
 
+  test(
+      'logout checks every committed table against the saved snapshot, even in WAL',
+      () async {
+    expect(await controller.isLogoutBackupCurrent(), isFalse);
+    final db = sqlite3.open(fixture.locations.resources[0].path);
+    final shop = sqlite3.open(fixture.locations.resources[1].path);
+    addTearDown(db.dispose);
+    addTearDown(shop.dispose);
+    db.execute('PRAGMA journal_mode=WAL');
+    for (final table in [
+      'purchases',
+      'stock_item_units',
+      'girvi_loans',
+      'girvi_interest',
+      'order_advances',
+      'cash_transactions',
+      'bank_transactions'
+    ]) {
+      db.execute('CREATE TABLE $table(id INTEGER PRIMARY KEY, amount INTEGER)');
+    }
+    await controller.backupNow();
+    final first = controller.records.single;
+    expect(first.movementId, isNotNull);
+    // Reopen the catalog later, with no changes. This must not create a copy.
+    controller.records = await controller.store.records();
+    db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+    db.execute('CREATE TABLE notification_acknowledgements(is_read INTEGER)');
+    db.execute('INSERT INTO notification_acknowledgements VALUES (1)');
+    expect(await controller.isLogoutBackupCurrent(), isTrue);
+    expect(controller.records.single.id, first.id);
+    for (final statement in [
+      'UPDATE bills SET amount=50000 WHERE id=1',
+      'INSERT INTO purchases VALUES(1, 800)',
+      'INSERT INTO stock_item_units VALUES(1, 4)',
+      'UPDATE stock_item_units SET amount=3 WHERE id=1',
+      'INSERT INTO girvi_loans VALUES(1, 10000)',
+      'INSERT INTO girvi_interest VALUES(1, 200)',
+      'INSERT INTO order_advances VALUES(1, 5000)',
+      'INSERT INTO cash_transactions VALUES(1, 100)',
+      'INSERT INTO bank_transactions VALUES(1, 100)',
+      'DELETE FROM girvi_interest WHERE id=1',
+    ]) {
+      db.execute(statement);
+      expect(await controller.isLogoutBackupCurrent(), isFalse,
+          reason: statement);
+      await controller.backupNow();
+      expect(await controller.isLogoutBackupCurrent(), isTrue,
+          reason: statement);
+    }
+    db.execute('BEGIN');
+    db.execute('DELETE FROM bills');
+    db.execute('ROLLBACK');
+    expect(await controller.isLogoutBackupCurrent(), isTrue);
+    shop.execute("UPDATE local_owner_account SET username='other'");
+    expect(await controller.isLogoutBackupCurrent(), isFalse);
+    await controller.backupNow();
+    expect(await controller.isLogoutBackupCurrent(), isTrue);
+    fixture.preferences.values['currency'] = 'USD';
+    expect(await controller.isLogoutBackupCurrent(), isFalse);
+    expect(fixture.amount(), 50000);
+  });
+
+  test(
+      'logout supports legacy archives and asks when local data is not protected',
+      () async {
+    await controller.backupNow();
+    final saved = controller.records.single;
+    controller.records = [
+      BackupRecord.fromJson(saved.toJson()..remove('movementId'))
+    ];
+    expect(await controller.isLogoutBackupCurrent(), isTrue);
+    controller.records = [
+      BackupRecord.fromJson({...saved.toJson(), 'missingMediaCount': 1})
+    ];
+    expect(await controller.isLogoutBackupCurrent(), isFalse);
+    controller.records = [saved];
+    await File(saved.localPath!).delete();
+    expect(await controller.isLogoutBackupCurrent(), isFalse);
+  });
+
   test('unchanged backup is reused, changed media and damaged copies are not',
       () async {
     final first = await controller.backupForExit(uploadNow: false);
@@ -590,9 +672,12 @@ void main() {
     expect(controller.records, hasLength(1));
     await File('${fixture.locations.resources[2].path}/item.jpg')
         .writeAsBytes([9, 2, 3, 4]);
+    expect(await controller.isLogoutBackupCurrent(), isFalse);
     final changed = await controller.backupForExit(uploadNow: false);
+    expect(await controller.isLogoutBackupCurrent(), isTrue);
     expect(changed.id, isNot(first.id));
     await File(changed.localPath!).writeAsBytes([1, 2, 3]);
+    expect(await controller.isLogoutBackupCurrent(), isFalse);
     final repaired = await controller.backupForExit(uploadNow: false);
     expect(repaired.id, isNot(changed.id));
     expect(await File(first.localPath!).exists(), isTrue);
@@ -607,6 +692,7 @@ void main() {
         googleDriveEnabled: true));
     final pending = await controller.backupForExit(uploadNow: false);
     expect(pending.localRequested, isTrue);
+    expect(await controller.isLogoutBackupCurrent(), isTrue);
     expect((await controller.store.records()).single.cloudError, isNotNull);
     expect(controller.pendingUploads, 1);
     uploadSucceeds = true;
@@ -880,6 +966,7 @@ void main() {
             hour: 0,
             lastCompletedAt: DateTime(now.year, now.month, now.day - 2))));
     await controller.scheduledTick(now);
+    expect(await controller.isLogoutBackupCurrent(), isTrue);
     await controller.scheduledTick(now.add(const Duration(seconds: 1)));
     expect(controller.records, hasLength(1));
   });

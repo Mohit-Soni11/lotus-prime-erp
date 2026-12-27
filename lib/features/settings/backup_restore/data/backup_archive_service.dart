@@ -11,6 +11,7 @@ import 'backup_cipher.dart';
 import 'backup_locations.dart';
 import 'backup_store.dart';
 import 'backup_media_inventory.dart';
+import 'backup_movement.dart';
 import 'backup_archive_validator.dart';
 import 'backup_database_snapshot.dart';
 import 'backup_issued_document_inventory.dart';
@@ -116,11 +117,18 @@ class BackupArchiveService {
       // Read the completed archive back before publishing it as a usable backup.
       if (key != null) await BackupCipher.encrypt(zip, pending, key!);
       final checked = await verify(pending);
-      await deleteBackupEntity(checked.directory.path);
+      final String movement;
+      try {
+        movement =
+            await BackupMovement(locations, key ?? 'local').saved(checked);
+      } finally {
+        await deleteBackupEntity(checked.directory.path);
+      }
       await renameBackupEntity(pending.path, output.path);
       return BackupRecord(
           id: id,
           contentId: digest,
+          movementId: movement,
           name: name,
           createdAt: at,
           size: await output.length(),

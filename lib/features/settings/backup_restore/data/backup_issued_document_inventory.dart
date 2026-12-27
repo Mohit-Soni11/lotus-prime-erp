@@ -18,7 +18,11 @@ class BackupIssuedDocumentInventory {
     if (resource.isEmpty) return const [];
     final archive =
         Directory(p.join(workspace.path, 'payload', 'issued_invoices'));
-    await _includeLegacy(locations.legacyIssuedInvoicesPath, archive);
+    await for (final entry
+        in legacyFiles(locations.legacyIssuedInvoicesPath, archive)) {
+      await copyBackupTree(
+          entry.source.path, p.join(archive.path, entry.relative));
+    }
 
     final business = locations.resources
         .where((item) => item.id == 'business' && item.isDatabase);
@@ -43,7 +47,8 @@ class BackupIssuedDocumentInventory {
     }
   }
 
-  Future<void> _includeLegacy(String? path, Directory archive) async {
+  Stream<({File source, String relative})> legacyFiles(
+      String? path, Directory archive) async* {
     if (path == null || p.equals(path, archive.path)) return;
     await requireNoLinks(path);
     final legacy = Directory(path);
@@ -68,7 +73,7 @@ class BackupIssuedDocumentInventory {
           !await _hasPdfSignature(destination) &&
           await _hasPdfSignature(entity);
       if (!exists || replaceDamagedPdf) {
-        await copyBackupTree(entity.path, destination.path);
+        yield (source: entity, relative: relative);
       }
     }
   }

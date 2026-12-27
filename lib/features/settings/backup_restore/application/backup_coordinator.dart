@@ -338,6 +338,41 @@ class BackupCoordinator extends ChangeNotifier {
     await _saveBackup();
   }
 
+  /// Use the most recent local catalog entry. A verified local backup still
+  /// covers saved records while its Drive upload is queued offline.
+  Future<bool> isLogoutBackupCurrent({BackupRecord? justSaved}) async {
+    final record = justSaved ?? records.firstOrNull;
+    if (record == null || (justSaved == null && record.missingMediaCount > 0)) {
+      return false;
+    }
+    try {
+      // The settings screen may not have refreshed its connection badge yet.
+      // Verify the local owner binding directly without a network request.
+      var driveVerified = false;
+      if (drive.auth.connected && record.verifiedSyncContent != null) {
+        try {
+          await _requireCompanyDrive();
+          driveVerified = true;
+        } catch (_) {
+          // A disconnected owner can still use a verified local file.
+        }
+      }
+      final values = await preferences.read();
+      final key = await keyProvider?.call();
+      final matches = await Isolate.run(CheckLogoutBackupJob(
+              locations, record, values,
+              key: key, trustDrive: driveVerified)
+          .call);
+      return matches &&
+          !_disposed &&
+          !restorePending &&
+          (justSaved != null || records.firstOrNull?.id == record.id);
+    } catch (_) {
+      // An inaccessible file or failed check must never skip the prompt.
+      return false;
+    }
+  }
+
   Future<BackupRecord> backupForExit(
           {required bool uploadNow, String? folder}) =>
       _saveBackup(

@@ -1,5 +1,6 @@
 import '../../theme/dashboard/dashboard_palette.dart';
 import '../shared/workspace_card_motion.dart';
+import '../layout/backup_exit_guard.dart';
 import 'dart:async';
 import 'package:go_router/go_router.dart';
 import '../../constants/app_routes.dart';
@@ -150,7 +151,9 @@ class _TopBarState extends State<TopBar> {
       ],
     );
 
-    if (selectedValue == "logout") {
+    if (selectedValue == "logout" &&
+        mounted &&
+        await BackupExitGuard.confirm(context, logout: true)) {
       await AuthSessionController.instance.signOut();
     }
   }

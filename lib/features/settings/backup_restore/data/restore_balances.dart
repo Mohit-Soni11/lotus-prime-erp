@@ -28,12 +28,14 @@ class RestoreBalances {
       .map((row) => row['name'] as String)
       .toList();
 
-  static String _shopDigest(String path) {
+  static String databaseFingerprint(String path,
+      {Set<String> exclude = const {}}) {
     final db = sqlite3.open(path, mode: OpenMode.readOnly);
     try {
       db.execute('PRAGMA trusted_schema=OFF');
       db.execute('BEGIN');
-      return _fingerprint(db, _tables(db));
+      final tables = _tables(db)..removeWhere(exclude.contains);
+      return _fingerprint(db, tables);
     } finally {
       db.dispose();
     }
@@ -89,7 +91,7 @@ class RestoreBalances {
           db.select('SELECT COUNT(*) FROM bills').single.values.first as int,
           totals,
           _fingerprint(db, tables),
-          shopPath == null ? null : _shopDigest(shopPath));
+          shopPath == null ? null : databaseFingerprint(shopPath));
     } finally {
       db.dispose();
     }

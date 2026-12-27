@@ -14,11 +14,22 @@ class BackupMediaInventory {
 
   Future<void> capture(BackupLocations locations, Directory stage,
       Map<String, Object> preferences) async {
+    await scan(locations, preferences, stage: stage);
+    for (final entry in external.entries) {
+      await copyBackupTree(entry.key,
+          p.join(stage.path, 'payload', 'external_media', entry.value));
+    }
+  }
+
+  Future<void> scan(BackupLocations locations, Map<String, Object> preferences,
+      {Directory? stage}) async {
     _collect(preferences);
     for (final resource
         in locations.resources.where((resource) => resource.isDatabase)) {
       final db = sqlite3.open(
-          p.join(stage.path, 'payload', resource.id, 'database.sqlite'),
+          stage == null
+              ? resource.path
+              : p.join(stage.path, 'payload', resource.id, 'database.sqlite'),
           mode: OpenMode.readOnly);
       try {
         for (final table in db.select(
@@ -90,8 +101,6 @@ class BackupMediaInventory {
       final fileName =
           '${sha256.convert(utf8.encode(identity))}${p.extension(reference).toLowerCase()}';
       validateArchivePath('payload/external_media/$fileName');
-      await copyBackupTree(
-          reference, p.join(stage.path, 'payload', 'external_media', fileName));
       external[reference] = fileName;
     }
   }

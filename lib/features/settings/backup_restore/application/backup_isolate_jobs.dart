@@ -5,6 +5,7 @@ import '../data/backup_file_safety.dart';
 
 import '../data/backup_archive_service.dart';
 import '../data/backup_locations.dart';
+import '../data/backup_movement.dart';
 import '../data/backup_restore_service.dart';
 import '../data/backup_store.dart';
 import '../domain/backup_record.dart';
@@ -52,6 +53,48 @@ class CreateLocalBackupJob {
       BackupArchiveService(locations.materialize(), key: key).create(
           folder, preferences,
           previous: previous, verifiedDrive: verifiedDrive);
+}
+
+class CheckLogoutBackupJob {
+  CheckLogoutBackupJob(BackupLocations locations, this.record, this.preferences,
+      {this.key, required this.trustDrive})
+      : locations = BackupJobLocations(locations);
+
+  final BackupJobLocations locations;
+  final BackupRecord record;
+  final Map<String, Object> preferences;
+  final String? key;
+  final bool trustDrive;
+
+  Future<bool> call() async {
+    final paths = locations.materialize();
+    final movement = BackupMovement(paths, key ?? 'local');
+    var baseline = record.movementId;
+    if (!trustDrive || baseline == null) {
+      final path = record.localPath;
+      if (path == null) return false;
+      await requireNoLinks(path);
+      final file = File(path);
+      if (!await file.exists() ||
+          await file.length() != record.size ||
+          await backupFileHash(file) != record.sha256) {
+        return false;
+      }
+      // Earlier releases wrote no movement ID. Read the existing archive
+      // without replacing it or publishing another recovery point.
+      if (baseline == null) {
+        final checked =
+            await BackupArchiveService(paths, key: key).verify(file);
+        try {
+          if (checked.id != record.id) return false;
+          baseline = await movement.saved(checked);
+        } finally {
+          await deleteBackupEntity(checked.directory.path);
+        }
+      }
+    }
+    return baseline == await movement.current(preferences);
+  }
 }
 
 class VerifyLocalBackupJob {
