@@ -16,6 +16,7 @@ class NotificationCenterScreen extends StatefulWidget {
   final Future<void> Function() onMarkAllRead;
   final Future<void> Function()? onClearMessages;
   final Future<void> Function()? onRefresh;
+  final Future<String> Function()? onBackup;
   final Future<void> Function(NotificationItem)? onMarkRead;
   final ValueChanged<NotificationItem> onSelect;
 
@@ -29,6 +30,7 @@ class NotificationCenterScreen extends StatefulWidget {
       required this.onMarkAllRead,
       this.onClearMessages,
       this.onRefresh,
+      this.onBackup,
       this.onMarkRead,
       required this.onSelect});
 
@@ -58,6 +60,28 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
             _actionError = 'The action could not be saved. Please try again.');
       }
       return false;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _backup() async {
+    if (_busy || _opening || widget.onBackup == null) return;
+    setState(() {
+      _busy = true;
+      _actionError = null;
+    });
+    try {
+      final message = await widget.onBackup!();
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _actionError =
+            'Could not complete the backup. Open Backup & Restore to check the destination and retry.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -168,6 +192,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                           items: visible,
                           enabled: enabled,
                           onOpen: _open,
+                          onBackup: widget.onBackup == null ? null : _backup,
                           onMarkRead: widget.onMarkRead == null
                               ? null
                               : (item) => _run(() => widget.onMarkRead!(item)),

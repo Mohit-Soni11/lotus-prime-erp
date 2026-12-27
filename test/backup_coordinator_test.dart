@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:lotus_erp/features/settings/backup_restore/application/backup_reminder.dart';
 import 'dart:io';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_cipher.dart';
 import 'dart:convert';
@@ -262,6 +263,180 @@ void main() {
         googleDriveEnabled: true));
     await controller.backupNow();
   }
+
+  BackupReminderMonitor watchReminders() {
+    final monitor = BackupReminderMonitor();
+    void observe() => monitor.observeCatalog(controller);
+    controller.addListener(observe);
+    addTearDown(() {
+      controller.removeListener(observe);
+      monitor.dispose();
+    });
+    return monitor;
+  }
+
+  test(
+      'reminder needs a real change and uses exact elapsed hours since the snapshot',
+      () async {
+    final monitor = watchReminders();
+    await controller.backupNow();
+    final original = controller.records.single;
+    final saved = original.createdAt;
+    final db = sqlite3.open(fixture.locations.resources.first.path);
+    addTearDown(db.dispose);
+    db.execute('PRAGMA journal_mode=WAL');
+    db.execute('CREATE TABLE notification_acknowledgements(is_read INTEGER)');
+    db.execute('INSERT INTO notification_acknowledgements VALUES (1)');
+    for (final hours in [24, 48, 72, 168]) {
+      await monitor.check(controller, saved.add(Duration(hours: hours)));
+      expect(monitor.value, isNull);
+    }
+    db.execute('UPDATE bills SET amount = 50000');
+    await monitor.check(controller,
+        saved.add(const Duration(hours: 24) - const Duration(seconds: 1)));
+    expect(monitor.value, isNull);
+    var updates = 0;
+    monitor.addListener(() => updates++);
+    for (final entry in {
+      24: BackupUrgency.reminder,
+      47: BackupUrgency.reminder,
+      48: BackupUrgency.warning,
+      71: BackupUrgency.warning,
+      72: BackupUrgency.critical,
+      120: BackupUrgency.critical,
+    }.entries) {
+      await monitor.check(controller, saved.add(Duration(hours: entry.key)));
+      expect(monitor.value?.urgency, entry.value);
+    }
+    expect(updates, 3);
+    expect(controller.records.single.id, original.id);
+    expect(uploads, 0);
+    await controller.backupNow();
+    expect(monitor.value, isNull);
+    expect(fixture.amount(), 50000);
+    await monitor.check(controller, saved.add(const Duration(days: 7)));
+    expect(monitor.value, isNull);
+  });
+
+  test(
+      'new login catches overdue movement and pending Drive clears only with local backup',
+      () async {
+    await startDrive();
+    final time =
+        controller.records.single.createdAt.add(const Duration(hours: 72));
+    fixture.preferences.values['currency'] = 'USD';
+    controller.records = await controller.store.records();
+    final monitor = watchReminders();
+    await monitor.check(controller, time);
+    expect(monitor.value?.urgency, BackupUrgency.critical);
+    uploadSucceeds = false;
+    await controller.backupNow();
+    expect(controller.pendingUploads, 1);
+    expect(monitor.value, isNull);
+    await monitor.check(controller, time);
+    expect(monitor.value, isNull);
+  });
+
+  test(
+      'empty companies stay quiet, first saved entries qualify and scheduled backups clear the reminder',
+      () async {
+    final monitor = watchReminders();
+    final now = DateTime.now();
+    final created = now.subtract(const Duration(hours: 49));
+    final db = sqlite3.open(fixture.locations.resources.first.path);
+    addTearDown(db.dispose);
+    db.execute('DELETE FROM bills');
+    await monitor.check(controller, now, companyCreated: created);
+    expect(monitor.value, isNull);
+    db.execute('INSERT INTO bills(id,amount) VALUES (5,350)');
+    await monitor.check(controller, now,
+        companyCreated: created, refresh: true);
+    expect(monitor.value?.first, isTrue);
+    expect(monitor.value?.urgency, BackupUrgency.warning);
+    await controller.saveSettings(BackupSettings(
+        localFolder: fixture.locations.local.path,
+        schedule: BackupSchedule(
+            frequency: BackupFrequency.daily,
+            hour: 0,
+            lastCompletedAt: now.subtract(const Duration(days: 2)))));
+    await controller.scheduledTick(now);
+    expect(controller.records, hasLength(1));
+    expect(monitor.value, isNull);
+  });
+
+  test(
+      'a restored company alone does not trigger reminders, later edits survive restart',
+      () async {
+    final now = DateTime.now();
+    controller.settings = controller.settings!
+        .copyWith(restoredFrom: now.subtract(const Duration(days: 4)));
+    final monitor = watchReminders();
+    await monitor.check(controller, now);
+    expect(monitor.value, isNull);
+    fixture.preferences.values['currency'] = 'USD';
+    final reopened = watchReminders();
+    await reopened.check(controller, now);
+    expect(reopened.value?.urgency, BackupUrgency.critical);
+  });
+
+  test('failed or partial backups do not dismiss an existing reminder',
+      () async {
+    final monitor = watchReminders();
+    await controller.backupNow();
+    final now =
+        controller.records.single.createdAt.add(const Duration(days: 4));
+    await File('${fixture.locations.resources[2].path}/item.jpg').delete();
+    await monitor.check(controller, now);
+    expect(monitor.value, isNotNull);
+    await expectLater(
+        controller.backupForExit(
+            uploadNow: false, folder: fixture.locations.work.path),
+        throwsStateError);
+    expect(monitor.value, isNotNull);
+    await controller.backupNow();
+    expect(controller.records.first.missingMediaCount, greaterThan(0));
+    expect(monitor.value, isNotNull);
+  });
+
+  test(
+      'Drive-only uses the locally recorded snapshot without downloading or re-uploading',
+      () async {
+    await startDrive(local: false);
+    final monitor = watchReminders();
+    final saved = controller.records.single;
+    expect(saved.localPath, isNull);
+    final now = saved.createdAt.add(const Duration(hours: 25));
+    await monitor.check(controller, now);
+    expect(monitor.value, isNull);
+    fixture.preferences.values['currency'] = 'USD';
+    await monitor.check(controller, now.add(const Duration(minutes: 1)));
+    expect(monitor.value?.urgency, BackupUrgency.reminder);
+    fixture.preferences.values['currency'] = 'INR';
+    await monitor.check(controller, now.add(const Duration(minutes: 2)));
+    expect(monitor.value, isNull);
+    expect(uploads, 1);
+  });
+
+  test(
+      'old local archives can be compared and missing ones do not invent movement',
+      () async {
+    final monitor = watchReminders();
+    await controller.backupNow();
+    final saved = controller.records.single;
+    final now = saved.createdAt.add(const Duration(hours: 55));
+    controller.records = [
+      BackupRecord.fromJson(saved.toJson()..remove('movementId'))
+    ];
+    await monitor.check(controller, now);
+    expect(monitor.value, isNull);
+    fixture.preferences.values['currency'] = 'USD';
+    await monitor.check(controller, now);
+    expect(monitor.value?.urgency, BackupUrgency.warning);
+    monitor.reset();
+    await File(saved.localPath!).delete();
+    await monitor.check(controller, now);
+    expect(monitor.value, isNull);
+  });
 
   test('a page refresh cannot block a backup or apply stale Drive history',
       () async {

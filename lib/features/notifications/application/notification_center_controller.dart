@@ -1,14 +1,42 @@
 import 'dart:async';
 import 'package:drift/drift.dart';
-
+import 'package:flutter/foundation.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
+import '../../../constants/app_routes.dart';
+import '../../settings/backup_restore/application/backup_reminder.dart';
+
 import '../data/notification_state_repository.dart';
 import '../data/operational_alert_repository.dart';
 import '../domain/notification_item.dart';
 
 class NotificationCenterController {
   final AppDatabase db;
-  NotificationCenterController(this.db);
+  NotificationCenterController(this.db, {this.reminder}) {
+    reminder?.addListener(refresh);
+  }
+  final ValueListenable<BackupReminder?>? reminder;
+
+  static NotificationItem backupItem(BackupReminder alert) {
+    final hours = switch (alert.urgency) {
+      BackupUrgency.reminder => 24,
+      BackupUrgency.warning => 48,
+      BackupUrgency.critical => 72,
+    };
+    return NotificationItem(
+        id: 0,
+        type: 'Backup',
+        title: alert.first ? 'First backup due' : 'Backup due',
+        desc: alert.first
+            ? 'Your company has saved entries and no complete backup after $hours hours. Back up now.'
+            : 'Your records have changed. Your last complete backup was at least $hours hours ago.',
+        targetRole: 'owner',
+        eventKey: 'business:backup',
+        location: RoutePaths.settingsBackupRestore,
+        isOperational: true,
+        priority: 2 - alert.urgency.index,
+        sourceRevision: alert.since.toUtc().toIso8601String());
+  }
+
   final _controller = StreamController<List<NotificationItem>>.broadcast();
   Stream<List<NotificationItem>> get stream => _controller.stream;
   List<NotificationItem> _items = const [];
@@ -49,6 +77,8 @@ class NotificationCenterController {
       final operational =
           await OperationalAlertRepository(db).load(DateTime.now());
       final items = [
+        if (role == 'owner' && reminder?.value != null)
+          backupItem(reminder!.value!),
         for (var i = 0; i < operational.length; i++)
           NotificationItem(
               id: -i - 1,
@@ -102,6 +132,7 @@ class NotificationCenterController {
   }
 
   void dispose() {
+    reminder?.removeListener(refresh);
     _generation++;
     _changes?.cancel();
     _clock?.cancel();

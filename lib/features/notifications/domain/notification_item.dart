@@ -19,6 +19,7 @@ class NotificationItem {
   final String? sourceRevision;
 
   String get storageKey => eventKey ?? 'message:$id';
+  bool get isBackupReminder => isOperational && eventKey == 'business:backup';
   bool get isDailyEssential =>
       isOperational &&
       ((eventKey?.startsWith('business:') ?? false) ||
@@ -51,6 +52,7 @@ class NotificationItem {
         key.startsWith('business:unfinished:')) {
       return 2;
     }
+    if (isBackupReminder) return 3;
     return isOperational ? 10 : 20;
   }
 

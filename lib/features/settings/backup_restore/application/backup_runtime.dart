@@ -20,6 +20,7 @@ import '../data/google_drive_auth.dart';
 import '../data/google_drive_backup_service.dart';
 import 'backup_application_lease.dart';
 import 'backup_coordinator.dart';
+import 'backup_reminder.dart';
 import 'backup_key_store.dart';
 import 'project_backup_recovery.dart';
 import 'restore_sign_in.dart';
@@ -101,6 +102,57 @@ class BackupRuntime {
           (latest == null && restored == null),
       busy: working
     );
+  }
+
+  final _reminders = BackupReminderMonitor();
+  ValueListenable<BackupReminder?> get reminder => _reminders;
+  String? _reminderOwner;
+
+  Future<void> checkReminder({bool refresh = false}) async {
+    final owner = AuthService().currentUserId;
+    if (_reminderOwner != owner) {
+      _reminderOwner = owner;
+      _reminders.reset();
+    }
+    if (owner == null ||
+        AuthSessionController.instance.status != AuthSessionStatus.authorized) {
+      return;
+    }
+    try {
+      final c = await coordinator();
+      DateTime? created;
+      if (!c.records.any((r) => r.missingMediaCount == 0) &&
+          c.settings?.restoredFrom == null) {
+        final profile = await AuthService().getUserDetails();
+        created = DateTime.tryParse(profile?['createdAt']?.toString() ?? '');
+      }
+      if (AuthService().currentUserId == owner) {
+        await _reminders.check(c, DateTime.now(),
+            companyCreated: created, refresh: refresh);
+      }
+    } catch (_) {
+      // Reminder availability must never interrupt billing or scheduling.
+    }
+  }
+
+  Future<String> backUpFromReminder() async {
+    final owner = AuthService().currentUserId;
+    final c = await coordinator();
+    if (owner == null ||
+        owner != AuthService().currentUserId ||
+        _reminders.value == null) {
+      throw StateError('This reminder is no longer active.');
+    }
+    await c.backupNow();
+    final saved = c.records.firstOrNull;
+    if (saved == null || saved.missingMediaCount != 0) {
+      throw StateError('Check the missing files in Backup & Restore.');
+    }
+    await checkReminder();
+    if (saved.cloudError != null && saved.localPath != null) {
+      return 'Local backup verified. Google Drive upload is pending.';
+    }
+    return 'Backup verified.';
   }
 
   final _pendingUploads = ValueNotifier<int>(0);
@@ -253,6 +305,7 @@ class BackupRuntime {
       // This coordinator lives for the application lifetime. Progress events
       // do not replace the catalog, so avoid rescanning it on every chunk.
       var catalog = coordinator.records;
+      _reminders.observeCatalog(coordinator);
       var uploading = coordinator.uploadingId;
       _pendingUploads.value = coordinator.pendingUploads;
       _updateStatus(coordinator);
@@ -275,6 +328,7 @@ class BackupRuntime {
         }
         uploading = coordinator.uploadingId;
         catalog = coordinator.records;
+        _reminders.observeCatalog(coordinator);
         _pendingUploads.value = coordinator.pendingUploads;
       });
       return coordinator;
@@ -287,9 +341,14 @@ class BackupRuntime {
 
   void startScheduler() {
     if (_timer != null) return;
-    AuthSessionController.instance.addListener(_tick);
-    _timer = Timer.periodic(const Duration(minutes: 1), (_) => _tick());
-    _tick();
+    void refresh() {
+      unawaited(checkReminder());
+      unawaited(_tick());
+    }
+
+    AuthSessionController.instance.addListener(refresh);
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) => refresh());
+    refresh();
   }
 
   Future<void> _tick() async {

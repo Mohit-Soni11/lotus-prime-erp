@@ -58,6 +58,7 @@ abstract final class NotificationTheme {
         _ => muted,
       };
   static IconData icon(String category) => switch (category) {
+        'Backup' => Icons.backup_outlined,
         'Inventory' => Icons.inventory_2_outlined,
         'Orders' => Icons.local_shipping_outlined,
         'Collections' => Icons.payments_outlined,

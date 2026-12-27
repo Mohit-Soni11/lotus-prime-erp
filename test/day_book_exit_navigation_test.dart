@@ -52,6 +52,52 @@ void main() {
     });
   }
 
+  testWidgets(
+      'exit closing clears default zero on focus and keeps entered cash counts',
+      (tester) async {
+    final controller = _WorkflowController();
+    await _open(tester, controller, exit: true);
+
+    Future<Finder> focusCount(TextEditingController count) async {
+      final field = find.byWidgetPredicate(
+          (widget) => widget is TextField && widget.controller == count);
+      await tester.ensureVisible(field);
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      return field;
+    }
+
+    final notes = controller.denom500Ctrl;
+    final field = await focusCount(notes);
+    expect(notes.text, isEmpty);
+    expect(controller.closingCashCountEntered, isFalse);
+    await tester.enterText(field, '10');
+    await tester.pump();
+    expect(notes.text, '10');
+    expect(find.text('₹5,000.00'), findsOneWidget);
+    expect(controller.closingCashCountEntered, isTrue);
+
+    for (final count in [
+      controller.denom200Ctrl,
+      controller.denom100Ctrl,
+      controller.denom50Ctrl,
+      controller.denom20Ctrl,
+      controller.denom10Ctrl,
+    ]) {
+      await focusCount(count);
+      expect(count.text, isEmpty);
+    }
+    final coins = await focusCount(controller.denomCoinsCtrl);
+    expect(controller.denom10Ctrl.text, '0');
+    expect(controller.denomCoinsCtrl.text, isEmpty);
+    await tester.enterText(coins, '0.50');
+    await focusCount(notes);
+    expect(notes.text, '10');
+    await focusCount(controller.denomCoinsCtrl);
+    expect(controller.denomCoinsCtrl.text, '0.50');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Back from exit closing returns directly to the caller',
       (tester) async {
     final controller = _WorkflowController();

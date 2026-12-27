@@ -66,19 +66,22 @@ class CheckLogoutBackupJob {
   final String? key;
   final bool trustDrive;
 
-  Future<bool> call() async {
+  Future<bool> call() async => await matches() ?? false;
+
+  // An unavailable baseline is not evidence that the business has changed.
+  Future<bool?> matches() async {
     final paths = locations.materialize();
     final movement = BackupMovement(paths, key ?? 'local');
     var baseline = record.movementId;
     if (!trustDrive || baseline == null) {
       final path = record.localPath;
-      if (path == null) return false;
+      if (path == null) return null;
       await requireNoLinks(path);
       final file = File(path);
       if (!await file.exists() ||
           await file.length() != record.size ||
           await backupFileHash(file) != record.sha256) {
-        return false;
+        return null;
       }
       // Earlier releases wrote no movement ID. Read the existing archive
       // without replacing it or publishing another recovery point.
@@ -86,7 +89,7 @@ class CheckLogoutBackupJob {
         final checked =
             await BackupArchiveService(paths, key: key).verify(file);
         try {
-          if (checked.id != record.id) return false;
+          if (checked.id != record.id) return null;
           baseline = await movement.saved(checked);
         } finally {
           await deleteBackupEntity(checked.directory.path);

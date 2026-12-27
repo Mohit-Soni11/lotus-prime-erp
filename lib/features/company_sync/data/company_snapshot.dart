@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import '../../settings/backup_restore/application/backup_isolate_jobs.dart';
 import '../../settings/backup_restore/data/backup_file_safety.dart';
 import '../../settings/backup_restore/data/backup_locations.dart';
+import '../../settings/backup_restore/data/backup_movement.dart';
 import '../../settings/backup_restore/data/backup_restore_service.dart';
 import '../../settings/backup_restore/data/backup_store.dart';
 import '../../settings/backup_restore/data/restore_balances.dart';
@@ -102,35 +103,7 @@ class CompanySnapshot {
     return parent.createTemp('transfer-');
   }
 
-  Future<String> stamp() async {
-    final values = await preferences.read();
-    final resources = locations.resources;
-    return Isolate.run(() {
-      final entries = <String>[];
-      void add(String path) {
-        final stat = FileStat.statSync(path);
-        entries
-            .add('$path|${stat.size}|${stat.modified.microsecondsSinceEpoch}');
-      }
-
-      for (final r in resources) {
-        if (r.isDatabase) {
-          add(r.path);
-          add('${r.path}-wal');
-        } else if (Directory(r.path).existsSync()) {
-          for (final file in Directory(r.path)
-              .listSync(recursive: true, followLinks: false)
-              .whereType<File>()) {
-            add(file.path);
-          }
-        }
-      }
-      entries.sort();
-      return sha256
-          .convert(utf8.encode(jsonEncode([entries, values])))
-          .toString();
-    });
-  }
+  Future<String> stamp() => BackupMovement.stamp(locations, preferences);
 
   Future<String> fingerprint() {
     final path =

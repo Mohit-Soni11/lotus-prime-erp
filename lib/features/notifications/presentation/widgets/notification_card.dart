@@ -7,13 +7,24 @@ class NotificationCard extends StatelessWidget {
   final NotificationItem item;
   final VoidCallback? onOpen;
   final VoidCallback? onMarkRead;
+  final VoidCallback? onBackup;
 
   const NotificationCard(
-      {super.key, required this.item, this.onOpen, this.onMarkRead});
+      {super.key,
+      required this.item,
+      this.onOpen,
+      this.onMarkRead,
+      this.onBackup});
 
   @override
   Widget build(BuildContext context) {
-    final accent = NotificationTheme.accent(item.type);
+    final accent = item.isBackupReminder
+        ? switch (item.priority) {
+            0 => NotificationTheme.red,
+            1 => Colors.orange,
+            _ => NotificationTheme.gold,
+          }
+        : NotificationTheme.accent(item.type);
     return Material(
       color: NotificationTheme.surface,
       shape: RoundedRectangleBorder(
@@ -30,8 +41,10 @@ class NotificationCard extends StatelessWidget {
                 bottom: 0,
                 width: 4,
                 child: ColoredBox(
-                    color: NotificationTheme.gold
-                        .withValues(alpha: item.isRead ? 0.5 : 1))),
+                    color: item.isBackupReminder
+                        ? accent
+                        : NotificationTheme.gold
+                            .withValues(alpha: item.isRead ? 0.5 : 1))),
             Padding(
                 padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
                 child: Row(children: [
@@ -79,7 +92,22 @@ class NotificationCard extends StatelessWidget {
                                   fontSize: 12.5,
                                   height: 1.5)),
                         ],
-                        if (item.isProtected)
+                        if (item.isBackupReminder)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: NotificationTheme.gold,
+                                foregroundColor: NotificationTheme.onGold,
+                                minimumSize: const Size(0, 38),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 12),
+                              ),
+                              onPressed: onBackup,
+                              child: const Text('Back Up Now'),
+                            ),
+                          )
+                        else if (item.isProtected)
                           Padding(
                               padding: const EdgeInsets.only(top: 10),
                               child: Container(

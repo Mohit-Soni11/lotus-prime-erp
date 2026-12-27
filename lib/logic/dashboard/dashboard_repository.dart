@@ -5,6 +5,7 @@ import '../../models/dashboard/user_profile.dart';
 import '../../models/dashboard/search_result.dart';
 import '../../features/notifications/domain/notification_item.dart';
 import '../../features/notifications/application/notification_center_controller.dart';
+import '../../features/settings/backup_restore/application/backup_runtime.dart';
 import '../../models/dashboard/customer_stats_model.dart';
 import '../../constants/enums.dart';
 import '../../features/dashboard/shop_identity/data/shop_identity_repository.dart';
@@ -20,7 +21,8 @@ class DashboardRepository {
   final AppDatabase _db;
   final ShopIdentityReader _shopIdentityReader;
 
-  late final _notificationCenter = NotificationCenterController(_db);
+  late final _notificationCenter = NotificationCenterController(_db,
+      reminder: BackupRuntime.instance.reminder);
   Stream<List<NotificationItem>> get notificationsStream =>
       _notificationCenter.stream;
 

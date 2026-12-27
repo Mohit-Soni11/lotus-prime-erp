@@ -224,20 +224,32 @@ class _DenominationInput extends StatelessWidget {
           Text(value == 1 ? 'Coins · amount' : '₹$value · notes',
               style: DayBookStyles.labelStrong.copyWith(fontSize: 13)),
           const SizedBox(height: 5),
-          TextField(
-            controller: controller,
-            onChanged: (_) => onChanged(),
-            keyboardType: TextInputType.numberWithOptions(decimal: value == 1),
-            inputFormatters: [
-              value == 1
-                  ? FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))
-                  : FilteringTextInputFormatter.digitsOnly,
-            ],
-            style: DayBookStyles.value.copyWith(fontSize: 14),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: '0',
-              prefixText: value == 1 ? '₹ ' : null,
+          Focus(
+            canRequestFocus: false,
+            onFocusChange: (focused) {
+              // Treat the default zero as a placeholder, not a counted entry.
+              if (focused && controller.text == '0') {
+                controller.clear();
+              } else if (!focused && controller.text.isEmpty) {
+                controller.text = '0';
+              }
+            },
+            child: TextField(
+              controller: controller,
+              onChanged: (_) => onChanged(),
+              keyboardType:
+                  TextInputType.numberWithOptions(decimal: value == 1),
+              inputFormatters: [
+                value == 1
+                    ? FilteringTextInputFormatter.allow(
+                        RegExp(r'^\d*\.?\d{0,2}'))
+                    : FilteringTextInputFormatter.digitsOnly,
+              ],
+              style: DayBookStyles.value.copyWith(fontSize: 14),
+              decoration: InputDecoration(
+                isDense: true,
+                prefixText: value == 1 ? '₹ ' : null,
+              ),
             ),
           ),
           const SizedBox(height: 5),

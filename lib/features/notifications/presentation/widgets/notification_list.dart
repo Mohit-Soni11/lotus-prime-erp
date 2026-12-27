@@ -9,12 +9,14 @@ class NotificationList extends StatelessWidget {
   final bool enabled;
   final ValueChanged<NotificationItem> onOpen;
   final ValueChanged<NotificationItem>? onMarkRead;
+  final VoidCallback? onBackup;
 
   const NotificationList(
       {super.key,
       required this.items,
       required this.enabled,
       required this.onOpen,
+      this.onBackup,
       this.onMarkRead});
 
   @override
@@ -42,6 +44,7 @@ class NotificationList extends StatelessWidget {
                   ],
                   NotificationCard(
                       item: item,
+                      onBackup: enabled ? onBackup : null,
                       onOpen:
                           enabled && item.canOpen ? () => onOpen(item) : null,
                       onMarkRead: enabled && onMarkRead != null

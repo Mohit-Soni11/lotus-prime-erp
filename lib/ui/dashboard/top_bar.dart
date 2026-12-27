@@ -67,6 +67,14 @@ class _TopBarState extends State<TopBar> {
   }
 
   @override
+  void didUpdateWidget(TopBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentUser.role != widget.currentUser.role) {
+      widget.repository.loadNotifications(widget.currentUser.role);
+    }
+  }
+
+  @override
   void dispose() {
     _notifSubscription?.cancel();
     super.dispose();
@@ -76,6 +84,7 @@ class _TopBarState extends State<TopBar> {
     if (_notificationsOpen) return;
     _notificationsOpen = true;
     try {
+      unawaited(BackupRuntime.instance.checkReminder());
       widget.repository.loadNotifications(widget.currentUser.role);
       await NotificationNavigation.showCenter(
         context,
@@ -91,8 +100,12 @@ class _TopBarState extends State<TopBar> {
             onMarkAllRead: () =>
                 widget.repository.markAllRead(widget.currentUser.role),
             onClearMessages: widget.repository.clearNotifications,
-            onRefresh: () =>
-                widget.repository.loadNotifications(widget.currentUser.role),
+            onBackup: BackupRuntime.instance.backUpFromReminder,
+            onRefresh: () async {
+              await BackupRuntime.instance.checkReminder(refresh: true);
+              await widget.repository
+                  .loadNotifications(widget.currentUser.role);
+            },
             onMarkRead: widget.repository.markNotificationRead,
             onSelect: (item) => Navigator.pop(dialogContext, item),
           ),
