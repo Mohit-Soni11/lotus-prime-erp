@@ -1,5 +1,7 @@
 #include "flutter_window.h"
 
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -14,6 +16,7 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
 
+  if (show_window_) SetFullscreen(true);
   RECT frame = GetClientArea();
 
   // The size here must match the window dimensions to avoid unnecessary surface
@@ -25,6 +28,22 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  if (show_window_) {
+    flutter::MethodChannel<> channel(
+        flutter_controller_->engine()->messenger(), "lotus_erp/window",
+        &flutter::StandardMethodCodec::GetInstance());
+    channel.SetMethodCallHandler([this](const auto& call, auto result) {
+      if (call.method_name() == "exitFullscreen") {
+        SetFullscreen(false);
+      } else if (call.method_name() == "toggleFullscreen") {
+        SetFullscreen(!IsFullscreen());
+      } else {
+        result->NotImplemented();
+        return;
+      }
+      result->Success();
+    });
+  }
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {

@@ -1,9 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lotus_erp/core/router/app_router.dart';
+import 'package:lotus_erp/ui/auth/auth_gate_screen.dart';
 import 'package:lotus_erp/ui/auth/services/auth_result.dart';
 import 'package:lotus_erp/ui/auth/services/auth_session_controller.dart';
 import 'package:lotus_erp/ui/auth/services/auth_session_gateway.dart';
+import 'package:lotus_erp/ui/startup/startup_progress_app.dart';
 
 class _FakeGateway implements AuthSessionGateway {
   final events = StreamController<String?>.broadcast(sync: true);
@@ -73,6 +77,134 @@ void main() {
   tearDown(() async {
     session.dispose();
     await gateway.dispose();
+  });
+
+  for (final destination in [
+    AuthSessionStatus.authorized,
+    AuthSessionStatus.signedOut,
+    AuthSessionStatus.unavailable,
+  ]) {
+    testWidgets('first route waits for the initial $destination result',
+        (tester) async {
+      final remote = _FakeGateway();
+      final active = AuthSessionController(gateway: remote);
+      try {
+        AuthSessionStatus? firstStatus;
+        final startup = initAuthRouting(controller: active).then((_) {
+          firstStatus = active.status;
+        });
+        await tester.pump(const Duration(seconds: 2));
+        expect(firstStatus, isNull);
+        if (destination == AuthSessionStatus.unavailable) {
+          remote.nextCheck = const SessionCheck(
+            SessionCheckStatus.unavailable,
+            'Connection unavailable.',
+          );
+        }
+        remote.emit(
+            destination == AuthSessionStatus.signedOut ? null : 'owner-1');
+        await tester.pump();
+        expect(firstStatus, destination);
+        await startup;
+      } finally {
+        active.dispose();
+        await remote.dispose();
+      }
+    });
+  }
+
+  testWidgets('slow startup stays locked until the same check succeeds',
+      (tester) async {
+    final remote = _FakeGateway();
+    final active = AuthSessionController(gateway: remote);
+    try {
+      final startup = initAuthRouting(controller: active);
+      await tester.pump(const Duration(seconds: 10));
+      await startup;
+      expect(active.status, AuthSessionStatus.checking);
+      await tester
+          .pumpWidget(MaterialApp(home: AuthGateScreen(session: active)));
+      expect(
+          find.textContaining('Opening your company workspace'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+      remote.emit('owner-1');
+      await tester.pump();
+      expect(active.status, AuthSessionStatus.authorized);
+    } finally {
+      active.dispose();
+      await remote.dispose();
+    }
+  });
+
+  testWidgets('restore restart retains its keep-open notice', (tester) async {
+    await tester.pumpWidget(const RestoreRestartApp());
+    expect(find.textContaining('Please keep this window open'), findsOneWidget);
+  });
+
+  testWidgets('startup shows no failure while waiting for dashboard or login',
+      (tester) async {
+    final remote = _FakeGateway();
+    final active = AuthSessionController(gateway: remote)..start();
+    void expectProgress() {
+      expect(find.text('Sign-in unavailable'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+      expect(find.text('Sign out'), findsNothing);
+      expect(find.byIcon(Icons.cloud_off_rounded), findsNothing);
+      expect(
+          find.textContaining('Opening your company workspace'), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    }
+
+    try {
+      // Keep the outgoing gate mounted through the frames before route disposal.
+      await tester
+          .pumpWidget(MaterialApp(home: AuthGateScreen(session: active)));
+      expect(active.status, AuthSessionStatus.checking);
+      expectProgress();
+      remote.emit('owner-1');
+      await tester.pump();
+      await tester.pump();
+      expect(active.status, AuthSessionStatus.authorized);
+      expectProgress();
+
+      remote.emit(null);
+      await tester.pump();
+      expect(active.status, AuthSessionStatus.signedOut);
+      expectProgress();
+    } finally {
+      active.dispose();
+      await remote.dispose();
+    }
+  });
+
+  testWidgets('a real verification failure shows the reason and allows retry',
+      (tester) async {
+    final remote = _FakeGateway();
+    final active = AuthSessionController(gateway: remote)..start();
+    try {
+      await tester
+          .pumpWidget(MaterialApp(home: AuthGateScreen(session: active)));
+      remote.nextCheck = const SessionCheck(
+        SessionCheckStatus.unavailable,
+        'Connection unavailable.',
+      );
+      remote.emit('owner-1');
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Sign-in unavailable'), findsOneWidget);
+      expect(find.text('Connection unavailable.'), findsOneWidget);
+      expect(find.text('Sign out'), findsOneWidget);
+
+      remote.nextCheck = const SessionCheck(SessionCheckStatus.authorized, '');
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      expect(active.status, AuthSessionStatus.authorized);
+      expect(find.text('Sign-in unavailable'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+    } finally {
+      active.dispose();
+      await remote.dispose();
+    }
   });
 
   test('restored session reaches dashboard only after validation', () async {

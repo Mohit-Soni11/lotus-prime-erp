@@ -18,6 +18,7 @@ import 'restore_balances.dart';
 /// application version. Always take the baseline from the verified archive.
 class BackupMovement {
   const BackupMovement(this.locations, this.key);
+  static const version = 'v2:';
   final BackupLocations locations;
   final String key;
 
@@ -53,22 +54,33 @@ class BackupMovement {
   }
 
   String _digest(Map<String, Object> preferences, Map<String, String> files,
-      String Function(BackupResource) path) {
+      String Function(BackupResource) path,
+      {bool legacy = false}) {
+    // Opening the dashboard and requesting a close update these tracking
+    // tables automatically. Keep them in the archive and in restore checks,
+    // but only count actual saved closing snapshots as business changes.
+    const tracking = {
+      'notification_acknowledgements',
+      'business_day_sessions',
+      'business_day_exit_requests',
+    };
     final databases = <String, String>{
       for (final resource in locations.resources.where((r) => r.isDatabase))
-        // Reading or dismissing a reminder is not a business movement.
         resource.id: RestoreBalances.databaseFingerprint(path(resource),
-            exclude: const {'notification_acknowledgements'}),
+            exclude: !legacy && resource.id == 'business'
+                ? tracking
+                : const {'notification_acknowledgements'}),
     };
     final contents = jsonEncode([
-      'lotus-movement-v1',
+      legacy ? 'lotus-movement-v1' : 'lotus-movement-v2',
       SplayTreeMap.of(databases),
       SplayTreeMap.of(preferences),
       SplayTreeMap.of(files),
     ]);
-    return Hmac(sha256, utf8.encode(key))
+    final digest = Hmac(sha256, utf8.encode(key))
         .convert(utf8.encode(contents))
         .toString();
+    return legacy ? digest : '$version$digest';
   }
 
   Future<String> saved(VerifiedBackup backup) async {
@@ -89,7 +101,8 @@ class BackupMovement {
     return _digest(preferences, files, backup.resourcePath);
   }
 
-  Future<String> current(Map<String, Object> preferences) async {
+  Future<String> current(Map<String, Object> preferences,
+      {bool legacy = false}) async {
     final files = <String, String>{};
     for (final resource in locations.resources) {
       await requireNoLinks(resource.path);
@@ -122,6 +135,7 @@ class BackupMovement {
           await backupFileHash(File(entry.key));
     }
     // Read all committed rows last, including recent WAL transactions.
-    return _digest(preferences, files, (resource) => resource.path);
+    return _digest(preferences, files, (resource) => resource.path,
+        legacy: legacy);
   }
 }

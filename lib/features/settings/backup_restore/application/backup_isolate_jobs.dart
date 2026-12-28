@@ -73,9 +73,18 @@ class CheckLogoutBackupJob {
     final paths = locations.materialize();
     final movement = BackupMovement(paths, key ?? 'local');
     var baseline = record.movementId;
-    if (!trustDrive || baseline == null) {
+    final legacy =
+        baseline != null && !baseline.startsWith(BackupMovement.version);
+    // Older Drive-only records have no local archive to re-evaluate. Keep
+    // accepting an exact match without downloading anything during exit.
+    if (legacy &&
+        trustDrive &&
+        baseline == await movement.current(preferences, legacy: true)) {
+      return true;
+    }
+    if (!trustDrive || baseline == null || legacy) {
       final path = record.localPath;
-      if (path == null) return null;
+      if (path == null) return legacy && trustDrive ? false : null;
       await requireNoLinks(path);
       final file = File(path);
       if (!await file.exists() ||
@@ -83,9 +92,9 @@ class CheckLogoutBackupJob {
           await backupFileHash(file) != record.sha256) {
         return null;
       }
-      // Earlier releases wrote no movement ID. Read the existing archive
-      // without replacing it or publishing another recovery point.
-      if (baseline == null) {
+      // Compare both sides using the same rules, even if the saved ID
+      // included session markers. Never change the existing archive.
+      if (baseline == null || legacy) {
         final checked =
             await BackupArchiveService(paths, key: key).verify(file);
         try {

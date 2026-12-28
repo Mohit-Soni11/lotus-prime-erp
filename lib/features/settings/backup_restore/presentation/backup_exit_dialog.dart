@@ -29,7 +29,9 @@ class _BackupExitDialogState extends State<BackupExitDialog> {
   @override
   void initState() {
     super.initState();
-    _checking = widget.logout;
+    // Window close, Exit Application and logout use the same saved snapshot.
+    // A pending Google sign-in must keep its cancel button accessible.
+    _checking = !widget.controller.signingIn;
     if (_checking) {
       _delay = Timer(const Duration(milliseconds: 350), () {
         if (mounted && _checking) setState(() => _showProgress = true);
@@ -115,10 +117,9 @@ class _BackupExitDialogState extends State<BackupExitDialog> {
             'Local backup verified. Company sync is pending. ${widget.logout ? "Logging out" : "Closing"} keeps billing on this PC. Sign in here again to retry before transferring.';
         return;
       }
-      if (widget.logout &&
-          !await widget.controller.isLogoutBackupCurrent(justSaved: record)) {
+      if (!await widget.controller.isLogoutBackupCurrent(justSaved: record)) {
         _notice =
-            'The latest records could not be confirmed in this backup. Check your files and retry before logging out.';
+            'The latest records could not be confirmed in this backup. Check your files and retry before ${widget.logout ? "logging out" : "closing"}.';
         return;
       }
       if (mounted) Navigator.of(context).pop(true);

@@ -153,6 +153,36 @@ bool Win32Window::Show() {
   return ShowWindow(window_handle_, SW_SHOWNORMAL);
 }
 
+void Win32Window::SetFullscreen(bool enabled) {
+  if (enabled == fullscreen_ || !window_handle_) return;
+  const HWND hwnd = window_handle_;
+  const auto style = GetWindowLongPtr(hwnd, GWL_STYLE);
+  constexpr UINT flags = SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOZORDER;
+  if (enabled) {
+    MONITORINFO monitor{};
+    monitor.cbSize = sizeof(monitor);
+    windowed_placement_.length = sizeof(windowed_placement_);
+    if (!GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),
+                        &monitor) ||
+        !GetWindowPlacement(hwnd, &windowed_placement_)) {
+      return;
+    }
+    // Keep WS_VISIBLE unchanged so startup still waits for Flutter's first frame.
+    fullscreen_ = true;
+    SetWindowLongPtr(hwnd, GWL_STYLE,
+                     (style & ~(WS_OVERLAPPEDWINDOW | WS_MAXIMIZE)) | WS_POPUP);
+    const RECT& bounds = monitor.rcMonitor;
+    SetWindowPos(hwnd, nullptr, bounds.left, bounds.top,
+                 bounds.right - bounds.left, bounds.bottom - bounds.top, flags);
+  } else {
+    fullscreen_ = false;
+    SetWindowLongPtr(hwnd, GWL_STYLE, (style & ~WS_POPUP) | WS_OVERLAPPEDWINDOW);
+    windowed_placement_.showCmd = SW_SHOWMAXIMIZED;
+    SetWindowPlacement(hwnd, &windowed_placement_);
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, flags | SWP_NOMOVE | SWP_NOSIZE);
+  }
+}
+
 // static
 LRESULT CALLBACK Win32Window::WndProc(HWND const window,
                                       UINT const message,
@@ -187,7 +217,23 @@ Win32Window::MessageHandler(HWND hwnd,
       }
       return 0;
 
+    case WM_DISPLAYCHANGE:
     case WM_DPICHANGED: {
+      if (fullscreen_ && !IsIconic(hwnd)) {
+        const auto target = message == WM_DPICHANGED
+            ? MonitorFromRect(reinterpret_cast<RECT*>(lparam), MONITOR_DEFAULTTONEAREST)
+            : MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        MONITORINFO monitor{};
+        monitor.cbSize = sizeof(monitor);
+        if (GetMonitorInfo(target, &monitor)) {
+          const RECT& bounds = monitor.rcMonitor;
+          SetWindowPos(hwnd, nullptr, bounds.left, bounds.top,
+                       bounds.right - bounds.left, bounds.bottom - bounds.top,
+                       SWP_NOZORDER | SWP_NOACTIVATE);
+          return 0;
+        }
+      }
+      if (message == WM_DISPLAYCHANGE) break;
       auto newRectSize = reinterpret_cast<RECT*>(lparam);
       LONG newWidth = newRectSize->right - newRectSize->left;
       LONG newHeight = newRectSize->bottom - newRectSize->top;

@@ -12,6 +12,8 @@ class PosInvoiceSaleTable {
   const PosInvoiceSaleTable._(
       this.title, this.headers, this.rows, this.sectionTotal);
 
+  static const serialHeader = 'S.No.';
+
   final String title;
   final double sectionTotal;
   final List<String> headers;
@@ -36,7 +38,7 @@ class PosInvoiceSaleTable {
       config,
     );
     final headers = <String>[
-      'S.No.',
+      serialHeader,
       'Item Description',
       if (showHsn) 'HSN',
       if (config.showPurity) 'Purity',

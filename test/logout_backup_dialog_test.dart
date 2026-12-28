@@ -60,7 +60,7 @@ void main() {
     controller = _Backups();
     approved = null;
   });
-  Future<void> logout(WidgetTester tester) async {
+  Future<void> logout(WidgetTester tester, {bool closing = false}) async {
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(
             body: Builder(
@@ -69,7 +69,7 @@ void main() {
                         approved = await showDialog<bool>(
                           context: context,
                           builder: (_) => BackupExitDialog(
-                              controller: controller, logout: true),
+                              controller: controller, logout: !closing),
                         );
                       },
                       child: const Text('Logout'),
@@ -87,6 +87,44 @@ void main() {
     expect(approved, isTrue);
     expect(controller.uploaded, isNull);
     expect(find.text('Back up and log out'), findsNothing);
+  });
+
+  testWidgets('unchanged window close skips the backup prompt and save',
+      (tester) async {
+    controller.current = true;
+    await logout(tester, closing: true);
+    expect(approved, isTrue);
+    expect(controller.checks, 1);
+    expect(controller.uploaded, isNull);
+    expect(find.text('Back up and close'), findsNothing);
+  });
+
+  testWidgets('close waits for a scheduled copy instead of asking twice',
+      (tester) async {
+    controller.busy = true;
+    await logout(tester, closing: true);
+    expect(approved, isNull);
+    expect(find.text('Back up and close'), findsNothing);
+    controller.scheduledBackupDone();
+    await tester.pumpAndSettle();
+    expect(approved, isTrue);
+    expect(controller.uploaded, isNull);
+  });
+
+  testWidgets('close prompts on changes and rechecks after saving',
+      (tester) async {
+    controller.changedDuringSave = true;
+    await logout(tester, closing: true);
+    expect(find.text('Back up and close'), findsOneWidget);
+    await tester.tap(find.text('Local Backup & Close'));
+    await tester.pumpAndSettle();
+    expect(approved, isNull);
+    expect(find.textContaining('latest records could not be confirmed'),
+        findsOneWidget);
+    controller.changedDuringSave = false;
+    await tester.tap(find.text('Local Backup & Close'));
+    await tester.pumpAndSettle();
+    expect(approved, isTrue);
   });
 
   testWidgets(

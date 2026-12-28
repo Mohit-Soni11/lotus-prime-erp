@@ -206,7 +206,7 @@ void main() {
       formatBillId,
       'AJ-26-097',
     );
-    expect(formatMetadata, containsPair('pdfFormatVersion', 24));
+    expect(formatMetadata, containsPair('pdfFormatVersion', 25));
 
     final legacyBillId = await db.into(db.bills).insert(
           BillsCompanion.insert(

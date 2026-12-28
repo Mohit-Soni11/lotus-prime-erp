@@ -10,6 +10,8 @@
 // CHANGELOG:
 // =============================================================================
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -102,8 +104,26 @@ void _goBackOr(BuildContext context, String fallbackPath) {
   AppBackNavigation.backOr(context, fallbackPath);
 }
 
-void initAuthRouting() {
-  AuthSessionController.instance.start();
+Future<void> initAuthRouting({AuthSessionController? controller}) async {
+  final session = controller ?? AuthSessionController.instance;
+  session.start();
+  if (session.status != AuthSessionStatus.checking) return;
+
+  // Resolve the first destination before mounting the router. If verification
+  // is unusually slow, show the locked gate while the same check continues.
+  final ready = Completer<void>();
+  void onStatusChanged() {
+    if (session.status != AuthSessionStatus.checking && !ready.isCompleted) {
+      ready.complete();
+    }
+  }
+
+  session.addListener(onStatusChanged);
+  try {
+    await ready.future.timeout(const Duration(seconds: 10), onTimeout: () {});
+  } finally {
+    session.removeListener(onStatusChanged);
+  }
 }
 
 // 5. ROUTER FACTORY
@@ -145,7 +165,7 @@ GoRouter createAppRouter() {
     routes: [
       GoRoute(
         path: RoutePaths.authCheck,
-        builder: (_, __) => const AuthGateScreen(),
+        builder: (_, __) => AuthGateScreen(session: session),
       ),
       GoRoute(
         path: RoutePaths.login,

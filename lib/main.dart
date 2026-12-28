@@ -23,6 +23,7 @@ import 'features/settings/backup_restore/application/backup_application_lease.da
 import 'ui/startup/bootstrap_failure_app.dart';
 import 'ui/startup/startup_progress_app.dart';
 import 'ui/layout/backup_exit_guard.dart';
+import 'ui/layout/windows_fullscreen.dart';
 
 export 'ui/startup/bootstrap_failure_app.dart';
 
@@ -47,9 +48,15 @@ Future<void> main(List<String> arguments) async {
     };
 
     final scheduled = arguments.contains(WindowsBackupTask.argument);
+    if (Platform.isWindows && !scheduled) {
+      // Let text fields, search and dismissible dialogs handle Escape first.
+      FocusManager.instance.addLateKeyEventHandler(handleWindowShortcut);
+    }
     final restart = arguments.contains('--lotus-restore-restart');
-    if (!scheduled) {
-      runApp(StartupProgressApp(restart: restart));
+    // Windows shows the window on the first Flutter frame. Only a restore
+    // restart needs a separate screen while the pending backup is applied.
+    if (restart && !scheduled) {
+      runApp(const RestoreRestartApp());
     }
     try {
       await CompanyWorkspace.initialize();
@@ -59,14 +66,14 @@ Future<void> main(List<String> arguments) async {
         SharedPreferences.setPrefix(CompanyWorkspace.active.preferencePrefix);
       }
     } catch (_) {
-      if (arguments.contains(WindowsBackupTask.argument)) exit(1);
+      if (scheduled) exit(1);
       runApp(const BootstrapFailureApp(
           errorMessage:
               'Could not open the protected company selection. Check your Windows account and restart Lotus ERP.'));
       return;
     }
 
-    if (arguments.contains(WindowsBackupTask.argument)) {
+    if (scheduled) {
       exit(await ScheduledBackupWorker.run());
     }
     await _launch(waitForPrevious: restart);
@@ -121,9 +128,10 @@ Future<void> _bootstrapApplication({bool waitForPrevious = false}) async {
     databaseFactory = databaseFactoryFfi;
   }
 
-  initAuthRouting();
-
-  await FinanceDayClosureRepository(AppDatabase()).migrateLegacyLocks();
+  await Future.wait<void>([
+    initAuthRouting(),
+    FinanceDayClosureRepository(AppDatabase()).migrateLegacyLocks(),
+  ], eagerError: true);
 }
 
 String _formatStartupError(Object error) {

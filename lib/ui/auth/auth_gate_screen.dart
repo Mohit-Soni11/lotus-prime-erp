@@ -1,26 +1,34 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/dashboard/app/uv.dart';
 import 'package:lotus_erp/features/authentication/application/auth_session_controller.dart';
 
+import '../../theme/dashboard/app/uv.dart';
+
 class AuthGateScreen extends StatelessWidget {
-  const AuthGateScreen({super.key});
+  const AuthGateScreen({super.key, required this.session});
+
+  final AuthSessionController session;
 
   @override
   Widget build(BuildContext context) {
-    final session = AuthSessionController.instance;
-    return Scaffold(
-      backgroundColor: UV.colors.bgPrimary,
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: ListenableBuilder(
-            listenable: session,
-            builder: (context, _) {
-              if (session.status == AuthSessionStatus.checking) {
-                return const CircularProgressIndicator();
-              }
-              return Padding(
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) {
+        // The gate can rebuild while the router switches to dashboard or login.
+        if (session.status != AuthSessionStatus.unavailable) {
+          return const Scaffold(
+            backgroundColor: Color(0xff101e30),
+            body: Center(
+              child: CircularProgressIndicator(color: Color(0xffefc675)),
+            ),
+          );
+        }
+        return Scaffold(
+          backgroundColor: UV.colors.bgPrimary,
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -45,11 +53,11 @@ class AuthGateScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-              );
-            },
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

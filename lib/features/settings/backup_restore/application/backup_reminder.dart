@@ -184,17 +184,19 @@ class BackupReminderMonitor extends ValueNotifier<BackupReminder?> {
         final file =
             File(p.join(locations.root.path, 'restored-reminder.json'));
         await requireNoLinks(file.path);
-        final current =
-            await BackupMovement(locations, key ?? 'local').current(prefs);
+        final movement = BackupMovement(locations, key ?? 'local');
         if (await file.exists()) {
           final saved = jsonDecode(await file.readAsString());
           if (saved is Map &&
               saved['id'] == id &&
               saved['movement'] is String) {
-            return current != saved['movement'];
+            final baseline = saved['movement'] as String;
+            final legacy = !baseline.startsWith(BackupMovement.version);
+            return baseline != await movement.current(prefs, legacy: legacy);
           }
         }
         await requireNoLinks('${file.path}.pending');
+        final current = await movement.current(prefs);
         await writeBackupJson(file, {'id': id, 'movement': current});
         return false;
       });

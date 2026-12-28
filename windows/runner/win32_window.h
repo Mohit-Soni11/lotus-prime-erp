@@ -39,6 +39,11 @@ class Win32Window {
   // Show the current window. Returns true if the window was successfully shown.
   bool Show();
 
+  // Fullscreen uses the current monitor. Leaving it always maximizes the
+  // window, retaining the old normal bounds for the Restore Down button.
+  void SetFullscreen(bool enabled);
+  bool IsFullscreen() const { return fullscreen_; }
+
   // Release OS resources associated with window.
   void Destroy();
 
@@ -91,6 +96,8 @@ class Win32Window {
   static void UpdateTheme(HWND const window);
 
   bool quit_on_close_ = false;
+  bool fullscreen_ = false;
+  WINDOWPLACEMENT windowed_placement_{};
 
   // window handle for top level window.
   HWND window_handle_ = nullptr;

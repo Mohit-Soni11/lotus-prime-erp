@@ -17,6 +17,7 @@ import 'package:lotus_erp/models/sales_orders/sales_pos_models/pos_invoice_model
 import 'package:lotus_erp/models/sales_orders/sales_pos_models/sales_pos_models.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:lotus_erp/features/sales_pos/application/pdf/pos_invoice_print_config.dart';
 import 'package:lotus_erp/core/pdf/lotus_pdf_theme.dart';
 
 // Read the text before font subsetting, independent of the host's installed fonts.
@@ -324,6 +325,53 @@ void main() {
         containsAll(['Gold Ring\nHUID: AB12CD', '2 PCS', '5 g']));
     expect(cells(tables.last.children.last),
         containsAll(['Silver chain', '22.125 g']));
+  });
+
+  test(
+      'Classic and Economy use the Jewellery Details serial column for settlement',
+      () {
+    final trades = [TradeInItemModel(), TradeInItemModel()];
+    for (final trade in trades) {
+      addTearDown(trade.dispose);
+    }
+    final invoice = sample.copyWith(tradeInItems: trades);
+    for (final enabled in [true, false]) {
+      final settings = {
+        MetalType.gold: BillSettings(showExchangeBreakdown: enabled)
+      };
+      for (final layout in [
+        PosLotusClassicInvoicePdfLayout(
+            scopeService: const PosInvoiceScopeService(),
+            metalPrintSettings: settings),
+        PosLotusEconomyInvoicePdfLayout(
+            scopeService: const PosInvoiceScopeService(),
+            metalPrintSettings: settings),
+      ]) {
+        final tables = layout
+            .buildSections(invoice, includePolicyBlock: false)
+            .whereType<pw.Table>()
+            .toList();
+        expect(tables, hasLength(enabled ? 2 : 1));
+        if (!enabled) continue;
+        final sale = tables.first;
+        final settlement = tables.last;
+        final serial = _text(sale.children.first.children.first).single.text;
+        expect(serial.toPlainText(), 'S.No.');
+        expect(settlement.children.first.repeat, isTrue);
+        expect(settlement.columnWidths![0], sale.columnWidths![0]);
+        expect(
+            _text(settlement.children.first.children.first)
+                .single
+                .text
+                .style
+                ?.fontSize,
+            serial.style?.fontSize);
+        expect(
+            settlement.children.map(
+                (row) => _text(row.children.first).single.text.toPlainText()),
+            [serial.toPlainText(), '1', '2']);
+      }
+    }
   });
 
   test(

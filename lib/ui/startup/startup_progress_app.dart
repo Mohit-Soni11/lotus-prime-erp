@@ -1,38 +1,35 @@
 import 'package:flutter/material.dart';
 
-/// No company data is shown until startup and owner checks complete.
-class StartupProgressApp extends StatelessWidget {
-  const StartupProgressApp({super.key, required this.restart});
-  final bool restart;
+/// Only shown when reopening Lotus ERP to finish a restore.
+class RestoreRestartApp extends StatelessWidget {
+  const RestoreRestartApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => const MaterialApp(
         debugShowCheckedModeBanner: false,
         title: 'Lotus ERP',
         home: Scaffold(
-          backgroundColor: const Color(0xff101e30),
+          backgroundColor: Color(0xff101e30),
           body: Center(
               child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('Lotus ERP',
+              Text('Lotus ERP',
                   style: TextStyle(
                       color: Color(0xffefc675),
                       fontSize: 30,
                       fontWeight: FontWeight.bold)),
-              const SizedBox(height: 24),
-              const SizedBox(
+              SizedBox(height: 24),
+              SizedBox(
                   width: 280,
                   child: LinearProgressIndicator(
                       color: Color(0xffefc675),
                       backgroundColor: Color(0xff334257))),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               Text(
-                  restart
-                      ? 'Checking company records after restart. Please keep this window open.'
-                      : 'Opening your company workspace…',
+                  'Checking company records after restart. Please keep this window open.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white)),
+                  style: TextStyle(color: Colors.white)),
             ]),
           )),
         ),

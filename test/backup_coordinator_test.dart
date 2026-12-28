@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/features/settings/backup_restore/application/backup_coordinator.dart';
 import 'package:lotus_erp/features/settings/backup_restore/application/google_recovery_linker.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_http_transport.dart';
+import 'package:lotus_erp/features/settings/backup_restore/data/backup_movement.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_restore_service.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/backup_store.dart';
 import 'package:lotus_erp/features/settings/backup_restore/data/google_drive_backup_service.dart';
@@ -757,6 +758,73 @@ void main() {
     expect(controller.pendingUploads, 1);
     await controller.retryUpload(controller.records.single);
     expect(uploads, 2);
+  });
+
+  test('previous local backup ignores session changes but catches a new sale',
+      () async {
+    final db = sqlite3.open(fixture.locations.resources.first.path);
+    addTearDown(db.dispose);
+    db.execute('CREATE TABLE business_day_sessions(opened_at INTEGER)');
+    db.execute('INSERT INTO business_day_sessions VALUES(1)');
+    await startDrive();
+    final saved = controller.records.single;
+    final legacy = await BackupMovement(fixture.locations, 'local')
+        .current(await fixture.preferences.read(), legacy: true);
+    controller.records = [
+      BackupRecord.fromJson({...saved.toJson(), 'movementId': legacy}),
+    ];
+    db.execute('INSERT INTO business_day_sessions VALUES(2)');
+    expect(await controller.isLogoutBackupCurrent(), isTrue);
+    final monitor = watchReminders();
+    final now = saved.createdAt.add(const Duration(hours: 25));
+    await monitor.check(controller, now);
+    expect(monitor.value, isNull);
+    db.execute('INSERT INTO bills(id,amount) VALUES(2,50000)');
+    expect(await controller.isLogoutBackupCurrent(), isFalse);
+    await monitor.check(controller, now, refresh: true);
+    expect(monitor.value, isNotNull);
+    expect(uploads, 1);
+    expect(controller.records.single.id, saved.id);
+  });
+
+  test('previous Drive-only backup still accepts an exact match', () async {
+    await startDrive(local: false);
+    final saved = controller.records.single;
+    expect(saved.localPath, isNull);
+    final legacy = await BackupMovement(fixture.locations, 'local')
+        .current(await fixture.preferences.read(), legacy: true);
+    controller.records = [
+      BackupRecord.fromJson({...saved.toJson(), 'movementId': legacy}),
+    ];
+    expect(await controller.isLogoutBackupCurrent(), isTrue);
+    fixture.preferences.values['currency'] = 'USD';
+    expect(await controller.isLogoutBackupCurrent(), isFalse);
+    expect(uploads, 1);
+  });
+
+  test('opening another day or cancelling exit is not a saved closing',
+      () async {
+    final db = sqlite3.open(fixture.locations.resources.first.path);
+    addTearDown(db.dispose);
+    db.execute('CREATE TABLE finance_session_closures(closing_cash INTEGER)');
+    await controller.backupNow();
+    final saved = controller.records.single;
+    db.execute('CREATE TABLE business_day_sessions(opened_at INTEGER)');
+    db.execute('INSERT INTO business_day_sessions VALUES(1)');
+    db.execute('CREATE TABLE business_day_exit_requests(day_key TEXT)');
+    db.execute("INSERT INTO business_day_exit_requests VALUES('20261228')");
+    expect(await controller.isLogoutBackupCurrent(), isTrue);
+    db.execute('UPDATE business_day_sessions SET opened_at=2');
+    db.execute('DELETE FROM business_day_exit_requests');
+    expect(await controller.isLogoutBackupCurrent(), isTrue);
+    final monitor = watchReminders();
+    final now = saved.createdAt.add(const Duration(hours: 25));
+    await monitor.check(controller, now);
+    expect(monitor.value, isNull);
+    db.execute('INSERT INTO finance_session_closures VALUES(3500)');
+    expect(await controller.isLogoutBackupCurrent(), isFalse);
+    await monitor.check(controller, now, refresh: true);
+    expect(monitor.value, isNotNull);
   });
 
   test(

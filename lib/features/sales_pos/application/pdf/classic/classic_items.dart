@@ -1,6 +1,8 @@
 part of '../pos_jewellery_invoice_pdf_layout.dart';
 
 extension _ClassicItems on PosJewelleryInvoicePdfLayout {
+  static const _serialWidth = pw.FixedColumnWidth(28);
+
   pw.Widget _classicMetalTitle(String title) {
     const brass = PdfColor.fromInt(0xFFA47A35);
     pw.Widget rule() =>
@@ -45,7 +47,7 @@ extension _ClassicItems on PosJewelleryInvoicePdfLayout {
       columnWidths: {
         for (var i = 0; i < labels.length; i++)
           i: switch (labels[i]) {
-            'S.No.' => const pw.FixedColumnWidth(28),
+            PosInvoiceSaleTable.serialHeader => _serialWidth,
             'HSN' => const pw.FixedColumnWidth(40),
             'Purity' || 'Qty' => const pw.FixedColumnWidth(32),
             'Item Description' => const pw.FlexColumnWidth(2.15),
@@ -78,7 +80,8 @@ extension _ClassicItems on PosJewelleryInvoicePdfLayout {
     );
   }
 
-  pw.Widget _saleCell(String column, String value, {bool header = false}) {
+  pw.Widget _saleCell(String column, String value,
+      {bool header = false, PdfColor color = PdfColors.black}) {
     // Empty optional values have no width for FittedBox to scale.
     if (value.trim().isEmpty) {
       return pw.SizedBox(height: 12, child: pw.Text(''));
@@ -101,7 +104,7 @@ extension _ClassicItems on PosJewelleryInvoicePdfLayout {
               ? 9
               : 8.5,
       fontWeight: pw.FontWeight.bold,
-      color: PdfColors.black,
+      color: color,
     );
     final detail = value.indexOf('\n');
     // A making total plus its basis can be too wide for a single line.
@@ -142,7 +145,7 @@ extension _ClassicItems on PosJewelleryInvoicePdfLayout {
   pw.Widget _tradeInTable(PosInvoiceModel invoice) {
     final visibleItems = _visibleTradeInItems(invoice);
     final headers = [
-      'S/N',
+      PosInvoiceSaleTable.serialHeader,
       'Metal',
       'Item',
       'Gross',
@@ -189,14 +192,27 @@ extension _ClassicItems on PosJewelleryInvoicePdfLayout {
               verticalInside: pw.BorderSide(
                   color: PosJewelleryInvoicePdfLayout._line, width: 0.45),
             ),
+      defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
+      defaultColumnWidth: const pw.FlexColumnWidth(),
+      columnWidths: const {
+        0: _serialWidth,
+        2: pw.FlexColumnWidth(2.2),
+        6: pw.FlexColumnWidth(1.45),
+        7: pw.FlexColumnWidth(1.55),
+      },
       children: [
         pw.TableRow(
-          repeat: isEconomy,
+          repeat: true,
           decoration: pw.BoxDecoration(
               color: isEconomy
                   ? EconomyInvoiceStyle.tint
                   : PosJewelleryInvoicePdfLayout._navy),
-          children: headers.map(_headerCell).toList(),
+          children: [
+            _saleCell(headers.first, headers.first,
+                header: true,
+                color: isEconomy ? PdfColors.black : PdfColors.white),
+            ...headers.skip(1).map(_headerCell),
+          ],
         ),
         ...rows.asMap().entries.map(
               (entry) => pw.TableRow(
@@ -205,7 +221,10 @@ extension _ClassicItems on PosJewelleryInvoicePdfLayout {
                       ? PdfColors.white
                       : PosJewelleryInvoicePdfLayout._surface,
                 ),
-                children: entry.value.map(_bodyCell).toList(),
+                children: [
+                  _saleCell(headers.first, entry.value.first),
+                  ...entry.value.skip(1).map(_bodyCell),
+                ],
               ),
             ),
       ],
