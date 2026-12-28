@@ -1,2 +1,2 @@
 /// Increment when the issued sales PDF's visible formatting changes.
-const int posInvoicePdfFormatVersion = 17;
+const int posInvoicePdfFormatVersion = 18;

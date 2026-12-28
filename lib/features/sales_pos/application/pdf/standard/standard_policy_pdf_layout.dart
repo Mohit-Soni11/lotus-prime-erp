@@ -9,6 +9,7 @@ import '../../../../../models/setting/billing_setup/silver_invoice_policy_copy.d
 import '../../services/pos_invoice_scope_service.dart';
 import '../pos_invoice_pdf_text_renderer.dart';
 import '../pos_invoice_policy_copy.dart';
+import '../pos_invoice_policy_style.dart';
 import '../pos_invoice_print_config.dart';
 import '../pos_invoice_shop_print_blocks.dart';
 import 'standard_invoice_footer.dart';
@@ -19,11 +20,13 @@ class PosLotusStandardPolicyPdfLayout {
   static const _bodyWidth = 520.0;
   static const _deductionWidth = 245.0;
 
+  final InvoicePolicyStyle style;
   final PosInvoiceScopeService scopeService;
   final Map<MetalType, BillSettings> metalPrintSettings;
   final PosInvoicePdfTextRenderer textRenderer;
 
   const PosLotusStandardPolicyPdfLayout({
+    this.style = InvoicePolicyStyle.standard,
     required this.scopeService,
     required this.metalPrintSettings,
     required this.textRenderer,
@@ -32,12 +35,32 @@ class PosLotusStandardPolicyPdfLayout {
   // Match each clause with its translation when more than one metal shares A4.
   static double? _pairedSize(Iterable<PosInvoicePolicyEntry> entries) {
     final count = entries.map((entry) => entry.metal).toSet().length;
-    return switch (count) { 0 || 1 => null, 2 => 7.15, 3 => 6.6, _ => 6.35 };
+    if (count <= 1) {
+      if (entries.any((entry) => _standardPolicyForEntry(entry) != null)) {
+        return null;
+      }
+      final lines = entries.expand((entry) =>
+          PosInvoicePolicyCopy.lines(entry.body, keepBlankLines: false));
+      // A full-width line plus the normal gap occupies about 16 points.
+      if (lines.length < 34 || lines.any((line) => line.length > 60)) {
+        return null;
+      }
+      return lines.length > 96 ? 6.8 : 8.0;
+    }
+    return switch (count) { 2 => 7.15, 3 => 6.6, _ => 6.35 };
   }
 
   static const _columnWidth = 264.0;
   static Iterable<List<String>> _groups(String body) sync* {
     final groups = PosInvoicePolicyCopy.bilingualGroups(body);
+    // Read short, untranslated lists across the sheet in the original order.
+    if (groups.length >= 2 &&
+        groups.every((g) => g.length == 1 && g.first.length <= 60)) {
+      for (var i = 0; i < groups.length; i += 2) {
+        yield [groups[i].first, if (i + 1 < groups.length) groups[i + 1].first];
+      }
+      return;
+    }
     // Keep short translated sections together. Longer copy can still paginate.
     if (body.length < 650 &&
         groups.isNotEmpty &&
@@ -174,8 +197,8 @@ class PosLotusStandardPolicyPdfLayout {
       invoice,
       compact: compactFooter,
       textRenderer: textRenderer,
-      borderColor: _ink,
-      accentColor: _ink,
+      borderColor: style.line,
+      accentColor: style.accent,
     );
     if (entries.isEmpty && socialPanel == null) return;
 
@@ -184,6 +207,17 @@ class PosLotusStandardPolicyPdfLayout {
         pageTheme: pw.PageTheme(
           pageFormat: pageFormat,
           buildBackground: buildBackground,
+          buildForeground: style == InvoicePolicyStyle.signature
+              ? (_) => pw.FullPage(
+                    ignoreMargins: true,
+                    child: pw.Container(
+                        margin: pw.EdgeInsets.all(pairedSize == null ? 13 : 9),
+                        decoration: pw.BoxDecoration(
+                            border:
+                                pw.Border.all(color: style.accent, width: .9),
+                            borderRadius: pw.BorderRadius.circular(8))),
+                  )
+              : null,
           margin: pw.EdgeInsets.symmetric(
               horizontal: pairedSize == null ? 22 : 16,
               vertical: pairedSize == null ? 23 : 16),
@@ -206,14 +240,8 @@ class PosLotusStandardPolicyPdfLayout {
       return policy == null ? _customPolicy(entry) : _metalTerms(policy);
     }
     return [
-      pw.Container(
-        width: double.infinity,
-        decoration: const pw.BoxDecoration(
-            border: pw.Border(bottom: pw.BorderSide(color: _ink, width: .6))),
-        child: pw.Text(policy?.englishSectionTitle ?? entry.title.toUpperCase(),
-            style: pw.TextStyle(
-                fontSize: pairedSize + 1, fontWeight: pw.FontWeight.bold)),
-      ),
+      style.section(policy?.englishSectionTitle ?? entry.title.toUpperCase(),
+          compactSize: pairedSize + 1),
       if (policy != null)
         for (final clause in policy.clauses) ...[
           _pair(pairedSize, '${clause.englishTitle} ${clause.englishBody}',
@@ -221,8 +249,7 @@ class PosLotusStandardPolicyPdfLayout {
               number: clause.number),
           if (clause.number == '02')
             pw.Container(
-              decoration: pw.BoxDecoration(
-                  border: pw.Border.all(width: .5, color: _ink)),
+              decoration: style.deductions,
               child: _pair(pairedSize, _deductions(policy, hindi: false),
                   _deductions(policy, hindi: true)),
             ),
@@ -256,67 +283,76 @@ class PosLotusStandardPolicyPdfLayout {
         : metals.map((metal) => metal.displayName.toUpperCase()).join(' & ');
   }
 
-  pw.Widget _header(PosInvoiceModel invoice, bool includeDuplicateStamp) =>
-      pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.Container(height: 2, color: _ink),
-          pw.SizedBox(height: 5),
-          pw.Row(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Expanded(
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text('${_metalLabel(invoice)} JEWELLERY',
-                        style: pw.TextStyle(
-                            fontSize: 9,
-                            color: _ink,
-                            fontWeight: pw.FontWeight.bold)),
-                    pw.Text('TERMS & CONDITIONS',
-                        style: pw.TextStyle(
-                            fontSize: 18,
-                            color: _ink,
-                            fontWeight: pw.FontWeight.bold)),
-                  ],
-                ),
-              ),
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
+  pw.Widget _header(PosInvoiceModel invoice, bool includeDuplicateStamp) {
+    final translation = textRenderer.text(
+      'नियम और शर्तें',
+      maxWidth: 180,
+      style: pw.TextStyle(
+          fontSize: 13, color: _ink, fontWeight: pw.FontWeight.bold),
+    );
+    final metal = '${_metalLabel(invoice)} JEWELLERY';
+    final kind = invoice.billType == BillType.gst
+        ? 'TAX INVOICE / POLICY PAGE'
+        : 'SALES INVOICE / POLICY PAGE';
+    if (style != InvoicePolicyStyle.standard) {
+      return style.header(
+          metal: metal,
+          kind: kind,
+          duplicate: includeDuplicateStamp,
+          translation: translation);
+    }
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Container(height: 2, color: _ink),
+        pw.SizedBox(height: 5),
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.Text(
-                    invoice.billType == BillType.gst
-                        ? 'TAX INVOICE / POLICY PAGE'
-                        : 'SALES INVOICE / POLICY PAGE',
-                    style: pw.TextStyle(
-                        fontSize: _bodySize,
-                        color: _ink,
-                        fontWeight: pw.FontWeight.bold),
-                  ),
-                  if (includeDuplicateStamp)
-                    pw.Text('DUPLICATE COPY',
-                        style: pw.TextStyle(
-                            fontSize: _bodySize,
-                            color: _ink,
-                            fontWeight: pw.FontWeight.bold)),
-                  textRenderer.text(
-                    'नियम और शर्तें',
-                    maxWidth: 180,
-                    style: pw.TextStyle(
-                        fontSize: 13,
-                        color: _ink,
-                        fontWeight: pw.FontWeight.bold),
-                  ),
+                  pw.Text(metal,
+                      style: pw.TextStyle(
+                          fontSize: 9,
+                          color: _ink,
+                          fontWeight: pw.FontWeight.bold)),
+                  pw.Text('TERMS & CONDITIONS',
+                      style: pw.TextStyle(
+                          fontSize: 18,
+                          color: _ink,
+                          fontWeight: pw.FontWeight.bold)),
                 ],
               ),
-            ],
-          ),
-          pw.SizedBox(height: 4),
-          pw.Container(height: 0.8, color: _ink),
-          pw.SizedBox(height: 5),
-        ],
-      );
+            ),
+            pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.end,
+              children: [
+                pw.Text(
+                  kind,
+                  style: pw.TextStyle(
+                      fontSize: _bodySize,
+                      color: _ink,
+                      fontWeight: pw.FontWeight.bold),
+                ),
+                if (includeDuplicateStamp)
+                  pw.Text('DUPLICATE COPY',
+                      style: pw.TextStyle(
+                          fontSize: _bodySize,
+                          color: _ink,
+                          fontWeight: pw.FontWeight.bold)),
+                translation,
+              ],
+            ),
+          ],
+        ),
+        pw.SizedBox(height: 4),
+        pw.Container(height: 0.8, color: _ink),
+        pw.SizedBox(height: 5),
+      ],
+    );
+  }
 
   List<pw.Widget> _metalTerms(JewelleryInvoicePolicyCopy policy) {
     final size = policy.bodyFontSize;
@@ -340,37 +376,16 @@ class PosLotusStandardPolicyPdfLayout {
   }
 
   pw.Widget _sectionBar(String title, String language, {bool hindi = false}) =>
-      pw.Container(
-        width: double.infinity,
-        padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: const pw.BoxDecoration(
-          border: pw.Border(bottom: pw.BorderSide(color: _ink, width: 1)),
-        ),
-        child: pw.Row(
-          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-          children: [
-            hindi
-                ? textRenderer.text(
-                    title,
-                    maxWidth: 400,
-                    style: pw.TextStyle(
-                        fontSize: 13,
-                        color: _ink,
-                        fontWeight: pw.FontWeight.bold),
-                  )
-                : pw.Text(title,
-                    style: pw.TextStyle(
-                        fontSize: _bodySize,
-                        color: _ink,
-                        fontWeight: pw.FontWeight.bold)),
-            pw.Text(language,
-                style: pw.TextStyle(
-                    fontSize: _bodySize,
-                    color: _ink,
-                    fontWeight: pw.FontWeight.bold)),
-          ],
-        ),
-      );
+      style.section(title,
+          label: language,
+          translation: hindi
+              ? textRenderer.text(title,
+                  maxWidth: 400,
+                  style: pw.TextStyle(
+                      fontSize: 13,
+                      color: _ink,
+                      fontWeight: pw.FontWeight.bold))
+              : null);
 
   pw.Widget _englishClause(
           JewelleryInvoicePolicyClause clause, double fontSize) =>
@@ -429,23 +444,15 @@ class PosLotusStandardPolicyPdfLayout {
         ),
       );
 
-  pw.Widget _number(String number, double fontSize) => pw.SizedBox(
-        width: 22,
-        child: pw.Text(number,
-            style: pw.TextStyle(
-                fontSize: fontSize,
-                color: _ink,
-                fontWeight: pw.FontWeight.bold)),
-      );
+  pw.Widget _number(String number, double fontSize) =>
+      style.number(number, fontSize);
 
   pw.Widget _deductionBlock(List<JewelleryInvoicePolicyDeduction> deductions,
           {required bool hindi, required double fontSize}) =>
       pw.Container(
         margin: const pw.EdgeInsets.fromLTRB(29, 0, 0, 2),
         padding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: pw.BoxDecoration(
-          border: pw.Border.all(color: _ink, width: 0.7),
-        ),
+        decoration: style.deductions,
         child: pw.Row(
           children: [
             pw.Expanded(
@@ -464,7 +471,7 @@ class PosLotusStandardPolicyPdfLayout {
                           color: _ink,
                           fontWeight: pw.FontWeight.bold)),
             ),
-            pw.Container(width: 0.7, height: 15, color: _ink),
+            pw.Container(width: 0.7, height: 15, color: style.line),
             pw.SizedBox(width: 8),
             pw.Expanded(
               child: hindi
@@ -512,6 +519,7 @@ class PosLotusStandardPolicyPdfLayout {
       LotusStandardInvoiceFooter.build(
         invoice,
         compact: compact,
+        policyStyle: style,
         besideSignature: socialPanel == null
             ? null
             : pw.FittedBox(

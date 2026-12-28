@@ -132,7 +132,7 @@ void main() {
       'AJ-26-099',
       {
         ...metadata!,
-        'pdfFormatVersion': 16,
+        'pdfFormatVersion': 17,
         'recipientDetailsRequested': true,
         'customerAddress': 'Ring Road, Patna, Bihar'
       },
@@ -206,7 +206,7 @@ void main() {
       formatBillId,
       'AJ-26-097',
     );
-    expect(formatMetadata, containsPair('pdfFormatVersion', 17));
+    expect(formatMetadata, containsPair('pdfFormatVersion', 18));
 
     final legacyBillId = await db.into(db.bills).insert(
           BillsCompanion.insert(

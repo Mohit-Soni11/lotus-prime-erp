@@ -7,6 +7,7 @@ import '../../../../../models/sales_orders/sales_pos_models/pos_invoice_model.da
 
 import '../pos_invoice_financial_breakdown.dart';
 import '../pos_invoice_pdf_text_renderer.dart';
+import '../pos_invoice_policy_style.dart';
 import '../pos_invoice_print_config.dart';
 
 class LotusStandardInvoiceFooter {
@@ -83,6 +84,7 @@ class LotusStandardInvoiceFooter {
     PosInvoicePdfTextRenderer? textRenderer,
     pw.Widget? besideSignature,
     bool compact = false,
+    InvoicePolicyStyle policyStyle = InvoicePolicyStyle.standard,
     String? pageNote,
     String? pageNumberLabel,
   }) {
@@ -106,23 +108,45 @@ class LotusStandardInvoiceFooter {
                     textAlign: pw.TextAlign.center) ??
                 pw.Text(line, textAlign: pw.TextAlign.center, style: style)),
     ]);
-    final signature = pw.SizedBox(
+    final economy = policyStyle == InvoicePolicyStyle.economy;
+    final signature = pw.Container(
       width: thermal ? 115 : (compact ? 158 : 200),
+      decoration: policyStyle == InvoicePolicyStyle.signature
+          ? pw.BoxDecoration(
+              border: pw.Border.all(color: policyStyle.accent, width: .5),
+              borderRadius: pw.BorderRadius.circular(5),
+            )
+          : null,
+      padding: policyStyle == InvoicePolicyStyle.signature
+          ? const pw.EdgeInsets.symmetric(vertical: 2)
+          : null,
       child: signatureField(invoice,
           width: thermal ? 108 : (compact ? 145 : 175),
-          fontSize: thermalFontSize ?? _textSize),
+          fontSize: thermalFontSize ?? _textSize,
+          lineColor: policyStyle.line),
     );
     return pw.Inseparable(
         child: pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
-        pw.Container(height: 0.7, color: _ink),
-        pw.SizedBox(height: thermal ? 4 : 8),
+        policyStyle.rule(ornament: true),
+        pw.SizedBox(height: thermal || economy ? 4 : 8),
         if (compact)
           pw.Row(children: [
             if (besideSignature != null)
               pw.SizedBox(width: 148, child: besideSignature),
             pw.Expanded(child: messageBlock),
+            signature,
+          ])
+        else if (economy)
+          pw.Row(children: [
+            pw.Expanded(
+                child: pw.Column(children: [
+              if (besideSignature != null) besideSignature,
+              messageBlock,
+            ])),
+            pw.SizedBox(width: 8),
+            pw.Container(width: .45, height: 47, color: policyStyle.line),
             signature,
           ])
         else if (besideSignature != null)
@@ -137,8 +161,8 @@ class LotusStandardInvoiceFooter {
             child: signature,
           ),
         pw.SizedBox(height: 5),
-        pw.Container(height: 0.7, color: _ink),
-        if (!compact && messages.isNotEmpty) ...[
+        policyStyle.rule(),
+        if (!compact && !economy && messages.isNotEmpty) ...[
           pw.SizedBox(height: 4),
           messageBlock,
         ],
@@ -158,7 +182,9 @@ class LotusStandardInvoiceFooter {
   }
 
   static pw.Widget signatureField(PosInvoiceModel invoice,
-      {required double width, double fontSize = _textSize}) {
+      {required double width,
+      double fontSize = _textSize,
+      PdfColor lineColor = _ink}) {
     final signature = StandardSignatureImage.load(invoice.shopSignaturePath);
     return pw.Column(
       children: [
@@ -173,7 +199,7 @@ class LotusStandardInvoiceFooter {
                 ),
         ),
         pw.SizedBox(height: 3),
-        pw.Container(height: 0.7, width: width, color: _ink),
+        pw.Container(height: 0.7, width: width, color: lineColor),
         pw.SizedBox(height: 2),
         pw.Text('Authorised Signatory', style: _textStyle(fontSize)),
       ],

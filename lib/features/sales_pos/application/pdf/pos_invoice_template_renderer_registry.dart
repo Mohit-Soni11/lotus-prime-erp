@@ -6,6 +6,7 @@ import '../../../../models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 import '../../../../models/sales_orders/sales_pos_models/pos_invoice_model.dart';
 import '../services/pos_invoice_scope_service.dart';
 import 'pos_invoice_print_config.dart';
+import 'pos_invoice_policy_style.dart';
 import 'pos_invoice_pdf_text_renderer.dart';
 import 'pos_lotus_economy_invoice_pdf_layout.dart';
 import 'pos_lotus_classic_invoice_pdf_layout.dart';
@@ -155,6 +156,7 @@ class PosInvoiceTemplateRendererRegistry {
     final textRenderer = context.textRenderer;
     if (!hasA4Renderer(templateId) || textRenderer == null) return false;
     PosLotusStandardPolicyPdfLayout(
+      style: InvoicePolicyStyle.forTemplate(templateId),
       scopeService: context.scopeService,
       metalPrintSettings: context.metalPrintSettings,
       textRenderer: textRenderer,

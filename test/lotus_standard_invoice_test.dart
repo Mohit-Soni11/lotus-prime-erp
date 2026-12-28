@@ -3,6 +3,7 @@ import 'package:lotus_erp/features/print_templates/application/preview/print_tem
 import 'package:lotus_erp/features/print_templates/domain/print_template_registry.dart';
 import 'package:lotus_erp/features/sales_pos/application/pdf/pos_invoice_pdf_builder.dart';
 import 'package:lotus_erp/features/sales_pos/application/pdf/pos_invoice_print_config.dart';
+import 'package:lotus_erp/features/sales_pos/application/pdf/pos_invoice_policy_style.dart';
 import 'package:lotus_erp/features/sales_pos/application/pdf/standard/standard_amount_words.dart';
 import 'package:lotus_erp/models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 import 'package:lotus_erp/models/sales_orders/sales_pos_models/pos_invoice_model.dart';
@@ -13,6 +14,26 @@ import 'package:lotus_erp/models/setting/billing_setup/silver_invoice_policy_cop
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+      'each invoice has its own terms style, with the same fallback as the bill',
+      () {
+    final templates = PrintTemplateRegistry.templates
+        .where((t) => t.supports(PrintTemplateDocumentType.salesInvoice));
+    expect(templates.map((t) => InvoicePolicyStyle.forTemplate(t.id)).toSet(),
+        hasLength(templates.length));
+    expect(
+        InvoicePolicyStyle.forTemplate('legacy'), InvoicePolicyStyle.classic);
+    expect(
+        InvoicePolicyStyle.forTemplate(PrintTemplateRegistry.lotusStandard.id),
+        InvoicePolicyStyle.standard);
+    expect(
+        InvoicePolicyStyle.forTemplate(PrintTemplateRegistry.lotusEconomy.id),
+        InvoicePolicyStyle.economy);
+    expect(
+        InvoicePolicyStyle.forTemplate(PrintTemplateRegistry.lotusSignature.id),
+        InvoicePolicyStyle.signature);
+  });
 
   test('spells Indian currency and paise without losing precision', () {
     expect(StandardAmountWords.rupees(0), 'Rupees Zero Only');
@@ -263,6 +284,38 @@ void main() {
           RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf)),
           hasLength(2),
         );
+      } finally {
+        for (final item in invoice.saleItems) {
+          item.dispose();
+        }
+      }
+    });
+
+    test('${template.id} fits 120 short custom clauses on one A4 policy page',
+        () async {
+      final invoice = PrintTemplatePreviewFixtures.salesInvoice(
+          ShopPrintDocumentProfile.empty);
+      try {
+        final pdf = await const PosInvoicePdfBuilder().build(
+          invoice: invoice,
+          options: PosInvoicePdfBuildOptions(
+            format: PrintFormat.a4,
+            copies: 1,
+            includeDuplicateStamp: false,
+            templateId: template.id,
+            metalPrintSettings: {
+              MetalType.gold: BillSettings(
+                termsAndConditions: List.generate(120,
+                        (i) => 'Clause ${i + 1} for a demonstration invoice.')
+                    .join('\n'),
+                returnPolicyText: 'Sample return terms.',
+                buybackPolicyText: 'Sample buyback terms.',
+              )
+            },
+          ),
+        );
+        expect(RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf)),
+            hasLength(2));
       } finally {
         for (final item in invoice.saleItems) {
           item.dispose();
