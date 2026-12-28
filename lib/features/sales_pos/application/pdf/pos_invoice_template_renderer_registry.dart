@@ -91,6 +91,23 @@ class PosInvoiceTemplateRendererRegistry {
 
   static final Map<String, PosInvoiceTemplateSectionRenderer>
       _a4SectionRenderers = {
+    PrintTemplateRegistry.defaultTemplateId: (invoice, context) =>
+        PosLotusClassicInvoicePdfLayout(
+          scopeService: context.scopeService,
+          metalPrintSettings: context.metalPrintSettings,
+          suppressPaymentSettlement: context.suppressPaymentSettlement,
+          textRenderer: context.textRenderer,
+        ).buildSections(invoice,
+            includePolicyBlock: context.includePolicyBlock),
+    PrintTemplateRegistry.lotusSignature.id: (invoice, context) =>
+        PosLotusSignatureInvoicePdfLayout(
+          scopeService: context.scopeService,
+          metalPrintSettings: context.metalPrintSettings,
+          policyIconImages: context.policyIconImages,
+          suppressPaymentSettlement: context.suppressPaymentSettlement,
+          textRenderer: context.textRenderer,
+        ).buildSections(invoice,
+            includePolicyBlock: context.includePolicyBlock),
     PrintTemplateRegistry.lotusStandard.id: (invoice, context) =>
         PosLotusStandardInvoicePdfLayout(
           scopeService: context.scopeService,

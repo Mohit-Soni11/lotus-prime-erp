@@ -9,6 +9,7 @@ import '../../../../models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 import '../../../../models/sales_orders/sales_pos_models/pos_invoice_model.dart';
 import '../../../../models/sales_orders/sales_pos_models/sales_pos_models.dart';
 import '../services/pos_invoice_scope_service.dart';
+import 'pos_invoice_details.dart';
 import 'pos_invoice_financial_breakdown.dart';
 import 'pos_invoice_policy_copy.dart';
 import 'pos_invoice_quantity_text.dart';
@@ -33,7 +34,7 @@ class PosLotusSignatureInvoicePdfLayout {
   static const _ink = PdfColors.black;
   static const _line = PdfColor(0.76, 0.67, 0.53);
   static const _success = PdfColor.fromInt(0xFF166534);
-  static const _danger = PdfColor.fromInt(0xFFB91C1C);
+  static const _danger = PosInvoiceDetails.dueRed;
   static const _policyEnglishFontSize = 12.6;
   static const _policyHindiFontSize = 12.0;
   static const _footerMessageFontSize = 10.8;
@@ -60,39 +61,46 @@ class PosLotusSignatureInvoicePdfLayout {
   }) {
     return pw.Container(
       padding: const pw.EdgeInsets.fromLTRB(14, 16, 14, 12),
-      decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: _gold, width: 0.9),
-        borderRadius: pw.BorderRadius.circular(8),
-      ),
+      decoration: frame,
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          _header(invoice),
-          pw.SizedBox(height: 14),
-          _customerAndInvoiceDetails(invoice),
-          pw.SizedBox(height: 14),
-          _saleItemSections(invoice),
-          if (_visibleTradeInItems(invoice).isNotEmpty) ...[
-            pw.SizedBox(height: 10),
-            _tradeInSection(invoice),
-          ],
-          pw.SizedBox(height: 14),
-          suppressPaymentSettlement
-              ? _amountSummary(invoice)
-              : _paymentAndTotals(invoice),
-          if (includePolicyBlock) ...[
-            if (_policyLines(invoice).isNotEmpty) ...[
-              pw.SizedBox(height: 10),
-              _policyPreview(invoice),
-            ],
-            ..._shopPrintSocialSection(invoice),
-          ],
-          pw.Spacer(),
-          _footer(invoice),
-        ],
+        children:
+            buildSections(invoice, includePolicyBlock: includePolicyBlock),
       ),
     );
   }
+
+  static final frame = pw.BoxDecoration(
+    border: pw.Border.all(color: _gold, width: .9),
+    borderRadius: pw.BorderRadius.circular(8),
+  );
+
+  List<pw.Widget> buildSections(PosInvoiceModel invoice,
+          {bool includePolicyBlock = false}) =>
+      [
+        _header(invoice),
+        pw.SizedBox(height: 14),
+        _customerAndInvoiceDetails(invoice),
+        pw.SizedBox(height: 14),
+        _saleItemSections(invoice),
+        if (_visibleTradeInItems(invoice).isNotEmpty) ...[
+          pw.SizedBox(height: 10),
+          _tradeInSection(invoice),
+        ],
+        pw.SizedBox(height: 14),
+        suppressPaymentSettlement
+            ? _amountSummary(invoice)
+            : _paymentAndTotals(invoice),
+        if (includePolicyBlock) ...[
+          if (_policyLines(invoice).isNotEmpty) ...[
+            pw.SizedBox(height: 10),
+            _policyPreview(invoice),
+          ],
+          ..._shopPrintSocialSection(invoice),
+        ],
+        pw.Spacer(),
+        _footer(invoice),
+      ];
 
   List<pw.Widget> _shopPrintSocialSection(PosInvoiceModel invoice) {
     final section = PosInvoiceShopPrintBlocks.socialSection(

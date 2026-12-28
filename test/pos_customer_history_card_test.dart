@@ -1,6 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:drift/native.dart';
+import 'package:lotus_erp/database/db/app_database.dart';
+import 'package:lotus_erp/models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
+import 'package:lotus_erp/ui/sales_orders/sales_pos/pos_customer_details_panel.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/logic/sales_orders/sales_pos/pos_billing_controller.dart';
@@ -25,6 +29,37 @@ void main() {
         return null;
       },
     );
+  });
+
+  testWidgets('state code request is optional and resets with the bill',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final ctrl = PosBillingController(database: db, initializeWorkspace: false);
+    addTearDown(() async {
+      ctrl.dispose();
+      await db.close();
+    });
+    ctrl.billType = BillType.gst;
+    await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: PosCustomerDetailsPanel(ctrl: ctrl))));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    final toggle = find.byType(CheckboxListTile);
+    expect(toggle, findsOneWidget);
+    expect(ctrl.recipientDetailsRequested, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(ctrl.recipientDetailsRequested, isTrue);
+    ctrl.clearEntirePOS(refreshInvoicePreview: false);
+    await tester.pumpAndSettle();
+    expect(toggle, findsNothing);
+    ctrl.billType = BillType.gst;
+    expect(ctrl.recipientDetailsRequested, isFalse);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('customer account card displays active booking advances',

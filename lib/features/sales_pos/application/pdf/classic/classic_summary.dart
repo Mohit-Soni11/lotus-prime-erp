@@ -159,231 +159,141 @@ extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
     );
   }
 
-  pw.Widget _eyebrow(String text,
-      {PdfColor color = PosLotusClassicInvoicePdfLayout._gold}) {
-    return pw.Text(
-      text,
-      style: pw.TextStyle(
-        color: color,
-        fontSize: 7.2,
-        fontWeight: pw.FontWeight.bold,
-        letterSpacing: 0.42,
+  pw.Widget _totalsAndPayment(PosInvoiceModel invoice) {
+    final showBreakup = scopeService.collectMetals(invoice).any((metal) =>
+        PosInvoiceTaxDisplayPolicy.shouldShowGstBreakup(
+            invoice, _getMetalConfig(metal)));
+    final bill = PosInvoiceStatement.bill(invoice, showGstBreakup: showBreakup);
+    final showPayment = !suppressPaymentSettlement;
+    final due = PosInvoiceFinancialBreakdown.hasDue(invoice);
+    final applied = InvoiceStatementLine(
+        PosInvoiceFinancialBreakdown.totalPaymentApplied,
+        PosInvoiceStatement.amount(invoice.totalPaid),
+        strong: true,
+        dividerBefore: true);
+    final paymentTotal = due
+        ? InvoiceStatementLine(PosInvoiceFinancialBreakdown.dueBalance,
+            PosInvoiceStatement.amount(invoice.balanceDue))
+        : applied;
+    final billTotal = _isScopedSectionExcess(invoice)
+        ? InvoiceStatementLine('ADJUSTED IN FINAL BILL', bill.total.value)
+        : bill.total;
+    const ink = PosLotusClassicInvoicePdfLayout._tableInk;
+    // Keep both totals on the same baseline, even with split GST or several payments.
+    return pw.Inseparable(
+      child: pw.Table(
+        defaultColumnWidth: const pw.FlexColumnWidth(),
+        border: pw.TableBorder.symmetric(
+          outside: const pw.BorderSide(color: ink, width: .8),
+          inside: const pw.BorderSide(color: ink, width: .5),
+        ),
+        children: [
+          pw.TableRow(
+            decoration: const pw.BoxDecoration(
+                color: PosLotusClassicInvoicePdfLayout._tableHeader),
+            children: [
+              if (showPayment) _statementHeading('PAYMENT DETAILS'),
+              _statementHeading('BILL SUMMARY'),
+            ],
+          ),
+          pw.TableRow(children: [
+            if (showPayment)
+              _statementBody(_paymentLines(invoice, due ? applied : null)),
+            _statementBody(bill.lines),
+          ]),
+          pw.TableRow(
+            verticalAlignment: pw.TableCellVerticalAlignment.middle,
+            children: [
+              if (showPayment)
+                _statementLine(paymentTotal, total: true, due: due),
+              _statementLine(billTotal, total: true),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  pw.Widget _metaPair({
-    required String label,
-    required String value,
-  }) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          label,
-          style: pw.TextStyle(
-            color: PosLotusClassicInvoicePdfLayout._ink,
-            fontSize: 6.5,
-            fontWeight: pw.FontWeight.bold,
-            letterSpacing: 0.3,
-          ),
-        ),
-        pw.SizedBox(height: 2),
-        pw.Text(
-          value,
-          style: pw.TextStyle(
-            color: PosLotusClassicInvoicePdfLayout._ink,
-            fontSize: 8.5,
-            fontWeight: pw.FontWeight.bold,
-          ),
-        ),
+  List<InvoiceStatementLine> _paymentLines(
+      PosInvoiceModel invoice, InvoiceStatementLine? applied) {
+    final date = PosInvoiceStatement.collectionDate(
+        invoice, PosLotusClassicInvoicePdfLayout._dateFormat);
+    return [
+      ...PosInvoiceStatement.receipts(invoice),
+      if (applied != null) applied,
+      if (date != null) date,
+      if (invoice.changeSettlementAmount > posInvoiceMoneyEpsilon) ...[
+        InvoiceStatementLine('Excess Payment Settlement',
+            PosInvoiceStatement.amount(invoice.changeSettlementAmount),
+            dividerBefore: true),
+        if (invoice.changeSettlementMethod != null)
+          InvoiceStatementLine('Settlement',
+              _changeSettlementLabel(invoice.changeSettlementMethod)),
+        if (invoice.changeSettlementPaymentMode != null)
+          InvoiceStatementLine('Received Through',
+              _paymentModeLabel(invoice.changeSettlementPaymentMode)),
       ],
-    );
+    ];
   }
 
-  pw.Widget _totalLine(
-    String label,
-    double amount, {
-    bool isBold = false,
-    bool isDeduction = false,
-    bool isGrand = false,
-  }) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(vertical: 2.5),
-      child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [
-          pw.Text(
-            label,
-            style: pw.TextStyle(
-              color: PosLotusClassicInvoicePdfLayout._ink,
-              fontSize: isGrand ? 11.5 : 8.8,
-              fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
-            ),
+  pw.Widget _statementHeading(String label) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(vertical: 6),
+        child: pw.Text(
+          label,
+          textAlign: pw.TextAlign.center,
+          tightBounds: true,
+          style: pw.TextStyle(
+            font: LotusPdfTheme.standardShopNameFont,
+            fontWeight: pw.FontWeight.bold,
+            fontSize: 10,
+            letterSpacing: .9,
+            color: PdfColors.black,
           ),
-          pw.Text(
-            '${isDeduction ? '- ' : ''}${_amount(amount.abs())}',
-            style: pw.TextStyle(
-              color: PosLotusClassicInvoicePdfLayout._ink,
-              fontSize: isGrand ? 12.5 : 8.8,
-              fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  pw.Widget _paymentChip(String label, double amount) {
-    return pw.Container(
-      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: pw.BoxDecoration(
-        color: PdfColors.white,
-        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
-        border: pw.Border.all(
-            color: PosLotusClassicInvoicePdfLayout._line, width: 0.55),
-      ),
-      child: pw.RichText(
-        text: pw.TextSpan(
-          children: [
-            pw.TextSpan(
-              text: '$label: ',
-              style: const pw.TextStyle(
-                  color: PosLotusClassicInvoicePdfLayout._ink, fontSize: 8.4),
-            ),
-            pw.TextSpan(
-              text: _amount(amount),
-              style: pw.TextStyle(
-                color: PosLotusClassicInvoicePdfLayout._ink,
-                fontSize: 8.4,
-                fontWeight: pw.FontWeight.bold,
-              ),
-            ),
-          ],
         ),
-      ),
-    );
-  }
-
-  pw.Widget _statusBadge(PosInvoiceModel invoice) {
-    return pw.Container(
-      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: pw.BoxDecoration(
-        color: _statusFill(invoice),
-        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(5)),
-      ),
-      child: pw.Text(
-        _paymentStatusLabel(invoice),
-        style: pw.TextStyle(
-          color: _statusColor(invoice),
-          fontSize: 8.4,
-          fontWeight: pw.FontWeight.bold,
-        ),
-      ),
-    );
-  }
-
-  pw.Widget _changeSettlement(PosInvoiceModel invoice) {
-    return pw.Container(
-      width: double.infinity,
-      padding: const pw.EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-      decoration: pw.BoxDecoration(
-        color: PosLotusClassicInvoicePdfLayout._goldLight,
-        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
-        border: pw.Border.all(
-            color: PosLotusClassicInvoicePdfLayout._gold, width: 0.55),
-      ),
-      child: pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.Text(
-            'EXCESS PAYMENT SETTLEMENT',
-            style: pw.TextStyle(
-              color: PosLotusClassicInvoicePdfLayout._ink,
-              fontSize: 7.8,
-              fontWeight: pw.FontWeight.bold,
-            ),
-          ),
-          pw.SizedBox(height: 3),
-          _miniRow('Excess Amount', _amount(invoice.changeSettlementAmount)),
-          _miniRow(
-            'Settlement',
-            _changeSettlementLabel(invoice.changeSettlementMethod),
-          ),
-          if (invoice.changeSettlementPaymentMode != null)
-            _miniRow(
-              'Received Through',
-              _paymentModeLabel(invoice.changeSettlementPaymentMode),
-            ),
-        ],
-      ),
-    );
-  }
-
-  pw.Widget _paymentSummary(PosInvoiceModel invoice) {
-    final hasDue = invoice.balanceDue > posInvoiceMoneyEpsilon;
-    if (hasDue) {
-      return pw.Column(
-        children: [
-          _miniRow('Total Received', _amount(invoice.totalPaid)),
-          _miniRow(
-            'Balance Outstanding',
-            _amount(invoice.balanceDue),
-            valueColor: PosLotusClassicInvoicePdfLayout._danger,
-          ),
-          if (invoice.promiseDate != null)
-            _miniRow(
-              'Due Date',
-              PosLotusClassicInvoicePdfLayout._dateFormat
-                  .format(invoice.promiseDate!),
-              valueColor: PosLotusClassicInvoicePdfLayout._danger,
-            ),
-        ],
       );
-    }
-    if (_isScopedSectionExcess(invoice)) {
-      return _miniRow(
-          'Adjusted in Final Bill', _amount(invoice.netPayable.abs()));
-    }
-    if (invoice.netPayable < -posInvoiceMoneyEpsilon) {
-      return _miniRow('Refund Payable', _amount(invoice.netPayable.abs()));
-    }
-    return _miniRow(
-      'Payment Status',
-      'PAID',
-      valueColor: PosLotusClassicInvoicePdfLayout._success,
-    );
-  }
 
-  pw.Widget _miniRow(
-    String label,
-    String value, {
-    PdfColor? labelColor,
-    PdfColor? valueColor,
-    bool strong = false,
-  }) {
+  pw.Widget _statementBody(List<InvoiceStatementLine> lines) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(vertical: 4),
+        child: pw.Column(children: [
+          for (final line in lines) ...[
+            if (line.dividerBefore)
+              pw.Container(
+                  height: .5,
+                  color: PosLotusClassicInvoicePdfLayout._line,
+                  margin: const pw.EdgeInsets.symmetric(
+                      horizontal: 9, vertical: 2)),
+            _statementLine(line),
+          ],
+        ]),
+      );
+
+  pw.Widget _statementLine(InvoiceStatementLine line,
+      {bool total = false, bool due = false}) {
+    final style = pw.TextStyle(
+      fontWeight: pw.FontWeight.bold,
+      color: due ? PosInvoiceDetails.dueRed : PdfColors.black,
+      fontSize: total
+          ? 9.5
+          : line.strong
+              ? 9
+              : 8.6,
+    );
     return pw.Padding(
-      padding: const pw.EdgeInsets.only(top: 2.5),
+      padding:
+          pw.EdgeInsets.symmetric(horizontal: 9, vertical: total ? 6 : 2.4),
       child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
-          pw.Text(
-            label,
-            style: pw.TextStyle(
-              color: labelColor ?? PosLotusClassicInvoicePdfLayout._ink,
-              fontSize: 8,
-              fontWeight: strong ? pw.FontWeight.bold : null,
-            ),
-          ),
-          pw.Text(
-            value,
-            textAlign: pw.TextAlign.right,
-            style: pw.TextStyle(
-              color: valueColor ?? PosLotusClassicInvoicePdfLayout._ink,
-              fontSize: 8,
-              fontWeight: pw.FontWeight.bold,
-            ),
-          ),
+          pw.Expanded(
+              flex: 11,
+              child: pw.Text(total ? line.label.toUpperCase() : line.label,
+                  style: style)),
+          pw.SizedBox(width: 5),
+          pw.Expanded(
+              flex: 9,
+              child: pw.Text(line.value,
+                  textAlign: pw.TextAlign.right,
+                  style: total ? style.copyWith(fontSize: 11.5) : style)),
         ],
       ),
     );

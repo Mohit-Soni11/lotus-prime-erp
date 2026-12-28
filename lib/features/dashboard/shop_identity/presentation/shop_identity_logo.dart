@@ -5,7 +5,13 @@ import 'package:lotus_erp/features/dashboard/shop_identity/domain/shop_identity.
 import 'package:lotus_erp/features/dashboard/shop_identity/presentation/shop_identity_card_theme.dart';
 
 class ShopIdentityLogo extends StatelessWidget {
-  const ShopIdentityLogo({super.key, required this.identity});
+  const ShopIdentityLogo({
+    super.key,
+    required this.identity,
+    this.size = ShopIdentityCardTheme.logoSize,
+  });
+
+  final double size;
 
   final ShopIdentity identity;
 
@@ -15,14 +21,13 @@ class ShopIdentityLogo extends StatelessWidget {
       image: true,
       label: '${identity.displayName} logo',
       child: Container(
-        width: ShopIdentityCardTheme.logoSize,
-        height: ShopIdentityCardTheme.logoSize,
+        width: size,
+        height: size,
         decoration: BoxDecoration(
-          color: const Color(0xFFFFEBC4),
+          color: identity.hasLogo ? Colors.white : const Color(0xFFFFEBC4),
           shape: identity.isCircularLogo ? BoxShape.circle : BoxShape.rectangle,
-          borderRadius:
-              identity.isCircularLogo ? null : BorderRadius.circular(16),
-          border: Border.all(color: ShopIdentityCardTheme.goldBorder, width: 2),
+          border:
+              Border.all(color: ShopIdentityCardTheme.goldBorder, width: 1.5),
         ),
         clipBehavior: Clip.antiAlias,
         alignment: Alignment.center,
@@ -30,6 +35,7 @@ class ShopIdentityLogo extends StatelessWidget {
             ? Image.file(
                 File(identity.logoPath!),
                 fit: BoxFit.contain,
+                filterQuality: FilterQuality.medium,
                 width: double.infinity,
                 height: double.infinity,
                 errorBuilder: (_, __, ___) => _LogoFallback(identity: identity),

@@ -109,7 +109,9 @@ extension _InvoiceSnapshot on PosInvoiceController {
       shopAddress: _realShopAddress,
       shopPhone: _realShopPhone,
       shopGstin: _realShopGstin,
-      shopStateCode: _realShopStateCode,
+      shopStateCode: _realShopStateCode.isEmpty
+          ? billing.shopStateCode
+          : _realShopStateCode,
       shopLogoPath: _realShopLogoPath,
       shopLogoShape: _realShopLogoShape,
       shopPrintFields: _shopPrintProfile.fields,
@@ -118,7 +120,8 @@ extension _InvoiceSnapshot on PosInvoiceController {
       shopSignatureShape: _shopPrintProfile.signatureShape,
       customerName: billing.nameCtrl.text,
       customerMobile: billing.mobileCtrl.text,
-      customerCity: _customerAddressForInvoice(),
+      customerCity: billing.customerAddressForInvoice,
+      recipientDetailsRequested: billing.recipientDetailsRequested,
       customerPan: billing.panCtrl.text,
       customerAadhaar: billing.selectedCustomer?.aadhaarNumber ?? '',
       customerGstin: billing.gstCtrl.text,
@@ -153,39 +156,6 @@ extension _InvoiceSnapshot on PosInvoiceController {
       promiseDate: dueDate,
       metalPaymentAllocations: billing.metalPaymentAllocations,
     );
-  }
-
-  String _customerAddressForInvoice() {
-    final enteredAddress = InvoiceAddressFormatter.withoutCountry(
-      billing.cityCtrl.text,
-    );
-    final selectedCustomer = billing.selectedCustomer;
-    final selectedAddress = selectedCustomer == null
-        ? ''
-        : InvoiceAddressFormatter.fromParts(
-            street: selectedCustomer.addressLine1,
-            addressLine2: selectedCustomer.addressLine2,
-            city: selectedCustomer.city,
-            state: selectedCustomer.state,
-            pincode: selectedCustomer.pincode,
-          );
-    if (selectedAddress.isEmpty) return enteredAddress;
-    if (enteredAddress.isEmpty) return selectedAddress;
-
-    final normalizedEntered = _normalizeAddressForComparison(enteredAddress);
-    final normalizedSelected = _normalizeAddressForComparison(selectedAddress);
-    final normalizedCity =
-        _normalizeAddressForComparison(selectedCustomer?.city ?? '');
-    if (normalizedSelected.length > normalizedEntered.length &&
-        (normalizedEntered == normalizedCity ||
-            normalizedSelected.contains(normalizedEntered))) {
-      return selectedAddress;
-    }
-    return enteredAddress;
-  }
-
-  String _normalizeAddressForComparison(String value) {
-    return value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
   }
 
   List<SaleItemModel> _buildPrintableSaleItemSnapshots() {

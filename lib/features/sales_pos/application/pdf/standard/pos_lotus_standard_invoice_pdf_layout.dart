@@ -6,28 +6,26 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../../../../models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 import '../../../../../models/sales_orders/sales_pos_models/pos_invoice_model.dart';
-import '../../../../../models/sales_orders/sales_pos_models/sales_pos_models.dart';
 import '../../services/pos_invoice_scope_service.dart';
+import '../pos_invoice_details.dart';
 import '../pos_invoice_financial_breakdown.dart';
 import '../pos_invoice_pdf_text_renderer.dart';
-import '../pos_invoice_pdf_value_formatter.dart';
+import '../pos_invoice_statement.dart';
 import '../pos_invoice_print_config.dart';
-import '../pos_invoice_quantity_text.dart';
 import '../pos_invoice_shop_print_blocks.dart';
 import '../pos_invoice_tax_display_policy.dart';
 import '../../../../print_templates/application/standard/lotus_standard_header_primitives.dart';
 import 'package:lotus_erp/core/pdf/standard_amount_words.dart';
 import 'standard_invoice_footer.dart';
+import 'standard_items.dart';
 
 part 'standard_header.dart';
-part 'standard_items.dart';
 part 'standard_bill_summary.dart';
 part 'standard_settlement.dart';
 
 class PosLotusStandardInvoicePdfLayout {
   static const _ink = PdfColors.black;
   static const _line = PdfColors.grey600;
-  static const _softLine = PdfColors.grey300;
   static final _dateFormat = DateFormat('dd MMM yyyy');
 
   final PosInvoiceScopeService scopeService;
@@ -43,27 +41,26 @@ class PosLotusStandardInvoicePdfLayout {
   });
 
   List<pw.Widget> buildSections(PosInvoiceModel invoice) {
-    final metals = scopeService.collectMetals(invoice);
+    final items = StandardInvoiceItems(metalPrintSettings);
     final visibleTradeIn = invoice.tradeInItems
         .where((item) => _settings(item.metal).showExchangeBreakdown)
         .toList(growable: false);
     return [
       _header(invoice),
       pw.SizedBox(height: 10),
-      _customerAndInvoiceDetails(invoice),
+      PosInvoiceDetails.build(
+        invoice,
+        dateFormat: _dateFormat,
+        paymentStatus: suppressPaymentSettlement
+            ? null
+            : PosInvoiceFinancialBreakdown.status(invoice).label,
+      ),
       pw.SizedBox(height: 11),
-      for (final metal in metals) ...[
-        if (invoice.saleItems.any((item) => item.metal == metal)) ...[
-          _sectionTitle('${metal.displayName.toUpperCase()} JEWELLERY DETAILS'),
-          pw.SizedBox(height: 4),
-          _saleTable(invoice, metal),
-          pw.SizedBox(height: 11),
-        ],
-      ],
+      ...items.saleSections(invoice, scopeService.collectMetals(invoice)),
       if (visibleTradeIn.isNotEmpty) ...[
-        _sectionTitle('CUSTOMER METAL SETTLEMENT'),
+        StandardInvoiceItems.sectionTitle('CUSTOMER METAL SETTLEMENT'),
         pw.SizedBox(height: 4),
-        _tradeInTable(visibleTradeIn),
+        items.tradeInTable(visibleTradeIn),
         pw.SizedBox(height: 11),
       ],
       _paymentAndSummary(invoice),
@@ -83,16 +80,6 @@ class PosLotusStandardInvoicePdfLayout {
             invoice,
             _settings(metal),
           ));
-
-  pw.Widget _sectionTitle(String title) => pw.Container(
-        width: double.infinity,
-        padding: const pw.EdgeInsets.only(bottom: 4),
-        decoration: const pw.BoxDecoration(
-          border: pw.Border(bottom: pw.BorderSide(color: _line, width: 0.7)),
-        ),
-        child: pw.Text(title,
-            style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
-      );
 
   pw.Widget _panel(String title, List<pw.Widget> children) => pw.Container(
         width: double.infinity,
@@ -115,36 +102,28 @@ class PosLotusStandardInvoicePdfLayout {
         ),
       );
 
-  pw.Widget _pair(String label, String value, {bool strong = false}) =>
-      pw.Padding(
-        padding: const pw.EdgeInsets.only(bottom: 6),
-        child: pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            pw.Expanded(
-              flex: 6,
-              child: pw.Text(label,
-                  style: pw.TextStyle(
-                      fontSize: strong ? 9.3 : 8.7,
-                      color: _ink,
-                      fontWeight: pw.FontWeight.bold)),
-            ),
-            pw.SizedBox(width: 4),
-            pw.Expanded(
-              flex: 4,
-              child: pw.Text(value,
-                  textAlign: pw.TextAlign.right,
-                  style: pw.TextStyle(
-                      fontSize: strong ? 9.3 : 8.7,
-                      color: _ink,
-                      fontWeight: pw.FontWeight.bold)),
-            ),
-          ],
-        ),
-      );
-
-  String _amount(double value) =>
-      '₹${PosInvoicePdfValueFormatter.amount(value)}';
+  pw.Widget _pair(String label, String value,
+      {bool strong = false, PdfColor color = _ink}) {
+    final style = pw.TextStyle(
+      fontSize: strong ? 9.3 : 8.7,
+      color: color,
+      fontWeight: pw.FontWeight.bold,
+    );
+    return pw.Padding(
+      padding: const pw.EdgeInsets.only(bottom: 6),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(flex: 6, child: pw.Text(label, style: style)),
+          pw.SizedBox(width: 4),
+          pw.Expanded(
+            flex: 4,
+            child: pw.Text(value, textAlign: pw.TextAlign.right, style: style),
+          ),
+        ],
+      ),
+    );
+  }
 
   pw.MemoryImage? _image(String rawPath) {
     var path = rawPath.trim();

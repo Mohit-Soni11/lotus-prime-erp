@@ -130,9 +130,19 @@ void main() {
       IssuedInvoiceKind.sales,
       billId,
       'AJ-26-099',
-      {...metadata!, 'pdfFormatVersion': 4},
+      {
+        ...metadata!,
+        'pdfFormatVersion': 13,
+        'recipientDetailsRequested': true,
+        'customerAddress': 'Ring Road, Patna, Bihar'
+      },
     );
     expect(await service.synchronize(billId, 'AJ-26-099'), isTrue);
+    expect(
+        await archive.readMetadata(
+            IssuedInvoiceKind.sales, billId, 'AJ-26-099'),
+        allOf(containsPair('customerAddress', 'Ring Road, Patna, Bihar'),
+            containsPair('recipientDetailsRequested', true)));
     expect(await service.synchronize(billId, 'AJ-26-099'), isFalse);
 
     await archive.saveMetadata(
@@ -196,7 +206,7 @@ void main() {
       formatBillId,
       'AJ-26-097',
     );
-    expect(formatMetadata, containsPair('pdfFormatVersion', 5));
+    expect(formatMetadata, containsPair('pdfFormatVersion', 14));
 
     final legacyBillId = await db.into(db.bills).insert(
           BillsCompanion.insert(

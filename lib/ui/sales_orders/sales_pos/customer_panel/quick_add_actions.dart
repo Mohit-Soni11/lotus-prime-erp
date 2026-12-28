@@ -183,18 +183,21 @@ class _HoverAnimatedButtonState extends State<_HoverAnimatedButton> {
                           : SalesPosColors.textDark),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  widget.title,
-                  style: TextStyle(
-                    color: widget.isPrimary
-                        ? Colors.white
-                        : (_isHovered
-                            ? SalesPosColors.goldHoverDark
-                            : SalesPosColors.textDark),
-                    fontSize: SalesPosStyles.fontBody,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                Flexible(
+                    child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          widget.title,
+                          style: TextStyle(
+                            color: widget.isPrimary
+                                ? Colors.white
+                                : (_isHovered
+                                    ? SalesPosColors.goldHoverDark
+                                    : SalesPosColors.textDark),
+                            fontSize: SalesPosStyles.fontBody,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ))),
               ],
             ),
           ),

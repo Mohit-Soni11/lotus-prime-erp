@@ -10,7 +10,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:image_cropper/image_cropper.dart' as native_crop;
 import 'package:path/path.dart' as p;
 import '../../../../../core/logging/app_logger.dart';
 import '../../../../../core/storage/app_temporary_files.dart';
@@ -68,41 +67,7 @@ class PhotoUploadLogic {
     }
   }
 
-  /// **2. Mobile Native Cropping**
-  Future<File?> cropImageMobile(File originalFile, Color toolbarColor) async {
-    // 🚀 UPGRADE: Web does not support this native cropper UI
-    if (kIsWeb) return originalFile;
-
-    try {
-      native_crop.CroppedFile? croppedFile =
-          await native_crop.ImageCropper().cropImage(
-        sourcePath: originalFile.path,
-        uiSettings: [
-          native_crop.AndroidUiSettings(
-            toolbarTitle: 'Adjust Identity Photo',
-            toolbarColor: toolbarColor,
-            toolbarWidgetColor: Colors.white,
-            initAspectRatio: native_crop.CropAspectRatioPreset.square,
-            lockAspectRatio: false,
-          ),
-          native_crop.IOSUiSettings(
-            title: 'Adjust Identity Photo',
-            minimumAspectRatio: 1.0,
-          ),
-        ],
-      );
-
-      if (croppedFile != null) {
-        return File(croppedFile.path);
-      }
-      return null;
-    } catch (e) {
-      AppLogger.error("Mobile Crop Error: $e");
-      throw Exception("Failed to crop image.");
-    }
-  }
-
-  /// **3. Desktop Cropping Helper: Secure Temp Save**
+  /// Stage the confirmed crop before the profile copies it to permanent storage.
   Future<File> saveCroppedBitmap(Uint8List bytes) async {
     // 🚀 UPGRADE: Web doesn't support Temp Directories like Native
     if (kIsWeb) {

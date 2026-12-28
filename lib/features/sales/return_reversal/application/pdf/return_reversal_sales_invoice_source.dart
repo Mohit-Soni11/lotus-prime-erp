@@ -209,8 +209,8 @@ PosInvoiceModel _posInvoiceFromPersistedBill({
     grossAmount: grossAmount,
     discountAmount: discountAmount,
     taxableAmount: taxableAmount,
-    cgst: totalGst / 2,
-    sgst: totalGst / 2,
+    cgst: bill.igstAmount > 0 ? 0 : totalGst / 2,
+    sgst: bill.igstAmount > 0 ? 0 : totalGst / 2,
     totalGst: totalGst,
     totalTradeInDeduction: adjusted ? 0 : bill.tradeInDeduction,
     grandTotal: adjusted

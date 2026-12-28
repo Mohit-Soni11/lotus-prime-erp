@@ -20,8 +20,6 @@ extension _PosLotusEconomyInvoicePdfLayoutItems
               children: [
                 pw.Text(
                   shopHeader.shopName,
-                  maxLines: 1,
-                  overflow: pw.TextOverflow.clip,
                   style: pw.TextStyle(
                     fontSize: 16,
                     fontWeight: pw.FontWeight.bold,
@@ -55,7 +53,7 @@ extension _PosLotusEconomyInvoicePdfLayoutItems
                     'Date',
                     PosLotusEconomyInvoicePdfLayout._dateFormat
                         .format(invoice.invoiceDate)),
-                _headerPair('Mode', _billingModeLabel(invoice.billingMode)),
+                _headerPair('Mode', _billingModeLabel(invoice)),
               ],
             ),
           ),
@@ -65,6 +63,7 @@ extension _PosLotusEconomyInvoicePdfLayoutItems
   }
 
   pw.Widget _partyAndTaxPanel(PosInvoiceModel invoice) {
+    final supply = PosInvoiceSupply.fromInvoice(invoice);
     final showGstBreakup = _showGstBreakup(invoice);
     final isGstInvoice = invoice.billType == BillType.gst;
     return pw.Row(
@@ -76,8 +75,6 @@ extension _PosLotusEconomyInvoicePdfLayoutItems
             children: [
               pw.Text(
                 _fallback(invoice.customerName, 'Walk-in Customer'),
-                maxLines: 1,
-                overflow: pw.TextOverflow.clip,
                 style: pw.TextStyle(
                   fontSize: 11.5,
                   fontWeight: pw.FontWeight.bold,
@@ -86,12 +83,10 @@ extension _PosLotusEconomyInvoicePdfLayoutItems
               pw.SizedBox(height: 4),
               if (invoice.customerMobile.trim().isNotEmpty)
                 _keyLine('Mobile', invoice.customerMobile),
-              if (invoice.printCustomerAddress.isNotEmpty)
-                _keyLine('Address', invoice.printCustomerAddress),
+              if (supply.address.isNotEmpty)
+                _keyLine(supply.addressLabel, supply.address),
               if (isGstInvoice && invoice.customerGstin.trim().isNotEmpty)
                 _keyLine('GSTIN', invoice.customerGstin),
-              if (isGstInvoice && invoice.customerStateCode.trim().isNotEmpty)
-                _keyLine('State Code', invoice.customerStateCode),
             ],
           ),
         ),
@@ -121,10 +116,8 @@ extension _PosLotusEconomyInvoicePdfLayoutItems
                     PosInvoiceFinancialBreakdown.combinedGstLabel(invoice),
                     _amount(invoice.totalGst),
                   ),
-                _keyLine(
-                  'Place of Supply',
-                  _fallback(invoice.placeOfSupply, invoice.customerStateCode),
-                ),
+                if (supply.place.isNotEmpty)
+                  _keyLine('Place of Supply', supply.place),
               ],
             ],
           ),

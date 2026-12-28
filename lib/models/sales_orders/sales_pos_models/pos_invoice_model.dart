@@ -139,6 +139,7 @@ class PosInvoiceModel {
   final String customerName;
   final String customerMobile;
   final String customerCity;
+  final bool recipientDetailsRequested;
   final String customerPan;
   final String customerAadhaar;
   final String customerGstin;
@@ -153,6 +154,8 @@ class PosInvoiceModel {
   final double grossAmount;
   final double discountAmount;
   final double taxableAmount;
+  // A metal-specific printout still belongs to the original taxable supply.
+  final double? originalTaxableAmount;
   final double cgst;
   final double sgst;
   final double totalGst;
@@ -312,6 +315,7 @@ class PosInvoiceModel {
     required this.customerName,
     required this.customerMobile,
     required this.customerCity,
+    this.recipientDetailsRequested = false,
     required this.customerPan,
     this.customerAadhaar = '',
     required this.customerGstin,
@@ -325,6 +329,7 @@ class PosInvoiceModel {
     required this.grossAmount,
     required this.discountAmount,
     required this.taxableAmount,
+    this.originalTaxableAmount,
     required this.cgst,
     required this.sgst,
     required this.totalGst,
@@ -372,6 +377,7 @@ class PosInvoiceModel {
     String? customerName,
     String? customerMobile,
     String? customerCity,
+    bool? recipientDetailsRequested,
     String? customerPan,
     String? customerAadhaar,
     String? customerGstin,
@@ -384,6 +390,7 @@ class PosInvoiceModel {
     double? grossAmount,
     double? discountAmount,
     double? taxableAmount,
+    double? originalTaxableAmount,
     double? cgst,
     double? sgst,
     double? totalGst,
@@ -431,6 +438,8 @@ class PosInvoiceModel {
       customerName: customerName ?? this.customerName,
       customerMobile: customerMobile ?? this.customerMobile,
       customerCity: customerCity ?? this.customerCity,
+      recipientDetailsRequested:
+          recipientDetailsRequested ?? this.recipientDetailsRequested,
       customerPan: customerPan ?? this.customerPan,
       customerAadhaar: customerAadhaar ?? this.customerAadhaar,
       customerGstin: customerGstin ?? this.customerGstin,
@@ -444,6 +453,8 @@ class PosInvoiceModel {
       grossAmount: grossAmount ?? this.grossAmount,
       discountAmount: discountAmount ?? this.discountAmount,
       taxableAmount: taxableAmount ?? this.taxableAmount,
+      originalTaxableAmount:
+          originalTaxableAmount ?? this.originalTaxableAmount,
       cgst: cgst ?? this.cgst,
       sgst: sgst ?? this.sgst,
       totalGst: totalGst ?? this.totalGst,

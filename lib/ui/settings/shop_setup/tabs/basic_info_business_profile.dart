@@ -13,17 +13,14 @@ extension _BasicInfoBusinessProfile on BasicInfoTabState {
           heroTag: "hero_identity_logo",
           onImageSaved: (File? file, String shape) async {
             String? error = await logic.updateLogo(file, shape);
-            if (error != null && mounted) {
-              _showFeedback(
-                  message: error,
-                  icon: BasicInfoIcons.error,
-                  color: BasicInfoColors.btnDanger);
-            }
+            if (error != null) throw StateError(error);
+            return logic.logoFile.value;
           },
         ),
         const SizedBox(height: 24),
         ProfessionalPhotoUploadSystem(
           title: BasicInfoStrings.titleSignature,
+          isSignature: true,
           subtitle: BasicInfoStrings.subSignature,
           icon: BasicInfoIcons.authSignature,
           defaultShape: widget.initialData?.signatureShape ?? "square",
@@ -31,12 +28,8 @@ extension _BasicInfoBusinessProfile on BasicInfoTabState {
           heroTag: "hero_auth_signature",
           onImageSaved: (File? file, String shape) async {
             String? error = await logic.updateSignature(file, shape);
-            if (error != null && mounted) {
-              _showFeedback(
-                  message: error,
-                  icon: BasicInfoIcons.error,
-                  color: BasicInfoColors.btnDanger);
-            }
+            if (error != null) throw StateError(error);
+            return logic.signatureFile.value;
           },
         ),
       ],

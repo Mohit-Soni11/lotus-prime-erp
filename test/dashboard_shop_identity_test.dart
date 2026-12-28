@@ -1,4 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
+import 'package:lotus_erp/features/dashboard/shop_identity/presentation/shop_identity_logo.dart';
+import 'package:lotus_erp/models/setting/shop_setup/shop_profile_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/core/events/shop_identity_updates.dart';
 import 'package:lotus_erp/features/dashboard/shop_identity/application/shop_identity_controller.dart';
@@ -103,6 +108,104 @@ void main() {
     await _settle();
 
     expect(controller.identity.displayName, 'Updated Name');
+  });
+
+  testWidgets(
+      'saved logo fills the desktop card and follows committed shape changes',
+      (tester) async {
+    final directory =
+        Directory.systemTemp.createTempSync('lotus-dashboard-logo-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final file = File('${directory.path}/brand.png')
+      ..writeAsBytesSync(img.encodePng(img.fill(
+          img.Image(width: 220, height: 220),
+          color: img.ColorRgb8(20, 60, 100))));
+    var profile = ShopProfileModel(
+      displayName: 'ANJALI JEWELLERS',
+      ownerName: 'SONE LAL',
+      logoPath: file.path,
+      logoShape: 'square',
+    );
+    final reader = ShopIdentityRepository(
+        payloadLoader: () async => {
+              'basic_info': profile.toJson(),
+              'address': {'city': 'PATNA', 'state': 'BIHAR'},
+            });
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Center(
+      child: SizedBox(
+          width: 462, height: 168, child: ShopIdentityCard(reader: reader)),
+    ))));
+    await tester.pump();
+    final logo = find.byType(ShopIdentityLogo);
+    final image = find.descendant(of: logo, matching: find.byType(Image));
+    bool decoded = false;
+    precacheImage(FileImage(file), tester.element(logo))
+        .then((_) => decoded = true);
+    for (var i = 0; i < 100 && !decoded; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    expect(decoded, isTrue);
+    expect(find.byType(RawImage), findsOneWidget);
+    expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
+    expect(tester.widget<Image>(image).fit, BoxFit.contain);
+    expect(tester.getSize(logo), const Size.square(136));
+    expect(tester.getSize(image).width, greaterThan(130));
+    expect(tester.widget<Text>(find.text(profile.displayName)).style!.color,
+        const Color(0xFF17365D));
+    BoxDecoration frame() {
+      final container = tester.widget<Container>(
+          find.descendant(of: logo, matching: find.byType(Container)));
+      expect(container.clipBehavior, Clip.antiAlias);
+      return container.decoration! as BoxDecoration;
+    }
+
+    expect(frame().shape, BoxShape.rectangle);
+    expect(frame().borderRadius, isNull);
+    profile = profile.copyWith(logoShape: 'circle');
+    ShopIdentityUpdates.instance.publish();
+    await tester.pumpAndSettle();
+    expect(frame().shape, BoxShape.circle);
+    expect(tester.getSize(logo), const Size.square(136));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('logo and long names fit small cards and larger text',
+      (tester) async {
+    final reader = ShopIdentityRepository(
+        payloadLoader: () async => {
+              'basic_info': {
+                'display_name':
+                    'The Long Jewellery Store and Diamond Collection',
+                'owner_name': 'Owner',
+                'logo_shape': 'square'
+              },
+              'address': {'city': 'Patna', 'state': 'Bihar'},
+            });
+    for (final width in [240.0, 280.0, 306.0, 360.0, 462.0]) {
+      for (final scale in [1.0, 1.5]) {
+        await tester.pumpWidget(MaterialApp(
+            home: Scaffold(
+                body: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child:
+              SizedBox(width: width, child: ShopIdentityCard(reader: reader)),
+        ))));
+        await tester.pumpAndSettle();
+        final logo = find.byType(ShopIdentityLogo);
+        expect(tester.getSize(logo).width, greaterThanOrEqualTo(88));
+        expect(
+            tester
+                .getRect(logo)
+                .overlaps(tester.getRect(find.text('View Details'))),
+            isFalse);
+        expect(tester.takeException(), isNull,
+            reason: 'Card width $width at scale $scale');
+      }
+    }
   });
 
   testWidgets('renders a compact card, fallback logo and expandable details',

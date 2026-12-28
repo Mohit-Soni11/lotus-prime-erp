@@ -47,6 +47,10 @@ class PosInvoiceStatusView {
 class PosInvoiceFinancialBreakdown {
   PosInvoiceFinancialBreakdown._();
 
+  static const totalPaymentApplied = 'Total Payment Applied';
+  static const dueBalance = 'Due Balance';
+  static const paymentDueBy = 'Payment Due By';
+
   static String? duePaymentDateLabel(PosInvoiceModel invoice) {
     if (invoice.lastDuePaymentAt == null ||
         invoice.dueCollectionPaid <= posInvoiceMoneyEpsilon) {
@@ -82,7 +86,7 @@ class PosInvoiceFinancialBreakdown {
   }
 
   static bool hasDue(PosInvoiceModel invoice) {
-    return invoice.balanceDue > posInvoiceDueEpsilon;
+    return invoice.paymentStatus == PaymentStatus.due;
   }
 
   static List<PosInvoicePaymentEntry> payments(PosInvoiceModel invoice) {
@@ -192,16 +196,17 @@ class PosInvoiceFinancialBreakdown {
   }
 
   static String combinedGstLabel(PosInvoiceModel invoice) {
+    final tax = invoice.hasIgstBreakup ? 'IGST' : 'GST';
     final taxableValue = invoice.taxableAmount.abs();
     final gstValue = invoice.totalGst.abs();
     if (taxableValue <= posInvoiceMoneyEpsilon ||
         gstValue <= posInvoiceMoneyEpsilon) {
-      return 'GST';
+      return tax;
     }
 
     final rate = (gstValue / taxableValue) * 100;
-    if (!rate.isFinite || rate <= 0) return 'GST';
-    return 'GST ${_compactRate(rate)}%';
+    if (!rate.isFinite || rate <= 0) return tax;
+    return '$tax ${_compactRate(rate)}%';
   }
 
   static String _compactRate(double value) {

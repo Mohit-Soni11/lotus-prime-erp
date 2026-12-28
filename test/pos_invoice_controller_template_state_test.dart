@@ -75,6 +75,26 @@ void main() {
     }
   });
 
+  test('GST supply follows the entered address on a new retail sale', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final billing =
+        PosBillingController(database: db, initializeWorkspace: false);
+    try {
+      billing.billType = BillType.gst;
+      billing.cityCtrl.text = '20 Market Lane, Patna, Bihar 800001';
+      expect(billing.placeOfSupplyStateCode, '10');
+      billing.cityCtrl.text = '10 Main Road, Ranchi, Jharkhand, 834001';
+      expect(billing.placeOfSupplyName, 'Jharkhand');
+      billing.gstCtrl.text = '27AAAAA0000A1Z5';
+      expect(billing.placeOfSupplyStateCode, '27');
+      billing.gstCtrl.clear();
+      expect(billing.placeOfSupplyStateCode, '20');
+    } finally {
+      billing.dispose();
+      await db.close();
+    }
+  });
+
   test('invoice snapshot prints the richer selected customer address',
       () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());

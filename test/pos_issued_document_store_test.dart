@@ -22,6 +22,8 @@ void main() {
       revision: false,
       templateId: 'lotus-classic',
       format: 'a4',
+      customerAddress: 'Market Road, Patna, Bihar',
+      recipientDetailsRequested: true,
       paidAmount: 100,
       dueAmount: 50,
     );
@@ -35,7 +37,9 @@ void main() {
       await archive.readMetadata(IssuedInvoiceKind.sales, 21, 'AJ-26-021'),
       allOf(
         containsPair('templateId', 'lotus-classic'),
-        containsPair('pdfFormatVersion', 5),
+        containsPair('pdfFormatVersion', 14),
+        containsPair('recipientDetailsRequested', true),
+        containsPair('customerAddress', 'Market Road, Patna, Bihar'),
       ),
     );
   });

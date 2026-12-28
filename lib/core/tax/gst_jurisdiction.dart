@@ -156,6 +156,33 @@ class GstJurisdictionResolver {
     return _stateNames.containsKey(prefix) ? prefix : '';
   }
 
+  static bool isStateAlias(String text, String code) =>
+      _stateAliases[_normalize(text).trim()] == code;
+
+  /// Match only a trailing state in a postal address. A house number or
+  /// PIN prefix is not a GST state code.
+  static String stateCodeFromAddress(String address) {
+    final parts = address
+        .split(RegExp(r'[,\r\n]+'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty && s.toLowerCase() != 'india')
+        .toList();
+    if (parts.isEmpty) return '';
+    if (RegExp(r'^\d{3}\s?\d{3}$').hasMatch(parts.last)) parts.removeLast();
+    if (parts.isEmpty) return '';
+    final stateText =
+        parts.last.replaceFirst(RegExp(r'[\s-]+\d{3}\s?\d{3}$'), '').trim();
+    final tail =
+        _normalize(stateText.replaceFirst(RegExp(r'\s*\(\d{2}\)$'), '')).trim();
+    if (_stateAliases.containsKey(tail)) return _stateAliases[tail]!;
+    for (final entry in _stateAliases.entries) {
+      if (entry.key.length > 3 && tail.endsWith(' ${entry.key}')) {
+        return entry.value;
+      }
+    }
+    return '';
+  }
+
   static String stateCodeFromText(String? value) {
     final normalized = _normalize(value ?? '');
     if (normalized.isEmpty) return '';

@@ -6,6 +6,7 @@ import '../../../../models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 import '../../../../models/sales_orders/sales_pos_models/pos_invoice_model.dart';
 import '../../../../models/sales_orders/sales_pos_models/sales_pos_models.dart';
 import '../services/pos_invoice_scope_service.dart';
+import 'pos_invoice_details.dart';
 import 'pos_invoice_financial_breakdown.dart';
 import 'pos_invoice_policy_copy.dart';
 import 'pos_invoice_quantity_text.dart';
@@ -26,7 +27,7 @@ class PosLotusEconomyInvoicePdfLayout {
   static const _line = PdfColors.grey500;
   static const _lightLine = PdfColors.grey300;
   static const _success = PdfColor.fromInt(0xFF166534);
-  static const _danger = PdfColor.fromInt(0xFFB91C1C);
+  static const _danger = PosInvoiceDetails.dueRed;
 
   final PosInvoiceScopeService scopeService;
   final Map<MetalType, BillSettings> metalPrintSettings;
@@ -194,14 +195,16 @@ class PosLotusEconomyInvoicePdfLayout {
             '$label: ',
             style: const pw.TextStyle(fontSize: 8.2, color: _muted),
           ),
-          pw.Text(
+          pw.Flexible(
+              child: pw.Text(
             value,
+            textAlign: pw.TextAlign.right,
             style: pw.TextStyle(
               fontSize: 8.5,
               fontWeight: pw.FontWeight.bold,
               color: _ink,
             ),
-          ),
+          )),
         ],
       ),
     );
@@ -281,8 +284,6 @@ class PosLotusEconomyInvoicePdfLayout {
           pw.Expanded(
             child: pw.Text(
               line.value,
-              maxLines: 1,
-              overflow: pw.TextOverflow.clip,
               style: const pw.TextStyle(
                 fontSize: 7.8,
                 color: _muted,
@@ -365,7 +366,11 @@ class PosLotusEconomyInvoicePdfLayout {
     return invoice.billType == BillType.gst ? 'TAX INVOICE' : 'SALES INVOICE';
   }
 
-  String _billingModeLabel(BillingMode mode) {
+  String _billingModeLabel(PosInvoiceModel invoice) {
+    if (invoice.billType == BillType.gst) {
+      return invoice.customerGstin.trim().isEmpty ? 'B2C' : 'B2B';
+    }
+    final mode = invoice.billingMode;
     return mode == BillingMode.wholesale ? 'B2B' : 'B2C';
   }
 

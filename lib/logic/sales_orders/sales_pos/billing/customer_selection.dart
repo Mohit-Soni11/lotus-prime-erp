@@ -73,6 +73,7 @@ extension _CustomerSelection on PosBillingController {
   }
 
   void _selectCustomer(CustomerListItemModel customer) {
+    if (selectedCustomer?.id != customer.id) _recipientDetailsRequested = false;
     selectedCustomer = customer;
     nameCtrl.text = customer.name;
     mobileCtrl.text = customer.mobile;

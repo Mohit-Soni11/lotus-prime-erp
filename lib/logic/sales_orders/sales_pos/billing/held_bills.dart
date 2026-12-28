@@ -64,6 +64,7 @@ extension _HeldBills on PosBillingController {
       customerName: nameCtrl.text,
       customerMobile: mobileCtrl.text,
       customerCity: cityCtrl.text,
+      recipientDetailsRequested: _recipientDetailsRequested,
       customerPan: panCtrl.text,
       customerGst: gstCtrl.text,
       placeOfSupplyStateCode: placeOfSupplyStateCode,
@@ -111,6 +112,7 @@ extension _HeldBills on PosBillingController {
     nameCtrl.text = holdBill.customerName;
     mobileCtrl.text = holdBill.customerMobile;
     cityCtrl.text = holdBill.customerCity;
+    _recipientDetailsRequested = holdBill.recipientDetailsRequested;
     panCtrl.text = holdBill.customerPan;
     gstCtrl.text = holdBill.customerGst;
     _setPlaceOfSupplyFromSnapshot(

@@ -70,6 +70,7 @@ extension _A4Items on _PosInvoicePdfDocumentBuilder {
   }
 
   pw.Widget _pdfCustomerBlock(PosInvoiceModel invoice) {
+    final supply = PosInvoiceSupply.fromInvoice(invoice);
     final name = invoice.customerName.isEmpty
         ? 'Walk-in Customer'
         : invoice.customerName;
@@ -109,14 +110,19 @@ extension _A4Items on _PosInvoicePdfDocumentBuilder {
                       color: _PosInvoicePdfDocumentBuilder._pdfTextColor,
                     ),
                   ),
-                if (invoice.printCustomerAddress.isNotEmpty)
+                if (supply.address.isNotEmpty)
                   pw.Text(
-                    invoice.printCustomerAddress,
+                    '${supply.addressLabel}: ${supply.address}',
                     style: const pw.TextStyle(
                       fontSize: _PosInvoicePdfDocumentBuilder._pdfBodySize,
                       color: _PosInvoicePdfDocumentBuilder._pdfTextColor,
                     ),
                   ),
+                if (supply.place.isNotEmpty)
+                  pw.Text('Place of Supply: ${supply.place}'),
+                if (invoice.shouldPrintTaxRegistrationDetails &&
+                    invoice.customerGstin.trim().isNotEmpty)
+                  pw.Text('GSTIN: ${invoice.customerGstin}'),
               ],
             ),
           ),

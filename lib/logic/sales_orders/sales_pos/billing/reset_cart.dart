@@ -22,6 +22,7 @@ extension _ResetCart on PosBillingController {
     _metalDiscounts.clear();
     _manualPaidByMetal.clear();
     _manualMetalSettlement = false;
+    _recipientDetailsRequested = false;
     selectedCustomer = null;
     customerSuggestions = [];
     customerNotFound = false;

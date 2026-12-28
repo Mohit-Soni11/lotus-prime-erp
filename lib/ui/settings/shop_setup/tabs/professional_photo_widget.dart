@@ -9,8 +9,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart'; // 🚀 UPGRADE: For kIsWeb
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:crop_your_image/crop_your_image.dart';
+import 'shop_image_crop_dialog.dart';
 
 // NOTE: Adjust paths according to your actual folder structure
 import '../../../../logic/setting/shop_setup/tabs/basic_info/photo_logic.dart';
@@ -25,7 +24,8 @@ class ProfessionalPhotoUploadSystem extends StatefulWidget {
   final String defaultShape;
   final String? initialImagePath;
   final String heroTag;
-  final Future<void> Function(File?, String)? onImageSaved;
+  final Future<File?> Function(File?, String)? onImageSaved;
+  final bool isSignature;
   final bool isInitiallyLocked;
 
   const ProfessionalPhotoUploadSystem({
@@ -37,6 +37,7 @@ class ProfessionalPhotoUploadSystem extends StatefulWidget {
     this.initialImagePath,
     required this.heroTag,
     this.onImageSaved,
+    this.isSignature = false,
     this.isInitiallyLocked = true,
   });
 
@@ -86,6 +87,9 @@ class _ProfessionalPhotoUploadSystemState
   @override
   Widget build(BuildContext context) {
     bool hasImage = _selectedImage != null;
+    final width = widget.isSignature && _currentShape != 'circle'
+        ? 300.0
+        : BasicInfoStyles.imgUploadSize;
 
     return Container(
       padding: BasicInfoStyles.padAll24,
@@ -109,13 +113,13 @@ class _ProfessionalPhotoUploadSystemState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(widget.title,
-                        style: GoogleFonts.manrope(
+                        style: const TextStyle(
                             fontSize: BasicInfoStyles.szSectionTitle,
                             fontWeight: FontWeight.w800,
                             color: BasicInfoColors.textDark)),
                     const SizedBox(height: 2),
                     Text(widget.subtitle,
-                        style: GoogleFonts.inter(
+                        style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
                             color: BasicInfoColors.textGrey600)),
@@ -125,7 +129,9 @@ class _ProfessionalPhotoUploadSystemState
               InkWell(
                 borderRadius:
                     BorderRadius.circular(BasicInfoStyles.rStatusPill),
-                onTap: () => setState(() => _isLocked = !_isLocked),
+                onTap: _isProcessing
+                    ? null
+                    : () => setState(() => _isLocked = !_isLocked),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   padding:
@@ -177,14 +183,17 @@ class _ProfessionalPhotoUploadSystemState
                 child: Hero(
                   tag: _dynamicHeroTag, // 🚀 UPGRADE: Dynamic Tag
                   child: Container(
-                    width: BasicInfoStyles.imgUploadSize,
+                    width: width,
                     height: BasicInfoStyles.imgUploadSize,
                     decoration: BoxDecoration(
-                        color: BasicInfoColors.imgPlaceholderBg,
+                        color: hasImage
+                            ? Colors.white
+                            : BasicInfoColors.imgPlaceholderBg,
                         shape: _currentShape == "circle"
                             ? BoxShape.circle
                             : BoxShape.rectangle,
-                        borderRadius: _currentShape == "square"
+                        borderRadius: _currentShape == "square" &&
+                                (widget.isSignature || !hasImage)
                             ? BorderRadius.circular(BasicInfoStyles.rCard)
                             : null,
                         border: Border.all(
@@ -193,7 +202,7 @@ class _ProfessionalPhotoUploadSystemState
                             ? DecorationImage(
                                 image: _getSafeImageProvider(
                                     _selectedImage!), // 🚀 UPGRADE: Web-Safe
-                                fit: BoxFit.cover)
+                                fit: BoxFit.contain)
                             : null,
                         boxShadow: hasImage && !_isLocked
                             ? [
@@ -205,14 +214,14 @@ class _ProfessionalPhotoUploadSystemState
                               ]
                             : null),
                     child: !hasImage
-                        ? Column(
+                        ? const Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(BasicInfoIcons.placeholderImg,
+                              Icon(BasicInfoIcons.placeholderImg,
                                   size: 36, color: BasicInfoColors.textHint),
-                              const SizedBox(height: 8),
+                              SizedBox(height: 8),
                               Text(BasicInfoStrings.lblNoPhoto,
-                                  style: GoogleFonts.inter(
+                                  style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                       color: BasicInfoColors.textHint))
@@ -222,16 +231,17 @@ class _ProfessionalPhotoUploadSystemState
                   ),
                 ),
               ),
-              if (_isProcessing)
+              if (_isProcessing && (ModalRoute.isCurrentOf(context) ?? true))
                 Container(
-                  width: BasicInfoStyles.imgUploadSize,
+                  width: width,
                   height: BasicInfoStyles.imgUploadSize,
                   decoration: BoxDecoration(
                     color: BasicInfoColors.surfaceWhite.withValues(alpha: 0.5),
                     shape: _currentShape == "circle"
                         ? BoxShape.circle
                         : BoxShape.rectangle,
-                    borderRadius: _currentShape == "square"
+                    borderRadius: _currentShape == "square" &&
+                            (widget.isSignature || !hasImage)
                         ? BorderRadius.circular(BasicInfoStyles.rCard)
                         : null,
                   ),
@@ -263,7 +273,7 @@ class _ProfessionalPhotoUploadSystemState
                               hasImage
                                   ? BasicInfoStrings.btnManagePhoto
                                   : BasicInfoStrings.btnUploadPhoto,
-                              style: GoogleFonts.inter(
+                              style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: BasicInfoStyles.szFieldText)),
                           style: ElevatedButton.styleFrom(
@@ -301,7 +311,7 @@ class _ProfessionalPhotoUploadSystemState
         child: Icon(icon, color: color, size: 22),
       ),
       title: Text(label,
-          style: GoogleFonts.inter(
+          style: const TextStyle(
               fontWeight: FontWeight.w600,
               color: BasicInfoColors.textBlack87,
               fontSize: BasicInfoStyles.szFieldText)),

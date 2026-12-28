@@ -55,61 +55,82 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
   Widget _buildIdentityCard(ShopIdentity identity) {
     return Container(
       decoration: ShopIdentityCardTheme.decoration,
-      child: Padding(
-        padding: ShopIdentityCardTheme.padding,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final isCompact = constraints.maxWidth < 236;
-                final profileDetails = _buildProfileSummary(identity);
-                if (isCompact) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(child: ShopIdentityLogo(identity: identity)),
-                      const SizedBox(height: 16),
-                      profileDetails,
-                    ],
-                  );
-                }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: profileDetails),
-                    const SizedBox(width: 12),
-                    ShopIdentityLogo(identity: identity),
-                  ],
-                );
-              },
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Padding(
+            padding: ShopIdentityCardTheme.padding,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final width = constraints.maxWidth;
+                    final textScale =
+                        MediaQuery.textScalerOf(context).scale(14) / 14;
+                    // Leave space for the details button even with scaled text.
+                    const minLogo = 88.0;
+                    const gap = 12.0;
+                    final stacked = width < minLogo + gap + 144 * textScale;
+                    final logo = ShopIdentityLogo(
+                      identity: identity,
+                      size: stacked
+                          ? width.clamp(0.0, ShopIdentityCardTheme.logoSize)
+                          : (width * .35)
+                              .clamp(minLogo, ShopIdentityCardTheme.logoSize),
+                    );
+                    final profileDetails =
+                        _buildProfileSummary(identity, compact: width < 350);
+                    if (stacked) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Center(child: logo),
+                          const SizedBox(height: 16),
+                          profileDetails,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: profileDetails),
+                        const SizedBox(width: gap),
+                        logo,
+                      ],
+                    );
+                  },
+                ),
+                ClipRect(
+                  child: LotusAnimatedSize(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: _controller.isExpanded
+                        ? _buildExpandedDetails(identity)
+                        : const SizedBox.shrink(),
+                  ),
+                ),
+                if (_controller.hasError) _buildInlineError(),
+              ],
             ),
-            ClipRect(
-              child: LotusAnimatedSize(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.topCenter,
-                child: _controller.isExpanded
-                    ? _buildExpandedDetails(identity)
-                    : const SizedBox.shrink(),
-              ),
-            ),
-            if (_controller.isRefreshing) ...[
-              const SizedBox(height: 12),
-              const LinearProgressIndicator(
+          ),
+          if (_controller.isRefreshing)
+            const Positioned(
+              left: 16,
+              right: 16,
+              bottom: 5,
+              child: LinearProgressIndicator(
                 minHeight: 2,
                 color: ShopIdentityCardTheme.gold,
                 backgroundColor: ShopIdentityCardTheme.rule,
               ),
-            ],
-            if (_controller.hasError) _buildInlineError(),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
 
-  Widget _buildProfileSummary(ShopIdentity identity) {
+  Widget _buildProfileSummary(ShopIdentity identity, {required bool compact}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -117,10 +138,11 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
           identity.displayName,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 22,
+          style: TextStyle(
+            fontSize: compact ? 18 : 22,
+            height: 1.15,
             fontWeight: FontWeight.w800,
-            color: ShopIdentityCardTheme.gold,
+            color: ShopIdentityCardTheme.shopName,
             letterSpacing: 0.2,
           ),
         ),
@@ -132,6 +154,7 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 16,
+              height: 1.2,
               fontWeight: FontWeight.w600,
               color: ShopIdentityCardTheme.primary,
             ),
@@ -144,6 +167,7 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 14,
+              height: 1.2,
               fontWeight: FontWeight.w700,
               color: ShopIdentityCardTheme.mutedText,
             ),
@@ -167,7 +191,9 @@ class _ShopIdentityCardState extends State<ShopIdentityCard> {
             style: OutlinedButton.styleFrom(
               foregroundColor: ShopIdentityCardTheme.gold,
               side: const BorderSide(color: ShopIdentityCardTheme.goldBorder),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              minimumSize: const Size(0, 36),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               textStyle: Theme.of(context)
                   .textTheme
                   .labelLarge

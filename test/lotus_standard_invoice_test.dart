@@ -21,46 +21,51 @@ void main() {
         'Rupees One Crore Twenty Three Lakh Forty Five Thousand Six Hundred Seventy Eight and Ninety Paise Only');
   });
 
-  test('Standard invoice spans long jewellery tables across A4 pages',
-      () async {
-    final invoice = PrintTemplatePreviewFixtures.salesInvoice(
-      ShopPrintDocumentProfile.empty,
-    );
-    final items = <SaleItemModel>[];
-    try {
-      for (var index = 0; index < 65; index++) {
-        final item = SaleItemModel(metal: MetalType.gold);
-        item.descCtrl.text = 'Gold jewellery item ${index + 1}';
-        item.pcsCtrl.text = '1';
-        item.purityCtrl.text = '22KT';
-        item.grossCtrl.text = '2.000';
-        item.rateCtrl.text = '10000';
-        items.add(item);
-      }
-      final longInvoice = invoice.copyWith(saleItems: items);
-      final pdf = await const PosInvoicePdfBuilder().build(
-        invoice: longInvoice,
-        options: PosInvoicePdfBuildOptions(
-          format: PrintFormat.a4,
-          copies: 1,
-          includeDuplicateStamp: false,
-          templateId: PrintTemplateRegistry.lotusStandard.id,
-          metalPrintSettings: PrintTemplatePreviewFixtures.salesPrintSettings,
-        ),
+  for (final template in [
+    PrintTemplateRegistry.lotusStandard,
+    PrintTemplateRegistry.lotusClassic
+  ]) {
+    test('${template.id} invoice spans long jewellery tables across A4 pages',
+        () async {
+      final invoice = PrintTemplatePreviewFixtures.salesInvoice(
+        ShopPrintDocumentProfile.empty,
       );
-      final pageMarkers = RegExp(r'/Type\s*/Page\b')
-          .allMatches(String.fromCharCodes(pdf))
-          .length;
-      expect(pageMarkers, greaterThan(1));
-    } finally {
-      for (final item in items) {
-        item.dispose();
+      final items = <SaleItemModel>[];
+      try {
+        for (var index = 0; index < 65; index++) {
+          final item = SaleItemModel(metal: MetalType.gold);
+          item.descCtrl.text = 'Gold jewellery item ${index + 1}';
+          item.pcsCtrl.text = '1';
+          item.purityCtrl.text = '22KT';
+          item.grossCtrl.text = '2.000';
+          item.rateCtrl.text = '10000';
+          items.add(item);
+        }
+        final longInvoice = invoice.copyWith(saleItems: items);
+        final pdf = await const PosInvoicePdfBuilder().build(
+          invoice: longInvoice,
+          options: PosInvoicePdfBuildOptions(
+            format: PrintFormat.a4,
+            copies: 1,
+            includeDuplicateStamp: false,
+            templateId: template.id,
+            metalPrintSettings: PrintTemplatePreviewFixtures.salesPrintSettings,
+          ),
+        );
+        final pageMarkers = RegExp(r'/Type\s*/Page\b')
+            .allMatches(String.fromCharCodes(pdf))
+            .length;
+        expect(pageMarkers, greaterThan(1));
+      } finally {
+        for (final item in items) {
+          item.dispose();
+        }
+        for (final item in invoice.saleItems) {
+          item.dispose();
+        }
       }
-      for (final item in invoice.saleItems) {
-        item.dispose();
-      }
-    }
-  });
+    });
+  }
 
   test('Standard invoice embeds configured shop logo and signature', () async {
     final invoice = PrintTemplatePreviewFixtures.salesInvoice(

@@ -80,7 +80,7 @@ class ShopPrintInformationCatalog {
       ShopPrintField(
         id: 'owner_mobile',
         label: 'Owner Mobile',
-        description: 'Owner contact number for the Lotus Standard header.',
+        description: 'Owner contact number for the Standard and Classic headers.',
         sourceSection: 'Basic Info',
         value: _value(basic['owner_phone']),
         group: ShopPrintFieldGroup.contact,

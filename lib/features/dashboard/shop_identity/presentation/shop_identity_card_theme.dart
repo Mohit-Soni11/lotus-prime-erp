@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 abstract final class ShopIdentityCardTheme {
   static const gold = DashboardPalette.gold;
+  static const shopName = Color(0xFF17365D);
   static const primary = DashboardPalette.ink;
   static const goldBorder = Color(0xFFCDAB71);
   static const secondaryText = DashboardPalette.secondary;
@@ -11,7 +12,7 @@ abstract final class ShopIdentityCardTheme {
 
   static const EdgeInsets padding =
       EdgeInsets.symmetric(vertical: 13, horizontal: 16);
-  static const double logoSize = 70;
+  static const double logoSize = 136;
   static const double borderRadius = 16;
 
   static BoxDecoration get decoration => DashboardPalette.panel.copyWith(

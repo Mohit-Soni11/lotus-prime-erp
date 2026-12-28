@@ -5,6 +5,16 @@ extension _IssueInvoice on PosInvoiceController {
     if (isSavedToDb) return;
 
     final editingBillId = billing.editingBillId;
+    if (!billing.isCurrentSaleCommitted || editingBillId != null) {
+      final issue = SalesInvoiceTaxPolicy.recipientIssue(
+          type: inv.billType,
+          taxableAmount: inv.taxableAmount,
+          gstin: inv.customerGstin,
+          name: inv.customerName,
+          address: inv.printCustomerAddress,
+          requested: inv.recipientDetailsRequested);
+      if (issue != null) throw StateError(issue);
+    }
     if (editingBillId != null) {
       final lockedBill = await (_db.select(_db.bills)
             ..where((tbl) => tbl.id.equals(editingBillId)))
@@ -123,6 +133,8 @@ extension _IssueInvoice on PosInvoiceController {
           format: selectedFormat.name,
           paidAmount: issuedInvoice.totalPaid,
           dueAmount: issuedInvoice.balanceDue,
+          customerAddress: issuedInvoice.printCustomerAddress,
+          recipientDetailsRequested: issuedInvoice.recipientDetailsRequested,
         );
         _newSaleAwaitingArchive = false;
         _saleRevisionAwaitingArchive = false;

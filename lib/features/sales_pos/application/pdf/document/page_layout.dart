@@ -55,16 +55,31 @@ extension _PageLayout on _PosInvoicePdfDocumentBuilder {
       ),
     );
     if (sections != null) {
+      final signature = PrintTemplateRegistry.byId(options.templateId).id ==
+          PrintTemplateRegistry.lotusSignature.id;
+      final watermark = _hasPageWatermark(includeDuplicateStamp);
       doc.addPage(
         pw.MultiPage(
           pageTheme: pw.PageTheme(
             pageFormat: pageFormat,
-            margin: const pw.EdgeInsets.all(24),
-            buildBackground: _hasPageWatermark(includeDuplicateStamp)
-                ? (_) => pw.Center(
-                      child: options.watermarkText.trim().isNotEmpty
-                          ? _statusWatermark(fontSize: 64)
-                          : _duplicateWatermark(fontSize: 60),
+            margin: signature
+                ? const pw.EdgeInsets.fromLTRB(38, 40, 38, 36)
+                : const pw.EdgeInsets.all(24),
+            buildBackground: signature || watermark
+                ? (_) => pw.FullPage(
+                      ignoreMargins: true,
+                      child: pw.Container(
+                        margin: const pw.EdgeInsets.all(24),
+                        decoration: signature
+                            ? PosLotusSignatureInvoicePdfLayout.frame
+                            : null,
+                        child: pw.Center(
+                            child: watermark
+                                ? (options.watermarkText.trim().isNotEmpty
+                                    ? _statusWatermark(fontSize: 64)
+                                    : _duplicateWatermark(fontSize: 60))
+                                : pw.SizedBox()),
+                      ),
                     )
                 : null,
           ),

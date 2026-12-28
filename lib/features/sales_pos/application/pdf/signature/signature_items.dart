@@ -208,7 +208,8 @@ extension _SignatureItems on PosLotusSignatureInvoicePdfLayout {
               else
                 for (final payment in payments)
                   _pair(payment.label, _amount(payment.amount)),
-              _pair('Total Received', _amount(invoice.totalPaid)),
+              _pair(PosInvoiceFinancialBreakdown.totalPaymentApplied,
+                  _amount(invoice.totalPaid)),
               _pair(
                 'Payment Status',
                 status.label,
@@ -220,16 +221,11 @@ extension _SignatureItems on PosLotusSignatureInvoicePdfLayout {
                   PosLotusSignatureInvoicePdfLayout._dateFormat
                       .format(invoice.lastDuePaymentAt!),
                 ),
-              if (invoice.balanceDue > 0.005)
+              if (status.isDue)
                 _pair(
-                  'Balance Outstanding',
+                  PosInvoiceFinancialBreakdown.dueBalance,
                   _amount(invoice.balanceDue),
-                  valueColor: PosLotusSignatureInvoicePdfLayout._danger,
-                ),
-              if (status.isDue && invoice.promiseDate != null)
-                _pair(
-                  'Due Date',
-                  _dueDate(invoice),
+                  labelColor: PosLotusSignatureInvoicePdfLayout._danger,
                   valueColor: PosLotusSignatureInvoicePdfLayout._danger,
                 ),
               if (invoice.changeSettlementAmount > 0.005)

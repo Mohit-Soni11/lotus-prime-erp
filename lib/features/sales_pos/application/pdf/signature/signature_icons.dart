@@ -206,10 +206,8 @@ extension _SignatureIcons on PosLotusSignatureInvoicePdfLayout {
   }) {
     return pw.Text(
       value,
-      maxLines: 1,
-      overflow: pw.TextOverflow.clip,
       style: pw.TextStyle(
-        fontSize: 10.2,
+        fontSize: value.length > 38 ? 9 : 10.2,
         fontWeight: strong ? pw.FontWeight.bold : pw.FontWeight.bold,
         color: color ?? PosLotusSignatureInvoicePdfLayout._ink,
       ),

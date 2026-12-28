@@ -6,6 +6,7 @@ extension _ThermalItems on _PosInvoicePdfDocumentBuilder {
     PrintFormat format,
   ) {
     final fontSize = _thermalFontSize(format);
+    final supply = PosInvoiceSupply.fromInvoice(invoice);
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
@@ -20,8 +21,10 @@ extension _ThermalItems on _PosInvoicePdfDocumentBuilder {
         ),
         if (invoice.customerMobile.trim().isNotEmpty)
           _thermalKeyValue('Mobile', invoice.customerMobile.trim(), fontSize),
-        if (invoice.printCustomerAddress.isNotEmpty)
-          _thermalKeyValue('Address', invoice.printCustomerAddress, fontSize),
+        if (supply.address.isNotEmpty)
+          _thermalKeyValue(supply.addressLabel, supply.address, fontSize),
+        if (supply.place.isNotEmpty)
+          _thermalKeyValue('Place of Supply', supply.place, fontSize),
         if (invoice.shouldPrintTaxRegistrationDetails &&
             invoice.customerGstin.trim().isNotEmpty)
           _thermalKeyValue('GSTIN', invoice.customerGstin.trim(), fontSize),
@@ -29,7 +32,8 @@ extension _ThermalItems on _PosInvoicePdfDocumentBuilder {
         if (_showCustomerMetalSettlement(invoice))
           _thermalMetalSettlement(invoice, fontSize),
         _thermalTotals(invoice, fontSize),
-        _thermalPayments(invoice, fontSize),
+        if (!options.suppressPaymentSettlement)
+          _thermalPayments(invoice, fontSize),
         _thermalFooter(invoice, fontSize),
       ],
     );

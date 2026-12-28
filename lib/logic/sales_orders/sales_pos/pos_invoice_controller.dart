@@ -3,7 +3,6 @@ import 'dart:async';
 //  Database persistence dependencies
 import 'package:lotus_erp/database/db/app_database.dart';
 import '../../../core/documents/issued_invoice_archive.dart';
-import '../../../core/formatting/invoice_address_formatter.dart';
 import '../../../features/sales_pos/application/documents/pos_issued_document_store.dart';
 import '../../../features/print_templates/domain/print_template_registry.dart';
 import '../../../features/sales_pos/application/pdf/pos_invoice_pdf_builder.dart';

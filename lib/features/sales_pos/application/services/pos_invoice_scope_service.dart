@@ -126,8 +126,10 @@ class PosInvoiceScopeService {
       grossAmount: scopedGrossAmount,
       discountAmount: scopedDiscount,
       taxableAmount: scopedTaxable,
-      cgst: scopedGst / 2,
-      sgst: scopedGst / 2,
+      originalTaxableAmount:
+          source.originalTaxableAmount ?? source.taxableAmount,
+      cgst: source.hasIgstBreakup ? 0 : scopedGst / 2,
+      sgst: source.hasIgstBreakup ? 0 : scopedGst / 2,
       totalGst: scopedGst,
       totalTradeInDeduction: scopedExchangeDeduction,
       crossMetalAdjustmentDeduction: scopedCrossDeduction,

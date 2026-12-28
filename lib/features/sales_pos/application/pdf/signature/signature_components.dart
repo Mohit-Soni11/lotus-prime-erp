@@ -7,13 +7,13 @@ extension _SignatureComponents on PosLotusSignatureInvoicePdfLayout {
     String value, {
     PdfColor? valueColor,
     double valueFontSize = 10.4,
-    int valueMaxLines = 2,
+    int? valueMaxLines = 2,
     bool showDivider = true,
   }) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 7),
+      padding: const pw.EdgeInsets.only(bottom: 4),
       child: pw.Container(
-        padding: const pw.EdgeInsets.only(bottom: 6),
+        padding: const pw.EdgeInsets.only(bottom: 3),
         decoration: showDivider
             ? const pw.BoxDecoration(
                 border: pw.Border(
@@ -69,11 +69,11 @@ extension _SignatureComponents on PosLotusSignatureInvoicePdfLayout {
     );
   }
 
-  pw.Widget _addressDetailLine(String value) {
+  pw.Widget _addressDetailLine(String value, {required String label}) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 7),
+      padding: const pw.EdgeInsets.only(bottom: 4),
       child: pw.Container(
-        padding: const pw.EdgeInsets.only(bottom: 6),
+        padding: const pw.EdgeInsets.only(bottom: 3),
         decoration: const pw.BoxDecoration(
           border: pw.Border(
             bottom: pw.BorderSide(
@@ -89,7 +89,7 @@ extension _SignatureComponents on PosLotusSignatureInvoicePdfLayout {
                 _detailIconBadge('location'),
                 pw.SizedBox(width: 8),
                 pw.Text(
-                  'Address',
+                  label,
                   style: pw.TextStyle(
                     fontSize: 9.8,
                     fontWeight: pw.FontWeight.bold,
@@ -120,42 +120,27 @@ extension _SignatureComponents on PosLotusSignatureInvoicePdfLayout {
   pw.Widget _pair(
     String label,
     String value, {
+    PdfColor? labelColor,
     PdfColor? valueColor,
   }) {
+    final labelStyle = pw.TextStyle(
+      fontSize: 10.2,
+      fontWeight: pw.FontWeight.bold,
+      color: labelColor ?? PosLotusSignatureInvoicePdfLayout._ink,
+    );
     return pw.Padding(
       padding: const pw.EdgeInsets.only(bottom: 9),
       child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          pw.Expanded(
-            child: pw.Text(
-              label,
-              maxLines: 1,
-              overflow: pw.TextOverflow.clip,
-              style: pw.TextStyle(
-                fontSize: 10.2,
-                fontWeight: pw.FontWeight.bold,
-                color: PosLotusSignatureInvoicePdfLayout._ink,
-              ),
-            ),
-          ),
-          pw.Text(
-            ':',
-            style: pw.TextStyle(
-              fontSize: 10.2,
-              fontWeight: pw.FontWeight.bold,
-              color: PosLotusSignatureInvoicePdfLayout._ink,
-            ),
-          ),
+          pw.Expanded(flex: 6, child: pw.Text(label, style: labelStyle)),
+          pw.Text(':', style: labelStyle),
           pw.SizedBox(width: 8),
-          pw.Container(
-            width: 108,
+          pw.Expanded(
+            flex: 5,
             child: pw.Text(
               value,
-              maxLines: 1,
-              overflow: pw.TextOverflow.clip,
-              style: pw.TextStyle(
-                fontSize: 10.2,
-                fontWeight: pw.FontWeight.bold,
+              style: labelStyle.copyWith(
                 color: valueColor ?? PosLotusSignatureInvoicePdfLayout._ink,
               ),
             ),

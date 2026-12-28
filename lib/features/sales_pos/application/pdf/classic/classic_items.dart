@@ -1,124 +1,138 @@
 part of '../pos_lotus_classic_invoice_pdf_layout.dart';
 
 extension _ClassicItems on PosLotusClassicInvoicePdfLayout {
-  pw.Widget _saleItemSections(PosInvoiceModel invoice) {
-    final itemsByMetal = <MetalType, List<SaleItemModel>>{};
-    for (final item in invoice.saleItems) {
-      itemsByMetal.putIfAbsent(item.metal, () => []).add(item);
-    }
-
-    final sections = scopeService
-        .collectMetals(invoice)
-        .where((metal) => (itemsByMetal[metal] ?? const []).isNotEmpty)
-        .map((metal) {
-      final items = itemsByMetal[metal]!;
-      final config = _getMetalConfig(metal);
-      final sectionTotal =
-          items.fold(0.0, (sum, item) => sum + item.totalValue);
-      return pw.Padding(
-        padding: const pw.EdgeInsets.only(bottom: 8),
-        child: pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            _metalSectionHeader(metal, sectionTotal),
-            _itemsTable(invoice, items, config),
-          ],
-        ),
-      );
-    }).toList();
-
-    if (sections.isEmpty) {
-      return _emptyPanel('No sale items recorded.');
-    }
-    return pw.Column(children: sections);
+  pw.Widget _classicMetalTitle(String title) {
+    const brass = PdfColor.fromInt(0xFFA47A35);
+    pw.Widget rule() =>
+        pw.Expanded(child: pw.Container(height: .55, color: brass));
+    pw.Widget diamond() => pw.Transform.rotate(
+          angle: math.pi / 4,
+          child: pw.Container(width: 4, height: 4, color: brass),
+        );
+    return pw.Row(children: [
+      rule(),
+      diamond(),
+      pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 12),
+        child: pw.Text(title,
+            tightBounds: true,
+            style: pw.TextStyle(
+              font: LotusPdfTheme.standardShopNameFont,
+              fontSize: 11,
+              fontWeight: pw.FontWeight.bold,
+              letterSpacing: 1.05,
+              color: PdfColors.black,
+            )),
+      ),
+      diamond(),
+      rule(),
+    ]);
   }
 
-  pw.Widget _metalSectionHeader(MetalType metal, double sectionTotal) {
-    return pw.Container(
-      width: double.infinity,
-      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: const pw.BoxDecoration(
-        color: PosLotusClassicInvoicePdfLayout._surface,
-        border: pw.Border(
-          top: pw.BorderSide(
-              color: PosLotusClassicInvoicePdfLayout._line, width: 0.7),
-          left: pw.BorderSide(
-              color: PosLotusClassicInvoicePdfLayout._line, width: 0.7),
-          right: pw.BorderSide(
-              color: PosLotusClassicInvoicePdfLayout._line, width: 0.7),
+  // Keep this table at page level so long invoices can repeat the column labels.
+  pw.Table _classicSaleTable(PosInvoiceSaleTable group) {
+    final labels = group.headers;
+    // One grid paints every junction, including the rule below the header.
+    const ink = PosLotusClassicInvoicePdfLayout._tableInk;
+    return pw.Table(
+      defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
+      border: pw.TableBorder.symmetric(
+        outside: const pw.BorderSide(color: ink, width: .8),
+        inside: const pw.BorderSide(color: ink, width: .5),
+      ),
+      columnWidths: {
+        for (var i = 0; i < labels.length; i++)
+          i: switch (labels[i]) {
+            'S.No.' => const pw.FixedColumnWidth(28),
+            'HSN' => const pw.FixedColumnWidth(40),
+            'Purity' || 'Qty' => const pw.FixedColumnWidth(32),
+            'Item Description' => const pw.FlexColumnWidth(2.15),
+            'Gross Wt.' => const pw.FlexColumnWidth(1.04),
+            'Less Wt.' ||
+            'Net Wt.' ||
+            'Fine Wt.' =>
+              const pw.FlexColumnWidth(.96),
+            'Amount' => const pw.FlexColumnWidth(1.48),
+            _ => const pw.FlexColumnWidth(1.24),
+          },
+      },
+      children: [
+        pw.TableRow(
+          repeat: true,
+          decoration: const pw.BoxDecoration(
+              color: PosLotusClassicInvoicePdfLayout._tableHeader),
+          children: [
+            for (final label in labels) _saleCell(label, label, header: true)
+          ],
         ),
-      ),
-      child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [
-          pw.Text(
-            '${metal.displayName.toUpperCase()} ITEM DETAILS',
-            style: pw.TextStyle(
-              color: PosLotusClassicInvoicePdfLayout._ink,
-              fontSize: 9.5,
-              fontWeight: pw.FontWeight.bold,
-            ),
-          ),
-          pw.Text(
-            'Section Total: ${_amount(sectionTotal)}',
-            style: pw.TextStyle(
-              color: PosLotusClassicInvoicePdfLayout._ink,
-              fontSize: 9.5,
-              fontWeight: pw.FontWeight.bold,
-            ),
-          ),
-        ],
-      ),
+        for (final row in group.rows)
+          pw.TableRow(children: [
+            for (var i = 0; i < labels.length; i++)
+              _saleCell(labels[i], row[i]),
+          ]),
+      ],
     );
   }
 
-  pw.Widget _itemsTable(
-    PosInvoiceModel invoice,
-    List<SaleItemModel> items,
-    BillSettings config,
-  ) {
-    final isWholesale = invoice.billingMode == BillingMode.wholesale;
-    final headers = <String>[
-      'S/N',
-      'Item Description',
-      if (_showHsnCode(invoice, config)) 'HSN',
-      if (config.showPurity) 'Purity',
-      if (config.showGrossWt) 'Gross',
-      if (config.showLessWt) 'Less',
-      if (config.showNetWt) isWholesale ? 'Fine' : 'Net',
-      if (config.showFineWeight && !isWholesale) 'Fine',
-      if (config.showRate) 'Rate',
-      if (config.showMaking || config.showMakingType)
-        isWholesale ? 'Labour' : 'Making',
-      if (config.showAmount) 'Amount',
-    ];
-
-    final rows = items.asMap().entries.map((entry) {
-      final item = entry.value;
-      final row = <String>[
-        '${entry.key + 1}',
-        _itemDescription(item, config),
-        if (_showHsnCode(invoice, config)) _hsnCode(item),
-        if (config.showPurity) _formatPurity(item),
-        if (config.showGrossWt) _weightText(item.grossCtrl.text),
-        if (config.showLessWt) _weightText(item.totalLessWt.toStringAsFixed(3)),
-        if (config.showNetWt)
-          _weightText(
-            isWholesale
-                ? item.fineWt.toStringAsFixed(3)
-                : item.netWt.toStringAsFixed(3),
-          ),
-        if (config.showFineWeight && !isWholesale)
-          _weightText(item.fineWt.toStringAsFixed(3)),
-        if (config.showRate) PosInvoicePdfValueFormatter.ratePerGram(item.rate),
-        if (config.showMaking || config.showMakingType)
-          _formatMakingCharge(item, config, isWholesale: isWholesale),
-        if (config.showAmount) _amount(item.totalValue),
-      ];
-      return row;
-    }).toList();
-
-    return _table(headers, rows);
+  pw.Widget _saleCell(String column, String value, {bool header = false}) {
+    // Empty optional values have no width for FittedBox to scale.
+    if (value.trim().isEmpty) {
+      return pw.SizedBox(height: 12, child: pw.Text(''));
+    }
+    final alignment = switch (column) {
+      'Item Description' => pw.Alignment.centerLeft,
+      'Rate' ||
+      'Making' ||
+      'Labour' ||
+      'Amount' when !header =>
+        pw.Alignment.centerRight,
+      _ => pw.Alignment.center,
+    };
+    final amount = column == 'Amount';
+    final description = column == 'Item Description';
+    final style = pw.TextStyle(
+      fontSize: header
+          ? 8.2
+          : (description || amount)
+              ? 9
+              : 8.5,
+      fontWeight: pw.FontWeight.bold,
+      color: PdfColors.black,
+    );
+    final detail = value.indexOf('\n');
+    // A making total plus its basis can be too wide for a single line.
+    final wrapCharge =
+        (column == 'Making' || column == 'Labour') && value.contains(' ');
+    return pw.Padding(
+      padding: pw.EdgeInsets.symmetric(
+          horizontal:
+              description || amount || alignment == pw.Alignment.centerRight
+                  ? 5
+                  : 3,
+          vertical: 5),
+      child: description && !header
+          ? pw.RichText(
+              text: pw.TextSpan(
+              style: style,
+              text: detail == -1 ? value : value.substring(0, detail),
+              children: [
+                if (detail != -1)
+                  pw.TextSpan(
+                    text: value.substring(detail),
+                    style: style.copyWith(fontSize: 7.8),
+                  ),
+              ],
+            ))
+          : wrapCharge
+              ? pw.Text(value, style: style, textAlign: pw.TextAlign.right)
+              : pw.SizedBox(
+                  height: 12,
+                  child: pw.FittedBox(
+                    fit: pw.BoxFit.scaleDown,
+                    alignment: alignment,
+                    child: pw.Text(value, style: style, maxLines: 1),
+                  )),
+    );
   }
 
   pw.Widget _tradeInTable(PosInvoiceModel invoice) {
@@ -186,126 +200,6 @@ extension _ClassicItems on PosLotusClassicInvoicePdfLayout {
               ),
             ),
       ],
-    );
-  }
-
-  pw.Widget _totalsAndPayment(PosInvoiceModel invoice) {
-    return pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Expanded(
-          flex: 5,
-          child: _paymentBlock(invoice),
-        ),
-        pw.SizedBox(width: 12),
-        pw.Expanded(
-          flex: 4,
-          child: _totalsBlock(invoice),
-        ),
-      ],
-    );
-  }
-
-  pw.Widget _totalsBlock(PosInvoiceModel invoice) {
-    final showGstBreakup = scopeService
-        .collectMetals(invoice)
-        .any((metal) => PosInvoiceTaxDisplayPolicy.shouldShowGstBreakup(
-              invoice,
-              _getMetalConfig(metal),
-            ));
-    final totalLines = PosInvoiceFinancialBreakdown.summaryRows(
-      invoice,
-      showGstBreakup: showGstBreakup,
-    );
-
-    return pw.Container(
-      padding: const pw.EdgeInsets.all(12),
-      decoration: pw.BoxDecoration(
-        color: PdfColors.white,
-        border: pw.Border.all(color: PosLotusClassicInvoicePdfLayout._line),
-        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(7)),
-      ),
-      child: pw.Column(
-        children: [
-          for (final row in totalLines) ...[
-            if (row.isEmphasized)
-              pw.Divider(
-                  color: PosLotusClassicInvoicePdfLayout._gold, thickness: 0.8),
-            _totalLine(
-              row.label,
-              row.amount,
-              isBold: row.isEmphasized,
-              isDeduction: row.isDeduction,
-              isGrand: row.isEmphasized,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  pw.Widget _paymentBlock(PosInvoiceModel invoice) {
-    final payments = PosInvoiceFinancialBreakdown.payments(invoice);
-    final duePaymentDateLabel =
-        PosInvoiceFinancialBreakdown.duePaymentDateLabel(invoice);
-
-    return pw.Container(
-      padding: const pw.EdgeInsets.all(12),
-      decoration: pw.BoxDecoration(
-        color: PosLotusClassicInvoicePdfLayout._surface,
-        border: pw.Border.all(color: PosLotusClassicInvoicePdfLayout._line),
-        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(7)),
-      ),
-      child: pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              pw.Text(
-                'PAYMENT RECEIVED',
-                style: pw.TextStyle(
-                  color: PosLotusClassicInvoicePdfLayout._ink,
-                  fontSize: 9.5,
-                  fontWeight: pw.FontWeight.bold,
-                ),
-              ),
-              _statusBadge(invoice),
-            ],
-          ),
-          pw.SizedBox(height: 8),
-          if (payments.isEmpty)
-            pw.Text(
-              'No payment has been recorded.',
-              style: const pw.TextStyle(
-                  color: PosLotusClassicInvoicePdfLayout._ink, fontSize: 8.5),
-            )
-          else
-            pw.Wrap(
-              spacing: 7,
-              runSpacing: 6,
-              children: payments
-                  .map((payment) => _paymentChip(payment.label, payment.amount))
-                  .toList(),
-            ),
-          if (duePaymentDateLabel != null) ...[
-            pw.SizedBox(height: 8),
-            _miniRow(
-              duePaymentDateLabel,
-              PosLotusClassicInvoicePdfLayout._dateFormat
-                  .format(invoice.lastDuePaymentAt!),
-              strong: true,
-            ),
-          ],
-          if (invoice.changeSettlementMethod != null &&
-              invoice.changeSettlementAmount > posInvoiceMoneyEpsilon) ...[
-            pw.SizedBox(height: 8),
-            _changeSettlement(invoice),
-          ],
-          pw.SizedBox(height: 8),
-          _paymentSummary(invoice),
-        ],
-      ),
     );
   }
 }

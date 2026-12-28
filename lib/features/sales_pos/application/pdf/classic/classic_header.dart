@@ -1,416 +1,161 @@
 part of '../pos_lotus_classic_invoice_pdf_layout.dart';
 
 extension _ClassicHeader on PosLotusClassicInvoicePdfLayout {
+  static final _detailStyle = pw.TextStyle(
+    fontSize: 9.1,
+    fontWeight: pw.FontWeight.bold,
+    color: PdfColors.black,
+  );
+
   pw.Widget _header(PosInvoiceModel invoice) {
-    final shopHeader = PosInvoiceShopHeaderDetails.fromInvoice(invoice);
-    final metadata = <({String label, String value})>[
-      (label: 'INVOICE NUMBER', value: invoice.invoiceNumber),
-      (
-        label: 'INVOICE DATE',
-        value: PosLotusClassicInvoicePdfLayout._dateFormat
-            .format(invoice.invoiceDate)
-      ),
-      (label: 'BILL TYPE', value: _billTypeLabel(invoice)),
-      (label: 'MODULE', value: 'New Sales'),
+    final name = invoice.printShopName.trim();
+    final address = invoice.printShopAddress.trim();
+    final numbers = LotusStandardHeaderPrimitives.phoneNumbers(
+      invoice.shopPrintValue('owner_mobile'),
+      invoice.shopPrintValue('help_desk_number'),
+    );
+    // Older invoices may only have the original shop contact.
+    final phones = numbers.isEmpty ? invoice.printShopPhone.trim() : numbers;
+    final email = invoice.shopPrintValue('business_email').trim();
+    final gstin = invoice.printShopGstin.trim();
+    final bis = PosInvoiceShopPrintBlocks.bisRegistrationNumber(invoice);
+    final contact = [
+      if (phones.isNotEmpty)
+        LotusStandardHeaderPrimitives.infoLine('phone', phones, maxLines: null),
+      if (email.isNotEmpty)
+        LotusStandardHeaderPrimitives.infoLine('mail', email, maxLines: null),
+    ];
+    final registrations = [
+      if (gstin.isNotEmpty && gstin.toLowerCase() != 'not registered')
+        LotusStandardHeaderPrimitives.infoLine('gst', 'GSTIN: $gstin'),
+      if (bis.isNotEmpty)
+        LotusStandardHeaderPrimitives.infoLine('bis', 'BIS: $bis',
+            maxLines: null),
     ];
 
-    return pw.Container(
-      decoration: const pw.BoxDecoration(
-        color: PosLotusClassicInvoicePdfLayout._navy,
-        borderRadius: pw.BorderRadius.all(pw.Radius.circular(8)),
-      ),
-      child: pw.Column(
-        children: [
-          pw.Padding(
-            padding: const pw.EdgeInsets.fromLTRB(16, 15, 16, 12),
-            child: pw.Row(
-              crossAxisAlignment: pw.CrossAxisAlignment.center,
-              children: [
-                if (invoice.shouldPrintBrandMark) ...[
-                  _brandMark(invoice),
-                  pw.SizedBox(width: 14),
-                ],
-                pw.Expanded(
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      if (shopHeader.shopName.isNotEmpty)
-                        pw.Text(
-                          shopHeader.shopName,
-                          maxLines: 1,
-                          overflow: pw.TextOverflow.clip,
-                          style: pw.TextStyle(
-                            color: PdfColors.white,
-                            fontSize: 19,
-                            fontWeight: pw.FontWeight.bold,
-                            letterSpacing: 0.4,
-                          ),
-                        ),
-                      if (shopHeader.shopName.isNotEmpty)
-                        pw.SizedBox(height: 3),
-                      for (final line in shopHeader.lines.take(4)) ...[
-                        pw.SizedBox(height: 2),
-                        _shopHeaderLine(line),
-                      ],
-                    ],
-                  ),
-                ),
-                pw.SizedBox(width: 12),
-                pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.end,
-                  children: [
-                    pw.Container(
-                      padding: const pw.EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 7,
-                      ),
-                      decoration: const pw.BoxDecoration(
-                        color: PosLotusClassicInvoicePdfLayout._goldLight,
-                        borderRadius:
-                            pw.BorderRadius.all(pw.Radius.circular(5)),
-                      ),
-                      child: pw.Text(
-                        _invoiceTitle(invoice),
-                        style: pw.TextStyle(
-                          color: PosLotusClassicInvoicePdfLayout._navy,
-                          fontSize: 8.7,
-                          fontWeight: pw.FontWeight.bold,
-                          letterSpacing: 0.55,
-                        ),
-                      ),
-                    ),
-                    pw.SizedBox(height: 5),
-                    pw.Text(
-                      _billTypeLabel(invoice).toUpperCase(),
-                      style: pw.TextStyle(
-                        color: PosLotusClassicInvoicePdfLayout._gold,
-                        fontSize: 6.7,
-                        fontWeight: pw.FontWeight.bold,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          pw.Container(
-              height: 1.4, color: PosLotusClassicInvoicePdfLayout._gold),
-          pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-            child: pw.Row(
-              children: [
-                for (var index = 0; index < metadata.length; index++) ...[
-                  if (index > 0)
-                    pw.Container(
-                      width: 0.7,
-                      height: 27,
-                      margin: const pw.EdgeInsets.symmetric(horizontal: 12),
-                      color: PosLotusClassicInvoicePdfLayout._gold,
-                    ),
-                  pw.Expanded(
-                    flex: index == 0 ? 2 : 1,
-                    child: _headerMeta(
-                      label: metadata[index].label,
-                      value: metadata[index].value,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  pw.Widget _brandMark(PosInvoiceModel invoice) {
-    final details = PosInvoiceShopHeaderDetails.fromInvoice(invoice);
-    final initials = _initials(details.shopName);
-    final logoImage = _loadLogoImage(invoice.shopLogoPath);
-    final logoShape = invoice.shopLogoShape.trim().toLowerCase();
-    final isSquare = logoShape != 'circle';
-    final content = logoImage == null
-        ? pw.Container(
-            alignment: pw.Alignment.center,
-            color: PosLotusClassicInvoicePdfLayout._gold,
-            child: pw.Text(
-              initials,
-              style: pw.TextStyle(
-                color: PdfColors.white,
-                fontSize: 22,
-                fontWeight: pw.FontWeight.bold,
-              ),
-            ),
-          )
-        : pw.Container(
-            color: PdfColors.white,
-            child: pw.Image(
-              logoImage,
-              fit: pw.BoxFit.cover,
-            ),
-          );
-    final clipped = isSquare
-        ? pw.ClipRRect(
-            horizontalRadius: 7,
-            verticalRadius: 7,
-            child: content,
-          )
-        : pw.ClipOval(child: content);
-
-    return pw.Container(
-      width: 52,
-      height: 52,
-      padding: const pw.EdgeInsets.all(2),
-      decoration: pw.BoxDecoration(
-        color: PosLotusClassicInvoicePdfLayout._gold,
-        shape: isSquare ? pw.BoxShape.rectangle : pw.BoxShape.circle,
-        borderRadius:
-            isSquare ? const pw.BorderRadius.all(pw.Radius.circular(8)) : null,
-      ),
-      child: clipped,
-    );
-  }
-
-  pw.Widget _shopHeaderLine(PosInvoiceShopHeaderLine line) {
-    return pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          '${line.label}: ',
-          style: pw.TextStyle(
-            color: PosLotusClassicInvoicePdfLayout._gold,
-            fontSize: 7.4,
-            fontWeight: pw.FontWeight.bold,
-            letterSpacing: 0.2,
-          ),
-        ),
-        pw.Expanded(
-          child: pw.Text(
-            line.value,
-            maxLines: 1,
-            overflow: pw.TextOverflow.clip,
-            style: const pw.TextStyle(
-              color: PdfColors.white,
-              fontSize: 7.4,
-              letterSpacing: 0.2,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  pw.Widget _headerMeta({
-    required String label,
-    required String value,
-  }) {
     return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
-        pw.Text(
-          label,
-          style: pw.TextStyle(
-            color: PdfColors.white,
-            fontSize: 7.2,
-            letterSpacing: 0.45,
-            fontWeight: pw.FontWeight.bold,
-          ),
-        ),
-        pw.SizedBox(height: 2),
-        pw.FittedBox(
-          fit: pw.BoxFit.scaleDown,
-          alignment: pw.Alignment.centerLeft,
-          child: pw.Text(
-            value,
-            maxLines: 1,
-            style: pw.TextStyle(
-              color: PdfColors.white,
-              fontSize: 9.5,
-              fontWeight: pw.FontWeight.bold,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  pw.Widget _customerAndAmountPanel(PosInvoiceModel invoice) {
-    return pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Expanded(
-          flex: 5,
-          child: pw.Container(
-            padding: const pw.EdgeInsets.all(13),
-            decoration: pw.BoxDecoration(
-              color: PdfColors.white,
-              border:
-                  pw.Border.all(color: PosLotusClassicInvoicePdfLayout._line),
-              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(7)),
-            ),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                _eyebrow('CUSTOMER DETAILS'),
-                pw.SizedBox(height: 6),
-                pw.Text(
-                  _fallback(invoice.customerName, 'Walk-in Customer'),
-                  maxLines: 1,
-                  overflow: pw.TextOverflow.clip,
-                  style: pw.TextStyle(
-                    color: PosLotusClassicInvoicePdfLayout._ink,
-                    fontSize: 14,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-                pw.SizedBox(height: 9),
-                _metaPair(
-                  label: 'MOBILE',
-                  value: _fallback(invoice.customerMobile, 'Not provided'),
-                ),
-                if (invoice.printCustomerAddress.isNotEmpty) ...[
-                  pw.SizedBox(height: 6),
-                  _metaPair(
-                    label: 'ADDRESS',
-                    value: invoice.printCustomerAddress,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        pw.SizedBox(width: 12),
-        pw.Expanded(
-          flex: 4,
-          child: pw.Container(
-            height: 105,
-            padding: const pw.EdgeInsets.all(13),
-            decoration: pw.BoxDecoration(
-              color: PosLotusClassicInvoicePdfLayout._goldLight,
-              border: pw.Border.all(
-                  color: PosLotusClassicInvoicePdfLayout._gold, width: 0.8),
-              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(7)),
-            ),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                _eyebrow(_amountPanelLabel(invoice),
-                    color: PosLotusClassicInvoicePdfLayout._gold),
-                pw.SizedBox(height: 6),
-                pw.Text(
-                  _signedAmount(invoice.netPayable),
-                  maxLines: 1,
-                  overflow: pw.TextOverflow.clip,
-                  style: pw.TextStyle(
-                    color: PosLotusClassicInvoicePdfLayout._navy,
-                    fontSize: 18.5,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-                pw.Spacer(),
-                if (!suppressPaymentSettlement)
-                  pw.Container(
-                    width: double.infinity,
-                    padding: const pw.EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 6,
-                    ),
-                    decoration: pw.BoxDecoration(
-                      color: PdfColors.white,
-                      borderRadius:
-                          const pw.BorderRadius.all(pw.Radius.circular(4)),
-                      border: pw.Border.all(
-                        color: const PdfColor.fromInt(0xFFEAD6A0),
-                      ),
-                    ),
-                    child: pw.Row(
-                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                      children: [
-                        pw.Text(
-                          'PAYMENT STATUS',
-                          style: pw.TextStyle(
-                            color: PosLotusClassicInvoicePdfLayout._ink,
-                            fontSize: 6.5,
-                            fontWeight: pw.FontWeight.bold,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                        pw.Text(
-                          _paymentStatusLabel(invoice),
-                          style: pw.TextStyle(
-                            color: _statusColor(invoice),
-                            fontSize: 8,
-                            fontWeight: pw.FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  pw.Widget _sectionHeading({
-    required String number,
-    required String title,
-    required String subtitle,
-  }) {
-    return pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.center,
-      children: [
-        pw.Container(
-          width: 32,
-          height: 32,
-          alignment: pw.Alignment.center,
-          decoration: pw.BoxDecoration(
-            color: PosLotusClassicInvoicePdfLayout._goldLight,
-            borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
-            border: pw.Border.all(color: const PdfColor.fromInt(0xFFEAD6A0)),
-          ),
-          child: pw.Text(
-            number,
-            style: pw.TextStyle(
-              color: PosLotusClassicInvoicePdfLayout._gold,
-              fontSize: 11,
-              fontWeight: pw.FontWeight.bold,
-            ),
-          ),
-        ),
-        pw.SizedBox(width: 9),
-        pw.Expanded(
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Text(
-                title,
-                style: pw.TextStyle(
-                  color: PosLotusClassicInvoicePdfLayout._ink,
-                  fontSize: 13,
-                  fontWeight: pw.FontWeight.bold,
-                ),
-              ),
-              if (subtitle.trim().isNotEmpty) ...[
-                pw.SizedBox(height: 2),
-                pw.Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: pw.TextOverflow.clip,
-                  style: pw.TextStyle(
-                    color: PosLotusClassicInvoicePdfLayout._ink,
-                    fontSize: 8,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-              ],
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.center,
+          children: [
+            if (invoice.shouldPrintBrandMark &&
+                (name.isNotEmpty || invoice.shopLogoPath.isNotEmpty)) ...[
+              _brandMark(invoice, name),
+              pw.SizedBox(width: 13),
             ],
-          ),
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  if (name.isNotEmpty)
+                    pw.Text(name,
+                        tightBounds: true,
+                        style: pw.TextStyle(
+                          lineSpacing: 2,
+                          font: LotusPdfTheme.standardShopNameFont,
+                          fontWeight: pw.FontWeight.bold,
+                          fontSize: name.length > 30 ? 17 : 23,
+                          letterSpacing: .35,
+                          color: PdfColors.black,
+                        )),
+                  if (address.isNotEmpty)
+                    LotusStandardHeaderPrimitives.infoLine('location', address,
+                        maxLines: null),
+                  // Give long email addresses the full line at the same print size.
+                  if (email.length > 26)
+                    ...contact
+                  else if (contact.isNotEmpty)
+                    _letterheadLine(contact),
+                  if (registrations.isNotEmpty) _letterheadLine(registrations),
+                ],
+              ),
+            ),
+            pw.SizedBox(width: 12),
+            pw.Container(width: .5, height: 56, color: const PdfColorGrey(.65)),
+            pw.SizedBox(width: 12),
+            pw.SizedBox(width: 137, child: _documentReference(invoice)),
+          ],
         ),
+        pw.SizedBox(height: 7),
+        _jewelRule(),
       ],
     );
   }
+
+  pw.Widget _letterheadLine(List<pw.Widget> fields) {
+    if (fields.length == 1) return fields.single;
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        for (final (index, field) in fields.indexed) ...[
+          if (index > 0) pw.SizedBox(width: 8),
+          pw.Expanded(child: field),
+        ],
+      ],
+    );
+  }
+
+  pw.Widget _documentReference(PosInvoiceModel invoice) {
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.end,
+      children: [
+        pw.Text(_billTypeLabel(invoice),
+            style: _detailStyle.copyWith(fontSize: 14)),
+        pw.SizedBox(height: 4),
+        pw.Text('CUSTOMER COPY', style: _detailStyle),
+        if (invoice.billType == BillType.gst &&
+            invoice.gstPricingMode == GstPricingMode.inclusive)
+          pw.Text('GST INCLUDED', style: _detailStyle),
+      ],
+    );
+  }
+
+  pw.Widget _brandMark(PosInvoiceModel invoice, String name) {
+    final logo = _loadLogoImage(invoice.shopLogoPath);
+    final circle = invoice.shopLogoShape.trim().toLowerCase() == 'circle';
+    final mark = logo != null
+        ? pw.Image(logo, fit: pw.BoxFit.contain)
+        : pw.Container(
+            alignment: pw.Alignment.center,
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: const PdfColorGrey(.4), width: .6),
+              shape: circle ? pw.BoxShape.circle : pw.BoxShape.rectangle,
+            ),
+            child: pw.Text(_initials(name),
+                style: pw.TextStyle(
+                  font: LotusPdfTheme.standardShopNameFont,
+                  fontSize: 22,
+                  color: PdfColors.black,
+                )),
+          );
+    return pw.SizedBox(
+        width: 61, height: 61, child: circle ? pw.ClipOval(child: mark) : mark);
+  }
+
+  // A single thin vector ornament prints at the printer's native resolution.
+  pw.Widget _jewelRule() => pw.CustomPaint(
+        size: const PdfPoint(double.infinity, 9),
+        painter: (canvas, size) {
+          final x = size.x / 2;
+          canvas
+            ..setStrokeColor(const PdfColorGrey(.24))
+            ..setLineWidth(.55)
+            ..drawLine(0, 4.5, x - 11, 4.5)
+            ..drawLine(x + 11, 4.5, size.x, 4.5)
+            ..moveTo(x - 6, 5.5)
+            ..lineTo(x - 3.5, 8.5)
+            ..lineTo(x + 3.5, 8.5)
+            ..lineTo(x + 6, 5.5)
+            ..lineTo(x, .5)
+            ..closePath()
+            ..drawLine(x - 6, 5.5, x + 6, 5.5)
+            ..moveTo(x - 3.5, 8.5)
+            ..lineTo(x - 2, 5.5)
+            ..lineTo(x, .5)
+            ..lineTo(x + 2, 5.5)
+            ..lineTo(x + 3.5, 8.5)
+            ..strokePath();
+        },
+      );
 }

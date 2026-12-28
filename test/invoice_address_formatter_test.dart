@@ -32,6 +32,63 @@ void main() {
     );
   });
 
+  test('customer details group the state and PIN on their own line', () {
+    for (final tail in ['Bihar, 800027', 'Bihar 800027', 'Bihar - 800027']) {
+      expect(
+        InvoiceAddressFormatter.customerAddressLines(
+            'Main Road, Patna, $tail, India'),
+        'Main Road, Patna\nBihar 800027',
+      );
+    }
+    expect(
+        InvoiceAddressFormatter.customerAddressLines(
+            'Noida, Uttar Pradesh, 201301'),
+        'Noida\nUttar Pradesh 201301');
+    expect(
+        InvoiceAddressFormatter.customerAddressLines(
+            'Srinagar, Jammu & Kashmir, 190001'),
+        'Srinagar\nJammu & Kashmir 190001');
+    expect(InvoiceAddressFormatter.customerAddressLines('Patna, BIHAR'),
+        'Patna\nBIHAR');
+  });
+
+  test('inline state codes use the address line without repeating the state',
+      () {
+    for (final tail in [
+      'Uttar Pradesh 201301',
+      'UP, 201301',
+      'Uttar Pradesh (09) 201301'
+    ]) {
+      expect(
+          InvoiceAddressFormatter.customerAddressLines('Noida, $tail',
+              stateCode: '09'),
+          'Noida\nUttar Pradesh (09) 201301');
+    }
+    expect(
+        InvoiceAddressFormatter.customerAddressLines('Road 09, Patna, 800001',
+            stateCode: '10'),
+        'Road 09, Patna\nBihar (10) 800001');
+    expect(
+        InvoiceAddressFormatter.customerAddressLines(
+            'Main Road, New Delhi 110001',
+            stateCode: '07'),
+        'Main Road\nNew Delhi (07) 110001');
+  });
+
+  test('customer details preserve partial addresses without inventing a state',
+      () {
+    for (final text in [
+      '',
+      'Bihar 800027',
+      'Main Road, Patna',
+      'Bihar Road',
+      'New Delhi 110001',
+      'Patna, 800027'
+    ]) {
+      expect(InvoiceAddressFormatter.customerAddressLines(text), text);
+    }
+  });
+
   test('legacy address removes the trailing country without altering street',
       () {
     expect(

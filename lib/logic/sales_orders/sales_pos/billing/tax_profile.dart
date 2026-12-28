@@ -3,10 +3,12 @@ part of '../pos_billing_controller.dart';
 extension _TaxProfile on PosBillingController {
   String get _effectivePlaceOfSupplyStateCode {
     final resolved = GstJurisdictionResolver.firstStateCode([
+      if (isGstInvoice && gstCtrl.text.trim().isEmpty && !isEditingExistingBill)
+        GstJurisdictionResolver.stateCodeFromAddress(customerAddressForInvoice),
       _placeOfSupplyStateCode,
       selectedCustomer?.gstNumber,
       selectedCustomer?.state,
-      cityCtrl.text,
+      GstJurisdictionResolver.stateCodeFromAddress(cityCtrl.text),
       _shopStateCode,
     ]);
     return resolved;

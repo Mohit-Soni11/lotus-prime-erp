@@ -68,6 +68,7 @@ extension _ThermalTotals on _PosInvoicePdfDocumentBuilder {
   }
 
   pw.Widget _thermalPayments(PosInvoiceModel invoice, double fontSize) {
+    final status = PosInvoiceFinancialBreakdown.status(invoice);
     final duePaymentDateLabel =
         PosInvoiceFinancialBreakdown.duePaymentDateLabel(invoice);
     return pw.Column(
@@ -93,22 +94,20 @@ extension _ThermalTotals on _PosInvoicePdfDocumentBuilder {
             DateFormat('dd MMM yyyy').format(invoice.lastDuePaymentAt!),
             fontSize,
           ),
-        _thermalKeyValue('Paid', _thermalMoney(invoice.totalPaid), fontSize),
-        if (invoice.balanceDue > posInvoiceMoneyEpsilon)
-          _thermalKeyValue(
-            'Balance Due',
-            _thermalMoney(invoice.balanceDue),
-            fontSize,
-            boldValue: true,
-          )
-        else
-          _thermalKeyValue(
-            'Status',
-            'PAID',
-            fontSize,
+        _thermalPaymentTotal(PosInvoiceFinancialBreakdown.totalPaymentApplied,
+            invoice.totalPaid, fontSize),
+        _thermalKeyValue('Status', status.label, fontSize,
             boldLabel: true,
             boldValue: true,
-          ),
+            valueColor: status.isDue ? PosInvoiceDetails.dueRed : null),
+        if (status.isDue)
+          _thermalPaymentTotal(PosInvoiceFinancialBreakdown.dueBalance,
+              invoice.balanceDue, fontSize,
+              color: PosInvoiceDetails.dueRed),
+        if (status.isDue && invoice.promiseDate != null)
+          _thermalKeyValue(PosInvoiceFinancialBreakdown.paymentDueBy,
+              DateFormat('dd MMM yyyy').format(invoice.promiseDate!), fontSize,
+              boldValue: true, valueColor: PosInvoiceDetails.dueRed),
         if (invoice.changeSettlementMethod != null &&
             invoice.changeSettlementAmount > posInvoiceMoneyEpsilon) ...[
           _thermalKeyValue(
@@ -177,12 +176,34 @@ extension _ThermalTotals on _PosInvoicePdfDocumentBuilder {
     );
   }
 
+  // Let the amount take its natural width on narrow receipt rolls.
+  pw.Widget _thermalPaymentTotal(String label, double amount, double fontSize,
+      {PdfColor? color}) {
+    final style = pw.TextStyle(
+      fontSize: fontSize,
+      color: color,
+      fontWeight: pw.FontWeight.bold,
+    );
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 1.2),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(child: pw.Text(label, style: style)),
+          pw.SizedBox(width: 4),
+          pw.Text(_thermalMoney(amount), style: style),
+        ],
+      ),
+    );
+  }
+
   pw.Widget _thermalKeyValue(
     String label,
     String value,
     double fontSize, {
     bool boldLabel = false,
     bool boldValue = false,
+    PdfColor? valueColor,
   }) {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 1.2),
@@ -190,7 +211,7 @@ extension _ThermalTotals on _PosInvoicePdfDocumentBuilder {
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           pw.SizedBox(
-            width: 58,
+            width: fontSize * 8.2,
             child: pw.Text(
               label,
               style: pw.TextStyle(
@@ -206,6 +227,7 @@ extension _ThermalTotals on _PosInvoicePdfDocumentBuilder {
               textAlign: pw.TextAlign.right,
               style: pw.TextStyle(
                 fontSize: fontSize,
+                color: valueColor,
                 fontWeight: boldValue ? pw.FontWeight.bold : null,
               ),
             ),

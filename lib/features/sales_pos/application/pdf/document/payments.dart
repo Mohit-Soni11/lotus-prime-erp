@@ -100,7 +100,6 @@ extension _Payments on _PosInvoicePdfDocumentBuilder {
   }
 
   pw.Widget _pdfPaymentBlock(PosInvoiceModel invoice) {
-    final totalCashPaid = invoice.totalPaid;
     final duePaymentDateLabel =
         PosInvoiceFinancialBreakdown.duePaymentDateLabel(invoice);
     final hasChangeSettlement = invoice.changeSettlementMethod != null &&
@@ -117,8 +116,7 @@ extension _Payments on _PosInvoicePdfDocumentBuilder {
         {'label': 'Due Collection', 'amount': invoice.dueCollectionPaid},
     ];
 
-    final hasDue = invoice.balanceDue > posInvoiceMoneyEpsilon;
-    final isPaid = !hasDue;
+    final status = PosInvoiceFinancialBreakdown.status(invoice);
 
     return pw.Container(
       padding: const pw.EdgeInsets.all(14),
@@ -141,7 +139,7 @@ extension _Payments on _PosInvoicePdfDocumentBuilder {
                   color: _PosInvoicePdfDocumentBuilder._pdfTextColor,
                 ),
               ),
-              if (isPaid)
+              if (status.isPaid)
                 pw.Container(
                   padding:
                       const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -233,38 +231,37 @@ extension _Payments on _PosInvoicePdfDocumentBuilder {
             _pdfChangeSettlementBlock(invoice),
             pw.SizedBox(height: 10),
           ],
-          if (payments.length > 1) ...[
-            pw.Divider(
-                color: _PosInvoicePdfDocumentBuilder._pdfLightBorderColor,
-                thickness: 0.5),
-            pw.SizedBox(height: 4),
-            pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Text(
-                  'Total Paid',
-                  style: const pw.TextStyle(
-                    fontSize: _PosInvoicePdfDocumentBuilder._pdfBodySize,
-                    color: _PosInvoicePdfDocumentBuilder._pdfTextColor,
-                  ),
+          pw.Divider(
+              color: _PosInvoicePdfDocumentBuilder._pdfLightBorderColor,
+              thickness: 0.5),
+          pw.SizedBox(height: 4),
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(
+                PosInvoiceFinancialBreakdown.totalPaymentApplied,
+                style: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold,
+                  fontSize: _PosInvoicePdfDocumentBuilder._pdfBodySize,
+                  color: _PosInvoicePdfDocumentBuilder._pdfTextColor,
                 ),
-                pw.Text(
-                  PosInvoicePdfValueFormatter.rupees(totalCashPaid),
-                  style: pw.TextStyle(
-                    fontSize: _PosInvoicePdfDocumentBuilder._pdfBodySize,
-                    fontWeight: pw.FontWeight.bold,
-                    color: _PosInvoicePdfDocumentBuilder._pdfTextColor,
-                  ),
+              ),
+              pw.Text(
+                PosInvoicePdfValueFormatter.rupees(invoice.totalPaid),
+                style: pw.TextStyle(
+                  fontSize: _PosInvoicePdfDocumentBuilder._pdfBodySize,
+                  fontWeight: pw.FontWeight.bold,
+                  color: _PosInvoicePdfDocumentBuilder._pdfTextColor,
                 ),
-              ],
-            ),
-            pw.SizedBox(height: 6),
-          ],
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 6),
           pw.Divider(
               color: _PosInvoicePdfDocumentBuilder._pdfBorderColor,
               thickness: 0.8),
           pw.SizedBox(height: 6),
-          if (hasDue) ...[
+          if (status.isDue) ...[
             pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
@@ -272,19 +269,19 @@ extension _Payments on _PosInvoicePdfDocumentBuilder {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      'Balance Outstanding',
+                      PosInvoiceFinancialBreakdown.dueBalance,
                       style: pw.TextStyle(
                         fontSize: _PosInvoicePdfDocumentBuilder._pdfBodySize,
                         fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.red700,
+                        color: PosInvoiceDetails.dueRed,
                       ),
                     ),
                     if (invoice.promiseDate != null)
                       pw.Text(
-                        'Pay by: ${invoice.promiseDate!.day.toString().padLeft(2, '0')}/${invoice.promiseDate!.month.toString().padLeft(2, '0')}/${invoice.promiseDate!.year}',
+                        '${PosInvoiceFinancialBreakdown.paymentDueBy}: ${DateFormat('dd MMM yyyy').format(invoice.promiseDate!)}',
                         style: const pw.TextStyle(
                           fontSize: _PosInvoicePdfDocumentBuilder._pdfLabelSize,
-                          color: _PosInvoicePdfDocumentBuilder._pdfTextColor,
+                          color: PosInvoiceDetails.dueRed,
                         ),
                       ),
                   ],
@@ -294,7 +291,7 @@ extension _Payments on _PosInvoicePdfDocumentBuilder {
                   style: pw.TextStyle(
                     fontSize: _PosInvoicePdfDocumentBuilder._pdfGrandValueSize,
                     fontWeight: pw.FontWeight.bold,
-                    color: PdfColors.red700,
+                    color: PosInvoiceDetails.dueRed,
                   ),
                 ),
               ],

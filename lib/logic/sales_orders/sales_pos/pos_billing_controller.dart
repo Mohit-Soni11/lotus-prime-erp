@@ -16,6 +16,7 @@ import '../../../features/sales_pos/domain/services/sales_invoice_tax_policy.dar
 import '../../../features/sales_pos/domain/use_cases/calculate_pos_totals.dart';
 import '../../../features/sales_pos/domain/use_cases/pos_metal_tax_breakdown.dart';
 import '../../../features/sales_pos/domain/use_cases/validate_pos_invoice_readiness.dart';
+import '../../../core/formatting/invoice_address_formatter.dart';
 import '../../../core/tax/gst_jurisdiction.dart';
 import '../../../models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 import '../../../models/sales_orders/sales_pos_models/pos_invoice_model.dart';
@@ -73,6 +74,55 @@ class PosBillingController extends ChangeNotifier with _BillingInputs {
     }
     _cachedTotals = null;
     super.notifyListeners();
+  }
+
+  bool _recipientDetailsRequested = false;
+  bool get canRequestRecipientDetails =>
+      isGstInvoice &&
+      !isB2BTaxInvoice &&
+      gstCtrl.text.trim().isEmpty &&
+      !SalesInvoiceTaxPolicy.requiresRecipientDetails(
+          billType, taxableAmount, gstCtrl.text);
+  bool get recipientDetailsRequested =>
+      _recipientDetailsRequested && canRequestRecipientDetails;
+
+  void setRecipientDetailsRequested(bool requested) {
+    if (_recipientDetailsRequested == requested) return;
+    _recipientDetailsRequested = requested;
+    notifyListeners();
+  }
+
+  String get customerAddressForInvoice {
+    final enteredAddress = InvoiceAddressFormatter.withoutCountry(
+      cityCtrl.text,
+    );
+    final selectedCustomer = this.selectedCustomer;
+    final selectedAddress = selectedCustomer == null
+        ? ''
+        : InvoiceAddressFormatter.fromParts(
+            street: selectedCustomer.addressLine1,
+            addressLine2: selectedCustomer.addressLine2,
+            city: selectedCustomer.city,
+            state: selectedCustomer.state,
+            pincode: selectedCustomer.pincode,
+          );
+    if (selectedAddress.isEmpty) return enteredAddress;
+    if (enteredAddress.isEmpty) return selectedAddress;
+
+    final normalizedEntered = _normalizeAddressForComparison(enteredAddress);
+    final normalizedSelected = _normalizeAddressForComparison(selectedAddress);
+    final normalizedCity =
+        _normalizeAddressForComparison(selectedCustomer?.city ?? '');
+    if (normalizedSelected.length > normalizedEntered.length &&
+        (normalizedEntered == normalizedCity ||
+            normalizedSelected.contains(normalizedEntered))) {
+      return selectedAddress;
+    }
+    return enteredAddress;
+  }
+
+  String _normalizeAddressForComparison(String value) {
+    return value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
   }
 
   String get shopStateCode => _shopStateCode;

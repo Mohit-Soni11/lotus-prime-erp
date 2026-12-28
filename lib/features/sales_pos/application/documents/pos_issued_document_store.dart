@@ -21,6 +21,8 @@ class PosIssuedDocumentStore {
     required String format,
     required double paidAmount,
     required double dueAmount,
+    String? customerAddress,
+    bool recipientDetailsRequested = false,
   }) async {
     if (revision) {
       await _archive.saveRevision(
@@ -43,6 +45,8 @@ class PosIssuedDocumentStore {
       billNo,
       {
         'templateId': templateId,
+        if (customerAddress != null) 'customerAddress': customerAddress,
+        'recipientDetailsRequested': recipientDetailsRequested,
         'format': format,
         'paidAmount': paidAmount,
         'dueAmount': dueAmount,

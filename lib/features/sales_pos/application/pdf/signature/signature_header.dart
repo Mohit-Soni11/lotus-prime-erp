@@ -2,6 +2,7 @@ part of '../pos_lotus_signature_invoice_pdf_layout.dart';
 
 extension _SignatureHeader on PosLotusSignatureInvoicePdfLayout {
   pw.Widget _header(PosInvoiceModel invoice) {
+    final name = _fallback(invoice.printShopName, invoice.shopName);
     final addressLines = _addressLines(invoice);
     final phoneLine = _shopPhoneLine(invoice);
     final emailLine = _shopEmailLine(invoice);
@@ -37,11 +38,9 @@ extension _SignatureHeader on PosLotusSignatureInvoicePdfLayout {
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
                       pw.Text(
-                        _fallback(invoice.printShopName, invoice.shopName),
-                        maxLines: 1,
-                        overflow: pw.TextOverflow.clip,
+                        name,
                         style: pw.TextStyle(
-                          fontSize: 24,
+                          fontSize: name.length > 22 ? 14 : 24,
                           fontWeight: pw.FontWeight.bold,
                           letterSpacing: 0.8,
                           color: PosLotusSignatureInvoicePdfLayout._ink,
@@ -93,7 +92,18 @@ extension _SignatureHeader on PosLotusSignatureInvoicePdfLayout {
                         ),
                       ),
                       pw.SizedBox(height: 13),
-                      _invoiceMeta('Invoice No.', invoice.invoiceNumber),
+                      if (invoice.invoiceNumber.length > 10)
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.only(bottom: 5),
+                          child: pw.Text(
+                              'Invoice No.\n${invoice.invoiceNumber}',
+                              textAlign: pw.TextAlign.right,
+                              style: pw.TextStyle(
+                                  fontSize: 9.8,
+                                  fontWeight: pw.FontWeight.bold)),
+                        )
+                      else
+                        _invoiceMeta('Invoice No.', invoice.invoiceNumber),
                       _invoiceMeta(
                         'Invoice Date',
                         PosLotusSignatureInvoicePdfLayout._dateFormat
@@ -173,6 +183,7 @@ extension _SignatureHeader on PosLotusSignatureInvoicePdfLayout {
   }
 
   pw.Widget _customerAndInvoiceDetails(PosInvoiceModel invoice) {
+    final supply = PosInvoiceSupply.fromInvoice(invoice);
     final status = PosInvoiceFinancialBreakdown.status(invoice);
     final statusColor = status.isDue
         ? PosLotusSignatureInvoicePdfLayout._danger
@@ -190,6 +201,7 @@ extension _SignatureHeader on PosLotusSignatureInvoicePdfLayout {
                 'Customer Name',
                 _fallback(invoice.customerName, 'Walk-in Customer'),
                 valueFontSize: 10.6,
+                valueMaxLines: null,
               ),
               if (invoice.customerMobile.trim().isNotEmpty)
                 _detailLine(
@@ -197,9 +209,8 @@ extension _SignatureHeader on PosLotusSignatureInvoicePdfLayout {
                   'Mobile',
                   _formatPhone(invoice.customerMobile),
                 ),
-              if (invoice.printCustomerAddress.isNotEmpty)
-                _addressDetailLine(
-                    _formatCustomerAddress(invoice.printCustomerAddress)),
+              if (supply.address.isNotEmpty)
+                _addressDetailLine(supply.address, label: supply.addressLabel),
               if (invoice.shouldPrintTaxRegistrationDetails &&
                   invoice.customerGstin.trim().isNotEmpty)
                 _detailLine(
@@ -211,36 +222,42 @@ extension _SignatureHeader on PosLotusSignatureInvoicePdfLayout {
             ],
           ),
         ),
-        pw.SizedBox(width: 14),
-        pw.Expanded(
-          child: _outlinedBox(
-            'INVOICE DETAILS',
-            [
-              _detailLine(
-                'location',
-                'Place of Supply',
-                _stateText(invoice),
-              ),
-              if (!suppressPaymentSettlement)
-                _detailLine(
-                  'status',
-                  'Payment Status',
-                  status.label,
-                  valueColor: statusColor,
-                ),
-              if (!suppressPaymentSettlement &&
-                  status.isDue &&
-                  invoice.promiseDate != null)
-                _detailLine(
-                  'calendar',
-                  'Due Date',
-                  _dueDate(invoice),
-                  valueColor: PosLotusSignatureInvoicePdfLayout._danger,
-                  showDivider: false,
-                ),
-            ],
+        if (supply.place.isNotEmpty || !suppressPaymentSettlement) ...[
+          pw.SizedBox(width: 14),
+          pw.Expanded(
+            child: _outlinedBox(
+              'INVOICE DETAILS',
+              [
+                if (supply.place.isNotEmpty)
+                  _detailLine(
+                    'location',
+                    'Place of Supply',
+                    supply.place,
+                    valueMaxLines: null,
+                    showDivider: !suppressPaymentSettlement,
+                  ),
+                if (!suppressPaymentSettlement)
+                  _detailLine(
+                    'status',
+                    'Payment Status',
+                    status.label,
+                    valueColor: statusColor,
+                    showDivider: status.isDue && invoice.promiseDate != null,
+                  ),
+                if (!suppressPaymentSettlement &&
+                    status.isDue &&
+                    invoice.promiseDate != null)
+                  _detailLine(
+                    'calendar',
+                    PosInvoiceFinancialBreakdown.paymentDueBy,
+                    _dueDate(invoice),
+                    valueColor: PosLotusSignatureInvoicePdfLayout._danger,
+                    showDivider: false,
+                  ),
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

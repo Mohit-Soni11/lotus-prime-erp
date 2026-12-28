@@ -8,6 +8,7 @@
 // -----------------------------------------------------------------------------
 
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:lotus_erp/core/storage/app_storage_paths.dart';
@@ -19,6 +20,9 @@ import '../../../../../../../helpers/basic_info/basic_info_validators.dart';
 import '../../../../../theme/settings/shop_setup/tabs/basic_info_tab/basic_info_strings.dart';
 
 class BasicInfoLogic {
+  BasicInfoLogic({this.supportDirectory = AppStoragePaths.supportDirectory});
+  final Future<Directory> Function() supportDirectory;
+
   // --- 🚀 UPGRADE: GRANULAR STATE NOTIFIERS (Zero-Lag UI Fix) ---
   final ValueNotifier<bool> enterpriseLocked = ValueNotifier(true);
   final ValueNotifier<bool> commLocked = ValueNotifier(true);
@@ -52,7 +56,6 @@ class BasicInfoLogic {
 
   // --- FILE HANDLING (Pure Logic) ---
   Future<String?> updateLogo(File? file, String shape) async {
-    logoShape.value = _normalizeShape(shape, "circle");
     if (file == null) {
       logoFile.value = null;
       _logoRemoved = true;
@@ -62,12 +65,12 @@ class BasicInfoLogic {
     if (size > _maxFileSize) return BasicInfoStrings.errFileTooLarge;
 
     logoFile.value = await _persistIdentityImage(file, "shop_logo");
+    logoShape.value = _normalizeShape(shape, "circle");
     _logoRemoved = false;
     return null;
   }
 
   Future<String?> updateSignature(File? file, String shape) async {
-    signatureShape.value = _normalizeShape(shape, "square");
     if (file == null) {
       signatureFile.value = null;
       _signatureRemoved = true;
@@ -78,6 +81,7 @@ class BasicInfoLogic {
 
     signatureFile.value =
         await _persistIdentityImage(file, "authorized_signature");
+    signatureShape.value = _normalizeShape(shape, "square");
     _signatureRemoved = false;
     return null;
   }
@@ -227,7 +231,7 @@ class BasicInfoLogic {
   }
 
   Future<File> _persistIdentityImage(File source, String fileStem) async {
-    final supportDir = await AppStoragePaths.supportDirectory();
+    final supportDir = await supportDirectory();
     final identityDir = Directory(p.join(supportDir.path, "shop_identity"));
     await identityDir.create(recursive: true);
     final extension = p.extension(source.path).toLowerCase();
@@ -235,23 +239,23 @@ class BasicInfoLogic {
         extension == ".jpg" || extension == ".jpeg" || extension == ".png"
             ? extension
             : ".png";
-    for (final entry in identityDir.listSync()) {
-      if (entry is File && p.basename(entry.path).startsWith("${fileStem}_")) {
-        try {
-          await entry.delete();
-        } catch (_) {
-          // A stale cached file should not block the new identity image.
-        }
-      }
+    // Referenced files can still belong to a saved profile or a past invoice.
+    // Reuse identical content and publish only a completely written image.
+    final bytes = await source.readAsBytes();
+    final target = File(p.join(identityDir.path,
+        "${fileStem}_${sha256.convert(bytes)}$safeExtension"));
+    if (await target.exists() &&
+        listEquals(await target.readAsBytes(), bytes)) {
+      return target;
     }
-    final target = File(
-      p.join(
-        identityDir.path,
-        "${fileStem}_${DateTime.now().millisecondsSinceEpoch}$safeExtension",
-      ),
-    );
-    await target.writeAsBytes(await source.readAsBytes(), flush: true);
-    return target;
+    final staging =
+        File('${target.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
+    try {
+      await staging.writeAsBytes(bytes, flush: true);
+      return await staging.rename(target.path);
+    } finally {
+      if (await staging.exists()) await staging.delete();
+    }
   }
 
   // --- MEMORY CLEANUP ---

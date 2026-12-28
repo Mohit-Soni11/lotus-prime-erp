@@ -2,80 +2,92 @@ part of 'professional_photo_widget.dart';
 
 extension _ProfessionalPhotoWidgetPhotoActions
     on _ProfessionalPhotoUploadSystemState {
-  Future<void> _handleImagePick() async {
+  Future<void> _handleImagePick([File? existing]) async {
+    if (_isProcessing || _isLocked) return;
     _updateView(() => _isProcessing = true);
-
     try {
-      File? originalFile = await _logic.pickImageFromGallery();
-
-      if (originalFile == null) {
-        if (mounted) _updateView(() => _isProcessing = false);
+      final original = existing ?? await _logic.pickImageFromGallery();
+      if (!mounted || original == null) return;
+      if (kIsWeb) {
+        _showShapeSelectionDialog(original, onEdit: () => _handleImagePick());
         return;
       }
-
-      // 🚀 UPGRADE: Safe Platform Check
-      bool isDesktopOrWeb = kIsWeb ||
-          (!kIsWeb &&
-              (Platform.isWindows || Platform.isMacOS || Platform.isLinux));
-
-      if (isDesktopOrWeb) {
-        // Skip custom desktop crop on Web to prevent byte-saving errors
-        if (kIsWeb) {
-          if (mounted) {
-            _updateView(() => _isProcessing = false);
-            _showShapeSelectionDialog(originalFile,
-                onEdit: () => _handleImagePick());
-          }
-        } else {
-          final bytes = await originalFile.readAsBytes();
-          if (mounted) {
-            _updateView(() => _isProcessing = false);
-            _showDesktopCropDialog(bytes, originalFile);
-          }
-        }
-      } else {
-        File? croppedFile = await _logic.cropImageMobile(
-            originalFile, BasicInfoColors.goldAccent);
-        if (mounted) {
-          _updateView(() => _isProcessing = false);
-          if (croppedFile != null) {
-            _showShapeSelectionDialog(croppedFile,
-                onEdit: () => _handleImagePick());
+      final bytes = await original.readAsBytes();
+      if (!mounted) return;
+      final result = await showDialog<ShopImageResult>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => ShopImageCropDialog(
+          bytes: bytes,
+          isSignature: widget.isSignature,
+          initialShape: _currentShape,
+          reEditing: existing != null,
+        ),
+      );
+      if (result == null || !mounted) return;
+      final file = await _logic.saveCroppedBitmap(result.bytes);
+      try {
+        if (mounted) await _saveImage(file, result.shape);
+      } finally {
+        if (_selectedImage?.path != file.path) {
+          try {
+            await file.delete();
+            await file.parent.delete();
+          } on FileSystemException {
+            // The normal cache cleanup will retry any locked staging files.
           }
         }
       }
-    } catch (e) {
-      if (mounted) {
-        _updateView(() => _isProcessing = false);
-        AppFeedback.show(
-          context,
-          type: AppFeedbackType.error,
-          message: e.toString(),
-        );
-      }
+    } catch (error) {
+      _reportError(error);
+    } finally {
+      if (mounted) _updateView(() => _isProcessing = false);
     }
   }
 
-  Future<void> _updateImage(File? newFile) async {
-    if (_isProcessing) return;
+  void _reportError(Object error) {
+    if (!mounted) return;
+    AppFeedback.show(
+      context,
+      type: AppFeedbackType.error,
+      message: error is FileSystemException
+          ? 'Cannot read or save this image. Check file access and available storage.'
+          : error.toString(),
+    );
+  }
 
+  Future<void> _saveImage(File? file, String shape) async {
+    final save = widget.onImageSaved;
+    final saved = save == null ? file : await save(file, shape);
+    if (!mounted) return;
+    _logic.clearImageCache(_selectedImage);
+    _updateView(() {
+      _selectedImage = saved;
+      _currentShape = shape;
+    });
+  }
+
+  Future<void> _updateImage(File? file, {String? shape}) async {
+    if (_isProcessing) return;
     _updateView(() => _isProcessing = true);
     try {
-      if (widget.onImageSaved != null) {
-        await widget.onImageSaved!(newFile, _currentShape);
-      }
-      _logic.clearImageCache(_selectedImage);
-      if (!mounted) return;
-      _updateView(() => _selectedImage = newFile);
+      await _saveImage(file, shape ?? _currentShape);
+    } catch (error) {
+      _reportError(error);
     } finally {
       if (mounted) _updateView(() => _isProcessing = false);
     }
   }
 
   void _showImageOptions() {
-    if (_isLocked) return;
+    if (_isLocked || _isProcessing) return;
+    if (_selectedImage == null) {
+      _handleImagePick();
+      return;
+    }
 
     showModalBottomSheet(
+      isScrollControlled: true,
       context: context,
       backgroundColor: BasicInfoColors.surfaceWhite,
       shape: const RoundedRectangleBorder(
@@ -84,7 +96,7 @@ extension _ProfessionalPhotoWidgetPhotoActions
       ),
       builder: (context) {
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: BasicInfoStyles.padAll20,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -92,8 +104,8 @@ extension _ProfessionalPhotoWidgetPhotoActions
                 Container(
                     width: 40, height: 4, color: BasicInfoColors.borderGrey300),
                 const SizedBox(height: 20),
-                Text(BasicInfoStrings.photoOptTitle,
-                    style: GoogleFonts.manrope(
+                Text(widget.title,
+                    style: const TextStyle(
                         fontSize: BasicInfoStyles.szHeader18,
                         fontWeight: FontWeight.bold,
                         color: BasicInfoColors.surfaceBlack)),
@@ -106,113 +118,36 @@ extension _ProfessionalPhotoWidgetPhotoActions
                       Navigator.pop(context);
                       _handleImagePick();
                     }),
-                if (_selectedImage != null)
+                if (!kIsWeb)
                   _buildOptionTile(
-                      icon: BasicInfoIcons.previewEye,
-                      label: BasicInfoStrings.photoOptPreview,
-                      color: BasicInfoColors.actionBlue,
-                      onTap: () {
-                        Navigator.pop(context);
-                        _showPreviewDialog();
-                      }),
-                if (_selectedImage != null)
-                  _buildOptionTile(
-                      icon: BasicInfoIcons.removeTrash,
-                      label: BasicInfoStrings.photoOptRemove,
-                      color: BasicInfoColors.btnDanger,
-                      onTap: () async {
-                        Navigator.pop(context);
-                        await _updateImage(null);
-                      }),
+                    icon: BasicInfoIcons.cropAction,
+                    label:
+                        widget.isSignature ? 'Adjust signature' : 'Adjust logo',
+                    color: BasicInfoColors.textDark,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _handleImagePick(_selectedImage);
+                    },
+                  ),
+                _buildOptionTile(
+                    icon: BasicInfoIcons.previewEye,
+                    label: BasicInfoStrings.photoOptPreview,
+                    color: BasicInfoColors.actionBlue,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _showPreviewDialog();
+                    }),
+                _buildOptionTile(
+                    icon: BasicInfoIcons.removeTrash,
+                    label: BasicInfoStrings.photoOptRemove,
+                    color: BasicInfoColors.btnDanger,
+                    onTap: () async {
+                      Navigator.pop(context);
+                      await _updateImage(null);
+                    }),
               ],
             ),
           ),
-        );
-      },
-    );
-  }
-
-  void _showDesktopCropDialog(
-      Uint8List originalImageBytes, File originalFileReference) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) {
-        final CropController localController = CropController();
-        bool isLocallyProcessing = false;
-
-        return StatefulBuilder(
-          builder: (context, setStateInternal) {
-            return Scaffold(
-              backgroundColor: BasicInfoColors.surfaceBlack,
-              appBar: AppBar(
-                backgroundColor: BasicInfoColors.surfaceBlack,
-                elevation: 0,
-                leading: IconButton(
-                  icon: const Icon(BasicInfoIcons.closeAction,
-                      color: BasicInfoColors.surfaceWhite),
-                  onPressed: () => Navigator.pop(context),
-                ),
-                title: const Text(BasicInfoStrings.photoAdjustTitle,
-                    style: TextStyle(
-                        color: BasicInfoColors.surfaceWhite,
-                        fontWeight: FontWeight.bold)),
-                actions: [
-                  if (isLocallyProcessing)
-                    const Center(
-                      child: Padding(
-                        padding: EdgeInsets.only(right: 20.0),
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                              color: BasicInfoColors.goldAccent,
-                              strokeWidth: 2),
-                        ),
-                      ),
-                    )
-                  else
-                    IconButton(
-                      icon: const Icon(BasicInfoIcons.checkAction,
-                          color: BasicInfoColors.goldAccent, size: 28),
-                      onPressed: () {
-                        setStateInternal(() => isLocallyProcessing = true);
-                        localController.crop();
-                      },
-                    )
-                ],
-              ),
-              body: Padding(
-                padding: BasicInfoStyles.padAll24,
-                child: Center(
-                  child: Crop(
-                    image: originalImageBytes,
-                    controller: localController,
-                    onCropped: (croppedData) async {
-                      if (croppedData.isNotEmpty) {
-                        File savedFile =
-                            await _logic.saveCroppedBitmap(croppedData);
-                        if (!context.mounted) return;
-                        Navigator.pop(context);
-                        _showShapeSelectionDialog(savedFile,
-                            onEdit: () => _showDesktopCropDialog(
-                                originalImageBytes, originalFileReference));
-                      } else {
-                        setStateInternal(() => isLocallyProcessing = false);
-                      }
-                    },
-                    aspectRatio: 1,
-                    baseColor: BasicInfoColors.surfaceBlack,
-                    maskColor: BasicInfoColors.overlayDark,
-                    radius: 0,
-                    interactive: true,
-                    cornerDotBuilder: (size, edgeAlignment) =>
-                        const DotControl(color: BasicInfoColors.goldAccent),
-                  ),
-                ),
-              ),
-            );
-          },
         );
       },
     );
@@ -233,8 +168,8 @@ extension _ProfessionalPhotoWidgetPhotoActions
               surfaceTintColor: BasicInfoColors.transparent,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(BasicInfoStyles.rCard)),
-              title: Text(BasicInfoStrings.photoFinalizeTitle,
-                  style: GoogleFonts.manrope(
+              title: const Text(BasicInfoStrings.photoFinalizeTitle,
+                  style: TextStyle(
                       fontWeight: FontWeight.w800,
                       color: BasicInfoColors.surfaceBlack,
                       fontSize: BasicInfoStyles.szTitle20)),
@@ -254,7 +189,7 @@ extension _ProfessionalPhotoWidgetPhotoActions
                         image: DecorationImage(
                             image: _getSafeImageProvider(
                                 tempImage), // 🚀 UPGRADE: Web-Safe
-                            fit: BoxFit.cover),
+                            fit: BoxFit.contain),
                         border: Border.all(
                             color: BasicInfoColors.goldAccent, width: 3),
                         boxShadow: [
@@ -267,8 +202,8 @@ extension _ProfessionalPhotoWidgetPhotoActions
                         ]),
                   ),
                   const SizedBox(height: 24),
-                  Text(BasicInfoStrings.photoShapeLabel,
-                      style: GoogleFonts.inter(
+                  const Text(BasicInfoStrings.photoShapeLabel,
+                      style: TextStyle(
                           fontSize: BasicInfoStyles.szFieldLabel,
                           fontWeight: FontWeight.w600,
                           color: BasicInfoColors.textGrey700)),
@@ -327,10 +262,7 @@ extension _ProfessionalPhotoWidgetPhotoActions
                       ),
                       onPressed: () async {
                         Navigator.pop(context);
-                        _updateView(() {
-                          _currentShape = tempShape;
-                        });
-                        await _updateImage(tempImage);
+                        await _updateImage(tempImage, shape: tempShape);
                       },
                       child: const Text(BasicInfoStrings.btnSavePhoto,
                           style: TextStyle(
@@ -359,20 +291,22 @@ extension _ProfessionalPhotoWidgetPhotoActions
             child: Hero(
               tag: _dynamicHeroTag, // 🚀 UPGRADE: Dynamic Tag
               child: Container(
-                width: 300,
+                width:
+                    widget.isSignature && _currentShape != 'circle' ? 640 : 300,
                 height: 300,
                 decoration: BoxDecoration(
                     color: BasicInfoColors.surfaceWhite,
                     shape: _currentShape == 'circle'
                         ? BoxShape.circle
                         : BoxShape.rectangle,
-                    borderRadius: _currentShape == 'square'
-                        ? BorderRadius.circular(BasicInfoStyles.rCard)
-                        : null,
+                    borderRadius:
+                        widget.isSignature && _currentShape == 'square'
+                            ? BorderRadius.circular(BasicInfoStyles.rCard)
+                            : null,
                     image: DecorationImage(
                         image: _getSafeImageProvider(
                             _selectedImage!), // 🚀 UPGRADE: Web-Safe
-                        fit: BoxFit.cover),
+                        fit: BoxFit.contain),
                     boxShadow: const [
                       BoxShadow(
                           color: Colors.black45,

@@ -107,16 +107,6 @@ extension _SignatureFormatting on PosLotusSignatureInvoicePdfLayout {
     return cleaned.join(', ');
   }
 
-  String _formatCustomerAddress(String value) {
-    return _formatAddressTail(
-      value
-          .split(',')
-          .map(_clean)
-          .where((part) => part.isNotEmpty)
-          .toList(growable: false),
-    );
-  }
-
   String _formatPhone(String value) {
     final cleaned = _clean(value);
     if (cleaned.isEmpty) return '';
@@ -190,10 +180,6 @@ extension _SignatureFormatting on PosLotusSignatureInvoicePdfLayout {
       return '${metals.first.displayName.toUpperCase()} INVOICE';
     }
     return 'JEWELLERY INVOICE';
-  }
-
-  String _stateText(PosInvoiceModel invoice) {
-    return _fallback(invoice.placeOfSupply, invoice.customerStateCode);
   }
 
   String _dueDate(PosInvoiceModel invoice) {

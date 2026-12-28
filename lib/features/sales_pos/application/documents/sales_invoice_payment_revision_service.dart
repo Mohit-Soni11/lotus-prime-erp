@@ -106,6 +106,15 @@ class SalesInvoicePaymentRevisionService {
         invoiceDate: bill.billDate,
         customerName: bill.customerName ?? invoice.customerName,
         customerMobile: bill.mobile ?? invoice.customerMobile,
+        customerCity:
+            metadata?['customerAddress'] as String? ?? invoice.customerCity,
+        recipientDetailsRequested:
+            metadata?['recipientDetailsRequested'] == true,
+        promiseDate: bill.promiseDate,
+        cgst: bill.cgstAmount,
+        sgst: bill.sgstAmount,
+        totalGst: bill.gstAmount,
+        taxableAmount: bill.taxableAmount,
         customerGstin: bill.customerGstinSnapshot ?? invoice.customerGstin,
         customerStateCode:
             bill.customerStateCodeSnapshot ?? invoice.customerStateCode,
@@ -142,6 +151,8 @@ class SalesInvoicePaymentRevisionService {
         {
           'templateId': templateId,
           'format': format.name,
+          'customerAddress': revisedInvoice.printCustomerAddress,
+          'recipientDetailsRequested': revisedInvoice.recipientDetailsRequested,
           'paidAmount': bill.paidAmount,
           'dueAmount': bill.dueAmount,
           'lastDuePaymentAt': paymentDateText,

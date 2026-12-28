@@ -18,6 +18,7 @@ class PosHoldBillModel {
   final String customerName;
   final String customerMobile;
   final String customerCity;
+  final bool recipientDetailsRequested;
   final String customerPan;
   final String customerGst;
   final String placeOfSupplyStateCode;
@@ -52,6 +53,7 @@ class PosHoldBillModel {
     required this.customerName,
     required this.customerMobile,
     required this.customerCity,
+    this.recipientDetailsRequested = false,
     required this.customerPan,
     required this.customerGst,
     this.placeOfSupplyStateCode = '',
@@ -90,6 +92,7 @@ class PosHoldBillModel {
       'customerName': customerName,
       'customerMobile': customerMobile,
       'customerCity': customerCity,
+      'recipientDetailsRequested': recipientDetailsRequested,
       'customerPan': customerPan,
       'customerGst': customerGst,
       'placeOfSupplyStateCode': placeOfSupplyStateCode,
@@ -140,6 +143,7 @@ class PosHoldBillModel {
       customerName: (json['customerName'] ?? '').toString(),
       customerMobile: (json['customerMobile'] ?? '').toString(),
       customerCity: (json['customerCity'] ?? '').toString(),
+      recipientDetailsRequested: json['recipientDetailsRequested'] == true,
       customerPan: (json['customerPan'] ?? '').toString(),
       customerGst: (json['customerGst'] ?? '').toString(),
       placeOfSupplyStateCode: (json['placeOfSupplyStateCode'] ?? '').toString(),

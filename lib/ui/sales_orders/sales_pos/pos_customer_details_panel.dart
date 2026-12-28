@@ -247,7 +247,9 @@ class _PosCustomerDetailsPanelState extends State<PosCustomerDetailsPanel>
                     );
                     final address = _buildInput(
                       label: "ADDRESS",
-                      hint: "Customer address",
+                      hint: widget.ctrl.isGstInvoice
+                          ? "Delivery address, state, PIN"
+                          : "Customer address",
                       controller: widget.ctrl.cityCtrl,
                       icon: SalesPosIcons.cityLocation,
                     );
@@ -303,6 +305,21 @@ class _PosCustomerDetailsPanelState extends State<PosCustomerDetailsPanel>
                           create
                         ]);
                   }),
+                  if (widget.ctrl.canRequestRecipientDetails)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        dense: true,
+                        visualDensity: VisualDensity.compact,
+                        title: const Text(
+                            'Print state code with address at customer request'),
+                        value: widget.ctrl.recipientDetailsRequested,
+                        onChanged: (checked) => widget.ctrl
+                            .setRecipientDetailsRequested(checked == true),
+                      ),
+                    ),
                 ],
               ),
             ),

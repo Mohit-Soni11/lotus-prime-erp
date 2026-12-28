@@ -136,6 +136,8 @@ extension _InputListeners on PosBillingController {
   }
 
   void _bindInputs() {
+    nameCtrl.addListener(notifyListeners);
+    cityCtrl.addListener(notifyListeners);
     discountCtrl.addListener(() {
       _discountInput = _parseSafeNumber(discountCtrl.text);
       _clearChangeReturnMethod();

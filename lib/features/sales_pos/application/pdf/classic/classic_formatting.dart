@@ -18,76 +18,8 @@ extension _ClassicFormatting on PosLotusClassicInvoicePdfLayout {
     );
   }
 
-  String _invoiceTitle(PosInvoiceModel invoice) {
-    final metals = scopeService.collectMetals(invoice);
-    if (metals.length == 1) {
-      return '${metals.first.displayName.toUpperCase()} INVOICE';
-    }
-    return 'SALES INVOICE';
-  }
-
-  String _billTypeLabel(PosInvoiceModel invoice) {
-    if (invoice.billType != BillType.gst) return 'Sales Invoice';
-    return invoice.gstPricingMode == GstPricingMode.inclusive
-        ? 'Legacy GST Included Tax Invoice'
-        : 'Tax Invoice';
-  }
-
-  String _itemDescription(SaleItemModel item, BillSettings config) {
-    final parts = <String>[
-      _fallback(item.descCtrl.text, '${item.metal.displayName} Item'),
-    ];
-    if (config.showHuid && item.huidText.trim().isNotEmpty) {
-      parts.add('HUID: ${item.huidText.trim()}');
-    }
-    if (PosInvoiceQuantityText.showInDescription(item, config.showPcs)) {
-      parts.add(PosInvoiceQuantityText.format(item));
-    }
-    return parts.join('\n');
-  }
-
-  String _hsnCode(SaleItemModel item) {
-    final code = item.invoiceHsnCode?.trim() ?? '';
-    return code.isEmpty ? '-' : code;
-  }
-
-  String _formatMakingCharge(
-    SaleItemModel item,
-    BillSettings config, {
-    required bool isWholesale,
-  }) {
-    return PosInvoicePdfValueFormatter.making(
-      item,
-      config,
-      isWholesale: isWholesale,
-    );
-  }
-
-  String _formatPurity(SaleItemModel item) {
-    final text = item.purityCtrl.text.trim();
-    final tunch = item.tunch;
-
-    switch (item.metal) {
-      case MetalType.gold:
-        final match = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(text);
-        final ktVal = match != null
-            ? double.tryParse(match.group(1)!)
-            : (tunch > 0 ? tunch : null);
-        if (ktVal != null && ktVal > 0) {
-          return '${_compact(ktVal)}KT';
-        }
-        return text.isNotEmpty ? text : '-';
-      case MetalType.silver:
-        if (text.isNotEmpty) return text;
-        return tunch > 0 ? '${_compact(tunch)}%' : '-';
-      case MetalType.platinum:
-        if (text.isNotEmpty) return text;
-        return tunch > 0 ? '${_compact(tunch)}%' : '-';
-      case MetalType.diamond:
-        if (text.isNotEmpty) return text;
-        return tunch > 0 ? '${_compact(tunch)} ct' : '-';
-    }
-  }
+  String _billTypeLabel(PosInvoiceModel invoice) =>
+      invoice.billType == BillType.gst ? 'TAX INVOICE' : 'SALES INVOICE';
 
   String _changeSettlementLabel(RefundMethod? method) {
     switch (method) {
@@ -117,26 +49,8 @@ extension _ClassicFormatting on PosLotusClassicInvoicePdfLayout {
     }
   }
 
-  PdfColor _statusColor(PosInvoiceModel invoice) {
-    final status = PosInvoiceFinancialBreakdown.status(invoice);
-    return status.isDue
-        ? PosLotusClassicInvoicePdfLayout._danger
-        : PosLotusClassicInvoicePdfLayout._success;
-  }
-
-  PdfColor _statusFill(PosInvoiceModel invoice) {
-    final status = PosInvoiceFinancialBreakdown.status(invoice);
-    return status.isDue
-        ? const PdfColor.fromInt(0xFFFEE2E2)
-        : const PdfColor.fromInt(0xFFDCFCE7);
-  }
-
   BillSettings _getMetalConfig(MetalType metal) {
     return metalPrintSettings[metal] ?? BillSettings();
-  }
-
-  bool _showHsnCode(PosInvoiceModel invoice, BillSettings config) {
-    return PosInvoiceTaxDisplayPolicy.shouldShowHsnCode(invoice, config);
   }
 
   List<TradeInItemModel> _visibleTradeInItems(PosInvoiceModel invoice) {
@@ -169,19 +83,6 @@ extension _ClassicFormatting on PosLotusClassicInvoicePdfLayout {
 
   String _amount(double value) => PosInvoicePdfValueFormatter.rupees(value);
 
-  String _signedAmount(double value) {
-    if (value < -posInvoiceMoneyEpsilon) return _amount(value.abs());
-    return _amount(value);
-  }
-
-  String _amountPanelLabel(PosInvoiceModel invoice) => suppressPaymentSettlement
-      ? 'UPDATED INVOICE TOTAL'
-      : _isScopedSectionExcess(invoice)
-          ? 'SECTION EXCESS'
-          : invoice.netPayable < -posInvoiceMoneyEpsilon
-              ? 'REFUND PAYABLE'
-              : 'NET PAYABLE';
-
   bool _isScopedSectionExcess(PosInvoiceModel invoice) =>
       invoice.isMetalScopedCopy && invoice.netPayable < -posInvoiceMoneyEpsilon;
 
@@ -189,17 +90,6 @@ extension _ClassicFormatting on PosLotusClassicInvoicePdfLayout {
       _isScopedSectionExcess(invoice)
           ? 'ADJUSTED'
           : PosInvoiceFinancialBreakdown.status(invoice).label;
-
-  String _compact(double value) {
-    final rounded = value.roundToDouble();
-    if ((value - rounded).abs() < 0.0001) {
-      return rounded.toStringAsFixed(0);
-    }
-    return value
-        .toStringAsFixed(2)
-        .replaceFirst(RegExp(r'0+$'), '')
-        .replaceFirst(RegExp(r'\.$'), '');
-  }
 
   String _initials(String value) {
     final words = value
@@ -214,7 +104,13 @@ extension _ClassicFormatting on PosLotusClassicInvoicePdfLayout {
 
   pw.MemoryImage? _loadLogoImage(String rawPath) {
     final bytes = _readLogoBytes(rawPath);
-    return bytes == null ? null : pw.MemoryImage(bytes);
+    if (bytes == null || bytes.isEmpty) return null;
+    try {
+      return pw.MemoryImage(bytes);
+    } catch (_) {
+      // Old or damaged logo files should not prevent the invoice from printing.
+      return null;
+    }
   }
 
   Uint8List? _readLogoBytes(String rawPath) {

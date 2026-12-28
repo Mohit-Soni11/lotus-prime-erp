@@ -260,7 +260,13 @@ extension _InvoiceValidation on PosBillingController {
       }
     }
 
-    return null;
+    return SalesInvoiceTaxPolicy.recipientIssue(
+        type: billType,
+        taxableAmount: taxableAmount,
+        gstin: gstCtrl.text,
+        name: nameCtrl.text,
+        address: customerAddressForInvoice,
+        requested: recipientDetailsRequested);
   }
 
   void _focusFirstInvoiceIssue() {

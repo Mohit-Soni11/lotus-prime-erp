@@ -33,7 +33,7 @@ extension _PosLotusEconomyInvoicePdfLayoutPayments
                   _keyLine(payment.label, _amount(payment.amount)),
               _divider(),
               _keyLine(
-                'Total Received',
+                PosInvoiceFinancialBreakdown.totalPaymentApplied,
                 _amount(invoice.totalPaid),
                 strong: true,
               ),
@@ -50,16 +50,17 @@ extension _PosLotusEconomyInvoicePdfLayoutPayments
                       .format(invoice.lastDuePaymentAt!),
                   strong: true,
                 ),
-              if (invoice.balanceDue > 0.005)
+              if (status.isDue)
                 _keyLine(
-                  'Balance Outstanding',
+                  PosInvoiceFinancialBreakdown.dueBalance,
                   _amount(invoice.balanceDue),
                   strong: true,
+                  labelColor: PosLotusEconomyInvoicePdfLayout._danger,
                   valueColor: PosLotusEconomyInvoicePdfLayout._danger,
                 ),
-              if (invoice.balanceDue > 0.005 && invoice.promiseDate != null)
+              if (status.isDue && invoice.promiseDate != null)
                 _keyLine(
-                  'Due Date',
+                  PosInvoiceFinancialBreakdown.paymentDueBy,
                   PosLotusEconomyInvoicePdfLayout._dateFormat
                       .format(invoice.promiseDate!),
                   strong: true,

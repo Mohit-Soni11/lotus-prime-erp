@@ -3,35 +3,39 @@ part of '../pos_lotus_signature_invoice_pdf_layout.dart';
 extension _SignatureMetadata on PosLotusSignatureInvoicePdfLayout {
   pw.Widget _footer(PosInvoiceModel invoice) {
     final footer = _footerMessage(invoice);
+    final compact = invoice.printShopName.length > 22 ||
+        invoice.printCustomerAddress.length > 60 ||
+        invoice.saleItems.length > 1;
     return pw.Column(
       children: [
-        pw.Row(
-          children: [
-            pw.Expanded(child: _dottedRule()),
-            pw.Container(
-              width: 54,
-              height: 54,
-              margin: const pw.EdgeInsets.symmetric(horizontal: 18),
-              alignment: pw.Alignment.center,
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(
-                    color: PosLotusSignatureInvoicePdfLayout._gold, width: 1),
-                shape: pw.BoxShape.circle,
-              ),
-              child: pw.Text(
-                _initials(invoice.printShopName.isEmpty
-                    ? invoice.shopName
-                    : invoice.printShopName),
-                style: pw.TextStyle(
-                  fontSize: 15,
-                  fontWeight: pw.FontWeight.bold,
-                  color: PosLotusSignatureInvoicePdfLayout._gold,
+        if (!compact)
+          pw.Row(
+            children: [
+              pw.Expanded(child: _dottedRule()),
+              pw.Container(
+                width: 54,
+                height: 54,
+                margin: const pw.EdgeInsets.symmetric(horizontal: 18),
+                alignment: pw.Alignment.center,
+                decoration: pw.BoxDecoration(
+                  border: pw.Border.all(
+                      color: PosLotusSignatureInvoicePdfLayout._gold, width: 1),
+                  shape: pw.BoxShape.circle,
+                ),
+                child: pw.Text(
+                  _initials(invoice.printShopName.isEmpty
+                      ? invoice.shopName
+                      : invoice.printShopName),
+                  style: pw.TextStyle(
+                    fontSize: 15,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PosLotusSignatureInvoicePdfLayout._gold,
+                  ),
                 ),
               ),
-            ),
-            pw.Expanded(child: _dottedRule()),
-          ],
-        ),
+              pw.Expanded(child: _dottedRule()),
+            ],
+          ),
         pw.SizedBox(height: 8),
         pw.Row(
           crossAxisAlignment: pw.CrossAxisAlignment.end,
