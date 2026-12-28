@@ -68,6 +68,16 @@ class BillSettings {
     this.selectedTemplate = TemplateOptions.defaultTemplate,
   });
 
+  // Saved shop settings and the preview originally shipped different footer copy.
+  static final _defaultFooters = {
+    BillSettings().footerMessage,
+    const SalesBillingModel(metal: BillingMetal.gold).footerMessage,
+    'Thank you for shopping with us! Visit us again.',
+  };
+
+  bool get usesDefaultFooter =>
+      _defaultFooters.contains(footerMessage.trim().replaceAll('\r\n', '\n'));
+
   factory BillSettings.fromSalesBilling(SalesBillingModel model) {
     return BillSettings(
       showHuid: model.showHuid,

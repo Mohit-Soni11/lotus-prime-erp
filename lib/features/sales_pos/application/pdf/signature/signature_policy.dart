@@ -48,26 +48,10 @@ extension _SignaturePolicy on PosLotusSignatureInvoicePdfLayout {
                 ),
               ),
               pw.SizedBox(width: 24),
-              pw.Container(
-                width: 128,
-                child: pw.Column(
-                  children: [
-                    pw.Container(height: 12),
-                    pw.Container(
-                        height: 0.7,
-                        color: PosLotusSignatureInvoicePdfLayout._ink),
-                    pw.SizedBox(height: 4),
-                    pw.Text(
-                      'Authorized Signature',
-                      style: pw.TextStyle(
-                        fontSize: 10.4,
-                        color: PosLotusSignatureInvoicePdfLayout._ink,
-                        fontWeight: pw.FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              pw.SizedBox(
+                  width: 128,
+                  child: LotusStandardInvoiceFooter.signatureField(invoice,
+                      width: 128)),
             ],
           ),
           pw.SizedBox(height: 4),

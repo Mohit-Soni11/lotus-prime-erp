@@ -1,6 +1,5 @@
-import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -12,8 +11,6 @@ import '../../../../features/sales_pos/domain/services/pos_payment_labels.dart';
 import '../../../../models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
 import '../../../../models/sales_orders/sales_pos_models/pos_invoice_model.dart';
 import '../../../../models/sales_orders/sales_pos_models/sales_pos_models.dart';
-import '../../../../models/setting/billing_setup/gold_invoice_policy_copy.dart';
-import '../../../../models/setting/billing_setup/silver_invoice_policy_copy.dart';
 import '../services/pos_invoice_scope_service.dart';
 import 'pos_invoice_details.dart';
 import 'pos_invoice_financial_breakdown.dart';
@@ -27,6 +24,7 @@ import 'pos_invoice_shop_header_details.dart';
 import 'pos_invoice_tax_display_policy.dart';
 import 'pos_invoice_template_renderer_registry.dart';
 import 'pos_lotus_signature_invoice_pdf_layout.dart';
+import 'standard/standard_invoice_footer.dart';
 import 'standard/standard_policy_pdf_layout.dart';
 part 'document/policy_assets.dart';
 part 'document/page_layout.dart';
@@ -75,24 +73,15 @@ class PosInvoicePdfBuilder {
     required PosInvoicePdfBuildOptions options,
   }) async {
     final textRenderer = await PosInvoicePdfTextRenderer.create();
-    final policyIconImages =
-        await _PosInvoicePdfDocumentBuilder.loadPolicyIconImages();
     return _PosInvoicePdfDocumentBuilder(
       scopeService: _scopeService,
       options: options,
       textRenderer: textRenderer,
-      policyIconImages: policyIconImages,
     ).build(invoice);
   }
 }
 
 class _PosInvoicePdfDocumentBuilder {
-  static const Map<String, String> _policyIconAssetPaths = {
-    'policy': 'lib/logo/1.png',
-    'policy_return': 'lib/logo/2.png',
-    'policy_buyback': 'lib/logo/3.png',
-  };
-
   static const PdfColor _pdfTextColor = PdfColors.black;
   static const PdfColor _pdfMutedTextColor = PdfColors.black;
   static const PdfColor _pdfBorderColor = PdfColors.grey600;
@@ -115,13 +104,11 @@ class _PosInvoicePdfDocumentBuilder {
   final PosInvoiceScopeService scopeService;
   final PosInvoicePdfBuildOptions options;
   final PosInvoicePdfTextRenderer textRenderer;
-  final Map<String, pw.MemoryImage> policyIconImages;
 
   const _PosInvoicePdfDocumentBuilder({
     required this.scopeService,
     required this.options,
     required this.textRenderer,
-    required this.policyIconImages,
   });
 
   Future<Uint8List> build(PosInvoiceModel invoice) async {
@@ -155,29 +142,5 @@ class _PosInvoicePdfDocumentBuilder {
       }
     }
     return doc.save();
-  }
-
-  static Future<Map<String, pw.MemoryImage>> loadPolicyIconImages() async {
-    final images = <String, pw.MemoryImage>{};
-    for (final entry in _policyIconAssetPaths.entries) {
-      final image = await _loadImage(entry.value);
-      if (image != null) images[entry.key] = image;
-    }
-    return images;
-  }
-
-  static Future<pw.MemoryImage?> _loadImage(String assetPath) async {
-    try {
-      final data = await rootBundle.load(assetPath);
-      return pw.MemoryImage(data.buffer.asUint8List());
-    } catch (_) {
-      try {
-        final file = File(assetPath);
-        if (file.existsSync()) {
-          return pw.MemoryImage(await file.readAsBytes());
-        }
-      } catch (_) {}
-    }
-    return null;
   }
 }

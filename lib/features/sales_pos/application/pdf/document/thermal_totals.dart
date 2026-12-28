@@ -95,11 +95,12 @@ extension _ThermalTotals on _PosInvoicePdfDocumentBuilder {
             fontSize,
           ),
         _thermalPaymentTotal(PosInvoiceFinancialBreakdown.totalPaymentApplied,
-            invoice.totalPaid, fontSize),
+            invoice.totalPaid, fontSize,
+            color: PosInvoiceDetails.appliedColor(invoice)),
         _thermalKeyValue('Status', status.label, fontSize,
             boldLabel: true,
             boldValue: true,
-            valueColor: status.isDue ? PosInvoiceDetails.dueRed : null),
+            valueColor: PosInvoiceDetails.statusColor(invoice)),
         if (status.isDue)
           _thermalPaymentTotal(PosInvoiceFinancialBreakdown.dueBalance,
               invoice.balanceDue, fontSize,
@@ -122,38 +123,6 @@ extension _ThermalTotals on _PosInvoicePdfDocumentBuilder {
             fontSize,
           ),
         ],
-      ],
-    );
-  }
-
-  pw.Widget _thermalFooter(PosInvoiceModel invoice, double fontSize) {
-    final footerMessages = scopeService
-        .collectMetals(invoice)
-        .map((metal) {
-          final config = _getMetalConfig(metal);
-          return config.printFooterMessage ? config.footerMessage.trim() : '';
-        })
-        .where((message) => message.isNotEmpty)
-        .where(_hasPrintableCopy)
-        .toSet()
-        .toList();
-
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-      children: [
-        _thermalDivider(),
-        if (footerMessages.isNotEmpty)
-          pw.Text(
-            footerMessages.join(' | '),
-            textAlign: pw.TextAlign.center,
-            style: pw.TextStyle(fontSize: fontSize - 0.4),
-          ),
-        if (footerMessages.isNotEmpty) pw.SizedBox(height: 3),
-        pw.Text(
-          'E&OE',
-          textAlign: pw.TextAlign.center,
-          style: pw.TextStyle(fontSize: fontSize - 0.8),
-        ),
       ],
     );
   }

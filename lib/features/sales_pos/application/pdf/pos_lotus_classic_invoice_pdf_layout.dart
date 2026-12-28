@@ -23,6 +23,7 @@ import 'pos_invoice_shop_print_blocks.dart';
 import 'pos_invoice_print_config.dart';
 import 'pos_invoice_statement.dart';
 import 'pos_invoice_tax_display_policy.dart';
+import 'standard/standard_invoice_footer.dart';
 import 'standard/standard_items.dart';
 
 part 'classic/classic_header.dart';
@@ -93,13 +94,14 @@ class PosLotusClassicInvoicePdfLayout {
         pw.SizedBox(height: 11),
       ],
       _totalsAndPayment(invoice),
-      pw.SizedBox(height: 10),
+      pw.SizedBox(height: 9),
       if (includePolicyBlock) ...[
         _policyBlock(invoice),
         ..._shopPrintSocialSection(invoice),
       ],
-      pw.Spacer(),
-      _footer(invoice),
+      LotusStandardInvoiceFooter.forInvoice(
+          invoice, scopeService.collectMetals(invoice).map(_getMetalConfig),
+          textRenderer: textRenderer),
     ];
   }
 

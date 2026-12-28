@@ -59,11 +59,6 @@ extension _ClassicFormatting on PosLotusClassicInvoicePdfLayout {
         .toList(growable: false);
   }
 
-  bool _hasPrintableCopy(String value) {
-    final text = value.trim();
-    return text.isNotEmpty && text != '0' && text != '-';
-  }
-
   String _fallback(String value, String fallback) {
     final text = value.trim();
     return text.isEmpty ? fallback : text;

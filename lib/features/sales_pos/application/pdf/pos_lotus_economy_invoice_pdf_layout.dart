@@ -16,6 +16,7 @@ import 'pos_invoice_print_config.dart';
 import 'pos_invoice_shop_print_blocks.dart';
 import 'pos_invoice_shop_header_details.dart';
 import 'pos_invoice_tax_display_policy.dart';
+import 'standard/standard_invoice_footer.dart';
 part 'pos_lotus_economy_invoice_pdf_layout_items.dart';
 part 'pos_lotus_economy_invoice_pdf_layout_payments.dart';
 
@@ -26,7 +27,6 @@ class PosLotusEconomyInvoicePdfLayout {
   static const _muted = PdfColors.black;
   static const _line = PdfColors.grey500;
   static const _lightLine = PdfColors.grey300;
-  static const _success = PdfColor.fromInt(0xFF166534);
   static const _danger = PosInvoiceDetails.dueRed;
 
   final PosInvoiceScopeService scopeService;
@@ -47,30 +47,39 @@ class PosLotusEconomyInvoicePdfLayout {
   }) {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
+      children: buildSections(invoice, includePolicyBlock: includePolicyBlock),
+    );
+  }
+
+  List<pw.Widget> buildSections(PosInvoiceModel invoice,
+          {bool includePolicyBlock = false}) =>
+      [
         _header(invoice),
         pw.SizedBox(height: 8),
         _partyAndTaxPanel(invoice),
         pw.SizedBox(height: 8),
-        _saleItemSections(invoice),
+        ..._saleItemSections(invoice),
         if (_visibleTradeInItems(invoice).isNotEmpty) ...[
           pw.SizedBox(height: 8),
           _tradeInSection(invoice),
         ],
         pw.SizedBox(height: 8),
-        _totalsAndPayment(invoice),
-        if (includePolicyBlock) ...[
-          if (_policyLines(invoice).isNotEmpty) ...[
-            pw.SizedBox(height: 8),
-            _compactPolicyBlock(invoice),
+        pw.Inseparable(
+            child: pw.Column(children: [
+          _totalsAndPayment(invoice),
+          if (includePolicyBlock) ...[
+            if (_policyLines(invoice).isNotEmpty) ...[
+              pw.SizedBox(height: 8),
+              _compactPolicyBlock(invoice),
+            ],
+            ..._shopPrintSocialSection(invoice),
           ],
-          ..._shopPrintSocialSection(invoice),
-        ],
-        pw.Spacer(),
-        _footer(invoice),
-      ],
-    );
-  }
+          pw.SizedBox(height: 9),
+          LotusStandardInvoiceFooter.forInvoice(
+              invoice, scopeService.collectMetals(invoice).map(_configFor),
+              textRenderer: textRenderer),
+        ])),
+      ];
 
   List<pw.Widget> _shopPrintSocialSection(PosInvoiceModel invoice) {
     final section = PosInvoiceShopPrintBlocks.socialSection(
@@ -156,6 +165,7 @@ class PosLotusEconomyInvoicePdfLayout {
       ),
       children: [
         pw.TableRow(
+          repeat: true,
           children: headers
               .map((header) => _tableCell(header, header: true))
               .toList(),
@@ -328,18 +338,6 @@ class PosLotusEconomyInvoicePdfLayout {
         .toList(growable: false);
   }
 
-  BillSettings _primaryConfig(PosInvoiceModel invoice) {
-    final metals = scopeService.collectMetals(invoice);
-    if (metals.isEmpty) return BillSettings();
-    return _configFor(metals.first);
-  }
-
-  String _footerMessage(PosInvoiceModel invoice) {
-    final config = _primaryConfig(invoice);
-    if (!config.printFooterMessage) return '';
-    return config.footerMessage.trim();
-  }
-
   bool _showGstBreakup(PosInvoiceModel invoice) {
     return scopeService
         .collectMetals(invoice)
@@ -351,15 +349,6 @@ class PosLotusEconomyInvoicePdfLayout {
 
   bool _showHsnCode(PosInvoiceModel invoice, BillSettings config) {
     return PosInvoiceTaxDisplayPolicy.shouldShowHsnCode(invoice, config);
-  }
-
-  List<String> _splitFooterLines(String value) {
-    return value
-        .replaceAll('\r\n', '\n')
-        .split('\n')
-        .map(_clean)
-        .where((line) => line.isNotEmpty)
-        .toList(growable: false);
   }
 
   String _invoiceTitle(PosInvoiceModel invoice) {

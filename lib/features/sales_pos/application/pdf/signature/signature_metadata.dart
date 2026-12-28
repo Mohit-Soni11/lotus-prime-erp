@@ -1,90 +1,6 @@
 part of '../pos_lotus_signature_invoice_pdf_layout.dart';
 
 extension _SignatureMetadata on PosLotusSignatureInvoicePdfLayout {
-  pw.Widget _footer(PosInvoiceModel invoice) {
-    final footer = _footerMessage(invoice);
-    final compact = invoice.printShopName.length > 22 ||
-        invoice.printCustomerAddress.length > 60 ||
-        invoice.saleItems.length > 1;
-    return pw.Column(
-      children: [
-        if (!compact)
-          pw.Row(
-            children: [
-              pw.Expanded(child: _dottedRule()),
-              pw.Container(
-                width: 54,
-                height: 54,
-                margin: const pw.EdgeInsets.symmetric(horizontal: 18),
-                alignment: pw.Alignment.center,
-                decoration: pw.BoxDecoration(
-                  border: pw.Border.all(
-                      color: PosLotusSignatureInvoicePdfLayout._gold, width: 1),
-                  shape: pw.BoxShape.circle,
-                ),
-                child: pw.Text(
-                  _initials(invoice.printShopName.isEmpty
-                      ? invoice.shopName
-                      : invoice.printShopName),
-                  style: pw.TextStyle(
-                    fontSize: 15,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PosLotusSignatureInvoicePdfLayout._gold,
-                  ),
-                ),
-              ),
-              pw.Expanded(child: _dottedRule()),
-            ],
-          ),
-        pw.SizedBox(height: 8),
-        pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.end,
-          children: [
-            pw.Expanded(
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  if (footer.isNotEmpty)
-                    for (final line in _splitFooterLines(footer))
-                      pw.Padding(
-                        padding: const pw.EdgeInsets.only(bottom: 2),
-                        child: _policyText(
-                          line,
-                          maxWidth: PosLotusSignatureInvoicePdfLayout
-                              ._footerMessageMaxWidth,
-                          style: pw.TextStyle(
-                            fontSize: PosLotusSignatureInvoicePdfLayout
-                                ._footerMessageFontSize,
-                            color: PosLotusSignatureInvoicePdfLayout._ink,
-                            fontWeight: pw.FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                ],
-              ),
-            ),
-            pw.Container(
-              width: 128,
-              child: pw.Column(
-                children: [
-                  pw.Container(height: 24),
-                  pw.Container(
-                      height: 0.7,
-                      color: PosLotusSignatureInvoicePdfLayout._ink),
-                  pw.SizedBox(height: 4),
-                  pw.Text(
-                    'Authorized Signature',
-                    style: const pw.TextStyle(fontSize: 8.5),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
   pw.Widget _sectionTitle(String title) {
     return pw.Row(
       children: [
@@ -118,7 +34,7 @@ extension _SignatureMetadata on PosLotusSignatureInvoicePdfLayout {
 
   pw.Widget _outlinedBox(String title, List<pw.Widget> children) {
     return pw.Container(
-      padding: const pw.EdgeInsets.all(10),
+      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: pw.BoxDecoration(
         border: pw.Border.all(
             color: PosLotusSignatureInvoicePdfLayout._line, width: 0.8),
@@ -128,7 +44,7 @@ extension _SignatureMetadata on PosLotusSignatureInvoicePdfLayout {
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           _sectionTitle(title),
-          pw.SizedBox(height: 10),
+          pw.SizedBox(height: 6),
           ...children,
         ],
       ),

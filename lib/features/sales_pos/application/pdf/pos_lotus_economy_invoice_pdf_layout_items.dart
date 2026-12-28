@@ -126,7 +126,7 @@ extension _PosLotusEconomyInvoicePdfLayoutItems
     );
   }
 
-  pw.Widget _saleItemSections(PosInvoiceModel invoice) {
+  List<pw.Widget> _saleItemSections(PosInvoiceModel invoice) {
     final itemsByMetal = <MetalType, List<SaleItemModel>>{};
     for (final item in invoice.saleItems) {
       itemsByMetal.putIfAbsent(item.metal, () => []).add(item);
@@ -135,40 +135,33 @@ extension _PosLotusEconomyInvoicePdfLayoutItems
     final sections = scopeService
         .collectMetals(invoice)
         .where((metal) => (itemsByMetal[metal] ?? const []).isNotEmpty)
-        .map((metal) {
+        .expand((metal) {
       final items = itemsByMetal[metal]!;
       final config = _configFor(metal);
       final sectionTotal = items.fold<double>(
         0,
         (sum, item) => sum + item.totalValue,
       );
-      return pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          _sectionBar(
-            '${metal.displayName.toUpperCase()} ITEMS',
-            'Section Total ${_amount(sectionTotal)}',
-          ),
-          _itemsTable(invoice, items, config),
-        ],
-      );
+      return <pw.Widget>[
+        _sectionBar(
+          '${metal.displayName.toUpperCase()} ITEMS',
+          'Section Total ${_amount(sectionTotal)}',
+        ),
+        _itemsTable(invoice, items, config),
+      ];
     }).toList(growable: false);
-
     if (sections.isEmpty) {
-      return _box(
-        title: 'ITEM DETAILS',
-        children: [_smallText('No sale items recorded.')],
-      );
+      return [
+        _box(
+            title: 'ITEM DETAILS',
+            children: [_smallText('No sale items recorded.')])
+      ];
     }
-
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        _sectionBar('ITEM DETAILS', '${invoice.saleItems.length} line item(s)'),
-        pw.SizedBox(height: 4),
-        ...sections,
-      ],
-    );
+    return [
+      _sectionBar('ITEM DETAILS', '${invoice.saleItems.length} line item(s)'),
+      pw.SizedBox(height: 4),
+      ...sections,
+    ];
   }
 
   pw.Widget _itemsTable(

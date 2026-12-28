@@ -10,7 +10,7 @@ extension _SignatureHeader on PosLotusSignatureInvoicePdfLayout {
     final bisLine = _shopBisLine(invoice);
 
     return pw.Container(
-      padding: const pw.EdgeInsets.only(bottom: 12),
+      padding: const pw.EdgeInsets.only(bottom: 7),
       decoration: const pw.BoxDecoration(
         border: pw.Border(
             bottom: pw.BorderSide(
@@ -26,7 +26,7 @@ extension _SignatureHeader on PosLotusSignatureInvoicePdfLayout {
           ),
           pw.Container(
               width: 1,
-              height: 124,
+              height: 96,
               color: PosLotusSignatureInvoicePdfLayout._line),
           pw.SizedBox(width: 16),
           pw.Expanded(
@@ -185,9 +185,7 @@ extension _SignatureHeader on PosLotusSignatureInvoicePdfLayout {
   pw.Widget _customerAndInvoiceDetails(PosInvoiceModel invoice) {
     final supply = PosInvoiceSupply.fromInvoice(invoice);
     final status = PosInvoiceFinancialBreakdown.status(invoice);
-    final statusColor = status.isDue
-        ? PosLotusSignatureInvoicePdfLayout._danger
-        : PosLotusSignatureInvoicePdfLayout._success;
+    final statusColor = PosInvoiceDetails.statusColor(invoice);
 
     return pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.start,

@@ -1,7 +1,7 @@
 part of '../pos_lotus_signature_invoice_pdf_layout.dart';
 
 extension _SignatureItems on PosLotusSignatureInvoicePdfLayout {
-  pw.Widget _saleItemSections(PosInvoiceModel invoice) {
+  List<pw.Widget> _saleItemSections(PosInvoiceModel invoice) {
     final itemsByMetal = <MetalType, List<SaleItemModel>>{};
     for (final item in invoice.saleItems) {
       itemsByMetal.putIfAbsent(item.metal, () => []).add(item);
@@ -10,7 +10,7 @@ extension _SignatureItems on PosLotusSignatureInvoicePdfLayout {
     final sections = scopeService
         .collectMetals(invoice)
         .where((metal) => (itemsByMetal[metal] ?? const []).isNotEmpty)
-        .map((metal) {
+        .expand((metal) {
       final items = itemsByMetal[metal]!;
       return _metalSection(
         invoice: invoice,
@@ -21,20 +21,16 @@ extension _SignatureItems on PosLotusSignatureInvoicePdfLayout {
     }).toList(growable: false);
 
     if (sections.isEmpty) {
-      return _emptySection('ITEM DETAILS', 'No sale items recorded.');
+      return [_emptySection('ITEM DETAILS', 'No sale items recorded.')];
     }
-
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        _sectionTitle('ITEM DETAILS'),
-        pw.SizedBox(height: 8),
-        ...sections,
-      ],
-    );
+    return [
+      _sectionTitle('ITEM DETAILS'),
+      pw.SizedBox(height: 8),
+      ...sections,
+    ];
   }
 
-  pw.Widget _metalSection({
+  List<pw.Widget> _metalSection({
     required PosInvoiceModel invoice,
     required MetalType metal,
     required List<SaleItemModel> items,
@@ -45,41 +41,36 @@ extension _SignatureItems on PosLotusSignatureInvoicePdfLayout {
       0,
       (sum, item) => sum + item.totalValue,
     );
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        table,
-        pw.Container(
-          padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-          decoration: const pw.BoxDecoration(
-            border: pw.Border(
-              left: pw.BorderSide(
-                  color: PosLotusSignatureInvoicePdfLayout._line, width: 0.7),
-              right: pw.BorderSide(
-                  color: PosLotusSignatureInvoicePdfLayout._line, width: 0.7),
-              bottom: pw.BorderSide(
-                  color: PosLotusSignatureInvoicePdfLayout._line, width: 0.7),
-            ),
-          ),
-          child: pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.end,
-            children: [
-              pw.Text(
-                'Section Total (${metal.displayName})',
-                style:
-                    pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
-              ),
-              pw.SizedBox(width: 28),
-              pw.Text(
-                _amount(sectionTotal),
-                style:
-                    pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
-              ),
-            ],
+    return [
+      table,
+      pw.Container(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        decoration: const pw.BoxDecoration(
+          border: pw.Border(
+            left: pw.BorderSide(
+                color: PosLotusSignatureInvoicePdfLayout._line, width: 0.7),
+            right: pw.BorderSide(
+                color: PosLotusSignatureInvoicePdfLayout._line, width: 0.7),
+            bottom: pw.BorderSide(
+                color: PosLotusSignatureInvoicePdfLayout._line, width: 0.7),
           ),
         ),
-      ],
-    );
+        child: pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.end,
+          children: [
+            pw.Text(
+              'Section Total (${metal.displayName})',
+              style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(width: 28),
+            pw.Text(
+              _amount(sectionTotal),
+              style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
+            ),
+          ],
+        ),
+      ),
+    ];
   }
 
   pw.Widget _itemsTable(
@@ -130,6 +121,7 @@ extension _SignatureItems on PosLotusSignatureInvoicePdfLayout {
       defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
       children: [
         pw.TableRow(
+          repeat: true,
           decoration: const pw.BoxDecoration(
               color: PosLotusSignatureInvoicePdfLayout._softGold),
           children: headers
@@ -192,9 +184,6 @@ extension _SignatureItems on PosLotusSignatureInvoicePdfLayout {
     final duePaymentDateLabel =
         PosInvoiceFinancialBreakdown.duePaymentDateLabel(invoice);
     final status = PosInvoiceFinancialBreakdown.status(invoice);
-    final statusColor = status.isDue
-        ? PosLotusSignatureInvoicePdfLayout._danger
-        : PosLotusSignatureInvoicePdfLayout._success;
 
     return pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -209,12 +198,9 @@ extension _SignatureItems on PosLotusSignatureInvoicePdfLayout {
                 for (final payment in payments)
                   _pair(payment.label, _amount(payment.amount)),
               _pair(PosInvoiceFinancialBreakdown.totalPaymentApplied,
-                  _amount(invoice.totalPaid)),
-              _pair(
-                'Payment Status',
-                status.label,
-                valueColor: statusColor,
-              ),
+                  _amount(invoice.totalPaid),
+                  labelColor: PosInvoiceDetails.appliedColor(invoice),
+                  valueColor: PosInvoiceDetails.appliedColor(invoice)),
               if (duePaymentDateLabel != null)
                 _pair(
                   duePaymentDateLabel,

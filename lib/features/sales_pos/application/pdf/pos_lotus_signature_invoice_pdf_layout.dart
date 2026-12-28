@@ -18,6 +18,7 @@ import 'pos_invoice_pdf_text_renderer.dart';
 import 'pos_invoice_pdf_value_formatter.dart';
 import 'pos_invoice_shop_print_blocks.dart';
 import 'pos_invoice_tax_display_policy.dart';
+import 'standard/standard_invoice_footer.dart';
 part 'signature/signature_header.dart';
 part 'signature/signature_items.dart';
 part 'signature/signature_policy.dart';
@@ -33,7 +34,6 @@ class PosLotusSignatureInvoicePdfLayout {
   static const _softGold = PdfColor(0.98, 0.95, 0.88);
   static const _ink = PdfColors.black;
   static const _line = PdfColor(0.76, 0.67, 0.53);
-  static const _success = PdfColor.fromInt(0xFF166534);
   static const _danger = PosInvoiceDetails.dueRed;
   static const _policyEnglishFontSize = 12.6;
   static const _policyHindiFontSize = 12.0;
@@ -79,15 +79,15 @@ class PosLotusSignatureInvoicePdfLayout {
           {bool includePolicyBlock = false}) =>
       [
         _header(invoice),
-        pw.SizedBox(height: 14),
+        pw.SizedBox(height: 9),
         _customerAndInvoiceDetails(invoice),
-        pw.SizedBox(height: 14),
-        _saleItemSections(invoice),
+        pw.SizedBox(height: 9),
+        ..._saleItemSections(invoice),
         if (_visibleTradeInItems(invoice).isNotEmpty) ...[
           pw.SizedBox(height: 10),
           _tradeInSection(invoice),
         ],
-        pw.SizedBox(height: 14),
+        pw.SizedBox(height: 9),
         suppressPaymentSettlement
             ? _amountSummary(invoice)
             : _paymentAndTotals(invoice),
@@ -98,8 +98,10 @@ class PosLotusSignatureInvoicePdfLayout {
           ],
           ..._shopPrintSocialSection(invoice),
         ],
-        pw.Spacer(),
-        _footer(invoice),
+        pw.SizedBox(height: 9),
+        LotusStandardInvoiceFooter.forInvoice(
+            invoice, scopeService.collectMetals(invoice).map(_configFor),
+            textRenderer: textRenderer),
       ];
 
   List<pw.Widget> _shopPrintSocialSection(PosInvoiceModel invoice) {

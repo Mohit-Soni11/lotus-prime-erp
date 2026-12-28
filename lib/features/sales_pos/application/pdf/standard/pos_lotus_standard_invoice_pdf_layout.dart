@@ -15,7 +15,6 @@ import '../pos_invoice_print_config.dart';
 import '../pos_invoice_shop_print_blocks.dart';
 import '../pos_invoice_tax_display_policy.dart';
 import '../../../../print_templates/application/standard/lotus_standard_header_primitives.dart';
-import 'package:lotus_erp/core/pdf/standard_amount_words.dart';
 import 'standard_invoice_footer.dart';
 import 'standard_items.dart';
 
@@ -65,9 +64,9 @@ class PosLotusStandardInvoicePdfLayout {
       ],
       _paymentAndSummary(invoice),
       pw.SizedBox(height: 9),
-      _amountWords(invoice),
-      pw.SizedBox(height: 14),
-      _signatureAndFooter(invoice),
+      LotusStandardInvoiceFooter.forInvoice(
+          invoice, scopeService.collectMetals(invoice).map(_settings),
+          textRenderer: textRenderer),
     ];
   }
 
@@ -81,13 +80,8 @@ class PosLotusStandardInvoicePdfLayout {
             _settings(metal),
           ));
 
-  pw.Widget _panel(String title, List<pw.Widget> children) => pw.Container(
-        width: double.infinity,
-        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-        decoration: pw.BoxDecoration(
-          border: pw.Border.all(color: _line, width: 0.7),
-          borderRadius: const pw.BorderRadius.all(pw.Radius.circular(5)),
-        ),
+  pw.Widget _panelBody(String title, List<pw.Widget> children) => pw.Padding(
+        padding: const pw.EdgeInsets.fromLTRB(10, 9, 10, 0),
         child: pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [

@@ -13,6 +13,18 @@ class PosInvoiceDetails {
   PosInvoiceDetails._();
 
   static const dueRed = PdfColor.fromInt(0xFFB91C1C);
+  static const paidGreen = PdfColor.fromInt(0xFF166534);
+
+  static PdfColor statusColor(PosInvoiceModel invoice) =>
+      switch (invoice.paymentStatus) {
+        PaymentStatus.paid => paidGreen,
+        PaymentStatus.due => dueRed,
+        PaymentStatus.credit => PdfColors.black,
+      };
+
+  static PdfColor appliedColor(PosInvoiceModel invoice) =>
+      invoice.paymentStatus == PaymentStatus.paid ? paidGreen : PdfColors.black;
+
   static final _text = pw.TextStyle(
     fontSize: 9.1,
     fontWeight: pw.FontWeight.bold,
@@ -60,11 +72,11 @@ class PosInvoiceDetails {
                   right: true),
               if (paymentStatus != null)
                 _line('Payment Status', paymentStatus,
-                    right: true, highlight: due),
+                    right: true, color: statusColor(invoice)),
               if (due && promise != null)
                 _line(PosInvoiceFinancialBreakdown.paymentDueBy,
                     dateFormat.format(promise),
-                    right: true, highlight: true),
+                    right: true, color: dueRed),
               if (supply.place.isNotEmpty)
                 _line('Place of Supply', supply.place, right: true),
             ]),
@@ -99,7 +111,7 @@ class PosInvoiceDetails {
     String label,
     String value, {
     bool right = false,
-    bool highlight = false,
+    PdfColor? color,
   }) {
     final name = pw.Text(label, style: _text);
     return pw.Padding(
@@ -115,7 +127,7 @@ class PosInvoiceDetails {
             child: pw.Text(
               value.trim(),
               textAlign: right ? pw.TextAlign.right : pw.TextAlign.left,
-              style: highlight ? _text.copyWith(color: dueRed) : _text,
+              style: color == null ? _text : _text.copyWith(color: color),
             ),
           ),
         ],

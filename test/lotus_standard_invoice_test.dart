@@ -23,7 +23,9 @@ void main() {
 
   for (final template in [
     PrintTemplateRegistry.lotusStandard,
-    PrintTemplateRegistry.lotusClassic
+    PrintTemplateRegistry.lotusClassic,
+    PrintTemplateRegistry.lotusSignature,
+    PrintTemplateRegistry.lotusEconomy,
   ]) {
     test('${template.id} invoice spans long jewellery tables across A4 pages',
         () async {
@@ -230,77 +232,184 @@ void main() {
     }
   });
 
-  test('Standard Gold policy keeps both languages on the second A4 page',
+  for (final template in [
+    PrintTemplateRegistry.lotusStandard,
+    PrintTemplateRegistry.lotusClassic,
+    PrintTemplateRegistry.lotusSignature,
+    PrintTemplateRegistry.lotusEconomy,
+  ]) {
+    test(
+        '${template.id} Gold policy keeps both languages on the second A4 page',
+        () async {
+      final invoice = PrintTemplatePreviewFixtures.salesInvoice(
+        ShopPrintDocumentProfile.empty,
+      );
+      try {
+        final pdf = await const PosInvoicePdfBuilder().build(
+          invoice: invoice.copyWith(billType: BillType.gst),
+          options: PosInvoicePdfBuildOptions(
+            format: PrintFormat.a4,
+            copies: 1,
+            includeDuplicateStamp: false,
+            templateId: template.id,
+            metalPrintSettings: {
+              MetalType.gold: BillSettings.fromSalesBilling(
+                SalesBillingModel.defaultFor(BillingMetal.gold),
+              ),
+            },
+          ),
+        );
+        expect(
+          RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf)),
+          hasLength(2),
+        );
+      } finally {
+        for (final item in invoice.saleItems) {
+          item.dispose();
+        }
+      }
+    });
+
+    test(
+        '${template.id} Silver policy keeps both languages on the second A4 page',
+        () async {
+      expect(SilverInvoicePolicyCopy.clauses, hasLength(5));
+      expect(SilverInvoicePolicyCopy.text, contains('50% deduction: Exchange'));
+      expect(
+          SilverInvoicePolicyCopy.text, contains('40% कटौती: कैश बायबैक पर'));
+      expect(SilverInvoicePolicyCopy.text, isNot(contains('Without hallmark')));
+      expect(SilverInvoicePolicyCopy.text, isNot(contains('हॉलमार्क')));
+      final invoice = PrintTemplatePreviewFixtures.salesInvoice(
+        ShopPrintDocumentProfile.empty,
+      );
+      final silver = SaleItemModel(metal: MetalType.silver);
+      silver.descCtrl.text = 'Silver Ring';
+      silver.pcsCtrl.text = '1';
+      silver.purityCtrl.text = '925';
+      silver.grossCtrl.text = '10.000';
+      silver.rateCtrl.text = '100';
+      try {
+        final pdf = await const PosInvoicePdfBuilder().build(
+          invoice:
+              invoice.copyWith(billType: BillType.gst, saleItems: [silver]),
+          options: PosInvoicePdfBuildOptions(
+            format: PrintFormat.a4,
+            copies: 1,
+            includeDuplicateStamp: false,
+            templateId: template.id,
+            metalPrintSettings: {
+              MetalType.silver: BillSettings.fromSalesBilling(
+                SalesBillingModel.defaultFor(BillingMetal.silver),
+              ),
+            },
+          ),
+        );
+        expect(
+          RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf)),
+          hasLength(2),
+        );
+      } finally {
+        silver.dispose();
+        for (final item in invoice.saleItems) {
+          item.dispose();
+        }
+      }
+    });
+  }
+
+  test('All four metal policies and the social QR fit on one A4 terms page',
       () async {
     final invoice = PrintTemplatePreviewFixtures.salesInvoice(
-      ShopPrintDocumentProfile.empty,
-    );
+        ShopPrintDocumentProfile.empty);
+    final items = [
+      for (final metal in MetalType.values)
+        SaleItemModel(metal: metal)
+          ..descCtrl.text = '${metal.name} Ring'
+          ..pcsCtrl.text = '1'
+          ..grossCtrl.text = '1'
+          ..rateCtrl.text = '100'
+    ];
     try {
       final pdf = await const PosInvoicePdfBuilder().build(
-        invoice: invoice.copyWith(billType: BillType.gst),
+        invoice: invoice.copyWith(saleItems: items, shopPrintFields: const [
+          ShopPrintDocumentField(
+              id: 'social_media_qr',
+              label: 'Social Media QR',
+              value: 'Instagram: @example',
+              group: ShopPrintFieldGroup.social),
+        ]),
         options: PosInvoicePdfBuildOptions(
           format: PrintFormat.a4,
           copies: 1,
           includeDuplicateStamp: false,
-          templateId: PrintTemplateRegistry.lotusStandard.id,
           metalPrintSettings: {
-            MetalType.gold: BillSettings.fromSalesBilling(
-              SalesBillingModel.defaultFor(BillingMetal.gold),
-            ),
+            for (final metal in MetalType.values)
+              metal: BillSettings.fromSalesBilling(
+                  SalesBillingModel.defaultFor(metal.name))
           },
         ),
       );
-      expect(
-        RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf)),
-        hasLength(2),
-      );
+      expect(RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf)),
+          hasLength(2));
     } finally {
-      for (final item in invoice.saleItems) {
+      for (final item in [...items, ...invoice.saleItems]) {
         item.dispose();
       }
     }
   });
 
-  test('Standard Silver policy keeps both languages on the second A4 page',
-      () async {
-    expect(SilverInvoicePolicyCopy.clauses, hasLength(5));
-    expect(SilverInvoicePolicyCopy.text, contains('50% deduction: Exchange'));
-    expect(SilverInvoicePolicyCopy.text, contains('40% कटौती: कैश बायबैक पर'));
-    expect(SilverInvoicePolicyCopy.text, isNot(contains('Without hallmark')));
-    expect(SilverInvoicePolicyCopy.text, isNot(contains('हॉलमार्क')));
-    final invoice = PrintTemplatePreviewFixtures.salesInvoice(
-      ShopPrintDocumentProfile.empty,
-    );
-    final silver = SaleItemModel(metal: MetalType.silver);
-    silver.descCtrl.text = 'Silver Ring';
-    silver.pcsCtrl.text = '1';
-    silver.purityCtrl.text = '925';
-    silver.grossCtrl.text = '10.000';
-    silver.rateCtrl.text = '100';
-    try {
-      final pdf = await const PosInvoicePdfBuilder().build(
-        invoice: invoice.copyWith(billType: BillType.gst, saleItems: [silver]),
-        options: PosInvoicePdfBuildOptions(
-          format: PrintFormat.a4,
-          copies: 1,
-          includeDuplicateStamp: false,
-          templateId: PrintTemplateRegistry.lotusStandard.id,
-          metalPrintSettings: {
-            MetalType.silver: BillSettings.fromSalesBilling(
-              SalesBillingModel.defaultFor(BillingMetal.silver),
-            ),
-          },
-        ),
-      );
-      expect(
-        RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf)),
-        hasLength(2),
-      );
-    } finally {
-      silver.dispose();
-      for (final item in invoice.saleItems) {
-        item.dispose();
+  for (final format in PrintFormat.values) {
+    test('$format keeps mixed Gold and Silver terms on one sheet when enabled',
+        () async {
+      final invoice = PrintTemplatePreviewFixtures.salesInvoice(
+          ShopPrintDocumentProfile.empty);
+      final silver = SaleItemModel(metal: MetalType.silver)
+        ..descCtrl.text = 'Silver Ring'
+        ..pcsCtrl.text = '1'
+        ..grossCtrl.text = '1'
+        ..rateCtrl.text = '100';
+      try {
+        final mixed = invoice.copyWith(saleItems: [
+          invoice.saleItems.first,
+          silver
+        ], shopPrintFields: const [
+          ShopPrintDocumentField(
+              id: 'social_media_qr',
+              label: 'Social Media QR',
+              value: 'Instagram: @example',
+              group: ShopPrintFieldGroup.social),
+        ]);
+        Future<int> pages(bool enabled) async {
+          final pdf = await const PosInvoicePdfBuilder().build(
+              invoice: mixed,
+              options: PosInvoicePdfBuildOptions(
+                format: format,
+                copies: 1,
+                includeDuplicateStamp: false,
+                metalPrintSettings: {
+                  for (final metal in [MetalType.gold, MetalType.silver])
+                    metal: BillSettings.fromSalesBilling(
+                        SalesBillingModel.defaultFor(metal.name))
+                      ..printTermsAndConditions = enabled,
+                },
+              ));
+          return RegExp(r'/Type\s*/Page\b')
+              .allMatches(String.fromCharCodes(pdf))
+              .length;
+        }
+
+        if (format == PrintFormat.a4) {
+          expect(await pages(true), 2);
+        } else {
+          final receipt = await pages(false);
+          expect(await pages(true), receipt + 1);
+        }
+      } finally {
+        silver.dispose();
+        for (final item in invoice.saleItems) {
+          item.dispose();
+        }
       }
-    }
-  });
+    });
+  }
 }

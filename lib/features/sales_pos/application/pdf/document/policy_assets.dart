@@ -5,22 +5,8 @@ extension _PolicyAssets on _PosInvoicePdfDocumentBuilder {
     List<PosInvoiceModel> invoices,
     PdfPageFormat pageFormat,
   ) async {
-    final isStandard = PrintTemplateRegistry.byId(options.templateId).id ==
-        PrintTemplateRegistry.lotusStandard.id;
-    final policyEntries = invoices
-        .expand((invoice) => PosInvoicePolicyCopy.entries(
-              invoice: invoice,
-              scopeService: scopeService,
-              metalPrintSettings: options.metalPrintSettings,
-            ))
-        .toList(growable: false);
-    final lines = policyEntries
-        .expand((entry) => isStandard &&
-                (entry.body == GoldInvoicePolicyCopy.text ||
-                    entry.body == SilverInvoicePolicyCopy.text)
-            ? const <String>[]
-            : PosInvoicePolicyCopy.lines(entry.body))
-        .followedBy(_footerTextLines(invoices))
+    final groups = invoices.map(_policyEntries).toList(growable: false);
+    final lines = _footerTextLines(invoices)
         .followedBy(_policyPageShopNames(invoices))
         .followedBy(_shopPrintTextLines(invoices))
         .toSet();
@@ -28,6 +14,14 @@ extension _PolicyAssets on _PosInvoicePdfDocumentBuilder {
     await textRenderer.warmPolicyLines(
       lines,
       specs: [
+        PosInvoicePdfTextSpec(
+          fontSize: options.format == PrintFormat.a4
+              ? 9
+              : _thermalFontSize(options.format) - .5,
+          color: PdfColors.black,
+          bold: true,
+          maxWidth: options.format == PrintFormat.a4 ? 519 : 149,
+        ),
         PosInvoicePdfTextSpec(
           fontSize: _PosInvoicePdfDocumentBuilder._pdfPolicyBodySize,
           color: _PosInvoicePdfDocumentBuilder._pdfTextColor,
@@ -156,8 +150,22 @@ extension _PolicyAssets on _PosInvoicePdfDocumentBuilder {
         ),
       ],
     );
-    if (isStandard) {
-      await PosLotusStandardPolicyPdfLayout.warm(textRenderer, policyEntries);
+    if (options.format == PrintFormat.a4) {
+      for (final entries in groups) {
+        await PosLotusStandardPolicyPdfLayout.warm(textRenderer, entries);
+      }
+    } else {
+      await textRenderer.warmPolicyLines(
+        groups.expand((group) => group).expand((entry) =>
+            PosInvoicePolicyCopy.lines(entry.body, keepBlankLines: false)),
+        specs: [
+          PosInvoicePdfTextSpec(
+              fontSize: _thermalFontSize(options.format),
+              color: PdfColors.black,
+              bold: true,
+              maxWidth: pageFormat.width - 12)
+        ],
+      );
     }
   }
 

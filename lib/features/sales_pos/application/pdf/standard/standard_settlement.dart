@@ -2,72 +2,71 @@ part of 'pos_lotus_standard_invoice_pdf_layout.dart';
 
 extension _StandardSettlement on PosLotusStandardInvoicePdfLayout {
   pw.Widget _paymentAndSummary(PosInvoiceModel invoice) {
-    final summary = _billSummary(invoice);
-    if (suppressPaymentSettlement) return summary;
+    final bill = PosInvoiceStatement.bill(invoice,
+        showGstBreakup: _showGstBreakup(invoice));
+    final due = PosInvoiceFinancialBreakdown.hasDue(invoice);
     final date = PosInvoiceStatement.collectionDate(
         invoice, PosLotusStandardInvoicePdfLayout._dateFormat);
-    final payment = _panel('PAYMENT DETAILS', [
-      for (final item in PosInvoiceStatement.receipts(invoice))
-        _pair(item.label, item.value),
-      _summaryDivider(),
-      _pair(PosInvoiceFinancialBreakdown.totalPaymentApplied,
-          PosInvoiceStatement.amount(invoice.totalPaid),
-          strong: true),
-      if (date != null) _pair(date.label, date.value, strong: true),
-      if (PosInvoiceFinancialBreakdown.hasDue(invoice))
-        _pair(PosInvoiceFinancialBreakdown.dueBalance,
-            PosInvoiceStatement.amount(invoice.balanceDue),
-            strong: true, color: PosInvoiceDetails.dueRed),
-      if (invoice.changeSettlementAmount > posInvoiceMoneyEpsilon)
-        _pair('Excess Payment Settlement',
-            PosInvoiceStatement.amount(invoice.changeSettlementAmount)),
+    final payment = suppressPaymentSettlement
+        ? null
+        : _panelBody('PAYMENT DETAILS', [
+            for (final item in PosInvoiceStatement.receipts(invoice))
+              _pair(item.label, item.value),
+            if (date != null) _pair(date.label, date.value, strong: true),
+            if (invoice.changeSettlementAmount > posInvoiceMoneyEpsilon)
+              _pair('Excess Payment Settlement',
+                  PosInvoiceStatement.amount(invoice.changeSettlementAmount)),
+            if (due) ...[
+              _summaryDivider(),
+              _pair(PosInvoiceFinancialBreakdown.totalPaymentApplied,
+                  PosInvoiceStatement.amount(invoice.totalPaid),
+                  strong: true),
+            ],
+          ]);
+
+    pw.Widget columns(pw.Widget? left, pw.Widget right,
+            {bool stretch = false}) =>
+        pw.Row(
+          crossAxisAlignment: stretch
+              ? pw.CrossAxisAlignment.stretch
+              : pw.CrossAxisAlignment.start,
+          children: [
+            if (left != null) ...[
+              pw.Expanded(child: left),
+              pw.SizedBox(width: 8),
+            ],
+            pw.Expanded(child: right),
+          ],
+        );
+    pw.Widget frame() => pw.Container(
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(
+                color: PosLotusStandardInvoicePdfLayout._line, width: .7),
+            borderRadius: const pw.BorderRadius.all(pw.Radius.circular(5)),
+          ),
+        );
+
+    // The taller body sets the height of both frames. Totals share a baseline.
+    return pw.Stack(overflow: pw.Overflow.visible, children: [
+      pw.Positioned.fill(
+          child: columns(payment == null ? null : frame(), frame(),
+              stretch: true)),
+      pw.Column(children: [
+        columns(payment, _billSummary(bill)),
+        columns(
+          payment == null
+              ? null
+              : _summaryTotal(
+                  due
+                      ? PosInvoiceFinancialBreakdown.dueBalance
+                      : PosInvoiceFinancialBreakdown.totalPaymentApplied,
+                  PosInvoiceStatement.amount(
+                      due ? invoice.balanceDue : invoice.totalPaid),
+                  color: PosInvoiceDetails.statusColor(invoice),
+                ),
+          _summaryTotal(bill.total.label, bill.total.value),
+        ),
+      ]),
     ]);
-    return pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Expanded(child: payment),
-        pw.SizedBox(width: 8),
-        pw.Expanded(child: summary),
-      ],
-    );
-  }
-
-  pw.Widget _amountWords(PosInvoiceModel invoice) {
-    final words = StandardAmountWords.rupees(invoice.netPayable.abs());
-    return pw.Container(
-      width: double.infinity,
-      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: pw.BoxDecoration(
-        border: pw.Border.all(
-            color: PosLotusStandardInvoicePdfLayout._line, width: 0.7),
-        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(5)),
-      ),
-      child: pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.Text(
-            invoice.netPayable < -posInvoiceDueEpsilon
-                ? 'REFUND AMOUNT IN WORDS'
-                : 'AMOUNT IN WORDS',
-            style: pw.TextStyle(
-                fontSize: 8.7,
-                color: PosLotusStandardInvoicePdfLayout._ink,
-                fontWeight: pw.FontWeight.bold),
-          ),
-          pw.SizedBox(height: 4),
-          pw.Text(
-            words,
-            style: pw.TextStyle(
-                fontSize: 9.1,
-                color: PosLotusStandardInvoicePdfLayout._ink,
-                fontWeight: pw.FontWeight.bold),
-          ),
-        ],
-      ),
-    );
-  }
-
-  pw.Widget _signatureAndFooter(PosInvoiceModel invoice) {
-    return LotusStandardInvoiceFooter.build(invoice);
   }
 }

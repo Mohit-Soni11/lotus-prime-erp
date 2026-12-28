@@ -242,6 +242,7 @@ class PosInvoiceShopPrintBlocks {
 
   static pw.Widget? policySocialPanel(
     PosInvoiceModel invoice, {
+    bool compact = false,
     required PosInvoicePdfTextRenderer? textRenderer,
     required PdfColor borderColor,
     required PdfColor accentColor,
@@ -263,6 +264,26 @@ class PosInvoiceShopPrintBlocks {
     final shopName = _shopName(invoice);
     final payload = qrPayloadForInvoice(invoice);
     if (payload.isEmpty) return null;
+
+    if (compact) {
+      return pw.Row(children: [
+        pw.SizedBox(
+            width: 50,
+            height: 50,
+            child: pw.BarcodeWidget(
+              barcode: pw.Barcode.qrCode(),
+              data: payload,
+              drawText: false,
+              color: PdfColors.black,
+              backgroundColor: PdfColors.white,
+            )),
+        pw.SizedBox(width: 8),
+        pw.Expanded(
+            child: pw.Text('Scan for official online channels.',
+                style:
+                    pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold))),
+      ]);
+    }
 
     final filledEntries = entries
         .where((entry) => entry.value.trim().isNotEmpty)

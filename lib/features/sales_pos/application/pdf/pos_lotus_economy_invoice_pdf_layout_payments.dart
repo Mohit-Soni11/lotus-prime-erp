@@ -11,9 +11,7 @@ extension _PosLotusEconomyInvoicePdfLayoutPayments
       invoice,
       showGstBreakup: _showGstBreakup(invoice),
     );
-    final statusColor = status.isDue
-        ? PosLotusEconomyInvoicePdfLayout._danger
-        : PosLotusEconomyInvoicePdfLayout._success;
+    final statusColor = PosInvoiceDetails.statusColor(invoice);
 
     if (suppressPaymentSettlement) {
       return _invoiceTotalsBox(summaryRows);
@@ -36,6 +34,8 @@ extension _PosLotusEconomyInvoicePdfLayoutPayments
                 PosInvoiceFinancialBreakdown.totalPaymentApplied,
                 _amount(invoice.totalPaid),
                 strong: true,
+                labelColor: PosInvoiceDetails.appliedColor(invoice),
+                valueColor: PosInvoiceDetails.appliedColor(invoice),
               ),
               _keyLine(
                 'Payment Status',
@@ -131,53 +131,6 @@ extension _PosLotusEconomyInvoicePdfLayoutPayments
     return pw.Padding(
       padding: const pw.EdgeInsets.only(bottom: 2),
       child: renderer.text(value, style: style, maxWidth: 500),
-    );
-  }
-
-  pw.Widget _footer(PosInvoiceModel invoice) {
-    final footer = _footerMessage(invoice);
-    return pw.Container(
-      padding: const pw.EdgeInsets.only(top: 7),
-      decoration: const pw.BoxDecoration(
-        border: pw.Border(
-            top: pw.BorderSide(
-                color: PosLotusEconomyInvoicePdfLayout._line, width: 0.7)),
-      ),
-      child: pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.end,
-        children: [
-          pw.Expanded(
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                if (footer.isNotEmpty)
-                  for (final line in _splitFooterLines(footer))
-                    _smallText(line),
-              ],
-            ),
-          ),
-          pw.SizedBox(width: 18),
-          pw.Container(
-            width: 126,
-            child: pw.Column(
-              children: [
-                pw.Container(height: 30),
-                pw.Container(
-                    height: 0.8, color: PosLotusEconomyInvoicePdfLayout._ink),
-                pw.SizedBox(height: 4),
-                pw.Text(
-                  'Authorized Signature',
-                  style: pw.TextStyle(
-                    fontSize: 10.1,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PosLotusEconomyInvoicePdfLayout._ink,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

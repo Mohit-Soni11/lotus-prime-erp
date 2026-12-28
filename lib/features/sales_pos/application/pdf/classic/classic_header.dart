@@ -37,7 +37,7 @@ extension _ClassicHeader on PosLotusClassicInvoicePdfLayout {
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
         pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.center,
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             if (invoice.shouldPrintBrandMark &&
                 (name.isNotEmpty || invoice.shopLogoPath.isNotEmpty)) ...[

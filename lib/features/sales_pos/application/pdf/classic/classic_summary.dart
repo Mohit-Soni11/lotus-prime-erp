@@ -72,62 +72,6 @@ extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
     return renderer.text(value, style: style, maxWidth: maxWidth);
   }
 
-  pw.Widget _footer(PosInvoiceModel invoice) {
-    final footerMessages = scopeService
-        .collectMetals(invoice)
-        .map((metal) {
-          final config = _getMetalConfig(metal);
-          return config.printFooterMessage ? config.footerMessage.trim() : '';
-        })
-        .where(_hasPrintableCopy)
-        .toSet()
-        .toList();
-
-    return pw.Column(
-      children: [
-        pw.Divider(color: PosLotusClassicInvoicePdfLayout._line, height: 1),
-        pw.SizedBox(height: 6),
-        pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.end,
-          children: [
-            pw.Expanded(
-              child: pw.Text(
-                footerMessages.join(' | '),
-                maxLines: 2,
-                overflow: pw.TextOverflow.clip,
-                style: pw.TextStyle(
-                  color: PosLotusClassicInvoicePdfLayout._ink,
-                  fontSize: 10,
-                  fontWeight: pw.FontWeight.bold,
-                ),
-              ),
-            ),
-            pw.SizedBox(width: 24),
-            pw.Container(
-              width: 150,
-              padding: const pw.EdgeInsets.only(top: 20),
-              decoration: const pw.BoxDecoration(
-                border: pw.Border(
-                    top: pw.BorderSide(
-                        color: PosLotusClassicInvoicePdfLayout._navy,
-                        width: 0.7)),
-              ),
-              child: pw.Text(
-                'Authorized Signature',
-                textAlign: pw.TextAlign.center,
-                style: pw.TextStyle(
-                  color: PosLotusClassicInvoicePdfLayout._ink,
-                  fontSize: 9.6,
-                  fontWeight: pw.FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
   pw.Widget _headerCell(String text) {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 6),
@@ -205,7 +149,8 @@ extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
             verticalAlignment: pw.TableCellVerticalAlignment.middle,
             children: [
               if (showPayment)
-                _statementLine(paymentTotal, total: true, due: due),
+                _statementLine(paymentTotal,
+                    total: true, color: PosInvoiceDetails.statusColor(invoice)),
               _statementLine(billTotal, total: true),
             ],
           ),
@@ -268,10 +213,10 @@ extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
       );
 
   pw.Widget _statementLine(InvoiceStatementLine line,
-      {bool total = false, bool due = false}) {
+      {bool total = false, PdfColor color = PdfColors.black}) {
     final style = pw.TextStyle(
       fontWeight: pw.FontWeight.bold,
-      color: due ? PosInvoiceDetails.dueRed : PdfColors.black,
+      color: color,
       fontSize: total
           ? 9.5
           : line.strong

@@ -9,6 +9,52 @@ extension _PolicyPages on _PosInvoicePdfDocumentBuilder {
     );
   }
 
+  void _addThermalPolicyPage(pw.Document doc, PosInvoiceModel invoice,
+      PdfPageFormat pageFormat, bool includeDuplicateStamp) {
+    final entries = _policyEntries(invoice);
+    if (entries.isEmpty) return;
+    final size = _thermalFontSize(options.format);
+    final style = pw.TextStyle(
+        fontSize: size, color: PdfColors.black, fontWeight: pw.FontWeight.bold);
+    // One continuous roll section keeps the clauses and signature together.
+    doc.addPage(pw.Page(
+      pageFormat: pageFormat.copyWith(height: double.infinity),
+      margin: const pw.EdgeInsets.all(6),
+      build: (_) => pw.Column(
+        mainAxisSize: pw.MainAxisSize.min,
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          pw.Text('TERMS & CONDITIONS',
+              style: style.copyWith(fontSize: size + 2),
+              textAlign: pw.TextAlign.center),
+          pw.Text(
+              invoice.billType == BillType.gst
+                  ? 'TAX INVOICE'
+                  : 'SALES INVOICE',
+              style: style,
+              textAlign: pw.TextAlign.center),
+          _thermalKeyValue('Invoice No', invoice.invoiceNumber, size),
+          if (options.watermarkText.trim().isNotEmpty)
+            pw.Text(options.watermarkText.trim(), style: style)
+          else if (includeDuplicateStamp)
+            pw.Text('DUPLICATE COPY', style: style),
+          for (final entry in entries) ...[
+            _thermalSectionTitle(entry.title, size),
+            for (final line in PosInvoicePolicyCopy.lines(entry.body,
+                keepBlankLines: false))
+              pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 2),
+                  child: textRenderer.text(line,
+                      style: style, maxWidth: pageFormat.width - 12)),
+          ],
+          pw.SizedBox(height: 5),
+          LotusStandardInvoiceFooter.build(invoice,
+              thermalFontSize: size, textRenderer: textRenderer),
+        ],
+      ),
+    ));
+  }
+
   pw.Widget _policyPageHeader(PosInvoiceModel invoice) {
     return pw.Container(
       margin: const pw.EdgeInsets.only(bottom: 9),
@@ -265,50 +311,6 @@ extension _PolicyPages on _PosInvoicePdfDocumentBuilder {
     );
     entries.add(pw.SizedBox(height: 2));
     entries.addAll(_policyBodyLines(body, bodyWidth: 500));
-  }
-
-  pw.Widget _pdfFooter(PosInvoiceModel invoice) {
-    final footerLines = _footerTextLinesForInvoice(invoice);
-
-    return pw.Column(
-      children: [
-        pw.Divider(color: _PosInvoicePdfDocumentBuilder._pdfBorderColor),
-        pw.SizedBox(height: 6),
-        pw.Row(
-          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-          children: [
-            pw.Expanded(
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  for (final line in footerLines)
-                    pw.Padding(
-                      padding: const pw.EdgeInsets.only(bottom: 2),
-                      child: textRenderer.text(
-                        line,
-                        maxWidth: 360,
-                        style: const pw.TextStyle(
-                          fontSize: _PosInvoicePdfDocumentBuilder._pdfLabelSize,
-                          color: _PosInvoicePdfDocumentBuilder._pdfTextColor,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            pw.Text(
-              invoice.printShopName.trim().isEmpty
-                  ? 'E&OE'
-                  : '${invoice.printShopName}  E&OE',
-              style: const pw.TextStyle(
-                fontSize: _PosInvoicePdfDocumentBuilder._pdfLabelSize,
-                color: _PosInvoicePdfDocumentBuilder._pdfTextColor,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
   }
 
   List<String> _footerTextLinesForInvoice(PosInvoiceModel invoice) {

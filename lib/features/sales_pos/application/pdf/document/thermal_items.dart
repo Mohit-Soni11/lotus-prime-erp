@@ -28,13 +28,26 @@ extension _ThermalItems on _PosInvoicePdfDocumentBuilder {
         if (invoice.shouldPrintTaxRegistrationDetails &&
             invoice.customerGstin.trim().isNotEmpty)
           _thermalKeyValue('GSTIN', invoice.customerGstin.trim(), fontSize),
-        _thermalSaleItems(invoice, fontSize),
+        if (invoice.saleItems.isNotEmpty)
+          _thermalSectionTitle('Item Details', fontSize),
+        for (final entry in invoice.saleItems.asMap().entries) ...[
+          if (entry.key > 0) _thermalDashedDivider(),
+          _thermalItemBlock(entry.key + 1, entry.value, invoice, fontSize),
+        ],
         if (_showCustomerMetalSettlement(invoice))
           _thermalMetalSettlement(invoice, fontSize),
-        _thermalTotals(invoice, fontSize),
-        if (!options.suppressPaymentSettlement)
-          _thermalPayments(invoice, fontSize),
-        _thermalFooter(invoice, fontSize),
+        pw.Inseparable(
+            child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                children: [
+              _thermalTotals(invoice, fontSize),
+              if (!options.suppressPaymentSettlement)
+                _thermalPayments(invoice, fontSize),
+              pw.SizedBox(height: 5),
+              LotusStandardInvoiceFooter.forInvoice(invoice,
+                  scopeService.collectMetals(invoice).map(_getMetalConfig),
+                  thermalFontSize: fontSize, textRenderer: textRenderer),
+            ])),
       ],
     );
   }
@@ -82,22 +95,6 @@ extension _ThermalItems on _PosInvoicePdfDocumentBuilder {
           _invoiceTypeLabel(invoice),
           fontSize,
         ),
-      ],
-    );
-  }
-
-  pw.Widget _thermalSaleItems(PosInvoiceModel invoice, double fontSize) {
-    if (invoice.saleItems.isEmpty) return pw.SizedBox.shrink();
-    var lineNo = 0;
-
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-      children: [
-        _thermalSectionTitle('Item Details', fontSize),
-        for (final item in invoice.saleItems) ...[
-          _thermalItemBlock(++lineNo, item, invoice, fontSize),
-          if (lineNo < invoice.saleItems.length) _thermalDashedDivider(),
-        ],
       ],
     );
   }

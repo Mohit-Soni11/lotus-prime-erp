@@ -129,7 +129,7 @@ extension _SignatureComponents on PosLotusSignatureInvoicePdfLayout {
       color: labelColor ?? PosLotusSignatureInvoicePdfLayout._ink,
     );
     return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 9),
+      padding: const pw.EdgeInsets.only(bottom: 3),
       child: pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
@@ -226,20 +226,5 @@ extension _SignatureComponents on PosLotusSignatureInvoicePdfLayout {
     return pw.Text(value,
         style: const pw.TextStyle(
             fontSize: 8.4, color: PosLotusSignatureInvoicePdfLayout._ink));
-  }
-
-  pw.Widget _dottedRule() {
-    return pw.Row(
-      children: List.generate(
-        24,
-        (_) => pw.Expanded(
-          child: pw.Container(
-            margin: const pw.EdgeInsets.symmetric(horizontal: 1),
-            height: 0.7,
-            color: PosLotusSignatureInvoicePdfLayout._line,
-          ),
-        ),
-      ),
-    );
   }
 }

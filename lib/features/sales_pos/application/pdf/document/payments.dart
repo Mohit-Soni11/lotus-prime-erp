@@ -152,7 +152,7 @@ extension _Payments on _PosInvoicePdfDocumentBuilder {
                     style: pw.TextStyle(
                       fontSize: _PosInvoicePdfDocumentBuilder._pdfLabelSize,
                       fontWeight: pw.FontWeight.bold,
-                      color: PdfColors.green800,
+                      color: PosInvoiceDetails.paidGreen,
                     ),
                   ),
                 ),
@@ -243,7 +243,7 @@ extension _Payments on _PosInvoicePdfDocumentBuilder {
                 style: pw.TextStyle(
                   fontWeight: pw.FontWeight.bold,
                   fontSize: _PosInvoicePdfDocumentBuilder._pdfBodySize,
-                  color: _PosInvoicePdfDocumentBuilder._pdfTextColor,
+                  color: PosInvoiceDetails.appliedColor(invoice),
                 ),
               ),
               pw.Text(
@@ -251,7 +251,7 @@ extension _Payments on _PosInvoicePdfDocumentBuilder {
                 style: pw.TextStyle(
                   fontSize: _PosInvoicePdfDocumentBuilder._pdfBodySize,
                   fontWeight: pw.FontWeight.bold,
-                  color: _PosInvoicePdfDocumentBuilder._pdfTextColor,
+                  color: PosInvoiceDetails.appliedColor(invoice),
                 ),
               ),
             ],

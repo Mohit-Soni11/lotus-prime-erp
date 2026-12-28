@@ -41,14 +41,6 @@ typedef PosInvoiceTemplateSectionRenderer = List<pw.Widget> Function(
   PosInvoiceTemplateRenderContext context,
 );
 
-typedef PosInvoiceTemplatePolicyPageRenderer = void Function({
-  required pw.Document doc,
-  required PosInvoiceModel invoice,
-  required PdfPageFormat pageFormat,
-  required PosInvoiceTemplateRenderContext context,
-  required bool includeDuplicateStamp,
-});
-
 class PosInvoiceTemplateRendererRegistry {
   PosInvoiceTemplateRendererRegistry._();
 
@@ -91,6 +83,14 @@ class PosInvoiceTemplateRendererRegistry {
 
   static final Map<String, PosInvoiceTemplateSectionRenderer>
       _a4SectionRenderers = {
+    PrintTemplateRegistry.lotusEconomy.id: (invoice, context) =>
+        PosLotusEconomyInvoicePdfLayout(
+          scopeService: context.scopeService,
+          metalPrintSettings: context.metalPrintSettings,
+          suppressPaymentSettlement: context.suppressPaymentSettlement,
+          textRenderer: context.textRenderer,
+        ).buildSections(invoice,
+            includePolicyBlock: context.includePolicyBlock),
     PrintTemplateRegistry.defaultTemplateId: (invoice, context) =>
         PosLotusClassicInvoicePdfLayout(
           scopeService: context.scopeService,
@@ -115,47 +115,6 @@ class PosInvoiceTemplateRendererRegistry {
           suppressPaymentSettlement: context.suppressPaymentSettlement,
           textRenderer: context.textRenderer,
         ).buildSections(invoice),
-  };
-
-  static final Map<String, PosInvoiceTemplatePolicyPageRenderer>
-      _a4PolicyRenderers = {
-    PrintTemplateRegistry.lotusStandard.id: ({
-      required doc,
-      required invoice,
-      required pageFormat,
-      required context,
-      required includeDuplicateStamp,
-    }) {
-      PosLotusStandardPolicyPdfLayout(
-        scopeService: context.scopeService,
-        metalPrintSettings: context.metalPrintSettings,
-        textRenderer: context.textRenderer!,
-      ).addPolicyPages(
-        doc,
-        invoice,
-        pageFormat,
-        includeDuplicateStamp: includeDuplicateStamp,
-      );
-    },
-    PrintTemplateRegistry.lotusSignature.id: ({
-      required doc,
-      required invoice,
-      required pageFormat,
-      required context,
-      required includeDuplicateStamp,
-    }) {
-      PosLotusSignatureInvoicePdfLayout(
-        scopeService: context.scopeService,
-        metalPrintSettings: context.metalPrintSettings,
-        policyIconImages: context.policyIconImages,
-        textRenderer: context.textRenderer,
-      ).addPolicyPages(
-        doc,
-        invoice,
-        pageFormat,
-        includeDuplicateStamp: includeDuplicateStamp,
-      );
-    },
   };
 
   static pw.Widget? tryBuildA4({
@@ -191,16 +150,20 @@ class PosInvoiceTemplateRendererRegistry {
     required PdfPageFormat pageFormat,
     required PosInvoiceTemplateRenderContext context,
     required bool includeDuplicateStamp,
+    pw.Widget Function(pw.Context)? buildBackground,
   }) {
-    final resolvedTemplate = PrintTemplateRegistry.byId(templateId);
-    final renderer = _a4PolicyRenderers[resolvedTemplate.id];
-    if (renderer == null) return false;
-    renderer(
-      doc: doc,
-      invoice: invoice,
-      pageFormat: pageFormat,
-      context: context,
+    final textRenderer = context.textRenderer;
+    if (!hasA4Renderer(templateId) || textRenderer == null) return false;
+    PosLotusStandardPolicyPdfLayout(
+      scopeService: context.scopeService,
+      metalPrintSettings: context.metalPrintSettings,
+      textRenderer: textRenderer,
+    ).addPolicyPages(
+      doc,
+      invoice,
+      pageFormat,
       includeDuplicateStamp: includeDuplicateStamp,
+      buildBackground: buildBackground,
     );
     return true;
   }

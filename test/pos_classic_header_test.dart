@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:lotus_erp/core/printing/standard_signature_image.dart';
 import 'package:lotus_erp/features/print_templates/application/preview/print_template_preview_fixtures.dart';
 import 'package:lotus_erp/features/print_templates/domain/print_template_registry.dart';
 import 'package:lotus_erp/features/sales_pos/application/pdf/pos_invoice_pdf_builder.dart';
@@ -263,6 +265,25 @@ void main() {
         _walk(_classicHeader(invoice)).whereType<pw.SvgImage>(), hasLength(5));
   });
 
+  test(
+      'Classic anchors the copy label and title at the top for every bill type',
+      () {
+    for (final type in [BillType.normal, BillType.gst]) {
+      final header = _classicHeader(sample.copyWith(
+          billType: type,
+          gstPricingMode: GstPricingMode.inclusive)) as pw.Column;
+      expect((header.children.first as pw.Row).crossAxisAlignment,
+          pw.CrossAxisAlignment.start);
+      final lines = _text(header).map((text) => text.text.toPlainText());
+      expect(
+          lines,
+          containsAll([
+            type == BillType.gst ? 'TAX INVOICE' : 'SALES INVOICE',
+            'CUSTOMER COPY'
+          ]));
+    }
+  });
+
   test('Classic shows all five shop details and a single tax heading', () {
     final lines = _header(sample.copyWith(
         billType: BillType.gst, gstPricingMode: GstPricingMode.inclusive));
@@ -444,7 +465,7 @@ void main() {
         expect(
             fields[status].text.style!.color,
             invoice == paid
-                ? PdfColors.black
+                ? const PdfColor.fromInt(0xFF166534)
                 : const PdfColor.fromInt(0xFFB91C1C));
       }
     });
@@ -484,7 +505,7 @@ void main() {
   pw.Table statement(PosInvoiceModel invoice, {bool hidden = false}) {
     final section = _classicSections(invoice, suppressPaymentSettlement: hidden)
         .whereType<pw.Inseparable>()
-        .single;
+        .singleWhere((section) => section.child is pw.Table);
     expect(section.canSpan, isFalse);
     return section.child! as pw.Table;
   }
@@ -494,6 +515,69 @@ void main() {
           for (final cell in row.children)
             for (final node in _text(cell)) node.text.toPlainText(),
       ];
+
+  test('paid totals use green without changing the bill total', () {
+    for (final nodes in [
+      _text(statement(sample).children.last.children.first).toList(),
+      _standardSections(sample).expand(_text).toList(),
+    ]) {
+      final index = nodes.indexWhere(
+          (n) => n.text.toPlainText().toUpperCase() == 'TOTAL PAYMENT APPLIED');
+      expect(index, greaterThanOrEqualTo(0));
+      for (final n in [nodes[index], nodes[index + 1]]) {
+        expect(n.text.style?.color, const PdfColor.fromInt(0xFF166534));
+      }
+    }
+    for (final n in _text(statement(sample).children.last.children.last)) {
+      expect(n.text.style?.color, PdfColors.black);
+    }
+  });
+
+  test('All A4 templates print the net amount in words and the saved signature',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('invoice-signature-');
+    addTearDown(() => dir.delete(recursive: true));
+    final source = img.Image(width: 80, height: 40, numChannels: 4);
+    for (var x = 20; x < 60; x++) {
+      source.setPixelRgba(x, 20, 130, 130, 130, 170);
+    }
+    final file =
+        await File('${dir.path}/sign.png').writeAsBytes(img.encodePng(source));
+    final image = StandardSignatureImage.load(file.uri.toString())!;
+    final decoded = img.decodePng(image.bytes)!;
+    expect(decoded.width, 44);
+    expect(decoded.getPixel(0, 0).a, 0);
+    expect(decoded.getPixel(2, 2).a, 170);
+    final bill = sample.copyWith(
+        shopSignaturePath: file.path, cashPaid: 30000, balanceDue: 5000);
+    for (final build in <List<pw.Widget> Function(PosInvoiceModel)>[
+      _classicSections,
+      _standardSections,
+      PosLotusEconomyInvoicePdfLayout(
+              scopeService: const PosInvoiceScopeService(),
+              metalPrintSettings:
+                  PrintTemplatePreviewFixtures.salesPrintSettings)
+          .buildSections,
+      PosLotusSignatureInvoicePdfLayout(
+              scopeService: const PosInvoiceScopeService(),
+              metalPrintSettings:
+                  PrintTemplatePreviewFixtures.salesPrintSettings)
+          .buildSections,
+    ]) {
+      final sections = build(bill);
+      final fields = sections.expand(_text).map((n) => n.text.toPlainText());
+      expect(fields, contains('AMOUNT IN WORDS'));
+      expect(fields, contains('Rupees Thirty Five Thousand Only'));
+      expect(fields, contains('Authorised Signatory'));
+      expect(fields, contains('Your Trust. Our Commitment.'));
+      expect(_walk(sections.last).whereType<pw.Image>(), hasLength(1));
+      final missing =
+          build(bill.copyWith(shopSignaturePath: '${dir.path}/missing.png'));
+      expect(_walk(missing.last).whereType<pw.Image>(), isEmpty);
+    }
+    await file.writeAsBytes([0, 1, 2]);
+    expect(StandardSignatureImage.load(file.path), isNull);
+  });
 
   for (final signature in [false, true]) {
     final name = signature ? 'Signature' : 'Economy';
@@ -530,7 +614,12 @@ void main() {
         final nodes = fields(invoice);
         final labels = nodes.map((w) => w.text.toPlainText()).toList();
         expect(labels.where((s) => s == 'Total Payment Applied'), hasLength(1));
+        final total = labels.indexOf('Total Payment Applied');
         final due = invoice.balanceDue > 0;
+        for (final n in [nodes[total], nodes[total + 1]]) {
+          expect(n.text.style?.color,
+              due ? PdfColors.black : const PdfColor.fromInt(0xFF166534));
+        }
         expect(labels.where((s) => s == 'Payment Due By'),
             hasLength(due && invoice.promiseDate != null ? 1 : 0));
         expect(labels.where((s) => s == 'Due Balance'), hasLength(due ? 1 : 0));
@@ -556,6 +645,37 @@ void main() {
     });
   }
 
+  test('Standard frames stay equal for short and split payments', () async {
+    for (final bill in [
+      sample,
+      sample.copyWith(
+        cashPaid: 15000,
+        upiPaid: 8000,
+        cardPaid: 4000,
+        advancePaid: 2000,
+        dueCollectionPaid: 1000,
+        lastDuePaymentAt: DateTime(2026, 12, 28),
+        balanceDue: 5000,
+      )
+    ]) {
+      final settlement = _standardSections(bill).whereType<pw.Stack>().single;
+      final doc = pw.Document();
+      doc.addPage(pw.Page(build: (_) => settlement));
+      await doc.save();
+      final row = settlement.children.whereType<pw.Positioned>().single.child!
+          as pw.Row;
+      final frames = row.children
+          .whereType<pw.Expanded>()
+          .map((w) => w.child!.box!)
+          .toList();
+      expect(frames, hasLength(2));
+      expect(frames.first.width, greaterThan(0));
+      expect(frames.first.height, greaterThan(0));
+      expect(frames.first.width, closeTo(frames.last.width, .01));
+      expect(frames.first.height, closeTo(frames.last.height, .01));
+    }
+  });
+
   test('Standard highlights both due balance fields only on unpaid bills', () {
     final bill = sample.copyWith(
       cashPaid: sample.grandTotal - 5000,
@@ -570,8 +690,10 @@ void main() {
       expect(node.text.style?.color, const PdfColor.fromInt(0xFFB91C1C));
       expect(node.text.style?.fontWeight, pw.FontWeight.bold);
     }
-    expect(fields[due - 2].text.toPlainText(), 'Total Payment Applied');
-    expect(fields[due - 2].text.style?.color, PdfColors.black);
+    final applied = fields
+        .indexWhere((w) => w.text.toPlainText() == 'Total Payment Applied');
+    expect(applied, inInclusiveRange(0, due - 1));
+    expect(fields[applied].text.style?.color, PdfColors.black);
     for (final sections in [
       _standardSections(sample),
       _standardSections(bill, suppressPaymentSettlement: true)

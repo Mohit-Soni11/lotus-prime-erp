@@ -37,6 +37,7 @@ extension _PageLayout on _PosInvoicePdfDocumentBuilder {
         build: (_) => [_buildThermalLayout(invoice, format)],
       ),
     );
+    _addThermalPolicyPage(doc, invoice, pageFormat, includeDuplicateStamp);
   }
 
   void _addA4InvoicePage(
@@ -48,7 +49,6 @@ extension _PageLayout on _PosInvoicePdfDocumentBuilder {
       context: PosInvoiceTemplateRenderContext(
         scopeService: scopeService,
         metalPrintSettings: options.metalPrintSettings,
-        policyIconImages: policyIconImages,
         includePolicyBlock: false,
         suppressPaymentSettlement: options.suppressPaymentSettlement,
         textRenderer: textRenderer,
@@ -126,10 +126,16 @@ extension _PageLayout on _PosInvoicePdfDocumentBuilder {
       context: PosInvoiceTemplateRenderContext(
         scopeService: scopeService,
         metalPrintSettings: options.metalPrintSettings,
-        policyIconImages: policyIconImages,
         textRenderer: textRenderer,
       ),
       includeDuplicateStamp: includeDuplicateStamp,
+      buildBackground: _hasPageWatermark(includeDuplicateStamp)
+          ? (_) => pw.Center(
+                child: options.watermarkText.trim().isNotEmpty
+                    ? _statusWatermark(fontSize: 64)
+                    : _duplicateWatermark(fontSize: 60),
+              )
+          : null,
     );
     if (templateHandled) return;
 
@@ -212,7 +218,6 @@ extension _PageLayout on _PosInvoicePdfDocumentBuilder {
       context: PosInvoiceTemplateRenderContext(
         scopeService: scopeService,
         metalPrintSettings: options.metalPrintSettings,
-        policyIconImages: policyIconImages,
         includePolicyBlock: includePolicyBlock,
         suppressPaymentSettlement: options.suppressPaymentSettlement,
         textRenderer: textRenderer,
@@ -240,8 +245,10 @@ extension _PageLayout on _PosInvoicePdfDocumentBuilder {
           _pdfPolicyBlock(invoice),
           ..._pdfShopPrintSocialSection(invoice),
         ],
-        pw.Spacer(),
-        _pdfFooter(invoice),
+        pw.SizedBox(height: 9),
+        LotusStandardInvoiceFooter.forInvoice(
+            invoice, scopeService.collectMetals(invoice).map(_getMetalConfig),
+            textRenderer: textRenderer),
       ],
     );
   }
