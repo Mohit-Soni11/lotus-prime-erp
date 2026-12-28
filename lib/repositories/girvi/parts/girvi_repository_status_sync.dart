@@ -29,15 +29,17 @@ extension GirviRepositoryStatusSync on GirviRepository {
     return updated;
   }
 
-  Future<int> syncSettlementStatus() async {
-    const tolerance = 0.01;
+  Future<int> syncSettlementStatus() => _db.transaction(_syncSettlementStatus);
+
+  Future<int> _syncSettlementStatus() async {
     await _repairUnallocatedInterestCredits();
     final openLoans = await (_db.select(_db.girviLoans)
           ..where(
             (loan) =>
                 loan.status.equals(GirviStatus.active.dbValue) |
                 loan.status.equals(GirviStatus.overdue.dbValue) |
-                loan.status.equals(GirviStatus.partialRelease.dbValue),
+                loan.status.equals(GirviStatus.partialRelease.dbValue) |
+                loan.status.equals(GirviStatus.readyForDelivery.dbValue),
           ))
         .get();
     if (openLoans.isEmpty) return 0;
@@ -92,7 +94,33 @@ extension GirviRepositoryStatusSync on GirviRepository {
         adjustments: GirviInterestPaymentAdjustments.fromPayments(loanPayments),
       ).interestOutstanding;
 
-      if (principalDue <= tolerance && interestDue <= tolerance) {
+      if (loan.status == GirviStatus.readyForDelivery.dbValue) {
+        // Older versions promoted partial payments of up to one paisa per
+        // component. Only correct confirmed, undelivered tickets. Preserve
+        // receipts and the original interest cutoff until the balance is paid.
+        final principal = RupeePrecision.paise(principalDue);
+        final interest = RupeePrecision.paise(interestDue);
+        final remaining = principal + interest;
+        if (loan.deliveredAt == null &&
+            principal <= 1 &&
+            interest <= 1 &&
+            remaining > 0 &&
+            loanPayments.any((p) =>
+                p.paymentType == GirviPaymentType.fullRelease.dbValue &&
+                RupeePrecision.paise(p.balanceAfter) == remaining)) {
+          if (await updateLoan(
+              loan.id,
+              GirviLoansCompanion(
+                status: drift.Value(GirviStatus.partialRelease.dbValue),
+                updatedAt: drift.Value(now),
+              ))) {
+            updatedCount++;
+          }
+        }
+        continue;
+      }
+
+      if (_fullySettled(principalDue, interestDue)) {
         final settlementDate = loan.releaseDate ?? latestPaymentDate ?? now;
         final updated = await updateLoan(
           loan.id,

@@ -1,4 +1,5 @@
 import 'sales_payment_guard.dart';
+import 'package:lotus_erp/database/db/schema/invoice_series_sql.dart';
 import 'package:drift/drift.dart';
 import 'package:lotus_erp/core/domain/money.dart';
 import 'pos_metal_settlement_repository.dart';

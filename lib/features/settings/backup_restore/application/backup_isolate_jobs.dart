@@ -73,8 +73,7 @@ class CheckLogoutBackupJob {
     final paths = locations.materialize();
     final movement = BackupMovement(paths, key ?? 'local');
     var baseline = record.movementId;
-    final legacy =
-        baseline != null && !baseline.startsWith(BackupMovement.version);
+    final legacy = baseline != null && BackupMovement.isLegacy(baseline);
     // Older Drive-only records have no local archive to re-evaluate. Keep
     // accepting an exact match without downloading anything during exit.
     if (legacy &&
@@ -105,7 +104,7 @@ class CheckLogoutBackupJob {
         }
       }
     }
-    return baseline == await movement.current(preferences);
+    return movement.matchesCurrent(baseline, preferences);
   }
 }
 

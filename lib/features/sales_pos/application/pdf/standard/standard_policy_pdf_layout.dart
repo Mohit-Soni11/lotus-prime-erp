@@ -14,6 +14,8 @@ import '../signature/signature_style.dart';
 import '../pos_invoice_print_config.dart';
 import '../pos_invoice_shop_print_blocks.dart';
 
+part 'standard_policy_header.dart';
+
 class PosLotusStandardPolicyPdfLayout {
   static const _ink = PdfColors.black;
   static const _bodySize = 9.0;
@@ -287,84 +289,6 @@ class PosLotusStandardPolicyPdfLayout {
           child: textRenderer.text(right,
               style: textStyle, maxWidth: columnWidth)),
     ]);
-  }
-
-  String _metalLabel(PosInvoiceModel invoice) {
-    final metals = scopeService.collectMetals(invoice);
-    return metals.isEmpty
-        ? 'GENERAL'
-        : metals.map((metal) => metal.displayName.toUpperCase()).join(' & ');
-  }
-
-  pw.Widget _header(PosInvoiceModel invoice, bool includeDuplicateStamp) {
-    final translation = textRenderer.text(
-      'नियम और शर्तें',
-      maxWidth: 180,
-      style: pw.TextStyle(
-          fontSize: 13, color: _ink, fontWeight: pw.FontWeight.bold),
-    );
-    final metal = '${_metalLabel(invoice)} JEWELLERY';
-    final kind = invoice.billType == BillType.gst
-        ? 'TAX INVOICE / POLICY PAGE'
-        : 'SALES INVOICE / POLICY PAGE';
-    if (style != InvoicePolicyStyle.standard) {
-      return style.header(
-          metal: metal,
-          kind: kind,
-          duplicate: includeDuplicateStamp,
-          translation: translation);
-    }
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Container(height: 2, color: _ink),
-        pw.SizedBox(height: 5),
-        pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            pw.Expanded(
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text(metal,
-                      style: pw.TextStyle(
-                          fontSize: 9,
-                          color: _ink,
-                          fontWeight: pw.FontWeight.bold)),
-                  pw.Text('TERMS & CONDITIONS',
-                      style: pw.TextStyle(
-                          fontSize: 18,
-                          color: _ink,
-                          fontWeight: pw.FontWeight.bold)),
-                ],
-              ),
-            ),
-            pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.end,
-              children: [
-                pw.Text(
-                  kind,
-                  style: pw.TextStyle(
-                      fontSize: _bodySize,
-                      color: _ink,
-                      fontWeight: pw.FontWeight.bold),
-                ),
-                if (includeDuplicateStamp)
-                  pw.Text('DUPLICATE COPY',
-                      style: pw.TextStyle(
-                          fontSize: _bodySize,
-                          color: _ink,
-                          fontWeight: pw.FontWeight.bold)),
-                translation,
-              ],
-            ),
-          ],
-        ),
-        pw.SizedBox(height: 4),
-        pw.Container(height: 0.8, color: _ink),
-        pw.SizedBox(height: 5),
-      ],
-    );
   }
 
   List<pw.Widget> _metalTerms(JewelleryInvoicePolicyCopy policy) {

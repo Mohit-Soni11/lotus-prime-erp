@@ -282,7 +282,9 @@ class GirviReleaseController extends ChangeNotifier {
       return ok;
     } catch (e) {
       AppLogger.debug('GirviReleaseController.processRelease error: $e');
-      _errorMessage = 'An error occurred during release.';
+      _errorMessage = e is StateError
+          ? 'Review the settlement and outstanding balance before delivery.'
+          : 'An error occurred during release.';
       _isProcessing = false;
       notifyListeners();
       return false;

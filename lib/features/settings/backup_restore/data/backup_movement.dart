@@ -18,7 +18,9 @@ import 'restore_balances.dart';
 /// application version. Always take the baseline from the verified archive.
 class BackupMovement {
   const BackupMovement(this.locations, this.key);
-  static const version = 'v2:';
+  static const version = 'v3:';
+  static bool isLegacy(String id) =>
+      !id.startsWith(version) && !id.startsWith('v2:');
   final BackupLocations locations;
   final String key;
 
@@ -55,7 +57,7 @@ class BackupMovement {
 
   String _digest(Map<String, Object> preferences, Map<String, String> files,
       String Function(BackupResource) path,
-      {bool legacy = false}) {
+      {bool legacy = false, bool previous = false}) {
     // Opening the dashboard and requesting a close update these tracking
     // tables automatically. Keep them in the archive and in restore checks,
     // but only count actual saved closing snapshots as business changes.
@@ -67,6 +69,8 @@ class BackupMovement {
     final databases = <String, String>{
       for (final resource in locations.resources.where((r) => r.isDatabase))
         resource.id: RestoreBalances.databaseFingerprint(path(resource),
+            ignoreEmptySessionClosures:
+                !legacy && !previous && resource.id == 'business',
             exclude: !legacy && resource.id == 'business'
                 ? tracking
                 : const {'notification_acknowledgements'}),
@@ -80,7 +84,8 @@ class BackupMovement {
     final digest = Hmac(sha256, utf8.encode(key))
         .convert(utf8.encode(contents))
         .toString();
-    return legacy ? digest : '$version$digest';
+    if (legacy) return digest;
+    return previous ? 'v2:$digest' : '$version$digest';
   }
 
   Future<String> saved(VerifiedBackup backup) async {
@@ -101,8 +106,22 @@ class BackupMovement {
     return _digest(preferences, files, backup.resourcePath);
   }
 
+  Future<bool> matchesCurrent(
+      String baseline, Map<String, Object> prefs) async {
+    if (isLegacy(baseline)) {
+      return baseline == await current(prefs, legacy: true);
+    }
+    if (baseline.startsWith('v2:')) {
+      // v2 included an empty closure table, but some backups predate its creation.
+      if (baseline == await current(prefs, previous: true)) return true;
+      return baseline.substring(3) ==
+          (await current(prefs)).substring(version.length);
+    }
+    return baseline == await current(prefs);
+  }
+
   Future<String> current(Map<String, Object> preferences,
-      {bool legacy = false}) async {
+      {bool legacy = false, bool previous = false}) async {
     final files = <String, String>{};
     for (final resource in locations.resources) {
       await requireNoLinks(resource.path);
@@ -136,6 +155,6 @@ class BackupMovement {
     }
     // Read all committed rows last, including recent WAL transactions.
     return _digest(preferences, files, (resource) => resource.path,
-        legacy: legacy);
+        legacy: legacy, previous: previous);
   }
 }

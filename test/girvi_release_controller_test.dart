@@ -41,9 +41,35 @@ void main() {
     expect(stored.deliveredAt, isNull);
   });
 
+  test('legacy ready label alone is insufficient evidence of payment',
+      () async {
+    final id = await _insertLoan(db, GirviStatus.readyForDelivery);
+    final account = (await repository.getLoansWithCustomer(loanId: id)).single;
+    final controller = GirviReleaseController(
+        db: db, loan: account.loan, customerName: account.customerName);
+    addTearDown(controller.dispose);
+    expect(await controller.processRelease(), isFalse);
+    expect(controller.errorMessage, contains('settlement'));
+    expect((await repository.getLoanById(id))!.deliveredAt, isNull);
+  });
+
   test('legacy release controller only marks ready account delivered',
       () async {
-    final loanId = await _insertLoan(db, GirviStatus.readyForDelivery);
+    final loanId = await _insertLoan(db, GirviStatus.active);
+    final date = DateTime(2026, 6, 20);
+    final before =
+        (await repository.getLoansWithCustomer(loanId: loanId)).single;
+    final interest = before.interestQuoteAt(date).interestOutstanding;
+    final payment = await repository.recordReleaseSettlement(
+        loanId: loanId,
+        principalDue: 12000,
+        interestDue: interest,
+        principalReceived: 12000,
+        interestReceived: interest,
+        paymentMode: GirviPaymentMode.cash,
+        paymentDate: date,
+        expectedDeliveryDate: DateTime(2026, 6, 22));
+    expect(payment.fullySettled, isTrue);
     final loan = (await repository.getLoansWithCustomer(loanId: loanId)).single;
     final controller = GirviReleaseController(
       db: db,

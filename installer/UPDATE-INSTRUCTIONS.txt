@@ -9,8 +9,8 @@ NEW COMPUTER
 3. Verify the email from Lotus ERP. Sign in online using that email address.
 
 EXISTING INSTALLATION
-1. Close Lotus ERP with the window's X button. Updating does not require
-   closing your business day. Do not uninstall the existing application.
+1. Save any open bill and verify your latest backup. Press Esc to leave
+   full screen and close Lotus ERP with X. Keep the existing installation.
 2. Open Lotus Installation.exe under the same Windows account.
 3. Click Next, then Update. Setup uses the existing installation folder.
 4. Setup first backs up and verifies existing data, attachments and settings.
@@ -20,8 +20,8 @@ EXISTING INSTALLATION
 6. Verify your customer records, stock,
    invoices, dues and balances before continuing work.
 
-Internet is required for sign-in and session checks. The upgrade removes
-local password and offline recovery hashes from the active shop database.
+Use the internet for initial sign-in, recovery and cloud services. After
+verification, eligible billing PCs can sign in during a network outage.
 Keep old backups protected. They may still contain legacy credentials.
 If your shop never registered with Firebase, contact support before updating.
 
@@ -39,11 +39,11 @@ Do not delete these folders or interrupt the transfer. If Windows reports
 a folder in use, close the other application and retry.
 
 AFTER UPDATING
-1. Open Settings > Backup & Restore > View recovery key. Store the key
+1. Open Settings > Backup & Restore > Advanced recovery. Store the key
    separately in a password manager or another protected location.
-2. For optional online recovery, connect the matching Google account and
-   choose Set up mobile recovery before changing computers. Verify the
-   registered number and owner password. Save a fresh backup. Retain the
+2. Check the linked Google account and mobile under Account & recovery.
+   If setup is incomplete, finish it before changing computers. Verify the
+   latest Google Drive backup. Save a fresh backup as needed. Retain the
    original key for offline recovery and any older keys for older files.
 3. Select Check records. Compare flagged references with original receipts
    and transfer documents. This report does not change your records.

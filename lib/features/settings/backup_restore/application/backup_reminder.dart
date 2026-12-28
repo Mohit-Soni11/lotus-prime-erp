@@ -163,6 +163,9 @@ class BackupReminderMonitor extends ValueNotifier<BackupReminder?> {
             'stock_item_units',
             'gold_stock_receipts',
             'purchases',
+            'purchase_vouchers',
+            'finance_session_closures',
+            'finance_day_closures',
             'loans',
             'daily_rates',
             'metal_rate_revisions',
@@ -191,8 +194,7 @@ class BackupReminderMonitor extends ValueNotifier<BackupReminder?> {
               saved['id'] == id &&
               saved['movement'] is String) {
             final baseline = saved['movement'] as String;
-            final legacy = !baseline.startsWith(BackupMovement.version);
-            return baseline != await movement.current(prefs, legacy: legacy);
+            return !await movement.matchesCurrent(baseline, prefs);
           }
         }
         await requireNoLinks('${file.path}.pending');

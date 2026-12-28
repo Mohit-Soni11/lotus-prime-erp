@@ -29,12 +29,19 @@ class RestoreBalances {
       .toList();
 
   static String databaseFingerprint(String path,
-      {Set<String> exclude = const {}}) {
+      {Set<String> exclude = const {},
+      bool ignoreEmptySessionClosures = false}) {
     final db = sqlite3.open(path, mode: OpenMode.readOnly);
     try {
       db.execute('PRAGMA trusted_schema=OFF');
       db.execute('BEGIN');
       final tables = _tables(db)..removeWhere(exclude.contains);
+      // For movement only. Full restore verification still covers every table.
+      if (ignoreEmptySessionClosures &&
+          tables.contains('finance_session_closures') &&
+          db.select('SELECT 1 FROM finance_session_closures LIMIT 1').isEmpty) {
+        tables.remove('finance_session_closures');
+      }
       return _fingerprint(db, tables);
     } finally {
       db.dispose();

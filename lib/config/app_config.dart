@@ -3,8 +3,8 @@ class AppConfig {
 
   static const String appName = "Lotus ERP";
   static const String appTagline = "Professional Jewellery Operations Platform";
-  static const String appVersion = "1.0.51";
-  static const String buildNumber = "52";
+  static const String appVersion = "1.0.52";
+  static const String buildNumber = "53";
 
   static const String defaultRole = "OWNER";
   static const String defaultCurrencySymbol = "₹";

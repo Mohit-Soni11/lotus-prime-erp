@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' as drift;
+import 'package:lotus_erp/core/domain/rupee_precision.dart';
 
 import 'package:lotus_erp/database/db/app_database.dart';
 import '../../models/girvi/girvi_enums.dart';
@@ -9,6 +10,7 @@ import 'package:lotus_erp/core/logging/app_logger.dart';
 
 part 'parts/girvi_repository_payment_numbering.dart';
 part 'parts/girvi_repository_payments.dart';
+part 'parts/girvi_repository_delivery.dart';
 part 'parts/girvi_repository_status_sync.dart';
 
 class GirviRepository {
@@ -17,9 +19,11 @@ class GirviRepository {
   GirviRepository(this._db);
 
 
-  double _normalizeMoney(double value) {
-    return (value * 100).roundToDouble() / 100;
-  }
+  double _normalizeMoney(double value) => RupeePrecision.round(value);
+
+  bool _fullySettled(double principal, double interest) =>
+      RupeePrecision.sameAmount(principal, 0) &&
+      RupeePrecision.sameAmount(interest, 0);
 
   String? _normalizeReference(String? value) {
     final trimmed = value?.trim();

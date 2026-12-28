@@ -15,10 +15,9 @@ class _CheckoutInvoiceSeries {
     final normalizedYear =
         PosInvoiceSeriesFormatter.normalizeFinancialYearToken(financialYear);
     final documentCode = _invoiceDocumentCode(billType);
-    final bills = await _db.select(_db.bills).get();
 
     if (preferredInvoiceNumber != null &&
-        !_billNumberExists(bills, preferredInvoiceNumber)) {
+        !await _billNumberExists(preferredInvoiceNumber)) {
       final parsed = PosInvoiceSeriesFormatter.parse(preferredInvoiceNumber);
       if (parsed != null &&
           !parsed.isLegacy &&
@@ -33,58 +32,47 @@ class _CheckoutInvoiceSeries {
       }
     }
 
-    var maxSequence = 0;
-    for (final bill in bills) {
-      final parsed = PosInvoiceSeriesFormatter.parse(bill.billNo);
-      if (_billTypeFromStorage(bill.billType) == billType &&
-          parsed != null &&
-          !parsed.isLegacy &&
-          parsed.businessCode == normalizedCode &&
-          parsed.documentCode == documentCode &&
-          parsed.financialYearToken == normalizedYear &&
-          parsed.sequence > maxSequence) {
-        maxSequence = parsed.sequence;
+    final last = await _db.customSelect(
+      InvoiceSeriesSql.latest,
+      variables: [
+        Variable.withString('$normalizedCode-$documentCode-$normalizedYear-'),
+        Variable.withInt(billType == BillType.gst ? 1 : 0),
+      ],
+      readsFrom: {_db.bills},
+    ).getSingleOrNull();
+    var sequence = last?.read<int>('sequence') ?? 0;
+    // Historical imports can have inconsistent bill types. Never reuse a
+    // number already occupied in another series, even for those imports.
+    while (true) {
+      if (sequence == 0x7fffffffffffffff) {
+        throw StateError('Invoice sequence exhausted.');
+      }
+      sequence++;
+      final number = PosInvoiceSeriesFormatter.build(
+        businessCode: normalizedCode,
+        documentCode: documentCode,
+        financialYearToken: normalizedYear,
+        sequence: sequence,
+      );
+      if (!await _billNumberExists(number)) {
+        return _ResolvedInvoiceNumber(billNumber: number, sequence: sequence);
       }
     }
-
-    final nextSequence = maxSequence + 1;
-    return _ResolvedInvoiceNumber(
-      billNumber: _buildBillNumber(
-        shopInitials: normalizedCode,
-        documentCode: documentCode,
-        financialYear: normalizedYear,
-        sequence: nextSequence,
-      ),
-      sequence: nextSequence,
-    );
   }
 
-  bool _billNumberExists(List<Bill> bills, String billNumber) {
-    return bills.any((bill) => bill.billNo == billNumber);
-  }
-
-  String _buildBillNumber({
-    required String shopInitials,
-    required String documentCode,
-    required String financialYear,
-    required int sequence,
-  }) {
-    return PosInvoiceSeriesFormatter.build(
-      businessCode: shopInitials,
-      documentCode: documentCode,
-      financialYearToken: financialYear,
-      sequence: sequence,
-    );
+  Future<bool> _billNumberExists(String number) async {
+    final row = await _db.customSelect(
+      'SELECT 1 FROM bills WHERE bill_no = ? LIMIT 1',
+      variables: [Variable.withString(number)],
+      readsFrom: {_db.bills},
+    ).getSingleOrNull();
+    return row != null;
   }
 
   String _invoiceDocumentCode(BillType billType) {
     return billType == BillType.gst
         ? PosInvoiceSeriesFormatter.taxInvoiceCode
         : PosInvoiceSeriesFormatter.salesInvoiceCode;
-  }
-
-  BillType _billTypeFromStorage(String value) {
-    return value.trim().toUpperCase() == 'GST' ? BillType.gst : BillType.normal;
   }
 
   String _shopInitialsFromBillNo(String billNumber) {

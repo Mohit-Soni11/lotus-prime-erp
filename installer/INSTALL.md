@@ -26,7 +26,8 @@ Release compilation reads `config/email-recovery.json` and the developer's
 `config/google-drive.local.json` as build inputs. Packaging blocks the raw files. After signing in, the owner can connect a
 Google account in **Backup & Restore** after confirming the current Firebase
 password. Firebase handles sign-in and email password resets independently of
-Google Drive. Local passwords and mobile recovery are no longer supported.
+Google Drive. A verified billing PC can use the standard login form offline.
+Check Account & recovery for the linked Google account and mobile.
 
 The old development shop database lived under `.dart_tool`, where
 `flutter clean` could remove it. Development builds now keep that database
@@ -89,8 +90,7 @@ replaces application files and keeps the data directory. The owner's session
 is restored only after online validation of its protected refresh token. The
 password itself is never stored as a session value.
 
-For an update, close the application with its title-bar X; a business-day close
-is not required. Run the new setup under the same Windows account. Setup detects
+For an update, save any open bill, leave full screen with Esc and close the application with its title-bar X. Run the new setup under the same Windows account. Setup detects
 the previous installation, reuses its program folder, and offers **Update**.
 Do not uninstall the previous version first.
 

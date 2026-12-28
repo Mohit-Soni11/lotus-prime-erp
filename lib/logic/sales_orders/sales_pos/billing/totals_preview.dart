@@ -50,7 +50,7 @@ extension _TotalsPreview on PosBillingController {
     notifyListeners();
   }
 
-  PosTotals get _totals {
+  PosTotals get _previewTotals {
     return _cachedTotals ??= const CalculatePosTotals()(
       PosTotalsInput(
         saleItems: saleItems,

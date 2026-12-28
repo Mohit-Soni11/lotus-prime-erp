@@ -16,7 +16,7 @@ extension GirviRepositoryPayments on GirviRepository {
     String? notes,
     String? processedBy,
   }) async {
-    const tolerance = 0.005;
+    const tolerance = RupeePrecision.tolerance;
     final principalDueValue = _normalizeMoney(principalDue);
     final interestDueValue = _normalizeMoney(interestDue);
     final principalReceivedValue = _normalizeMoney(principalReceived);
@@ -63,8 +63,7 @@ extension GirviRepositoryPayments on GirviRepository {
           .clamp(0.0, double.infinity)
           .toDouble(),
     );
-    final fullySettled =
-        principalRemaining <= tolerance && interestRemaining <= tolerance;
+    final fullySettled = _fullySettled(principalRemaining, interestRemaining);
     if (discountAmount > tolerance && !fullySettled) {
       throw ArgumentError(
         'Discount can only be approved with a complete settlement',
@@ -199,35 +198,6 @@ extension GirviRepositoryPayments on GirviRepository {
         interestRemaining: interestRemaining,
         principalDiscount: 0,
         interestDiscount: interestDiscount,
-      );
-    });
-  }
-
-  Future<bool> markGirviDelivered({
-    required int loanId,
-    required DateTime deliveredAt,
-    String? deliveredBy,
-  }) async {
-    return _db.transaction(() async {
-      final loan = await getLoanById(loanId);
-      if (loan == null) throw StateError('Girvi loan not found');
-      if (GirviStatus.fromDb(loan.status) != GirviStatus.readyForDelivery) {
-        throw StateError('Girvi must be fully settled before delivery');
-      }
-      final settled = loan.releaseDate;
-      if (settled != null &&
-          deliveredAt
-              .isBefore(DateTime(settled.year, settled.month, settled.day))) {
-        throw ArgumentError('Delivery cannot precede settlement.');
-      }
-      return updateLoan(
-        loanId,
-        GirviLoansCompanion(
-          status: drift.Value(GirviStatus.released.dbValue),
-          deliveredAt: drift.Value(deliveredAt),
-          releasedBy: drift.Value(deliveredBy ?? loan.releasedBy),
-          updatedAt: drift.Value(DateTime.now()),
-        ),
       );
     });
   }

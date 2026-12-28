@@ -1,0 +1,60 @@
+part of '../pos_billing_controller.dart';
+
+mixin _BillingTotals {
+  PosTotals get _totals;
+  bool get isInterStateSupplyPreview;
+
+  double get totalGoldWt => _totals.totalGoldWt;
+  double get totalSilverWt => _totals.totalSilverWt;
+  double get totalPlatinumWt => _totals.totalPlatinumWt;
+  double get totalDiamondWt => _totals.totalDiamondWt;
+  double get totalGoldAmount => _totals.totalGoldAmount;
+  double get totalSilverAmount => _totals.totalSilverAmount;
+  double get totalPlatinumAmount => _totals.totalPlatinumAmount;
+  double get totalDiamondAmount => _totals.totalDiamondAmount;
+  double get totalTradeInAmount => _totals.totalTradeInAmount;
+  double get tradeInCashDeduction => _totals.tradeInCashDeduction;
+  double get pureGoldAmount => _totals.pureGoldAmount;
+  double get pureSilverAmount => _totals.pureSilverAmount;
+  double get purePlatinumAmount => _totals.purePlatinumAmount;
+  double get pureDiamondAmount => _totals.pureDiamondAmount;
+  double get goldSoldFine => _totals.goldSoldFine;
+  double get silverSoldFine => _totals.silverSoldFine;
+  double get platSoldFine => _totals.platinumSoldFine;
+  double get diaSoldFine => _totals.diamondSoldFine;
+  double get goldJamaFine => _totals.goldJamaFine;
+  double get silverJamaFine => _totals.silverJamaFine;
+  double get platJamaFine => _totals.platinumJamaFine;
+  double get diaJamaFine => _totals.diamondJamaFine;
+  double get goldNetFine => _totals.goldNetFine;
+  double get silverNetFine => _totals.silverNetFine;
+  double get platNetFine => _totals.platinumNetFine;
+  double get diaNetFine => _totals.diamondNetFine;
+  double get goldBhawAmt => _totals.goldBhawAmount;
+  double get silverBhawAmt => _totals.silverBhawAmount;
+  double get platBhawAmt => _totals.platinumBhawAmount;
+  double get diaBhawAmt => _totals.diamondBhawAmount;
+  double get goldMakingCharge => _totals.goldMakingCharge;
+  double get silverMakingCharge => _totals.silverMakingCharge;
+  double get platinumMakingCharge => _totals.platinumMakingCharge;
+  double get diamondMakingCharge => _totals.diamondMakingCharge;
+  double get totalMakingCharge => _totals.totalMakingCharge;
+  double get grossAmount => _totals.grossAmount;
+  double get discountAmount => _totals.discountAmount;
+  double get taxableAmount => _totals.taxableAmount;
+  double get goldGst => _totals.goldGst;
+  double get silverGst => _totals.silverGst;
+  double get platinumGst => _totals.platinumGst;
+  double get diamondGst => _totals.diamondGst;
+  PosMetalTaxBreakdown metalTaxBreakdown(MetalType metal) =>
+      _totals.metalTaxBreakdowns[metal] ?? PosMetalTaxBreakdown.zero;
+  double get totalGst => _totals.totalGst;
+  double get cgst => _totals.cgst;
+  double get sgst => _totals.sgst;
+  double get outputCgst => isInterStateSupplyPreview ? 0.0 : _totals.cgst;
+  double get outputSgst => isInterStateSupplyPreview ? 0.0 : _totals.sgst;
+  double get outputIgst => isInterStateSupplyPreview ? _totals.totalGst : 0.0;
+  double get grandTotal => _totals.grandTotal;
+  double get roundOffAmount => _totals.roundOffAmount;
+  double get finalPayableAmount => _totals.finalPayableAmount;
+}

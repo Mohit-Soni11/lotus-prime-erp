@@ -73,6 +73,10 @@ extension _SchemaChecks on AppDatabase {
             .get())
         .map((row) => row.read<String>('name'))
         .toSet();
+    if (!installed.contains('idx_bills_series_sequence') &&
+        (await _tableColumns('bills')).containsAll(['bill_no', 'bill_type'])) {
+      await customStatement(InvoiceSeriesSql.createIndex);
+    }
     for (final entry in directoryIndexes.entries) {
       if (installed.contains(entry.key)) continue;
       final (table, columns) = entry.value;
