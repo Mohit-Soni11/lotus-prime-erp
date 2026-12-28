@@ -1,19 +1,19 @@
-part of '../pos_lotus_classic_invoice_pdf_layout.dart';
+part of '../pos_jewellery_invoice_pdf_layout.dart';
 
-extension _ClassicFormatting on PosLotusClassicInvoicePdfLayout {
+extension _ClassicFormatting on PosJewelleryInvoicePdfLayout {
   pw.Widget _emptyPanel(String message) {
     return pw.Container(
       width: double.infinity,
       padding: const pw.EdgeInsets.all(12),
       decoration: pw.BoxDecoration(
-        color: PosLotusClassicInvoicePdfLayout._surface,
-        border: pw.Border.all(color: PosLotusClassicInvoicePdfLayout._line),
+        color: PosJewelleryInvoicePdfLayout._surface,
+        border: pw.Border.all(color: PosJewelleryInvoicePdfLayout._line),
         borderRadius: const pw.BorderRadius.all(pw.Radius.circular(7)),
       ),
       child: pw.Text(
         message,
         style: const pw.TextStyle(
-            color: PosLotusClassicInvoicePdfLayout._ink, fontSize: 9),
+            color: PosJewelleryInvoicePdfLayout._ink, fontSize: 9),
       ),
     );
   }

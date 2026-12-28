@@ -3,6 +3,8 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../../../core/pdf/lotus_pdf_theme.dart';
 import '../../../print_templates/domain/print_template_registry.dart';
+import 'economy_invoice_style.dart';
+import 'signature/signature_style.dart';
 
 /// Presentation only. Billing Setup supplies the same copy for every template.
 enum InvoicePolicyStyle {
@@ -20,13 +22,13 @@ enum InvoicePolicyStyle {
   }
 
   static const _brass = PdfColor.fromInt(0xFFA47A35);
-  static const _gold = PdfColor(.72, .47, .10);
   static const _slate = PdfColor.fromInt(0xFF536071);
   static const _ivory = PdfColor.fromInt(0xFFFBF7EC);
 
   PdfColor get accent => switch (this) {
         classic => _brass,
-        signature => _gold,
+        economy => EconomyInvoiceStyle.accent,
+        signature => SignatureStyle.gold,
         _ => PdfColors.black,
       };
 
@@ -41,7 +43,11 @@ enum InvoicePolicyStyle {
       );
 
   pw.Widget rule({bool ornament = false}) {
-    final width = this == economy ? .45 : .7;
+    if (this == signature && ornament) {
+      return SignatureStyle.ornament(height: 9);
+    }
+    if (this == economy && ornament) return EconomyInvoiceStyle.doubleRule();
+    final width = this == economy ? .6 : .7;
     if (this != classic || !ornament) {
       return pw.Container(height: width, color: line);
     }
@@ -75,15 +81,24 @@ enum InvoicePolicyStyle {
       crossAxisAlignment: pw.CrossAxisAlignment.center,
       children: [
         if (this == signature) ...[
-          pw.Container(width: 3, height: 30, color: accent),
+          SignatureStyle.star(size: 14),
           pw.SizedBox(width: 9),
         ],
         pw.Expanded(
             child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-              pw.Text(metal, style: label.copyWith(fontSize: compact ? 8 : 9)),
-              pw.Text('TERMS & CONDITIONS', style: _title(compact ? 14 : 18)),
+              pw.Text(metal,
+                  style: this == signature
+                      ? SignatureStyle.ink(8.5,
+                          tracking: .45, color: SignatureStyle.bronze)
+                      : label.copyWith(fontSize: compact ? 8 : 9)),
+              pw.Text('TERMS & CONDITIONS',
+                  style: this == signature
+                      ? SignatureStyle.display(18, tracking: .85)
+                      : compact
+                          ? _title(17).copyWith(color: EconomyInvoiceStyle.ink)
+                          : _title(18)),
             ])),
         if (compact) ...[
           pw.Container(width: .5, height: 27, color: line),
@@ -99,18 +114,9 @@ enum InvoicePolicyStyle {
     return pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
-          if (compact)
-            pw.Container(
-              padding:
-                  const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: pw.BoxDecoration(border: pw.Border.all(width: .6)),
-              child: heading,
-            )
-          else ...[
-            heading,
-            pw.SizedBox(height: 3),
-            rule(ornament: true),
-          ],
+          heading,
+          pw.SizedBox(height: 3),
+          rule(ornament: true),
           pw.SizedBox(height: 5),
         ]);
   }
@@ -122,8 +128,9 @@ enum InvoicePolicyStyle {
     final box = switch (this) {
       classic => pw.BoxDecoration(
           color: _ivory, border: pw.Border.all(color: _slate, width: .5)),
-      signature => pw.BoxDecoration(
-          border: pw.Border(bottom: pw.BorderSide(color: accent, width: .6))),
+      signature => const pw.BoxDecoration(
+          color: SignatureStyle.silk,
+          border: pw.Border(bottom: SignatureStyle.hairline)),
       _ => pw.BoxDecoration(
           border: pw.Border(
               bottom: pw.BorderSide(
@@ -141,23 +148,29 @@ enum InvoicePolicyStyle {
           vertical: dense ? 0 : (this == standard ? 2 : 1.5)),
       decoration: box,
       child: pw.Row(children: [
+        if (this == economy) ...[
+          pw.Container(width: 2.5, height: dense ? 7 : 10, color: accent),
+          pw.SizedBox(width: 5)
+        ],
         if (this == signature) ...[
-          pw.Container(
-              width: dense ? 4 : 6,
-              height: dense ? 4 : 6,
-              decoration: pw.BoxDecoration(
-                  shape: pw.BoxShape.circle,
-                  border: pw.Border.all(color: accent, width: 1))),
+          SignatureStyle.star(size: dense ? 6 : 9),
           pw.SizedBox(width: 5),
         ],
         if (translation != null) ...[translation, pw.Spacer()] else
-          pw.Expanded(child: pw.Text(title, style: _title(size))),
+          pw.Expanded(
+              child: pw.Text(title,
+                  style: this == signature
+                      ? SignatureStyle.ink(size,
+                          color: SignatureStyle.navy, tracking: .45)
+                      : _title(size))),
         if (label != null)
           pw.Text(label,
               style: pw.TextStyle(
                   color: this == signature
                       ? const PdfColor.fromInt(0xFF875508)
-                      : PdfColors.black,
+                      : this == economy
+                          ? accent
+                          : PdfColors.black,
                   fontWeight: pw.FontWeight.bold,
                   fontSize: this == economy ? 8 : size,
                   letterSpacing: this == economy || this == standard ? 0 : .6)),
@@ -174,24 +187,25 @@ enum InvoicePolicyStyle {
     return pw.SizedBox(
         width: 22,
         child: switch (this) {
+          economy => pw.Text(value,
+              style: pw.TextStyle(
+                  fontSize: size,
+                  color: accent,
+                  fontWeight: pw.FontWeight.bold)),
           classic => pw.Container(
               alignment: pw.Alignment.center,
               decoration: pw.BoxDecoration(
                   border:
                       pw.Border(right: pw.BorderSide(color: accent, width: 1))),
               child: text),
-          signature => pw.Container(
-              alignment: pw.Alignment.center,
-              decoration: pw.BoxDecoration(
-                  border: pw.Border.all(color: accent, width: .5),
-                  borderRadius: pw.BorderRadius.circular(3)),
-              child: text),
+          signature => pw.Text(value,
+              style: SignatureStyle.ink(size, color: SignatureStyle.bronze)),
           _ => text,
         });
   }
 
   pw.BoxDecoration get deductions => pw.BoxDecoration(
+        color: this == economy ? EconomyInvoiceStyle.tint : null,
         border: pw.Border.all(color: line, width: this == economy ? .45 : .7),
-        borderRadius: this == signature ? pw.BorderRadius.circular(4) : null,
       );
 }

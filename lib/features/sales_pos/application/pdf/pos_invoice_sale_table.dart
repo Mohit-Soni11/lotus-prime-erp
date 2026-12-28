@@ -6,12 +6,14 @@ import 'pos_invoice_print_config.dart';
 import 'pos_invoice_quantity_text.dart';
 import 'pos_invoice_tax_display_policy.dart';
 
-/// Printed values and their order are common to the two A4 designs.
+/// Printed values and their order are shared by A4 designs.
 /// Each template draws its own headings, cells and borders.
 class PosInvoiceSaleTable {
-  const PosInvoiceSaleTable._(this.title, this.headers, this.rows);
+  const PosInvoiceSaleTable._(
+      this.title, this.headers, this.rows, this.sectionTotal);
 
   final String title;
+  final double sectionTotal;
   final List<String> headers;
   final List<List<String>> rows;
 
@@ -80,7 +82,10 @@ class PosInvoiceSaleTable {
       ];
     }).toList(growable: false);
     return PosInvoiceSaleTable._(
-        '${metal.displayName.toUpperCase()} JEWELLERY DETAILS', headers, rows);
+        '${metal.displayName.toUpperCase()} JEWELLERY DETAILS',
+        headers,
+        rows,
+        items.fold<double>(0, (sum, item) => sum + item.totalValue));
   }
 
   static String _amount(double value) =>

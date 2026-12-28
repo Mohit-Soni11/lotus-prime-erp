@@ -49,7 +49,7 @@ class LotusStandardHeaderPrimitives {
               width: 14,
               height: 14,
               alignment: pw.Alignment.center,
-              child: pw.SvgImage(svg: _iconSvg(icon)),
+              child: contactIcon(icon),
             ),
             pw.SizedBox(width: 5),
             pw.Expanded(
@@ -67,6 +67,8 @@ class LotusStandardHeaderPrimitives {
           ],
         ),
       );
+
+  static pw.Widget contactIcon(String kind) => pw.SvgImage(svg: _iconSvg(kind));
 
   static String _iconSvg(String kind) {
     const start = '<svg width="14" height="14" viewBox="0 0 24 24" '

@@ -370,46 +370,53 @@ void main() {
     });
   }
 
-  test('All four metal policies and the social QR fit on one A4 terms page',
-      () async {
-    final invoice = PrintTemplatePreviewFixtures.salesInvoice(
-        ShopPrintDocumentProfile.empty);
-    final items = [
-      for (final metal in MetalType.values)
-        SaleItemModel(metal: metal)
-          ..descCtrl.text = '${metal.name} Ring'
-          ..pcsCtrl.text = '1'
-          ..grossCtrl.text = '1'
-          ..rateCtrl.text = '100'
-    ];
-    try {
-      final pdf = await const PosInvoicePdfBuilder().build(
-        invoice: invoice.copyWith(saleItems: items, shopPrintFields: const [
-          ShopPrintDocumentField(
-              id: 'social_media_qr',
-              label: 'Social Media QR',
-              value: 'Instagram: @example',
-              group: ShopPrintFieldGroup.social),
-        ]),
-        options: PosInvoicePdfBuildOptions(
-          format: PrintFormat.a4,
-          copies: 1,
-          includeDuplicateStamp: false,
-          metalPrintSettings: {
-            for (final metal in MetalType.values)
-              metal: BillSettings.fromSalesBilling(
-                  SalesBillingModel.defaultFor(metal.name))
-          },
-        ),
-      );
-      expect(RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf)),
-          hasLength(2));
-    } finally {
-      for (final item in [...items, ...invoice.saleItems]) {
-        item.dispose();
+  for (final template in [
+    PrintTemplateRegistry.lotusClassic,
+    PrintTemplateRegistry.lotusSignature
+  ]) {
+    test(
+        '${template.id} fits all four metal policies and the QR on one A4 terms page',
+        () async {
+      final invoice = PrintTemplatePreviewFixtures.salesInvoice(
+          ShopPrintDocumentProfile.empty);
+      final items = [
+        for (final metal in MetalType.values)
+          SaleItemModel(metal: metal)
+            ..descCtrl.text = '${metal.name} Ring'
+            ..pcsCtrl.text = '1'
+            ..grossCtrl.text = '1'
+            ..rateCtrl.text = '100'
+      ];
+      try {
+        final pdf = await const PosInvoicePdfBuilder().build(
+          invoice: invoice.copyWith(saleItems: items, shopPrintFields: const [
+            ShopPrintDocumentField(
+                id: 'social_media_qr',
+                label: 'Social Media QR',
+                value: 'Instagram: @example',
+                group: ShopPrintFieldGroup.social),
+          ]),
+          options: PosInvoicePdfBuildOptions(
+            format: PrintFormat.a4,
+            copies: 1,
+            includeDuplicateStamp: false,
+            templateId: template.id,
+            metalPrintSettings: {
+              for (final metal in MetalType.values)
+                metal: BillSettings.fromSalesBilling(
+                    SalesBillingModel.defaultFor(metal.name))
+            },
+          ),
+        );
+        expect(RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf)),
+            hasLength(2));
+      } finally {
+        for (final item in [...items, ...invoice.saleItems]) {
+          item.dispose();
+        }
       }
-    }
-  });
+    });
+  }
 
   for (final format in PrintFormat.values) {
     test('$format keeps mixed Gold and Silver terms on one sheet when enabled',

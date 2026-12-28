@@ -10,15 +10,13 @@ import '../../services/pos_invoice_scope_service.dart';
 import '../pos_invoice_pdf_text_renderer.dart';
 import '../pos_invoice_policy_copy.dart';
 import '../pos_invoice_policy_style.dart';
+import '../signature/signature_style.dart';
 import '../pos_invoice_print_config.dart';
 import '../pos_invoice_shop_print_blocks.dart';
-import 'standard_invoice_footer.dart';
 
 class PosLotusStandardPolicyPdfLayout {
   static const _ink = PdfColors.black;
   static const _bodySize = 9.0;
-  static const _bodyWidth = 520.0;
-  static const _deductionWidth = 245.0;
 
   final InvoicePolicyStyle style;
   final PosInvoiceScopeService scopeService;
@@ -50,7 +48,22 @@ class PosLotusStandardPolicyPdfLayout {
     return switch (count) { 2 => 7.15, 3 => 6.6, _ => 6.35 };
   }
 
-  static const _columnWidth = 264.0;
+  // Rasterised translations must be measured with the same available width
+  // at preparation and layout time, including label, gutter and border space.
+  static ({double body, double deduction, double column}) _widths(
+      InvoicePolicyStyle style) {
+    if (style != InvoicePolicyStyle.signature) {
+      return (body: 520.0, deduction: 245.0, column: 264.0);
+    }
+    final width =
+        PdfPageFormat.a4.width - SignatureStyle.policyMargin.horizontal;
+    return (
+      body: width - 29,
+      deduction: (width - 54) / 2,
+      column: (width - 26) / 2
+    );
+  }
+
   static Iterable<List<String>> _groups(String body) sync* {
     final groups = PosInvoicePolicyCopy.bilingualGroups(body);
     // Read short, untranslated lists across the sheet in the original order.
@@ -83,10 +96,9 @@ class PosLotusStandardPolicyPdfLayout {
   static String _inlineClause(JewelleryInvoicePolicyClause clause) =>
       '${clause.hindiTitle} ${clause.hindiBody}';
 
-  static Future<void> warm(
-    PosInvoicePdfTextRenderer textRenderer,
-    Iterable<PosInvoicePolicyEntry> entries,
-  ) async {
+  static Future<void> warm(PosInvoicePdfTextRenderer textRenderer,
+      Iterable<PosInvoicePolicyEntry> entries,
+      {required InvoicePolicyStyle style}) async {
     await textRenderer.warmPolicyLines(
       const [
         'नियम और शर्तें',
@@ -110,7 +122,7 @@ class PosLotusStandardPolicyPdfLayout {
             fontSize: pairedSize,
             color: _ink,
             bold: true,
-            maxWidth: _columnWidth),
+            maxWidth: _widths(style).column),
       ]);
       return;
     }
@@ -129,7 +141,7 @@ class PosLotusStandardPolicyPdfLayout {
               fontSize: policy.bodyFontSize,
               color: _ink,
               bold: true,
-              maxWidth: _bodyWidth),
+              maxWidth: _widths(style).body),
         ],
       );
       await textRenderer.warmPolicyLines(
@@ -144,7 +156,7 @@ class PosLotusStandardPolicyPdfLayout {
               fontSize: policy.bodyFontSize,
               color: _ink,
               bold: true,
-              maxWidth: _deductionWidth),
+              maxWidth: _widths(style).deduction),
         ],
       );
     }
@@ -154,9 +166,12 @@ class PosLotusStandardPolicyPdfLayout {
         .where((line) => line.trim().isNotEmpty);
     await textRenderer.warmPolicyLines(
       customLines,
-      specs: const [
+      specs: [
         PosInvoicePdfTextSpec(
-            fontSize: _bodySize, color: _ink, bold: true, maxWidth: _bodyWidth),
+            fontSize: _bodySize,
+            color: _ink,
+            bold: true,
+            maxWidth: _widths(style).body),
       ],
     );
   }
@@ -208,21 +223,17 @@ class PosLotusStandardPolicyPdfLayout {
           pageFormat: pageFormat,
           buildBackground: buildBackground,
           buildForeground: style == InvoicePolicyStyle.signature
-              ? (_) => pw.FullPage(
-                    ignoreMargins: true,
-                    child: pw.Container(
-                        margin: pw.EdgeInsets.all(pairedSize == null ? 13 : 9),
-                        decoration: pw.BoxDecoration(
-                            border:
-                                pw.Border.all(color: style.accent, width: .9),
-                            borderRadius: pw.BorderRadius.circular(8))),
-                  )
+              ? (_) => SignatureStyle.frame()
               : null,
-          margin: pw.EdgeInsets.symmetric(
-              horizontal: pairedSize == null ? 22 : 16,
-              vertical: pairedSize == null ? 23 : 16),
+          margin: style == InvoicePolicyStyle.signature
+              ? SignatureStyle.policyMargin
+              : pw.EdgeInsets.symmetric(
+                  horizontal: pairedSize == null ? 22 : 16,
+                  vertical: pairedSize == null ? 23 : 16),
         ),
-        header: (_) => _header(invoice, includeDuplicateStamp),
+        header: entries.isEmpty
+            ? null
+            : (_) => _header(invoice, includeDuplicateStamp),
         footer: (context) => _footer(invoice, context,
             entries.isEmpty ? null : socialPanel, compactFooter),
         build: (_) => [
@@ -262,17 +273,19 @@ class PosLotusStandardPolicyPdfLayout {
 
   pw.Widget _pair(double size, String left, String right,
       {String number = ''}) {
-    final style = pw.TextStyle(
+    final columnWidth = _widths(style).column;
+    final textStyle = pw.TextStyle(
         fontSize: size, color: _ink, fontWeight: pw.FontWeight.bold);
     return pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-      pw.SizedBox(width: 14, child: pw.Text(number, style: style)),
+      pw.SizedBox(width: 14, child: pw.Text(number, style: textStyle)),
       pw.Expanded(
-          child: textRenderer.text(left, style: style, maxWidth: _columnWidth)),
+          child:
+              textRenderer.text(left, style: textStyle, maxWidth: columnWidth)),
       pw.SizedBox(width: 10),
       pw.SizedBox(
-          width: _columnWidth,
-          child:
-              textRenderer.text(right, style: style, maxWidth: _columnWidth)),
+          width: columnWidth,
+          child: textRenderer.text(right,
+              style: textStyle, maxWidth: columnWidth)),
     ]);
   }
 
@@ -431,7 +444,7 @@ class PosLotusStandardPolicyPdfLayout {
                   for (final line in [clause.hindiTitle, clause.hindiBody])
                     textRenderer.text(
                       line,
-                      maxWidth: _bodyWidth,
+                      maxWidth: _widths(style).body,
                       style: pw.TextStyle(
                           fontSize: fontSize,
                           color: _ink,
@@ -459,7 +472,7 @@ class PosLotusStandardPolicyPdfLayout {
               child: hindi
                   ? textRenderer.text(
                       deductions.first.hindiText,
-                      maxWidth: _deductionWidth,
+                      maxWidth: _widths(style).deduction,
                       style: pw.TextStyle(
                           fontSize: fontSize,
                           color: _ink,
@@ -477,7 +490,7 @@ class PosLotusStandardPolicyPdfLayout {
               child: hindi
                   ? textRenderer.text(
                       deductions.last.hindiText,
-                      maxWidth: _deductionWidth,
+                      maxWidth: _widths(style).deduction,
                       style: pw.TextStyle(
                           fontSize: fontSize,
                           color: _ink,
@@ -505,7 +518,7 @@ class PosLotusStandardPolicyPdfLayout {
               padding: const pw.EdgeInsets.only(bottom: 3),
               child: textRenderer.text(
                 line,
-                maxWidth: _bodyWidth,
+                maxWidth: _widths(style).body,
                 style: pw.TextStyle(
                     fontSize: _bodySize,
                     color: _ink,
@@ -514,23 +527,39 @@ class PosLotusStandardPolicyPdfLayout {
             ),
       ];
 
+  // Only the invoice carries the shop signature and closing message.
   pw.Widget _footer(PosInvoiceModel invoice, pw.Context context,
-          pw.Widget? socialPanel, bool compact) =>
-      LotusStandardInvoiceFooter.build(
-        invoice,
-        compact: compact,
-        policyStyle: style,
-        besideSignature: socialPanel == null
-            ? null
-            : pw.FittedBox(
-                alignment: pw.Alignment.centerLeft,
-                fit: pw.BoxFit.scaleDown,
-                child:
-                    pw.SizedBox(width: compact ? 148 : 470, child: socialPanel),
-              ),
-        pageNote: invoice.billType == BillType.gst
-            ? 'This page forms part of the tax invoice.'
-            : 'This page forms part of the sales invoice.',
-        pageNumberLabel: 'Page ${context.pageNumber} of ${context.pagesCount}',
-      );
+      pw.Widget? socialPanel, bool compact) {
+    final type =
+        invoice.billType == BillType.gst ? 'Tax invoice' : 'Sales invoice';
+    final reference = invoice.invoiceNumber.trim();
+    final label =
+        pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: _ink);
+    return pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [
+      pw.SizedBox(height: 6),
+      if (socialPanel != null && !compact) ...[
+        pw.SizedBox(
+            width: 340,
+            child: pw.FittedBox(
+              fit: pw.BoxFit.scaleDown,
+              child: pw.SizedBox(width: 520, child: socialPanel),
+            )),
+        pw.SizedBox(height: 5),
+      ],
+      style.rule(ornament: true),
+      pw.SizedBox(height: 5),
+      pw.Row(children: [
+        pw.Expanded(
+            child: pw.Text(reference.isEmpty ? type : '$type No. $reference',
+                style: label)),
+        if (compact && socialPanel != null)
+          pw.SizedBox(width: 148, child: socialPanel),
+        pw.Expanded(
+            child: pw.Text(
+                'Page ${context.pageNumber} of ${context.pagesCount}',
+                textAlign: pw.TextAlign.right,
+                style: label)),
+      ]),
+    ]);
+  }
 }

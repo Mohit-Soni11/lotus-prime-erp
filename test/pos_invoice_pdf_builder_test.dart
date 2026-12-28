@@ -385,8 +385,7 @@ void main() {
       item.dispose();
     });
 
-    test('builds every A4 template with exact Devanagari policy copy',
-        () async {
+    test('builds every A4 template with Devanagari terms and footer', () async {
       final item = _saleItem(
         metal: MetalType.gold,
         description: 'Gold Ring',
@@ -412,6 +411,8 @@ void main() {
                 printTermsAndConditions: true,
                 printReturnPolicy: false,
                 printBuybackPolicy: false,
+                footerMessage:
+                    'Thank you.\n\u0927\u0928\u094d\u092f\u0935\u093e\u0926',
               ),
             },
           ),

@@ -1,230 +1,119 @@
 part of '../pos_lotus_signature_invoice_pdf_layout.dart';
 
 extension _SignatureComponents on PosLotusSignatureInvoicePdfLayout {
-  pw.Widget _detailLine(
-    String iconKey,
-    String label,
-    String value, {
-    PdfColor? valueColor,
-    double valueFontSize = 10.4,
-    int? valueMaxLines = 2,
-    bool showDivider = true,
-  }) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 4),
-      child: pw.Container(
-        padding: const pw.EdgeInsets.only(bottom: 3),
-        decoration: showDivider
-            ? const pw.BoxDecoration(
-                border: pw.Border(
-                  bottom: pw.BorderSide(
-                      color: PosLotusSignatureInvoicePdfLayout._line,
-                      width: 0.45),
-                ),
-              )
-            : null,
-        child: pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            _detailIconBadge(iconKey),
-            pw.SizedBox(width: 8),
-            pw.SizedBox(
-              width: 82,
-              child: pw.Text(
-                label,
-                maxLines: 2,
-                overflow: pw.TextOverflow.clip,
-                style: pw.TextStyle(
-                  fontSize: 9.8,
-                  fontWeight: pw.FontWeight.bold,
-                  color: PosLotusSignatureInvoicePdfLayout._ink,
-                ),
-              ),
-            ),
-            pw.SizedBox(width: 5),
-            pw.Text(
-              ':',
-              style: pw.TextStyle(
-                fontSize: 10.1,
-                fontWeight: pw.FontWeight.bold,
-                color: PosLotusSignatureInvoicePdfLayout._ink,
-              ),
-            ),
-            pw.SizedBox(width: 7),
-            pw.Expanded(
-              child: pw.Text(
-                value,
-                maxLines: valueMaxLines,
-                overflow: pw.TextOverflow.clip,
-                style: pw.TextStyle(
-                  fontSize: valueFontSize,
-                  fontWeight: pw.FontWeight.bold,
-                  color: valueColor ?? PosLotusSignatureInvoicePdfLayout._ink,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  // Measure the whole closing block before pagination. Only the space
+  // between the signed totals and the closing message may stretch.
+  pw.Widget _anchoredSettlement(
+      pw.Widget summary, pw.Widget amount, pw.Widget? closing,
+      {required bool compact}) {
+    return pw.Expanded(
+        child: pw.Inseparable(
+            child: pw.Column(
+      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+      children: [
+        pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [
+          pw.SizedBox(height: compact ? 9 : 14),
+          summary,
+          pw.SizedBox(height: compact ? 10 : 14),
+          amount,
+        ]),
+        if (closing != null) closing,
+      ],
+    )));
   }
 
-  pw.Widget _addressDetailLine(String value, {required String label}) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 4),
-      child: pw.Container(
-        padding: const pw.EdgeInsets.only(bottom: 3),
-        decoration: const pw.BoxDecoration(
-          border: pw.Border(
-            bottom: pw.BorderSide(
-                color: PosLotusSignatureInvoicePdfLayout._line, width: 0.45),
-          ),
-        ),
-        child: pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            pw.Row(
-              crossAxisAlignment: pw.CrossAxisAlignment.center,
-              children: [
-                _detailIconBadge('location'),
-                pw.SizedBox(width: 8),
-                pw.Text(
-                  label,
-                  style: pw.TextStyle(
-                    fontSize: 9.8,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PosLotusSignatureInvoicePdfLayout._ink,
-                  ),
-                ),
-              ],
-            ),
-            pw.SizedBox(height: 4),
-            pw.Padding(
-              padding: const pw.EdgeInsets.only(left: 27),
-              child: pw.Text(
-                value,
-                style: pw.TextStyle(
-                  fontSize: 10.2,
-                  fontWeight: pw.FontWeight.bold,
-                  color: PosLotusSignatureInvoicePdfLayout._ink,
-                  lineSpacing: 1.05,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  pw.Widget _settlement(PosInvoiceModel invoice) {
+    final split = scopeService.collectMetals(invoice).any((metal) =>
+        PosInvoiceTaxDisplayPolicy.shouldShowGstBreakup(
+            invoice, _configFor(metal)));
+    final bill = PosInvoiceStatement.bill(invoice, showGstBreakup: split);
+    final due = PosInvoiceFinancialBreakdown.hasDue(invoice);
+    final applied = InvoiceStatementLine(
+        PosInvoiceFinancialBreakdown.totalPaymentApplied,
+        PosInvoiceStatement.amount(invoice.totalPaid));
+    final balance = InvoiceStatementLine(
+        PosInvoiceFinancialBreakdown.dueBalance,
+        PosInvoiceStatement.amount(invoice.balanceDue));
+    final date = PosInvoiceStatement.collectionDate(
+        invoice, PosLotusSignatureInvoicePdfLayout._dateFormat);
+    final paidColor = PosInvoiceDetails.appliedColor(invoice);
+    final receipts = [
+      ...PosInvoiceStatement.receipts(invoice),
+      if (date != null) date,
+      if (invoice.changeSettlementAmount > posInvoiceMoneyEpsilon)
+        InvoiceStatementLine('Excess Payment Settlement',
+            PosInvoiceStatement.amount(invoice.changeSettlementAmount)),
+      if (due)
+        InvoiceStatementLine(applied.label, applied.value,
+            strong: true, dividerBefore: true),
+    ];
+    // Align the final figures even when GST or mixed payment adds extra lines.
+    return pw.Inseparable(
+        child: pw.Table(
+      defaultColumnWidth: const pw.FlexColumnWidth(),
+      border: const pw.TableBorder(
+          top: SignatureStyle.hairline,
+          verticalInside: SignatureStyle.hairline,
+          bottom: pw.BorderSide(color: SignatureStyle.gold, width: 1)),
+      children: [
+        pw.TableRow(children: [
+          if (!suppressPaymentSettlement) _panel('PAYMENT DETAILS', receipts),
+          _panel('BILL SUMMARY', bill.lines),
+        ]),
+        pw.TableRow(
+            decoration: const pw.BoxDecoration(
+                color: SignatureStyle.silk,
+                border: pw.Border(top: SignatureStyle.hairline)),
+            children: [
+              if (!suppressPaymentSettlement)
+                _figure(due ? balance : applied,
+                    due ? PosInvoiceDetails.dueRed : paidColor),
+              _figure(bill.total, SignatureStyle.navy),
+            ]),
+      ],
+    ));
   }
 
-  pw.Widget _pair(
-    String label,
-    String value, {
-    PdfColor? labelColor,
-    PdfColor? valueColor,
-  }) {
-    final labelStyle = pw.TextStyle(
-      fontSize: 10.2,
-      fontWeight: pw.FontWeight.bold,
-      color: labelColor ?? PosLotusSignatureInvoicePdfLayout._ink,
-    );
-    return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 3),
-      child: pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.Expanded(flex: 6, child: pw.Text(label, style: labelStyle)),
-          pw.Text(':', style: labelStyle),
-          pw.SizedBox(width: 8),
-          pw.Expanded(
+  pw.Widget _panel(String title, List<InvoiceStatementLine> lines) =>
+      pw.Padding(
+          padding: const pw.EdgeInsets.fromLTRB(10, 10, 10, 9),
+          child: pw.Column(children: [
+            SignatureStyle.heading(title),
+            pw.SizedBox(height: 5),
+            for (final line in lines) ...[
+              if (line.dividerBefore)
+                pw.Container(
+                    height: .55,
+                    color: SignatureStyle.line,
+                    margin: const pw.EdgeInsets.only(top: 4, bottom: 1)),
+              pw.Padding(
+                  padding: const pw.EdgeInsets.only(top: 5),
+                  child: _pair(line, PdfColors.black)),
+            ],
+          ]));
+
+  pw.Widget _figure(InvoiceStatementLine line, PdfColor color) => pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 9, horizontal: 10),
+      child: _pair(line, color, total: true));
+
+  pw.Widget _pair(InvoiceStatementLine line, PdfColor color,
+          {bool total = false}) =>
+      pw.Row(children: [
+        pw.Expanded(
+            flex: 6,
+            child: pw.Text(line.label,
+                style: SignatureStyle.ink(total ? 10.5 : 9.6,
+                    color: color, tracking: total ? .15 : 0))),
+        pw.SizedBox(width: 4),
+        pw.Expanded(
             flex: 5,
-            child: pw.Text(
-              value,
-              style: labelStyle.copyWith(
-                color: valueColor ?? PosLotusSignatureInvoicePdfLayout._ink,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  pw.Widget _summaryLine(
-    String label,
-    String value, {
-    bool strong = false,
-  }) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 8),
-      child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [
-          pw.Text(
-            label,
-            style: pw.TextStyle(
-              fontSize: strong ? 13.2 : 10.4,
-              fontWeight: pw.FontWeight.bold,
-              color: PosLotusSignatureInvoicePdfLayout._ink,
-            ),
-          ),
-          pw.Text(
-            value,
-            style: pw.TextStyle(
-              fontSize: strong ? 13.6 : 10.4,
-              fontWeight: pw.FontWeight.bold,
-              color: PosLotusSignatureInvoicePdfLayout._ink,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  pw.Widget _bulletLine(String value) {
-    final text = '- $value';
-    const style = pw.TextStyle(
-        fontSize: 8.3, color: PosLotusSignatureInvoicePdfLayout._ink);
-    return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 4),
-      child: _policyText(
-        text,
-        maxWidth: 470,
-        maxLines: 2,
-        overflow: pw.TextOverflow.clip,
-        style: style,
-      ),
-    );
-  }
-
-  pw.Widget _policyText(
-    String value, {
-    required pw.TextStyle style,
-    required double maxWidth,
-    int? maxLines,
-    pw.TextOverflow? overflow,
-  }) {
-    final renderer = textRenderer;
-    if (renderer == null) {
-      return pw.Text(
-        value,
-        maxLines: maxLines,
-        overflow: overflow,
-        style: style,
-      );
-    }
-    return renderer.text(
-      value,
-      maxWidth: maxWidth,
-      maxLines: maxLines,
-      overflow: overflow,
-      style: style,
-    );
-  }
-
-  pw.Widget _smallText(String value) {
-    return pw.Text(value,
-        style: const pw.TextStyle(
-            fontSize: 8.4, color: PosLotusSignatureInvoicePdfLayout._ink));
-  }
+            child: pw.SizedBox(
+                height: total ? 20 : 14,
+                child: pw.FittedBox(
+                    fit: pw.BoxFit.scaleDown,
+                    alignment: pw.Alignment.centerRight,
+                    child: pw.Text(line.value,
+                        style: SignatureStyle.ink(total ? 14 : 9.9,
+                            color: color))))),
+      ]);
 }

@@ -1,6 +1,6 @@
-part of '../pos_lotus_classic_invoice_pdf_layout.dart';
+part of '../pos_jewellery_invoice_pdf_layout.dart';
 
-extension _ClassicItems on PosLotusClassicInvoicePdfLayout {
+extension _ClassicItems on PosJewelleryInvoicePdfLayout {
   pw.Widget _classicMetalTitle(String title) {
     const brass = PdfColor.fromInt(0xFFA47A35);
     pw.Widget rule() =>
@@ -30,16 +30,18 @@ extension _ClassicItems on PosLotusClassicInvoicePdfLayout {
   }
 
   // Keep this table at page level so long invoices can repeat the column labels.
-  pw.Table _classicSaleTable(PosInvoiceSaleTable group) {
+  pw.Table _saleTable(PosInvoiceSaleTable group) {
     final labels = group.headers;
     // One grid paints every junction, including the rule below the header.
-    const ink = PosLotusClassicInvoicePdfLayout._tableInk;
+    const ink = PosJewelleryInvoicePdfLayout._tableInk;
     return pw.Table(
       defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
-      border: pw.TableBorder.symmetric(
-        outside: const pw.BorderSide(color: ink, width: .8),
-        inside: const pw.BorderSide(color: ink, width: .5),
-      ),
+      border: isEconomy
+          ? EconomyInvoiceStyle.itemBorder
+          : pw.TableBorder.symmetric(
+              outside: const pw.BorderSide(color: ink, width: .8),
+              inside: const pw.BorderSide(color: ink, width: .5),
+            ),
       columnWidths: {
         for (var i = 0; i < labels.length; i++)
           i: switch (labels[i]) {
@@ -59,8 +61,10 @@ extension _ClassicItems on PosLotusClassicInvoicePdfLayout {
       children: [
         pw.TableRow(
           repeat: true,
-          decoration: const pw.BoxDecoration(
-              color: PosLotusClassicInvoicePdfLayout._tableHeader),
+          decoration: pw.BoxDecoration(
+              color: isEconomy
+                  ? EconomyInvoiceStyle.tint
+                  : PosJewelleryInvoicePdfLayout._tableHeader),
           children: [
             for (final label in labels) _saleCell(label, label, header: true)
           ],
@@ -109,7 +113,7 @@ extension _ClassicItems on PosLotusClassicInvoicePdfLayout {
               description || amount || alignment == pw.Alignment.centerRight
                   ? 5
                   : 3,
-          vertical: 5),
+          vertical: isEconomy ? 4 : 5),
       child: description && !header
           ? pw.RichText(
               text: pw.TextSpan(
@@ -169,32 +173,37 @@ extension _ClassicItems on PosLotusClassicInvoicePdfLayout {
 
   pw.Widget _table(List<String> headers, List<List<String>> rows) {
     return pw.Table(
-      border: const pw.TableBorder(
-        top: pw.BorderSide(
-            color: PosLotusClassicInvoicePdfLayout._navy, width: 0.9),
-        bottom: pw.BorderSide(
-            color: PosLotusClassicInvoicePdfLayout._line, width: 0.6),
-        left: pw.BorderSide(
-            color: PosLotusClassicInvoicePdfLayout._line, width: 0.6),
-        right: pw.BorderSide(
-            color: PosLotusClassicInvoicePdfLayout._line, width: 0.6),
-        horizontalInside: pw.BorderSide(
-            color: PosLotusClassicInvoicePdfLayout._line, width: 0.45),
-        verticalInside: pw.BorderSide(
-            color: PosLotusClassicInvoicePdfLayout._line, width: 0.45),
-      ),
+      border: isEconomy
+          ? EconomyInvoiceStyle.itemBorder
+          : const pw.TableBorder(
+              top: pw.BorderSide(
+                  color: PosJewelleryInvoicePdfLayout._navy, width: 0.9),
+              bottom: pw.BorderSide(
+                  color: PosJewelleryInvoicePdfLayout._line, width: 0.6),
+              left: pw.BorderSide(
+                  color: PosJewelleryInvoicePdfLayout._line, width: 0.6),
+              right: pw.BorderSide(
+                  color: PosJewelleryInvoicePdfLayout._line, width: 0.6),
+              horizontalInside: pw.BorderSide(
+                  color: PosJewelleryInvoicePdfLayout._line, width: 0.45),
+              verticalInside: pw.BorderSide(
+                  color: PosJewelleryInvoicePdfLayout._line, width: 0.45),
+            ),
       children: [
         pw.TableRow(
-          decoration: const pw.BoxDecoration(
-              color: PosLotusClassicInvoicePdfLayout._navy),
+          repeat: isEconomy,
+          decoration: pw.BoxDecoration(
+              color: isEconomy
+                  ? EconomyInvoiceStyle.tint
+                  : PosJewelleryInvoicePdfLayout._navy),
           children: headers.map(_headerCell).toList(),
         ),
         ...rows.asMap().entries.map(
               (entry) => pw.TableRow(
                 decoration: pw.BoxDecoration(
-                  color: entry.key.isEven
+                  color: isEconomy || entry.key.isEven
                       ? PdfColors.white
-                      : PosLotusClassicInvoicePdfLayout._surface,
+                      : PosJewelleryInvoicePdfLayout._surface,
                 ),
                 children: entry.value.map(_bodyCell).toList(),
               ),

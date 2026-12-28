@@ -14,6 +14,11 @@ extension _PolicyAssets on _PosInvoicePdfDocumentBuilder {
     await textRenderer.warmPolicyLines(
       lines,
       specs: [
+        if (options.format == PrintFormat.a4 &&
+            InvoicePolicyStyle.forTemplate(options.templateId) ==
+                InvoicePolicyStyle.signature)
+          const PosInvoicePdfTextSpec(
+              fontSize: 9.5, color: PdfColors.black, bold: true, maxWidth: 515),
         PosInvoicePdfTextSpec(
           fontSize: options.format == PrintFormat.a4
               ? 9
@@ -152,7 +157,8 @@ extension _PolicyAssets on _PosInvoicePdfDocumentBuilder {
     );
     if (options.format == PrintFormat.a4) {
       for (final entries in groups) {
-        await PosLotusStandardPolicyPdfLayout.warm(textRenderer, entries);
+        await PosLotusStandardPolicyPdfLayout.warm(textRenderer, entries,
+            style: InvoicePolicyStyle.forTemplate(options.templateId));
       }
     } else {
       await textRenderer.warmPolicyLines(
@@ -175,7 +181,7 @@ extension _PolicyAssets on _PosInvoicePdfDocumentBuilder {
         final config = options.metalPrintSettings[metal] ?? BillSettings();
         if (!config.printFooterMessage) continue;
         yield* PosInvoicePolicyCopy.lines(
-          config.footerMessage,
+          config.footerMessage.trim(),
           keepBlankLines: false,
         );
       }

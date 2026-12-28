@@ -17,6 +17,7 @@ import 'package:lotus_erp/models/sales_orders/sales_pos_models/pos_invoice_model
 import 'package:lotus_erp/models/sales_orders/sales_pos_models/sales_pos_models.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:lotus_erp/core/pdf/lotus_pdf_theme.dart';
 
 // Read the text before font subsetting, independent of the host's installed fonts.
 Iterable<pw.Widget> _walk(pw.Widget node) sync* {
@@ -126,7 +127,140 @@ void main() {
     }
   });
   test(
-      'Classic and Standard use the same metal headings, columns and item values',
+      'Signature uses the shop identity, with the reference only in invoice details',
+      () {
+    final layout = PosLotusSignatureInvoicePdfLayout(
+      scopeService: const PosInvoiceScopeService(),
+      metalPrintSettings: PrintTemplatePreviewFixtures.salesPrintSettings,
+    );
+    for (final due in [false, true]) {
+      final bill = sample.copyWith(
+        billType: due ? BillType.gst : BillType.normal,
+        cashPaid: sample.grandTotal - (due ? 5000 : 0),
+        balanceDue: due ? 5000 : 0,
+        promiseDate: DateTime(2027, 1, 5),
+        shopLogoPath: 'missing-logo.png',
+      );
+      final parts = layout.buildSections(bill);
+      final header =
+          _text(parts.first).map((node) => node.text.toPlainText()).toList();
+      expect(
+          header,
+          containsAll([
+            'EXAMPLE JEWELLERS',
+            '9000000000, 9000000001',
+            'shop@example.test',
+            due ? 'TAX INVOICE' : 'SALES INVOICE',
+            'CUSTOMER COPY'
+          ]));
+      expect(header, isNot(contains('JEWELLERS')));
+      expect(header, isNot(contains(bill.invoiceNumber)));
+      expect(header.where((line) => line == 'GSTIN: DEMO-TAX'),
+          hasLength(due ? 1 : 0));
+      final printed = layout.buildSections(bill, groupSettlement: true);
+      expect(printed.whereType<pw.Spacer>(), isEmpty);
+      final details = _text(parts[2]).toList();
+      final lines = details.map((node) => node.text.toPlainText());
+      expect(
+          lines,
+          _text(_classicSections(bill)[2])
+              .map((node) => node.text.toPlainText()));
+      expect(
+          lines,
+          containsAllInOrder(
+              ['Customer', bill.customerName, 'Mobile', bill.customerMobile]));
+      expect(
+          lines,
+          containsAll(
+              ['CUSTOMER DETAILS', 'INVOICE DETAILS', bill.invoiceNumber]));
+      expect(lines.where((line) => line == 'Payment Due By'),
+          hasLength(due ? 1 : 0));
+      final status = details.singleWhere(
+          (node) => node.text.toPlainText() == (due ? 'DUE' : 'PAID'));
+      expect(status.text.style?.color,
+          PdfColor.fromInt(due ? 0xFFB91C1C : 0xFF166534));
+    }
+  });
+
+  test('Signature keeps totals below items and anchors only the closing on A4',
+      () async {
+    final layout = PosLotusSignatureInvoicePdfLayout(
+      scopeService: const PosInvoiceScopeService(),
+      metalPrintSettings: PrintTemplatePreviewFixtures.salesPrintSettings,
+    );
+    double? headingTop;
+    double? previousSpace;
+    for (final count in [1, 3]) {
+      final bill = sample.copyWith(
+          saleItems: List.filled(count, sample.saleItems.first));
+      final doc = pw.Document(theme: await LotusPdfTheme.reportTheme());
+      final parts = layout.buildSections(bill, groupSettlement: true);
+      doc.addPage(pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.fromLTRB(38, 40, 38, 36),
+          build: (_) => parts));
+      await doc.save();
+      expect(doc.document.pdfPageList.pages, hasLength(1));
+      final table = parts.whereType<pw.Table>().single;
+      expect(table.children, hasLength(count + 1));
+      final bottom = parts.whereType<pw.Flexible>().single;
+      expect(bottom, same(parts.last));
+      expect(bottom.box!.bottom, closeTo(36, .05));
+      expect(bottom.box!.top, closeTo(table.box!.bottom, .05));
+      // No filler table or painted rules between the last item and settlement.
+      expect(parts[parts.indexOf(table) + 1], same(bottom));
+      final section = (bottom.child! as pw.Inseparable).child! as pw.Column;
+      final totals = section.children.first.box!;
+      final closing = section.children.last.box!;
+      expect(totals.top, closeTo(bottom.box!.height, .05));
+      expect(closing.bottom, closeTo(0, .05));
+      expect(_text(section.children.first).map((t) => t.text.toPlainText()),
+          contains('Authorised Signatory'));
+      expect(_text(section.children.last).map((t) => t.text.toPlainText()),
+          contains('Your Trust. Our Commitment.'));
+      final space = totals.bottom - closing.top;
+      expect(space, greaterThan(0));
+      if (previousSpace != null) expect(space, lessThan(previousSpace));
+      previousSpace = space;
+      // Multi-item headings include an additional section total.
+      final heading = parts.whereType<pw.Row>().last;
+      headingTop ??= heading.box!.top;
+      expect(heading.box!.top, closeTo(headingTop, .05));
+      expect(heading.box!.bottom - table.box!.top, closeTo(7, .05));
+    }
+  });
+
+  test('Economy uses Classic shop and invoice fields for paid and due bills',
+      () {
+    final layout = PosLotusEconomyInvoicePdfLayout(
+      scopeService: const PosInvoiceScopeService(),
+      metalPrintSettings: PrintTemplatePreviewFixtures.salesPrintSettings,
+    );
+    List<String> labels(pw.Widget w) =>
+        _text(w).map((node) => node.text.toPlainText()).toList();
+    for (final bill in [
+      sample,
+      sample.copyWith(
+          billType: BillType.gst,
+          cashPaid: sample.grandTotal - 5000,
+          balanceDue: 5000,
+          promiseDate: DateTime(2027, 1, 5)),
+    ]) {
+      final economy = layout.buildSections(bill, includePolicyBlock: false);
+      final classic = _classicSections(bill);
+      expect(labels(economy.first), labels(classic.first));
+      expect(labels(economy.first), isNot(contains(bill.invoiceNumber)));
+      expect(labels(economy[2]), labels(classic[2]));
+      final due = bill.balanceDue > 0;
+      final status = _text(economy[2])
+          .singleWhere((n) => n.text.toPlainText() == (due ? 'DUE' : 'PAID'));
+      expect(status.text.style?.color,
+          PdfColor.fromInt(due ? 0xFFB91C1C : 0xFF166534));
+    }
+  });
+
+  test(
+      'All A4 designs preserve metal headings, repeating columns and item values',
       () {
     sample.saleItems.first
       ..setHuidText('AB12CD')
@@ -147,13 +281,29 @@ void main() {
         containsAllInOrder(
             ['GOLD JEWELLERY DETAILS', 'SILVER JEWELLERY DETAILS']));
     expect(headings, isNot(contains('ITEM DETAILS')));
+    final economy = PosLotusEconomyInvoicePdfLayout(
+      scopeService: const PosInvoiceScopeService(),
+      metalPrintSettings: PrintTemplatePreviewFixtures.salesPrintSettings,
+    ).buildSections(invoice, includePolicyBlock: false);
+    final signature = PosLotusSignatureInvoicePdfLayout(
+      scopeService: const PosInvoiceScopeService(),
+      metalPrintSettings: PrintTemplatePreviewFixtures.salesPrintSettings,
+    ).buildSections(invoice);
+    final signatureTables = signature.whereType<pw.Table>().toList();
+    expect(signatureTables, hasLength(2));
     final tables = classic.whereType<pw.Table>().toList();
+    final economyTables = economy.whereType<pw.Table>().toList();
+    expect(economyTables, hasLength(tables.length));
     expect(tables, hasLength(2));
     List<String> cells(pw.TableRow row) =>
         row.children.expand(_text).map((w) => w.text.toPlainText()).toList();
     for (var i = 0; i < tables.length; i++) {
       final rows = tables[i].children;
       expect(rows.first.repeat, isTrue);
+      expect(signatureTables[i].children.first.repeat, isTrue);
+      expect(signatureTables[i].children.map(cells), rows.map(cells));
+      expect(economyTables[i].children.first.repeat, isTrue);
+      expect(economyTables[i].children.map(cells), rows.map(cells));
       expect(rows.map(cells),
           standard.whereType<pw.Table>().elementAt(i).children.map(cells));
       expect(cells(rows.first), [
@@ -597,7 +747,12 @@ void main() {
                 metalPrintSettings: settings,
                 suppressPaymentSettlement: hidden,
               ).build(invoice, includePolicyBlock: false);
-        return _text(page).where((w) => w.text.toPlainText() != ':').toList();
+        return [
+          ..._text(page).where((w) => w.text.toPlainText() != ':'),
+          for (final part in _walk(page).whereType<pw.Inseparable>())
+            if (part.child case final pw.Table table)
+              for (final row in table.children) ...row.children.expand(_text),
+        ];
       }
 
       final bill = sample.copyWith(

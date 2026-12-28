@@ -1,6 +1,6 @@
-part of '../pos_lotus_classic_invoice_pdf_layout.dart';
+part of '../pos_jewellery_invoice_pdf_layout.dart';
 
-extension _ClassicHeader on PosLotusClassicInvoicePdfLayout {
+extension _ClassicHeader on PosJewelleryInvoicePdfLayout {
   static final _detailStyle = pw.TextStyle(
     fontSize: 9.1,
     fontWeight: pw.FontWeight.bold,
@@ -53,11 +53,16 @@ extension _ClassicHeader on PosLotusClassicInvoicePdfLayout {
                         tightBounds: true,
                         style: pw.TextStyle(
                           lineSpacing: 2,
-                          font: LotusPdfTheme.standardShopNameFont,
+                          font: isEconomy
+                              ? null
+                              : LotusPdfTheme.standardShopNameFont,
                           fontWeight: pw.FontWeight.bold,
-                          fontSize: name.length > 30 ? 17 : 23,
+                          fontSize:
+                              name.length > 30 ? 17 : (isEconomy ? 21 : 23),
                           letterSpacing: .35,
-                          color: PdfColors.black,
+                          color: isEconomy
+                              ? EconomyInvoiceStyle.ink
+                              : PdfColors.black,
                         )),
                   if (address.isNotEmpty)
                     LotusStandardHeaderPrimitives.infoLine('location', address,
@@ -78,7 +83,7 @@ extension _ClassicHeader on PosLotusClassicInvoicePdfLayout {
           ],
         ),
         pw.SizedBox(height: 7),
-        _jewelRule(),
+        if (isEconomy) EconomyInvoiceStyle.doubleRule() else _jewelRule(),
       ],
     );
   }
@@ -101,7 +106,10 @@ extension _ClassicHeader on PosLotusClassicInvoicePdfLayout {
       crossAxisAlignment: pw.CrossAxisAlignment.end,
       children: [
         pw.Text(_billTypeLabel(invoice),
-            style: _detailStyle.copyWith(fontSize: 14)),
+            style: _detailStyle.copyWith(
+                fontSize: 14,
+                color:
+                    isEconomy ? EconomyInvoiceStyle.accent : PdfColors.black)),
         pw.SizedBox(height: 4),
         pw.Text('CUSTOMER COPY', style: _detailStyle),
         if (invoice.billType == BillType.gst &&
@@ -119,12 +127,16 @@ extension _ClassicHeader on PosLotusClassicInvoicePdfLayout {
         : pw.Container(
             alignment: pw.Alignment.center,
             decoration: pw.BoxDecoration(
-              border: pw.Border.all(color: const PdfColorGrey(.4), width: .6),
+              border: pw.Border.all(
+                  color: isEconomy
+                      ? EconomyInvoiceStyle.accent
+                      : const PdfColorGrey(.4),
+                  width: .6),
               shape: circle ? pw.BoxShape.circle : pw.BoxShape.rectangle,
             ),
             child: pw.Text(_initials(name),
                 style: pw.TextStyle(
-                  font: LotusPdfTheme.standardShopNameFont,
+                  font: isEconomy ? null : LotusPdfTheme.standardShopNameFont,
                   fontSize: 22,
                   color: PdfColors.black,
                 )),

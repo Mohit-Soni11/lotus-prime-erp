@@ -17,7 +17,6 @@ import 'standard/standard_policy_pdf_layout.dart';
 class PosInvoiceTemplateRenderContext {
   final PosInvoiceScopeService scopeService;
   final Map<MetalType, BillSettings> metalPrintSettings;
-  final Map<String, pw.MemoryImage> policyIconImages;
   final bool includePolicyBlock;
   final bool suppressPaymentSettlement;
   final PosInvoicePdfTextRenderer? textRenderer;
@@ -25,7 +24,6 @@ class PosInvoiceTemplateRenderContext {
   const PosInvoiceTemplateRenderContext({
     required this.scopeService,
     required this.metalPrintSettings,
-    this.policyIconImages = const {},
     this.includePolicyBlock = true,
     this.suppressPaymentSettlement = false,
     this.textRenderer,
@@ -72,7 +70,6 @@ class PosInvoiceTemplateRendererRegistry {
       return PosLotusSignatureInvoicePdfLayout(
         scopeService: context.scopeService,
         metalPrintSettings: context.metalPrintSettings,
-        policyIconImages: context.policyIconImages,
         suppressPaymentSettlement: context.suppressPaymentSettlement,
         textRenderer: context.textRenderer,
       ).build(
@@ -104,10 +101,10 @@ class PosInvoiceTemplateRendererRegistry {
         PosLotusSignatureInvoicePdfLayout(
           scopeService: context.scopeService,
           metalPrintSettings: context.metalPrintSettings,
-          policyIconImages: context.policyIconImages,
           suppressPaymentSettlement: context.suppressPaymentSettlement,
           textRenderer: context.textRenderer,
         ).buildSections(invoice,
+            groupSettlement: true,
             includePolicyBlock: context.includePolicyBlock),
     PrintTemplateRegistry.lotusStandard.id: (invoice, context) =>
         PosLotusStandardInvoicePdfLayout(

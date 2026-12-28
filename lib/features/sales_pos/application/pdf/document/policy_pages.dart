@@ -16,7 +16,7 @@ extension _PolicyPages on _PosInvoicePdfDocumentBuilder {
     final size = _thermalFontSize(options.format);
     final style = pw.TextStyle(
         fontSize: size, color: PdfColors.black, fontWeight: pw.FontWeight.bold);
-    // One continuous roll section keeps the clauses and signature together.
+    // The receipt already carries the signature and shop message.
     doc.addPage(pw.Page(
       pageFormat: pageFormat.copyWith(height: double.infinity),
       margin: const pw.EdgeInsets.all(6),
@@ -24,7 +24,10 @@ extension _PolicyPages on _PosInvoicePdfDocumentBuilder {
         mainAxisSize: pw.MainAxisSize.min,
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
-          pw.Text('TERMS & CONDITIONS',
+          pw.Text(
+              entries.length == 1
+                  ? entries.single.title.toUpperCase()
+                  : 'TERMS & CONDITIONS',
               style: style.copyWith(fontSize: size + 2),
               textAlign: pw.TextAlign.center),
           pw.Text(
@@ -39,7 +42,7 @@ extension _PolicyPages on _PosInvoicePdfDocumentBuilder {
           else if (includeDuplicateStamp)
             pw.Text('DUPLICATE COPY', style: style),
           for (final entry in entries) ...[
-            _thermalSectionTitle(entry.title, size),
+            if (entries.length > 1) _thermalSectionTitle(entry.title, size),
             for (final line in PosInvoicePolicyCopy.lines(entry.body,
                 keepBlankLines: false))
               pw.Padding(
@@ -47,9 +50,7 @@ extension _PolicyPages on _PosInvoicePdfDocumentBuilder {
                   child: textRenderer.text(line,
                       style: style, maxWidth: pageFormat.width - 12)),
           ],
-          pw.SizedBox(height: 5),
-          LotusStandardInvoiceFooter.build(invoice,
-              thermalFontSize: size, textRenderer: textRenderer),
+          _thermalDashedDivider(),
         ],
       ),
     ));

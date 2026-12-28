@@ -58,31 +58,34 @@ extension _PageLayout on _PosInvoicePdfDocumentBuilder {
       final signature = PrintTemplateRegistry.byId(options.templateId).id ==
           PrintTemplateRegistry.lotusSignature.id;
       final watermark = _hasPageWatermark(includeDuplicateStamp);
+      final firstPage = doc.document.pdfPageList.pages.length + 1;
       doc.addPage(
         pw.MultiPage(
           pageTheme: pw.PageTheme(
             pageFormat: pageFormat,
             margin: signature
-                ? const pw.EdgeInsets.fromLTRB(38, 40, 38, 36)
+                ? SignatureStyle.pageMargin
                 : const pw.EdgeInsets.all(24),
-            buildBackground: signature || watermark
+            buildForeground: signature ? (_) => SignatureStyle.frame() : null,
+            buildBackground: watermark
                 ? (_) => pw.FullPage(
                       ignoreMargins: true,
                       child: pw.Container(
                         margin: const pw.EdgeInsets.all(24),
-                        decoration: signature
-                            ? PosLotusSignatureInvoicePdfLayout.frame
-                            : null,
                         child: pw.Center(
-                            child: watermark
-                                ? (options.watermarkText.trim().isNotEmpty
-                                    ? _statusWatermark(fontSize: 64)
-                                    : _duplicateWatermark(fontSize: 60))
-                                : pw.SizedBox()),
+                            child: options.watermarkText.trim().isNotEmpty
+                                ? _statusWatermark(fontSize: 64)
+                                : _duplicateWatermark(fontSize: 60)),
                       ),
                     )
                 : null,
           ),
+          header: signature
+              ? (context) => context.pageNumber == firstPage
+                  ? pw.SizedBox()
+                  : SignatureStyle.continuation(invoice.printShopName,
+                      invoice.invoiceNumber, context.pageNumber - firstPage + 1)
+              : null,
           build: (_) => sections,
         ),
       );

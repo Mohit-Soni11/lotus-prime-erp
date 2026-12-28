@@ -1,6 +1,6 @@
-part of '../pos_lotus_classic_invoice_pdf_layout.dart';
+part of '../pos_jewellery_invoice_pdf_layout.dart';
 
-extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
+extension _ClassicSummary on PosJewelleryInvoicePdfLayout {
   pw.Widget _policyBlock(PosInvoiceModel invoice) {
     final entries = PosInvoicePolicyCopy.entries(
       invoice: invoice,
@@ -15,7 +15,7 @@ extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
       padding: const pw.EdgeInsets.all(11),
       decoration: pw.BoxDecoration(
         color: PdfColors.white,
-        border: pw.Border.all(color: PosLotusClassicInvoicePdfLayout._line),
+        border: pw.Border.all(color: PosJewelleryInvoicePdfLayout._line),
         borderRadius: const pw.BorderRadius.all(pw.Radius.circular(7)),
       ),
       child: pw.Column(
@@ -26,7 +26,9 @@ extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
             pw.Text(
               entries[index].title.toUpperCase(),
               style: pw.TextStyle(
-                color: PosLotusClassicInvoicePdfLayout._gold,
+                color: isEconomy
+                    ? EconomyInvoiceStyle.accent
+                    : PosJewelleryInvoicePdfLayout._gold,
                 fontSize: 9.2,
                 fontWeight: pw.FontWeight.bold,
                 letterSpacing: 0.25,
@@ -42,7 +44,7 @@ extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
 
   List<pw.Widget> _policyBodyLines(String body) {
     final style = pw.TextStyle(
-      color: PosLotusClassicInvoicePdfLayout._ink,
+      color: PosJewelleryInvoicePdfLayout._ink,
       fontSize: 10.7,
       fontWeight: pw.FontWeight.bold,
       lineSpacing: 1.18,
@@ -79,7 +81,7 @@ extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
         text,
         textAlign: pw.TextAlign.center,
         style: pw.TextStyle(
-          color: PdfColors.white,
+          color: isEconomy ? PdfColors.black : PdfColors.white,
           fontSize: 7.4,
           fontWeight: pw.FontWeight.bold,
         ),
@@ -94,7 +96,7 @@ extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
         text,
         textAlign: pw.TextAlign.center,
         style: pw.TextStyle(
-          color: PosLotusClassicInvoicePdfLayout._ink,
+          color: PosJewelleryInvoicePdfLayout._ink,
           fontSize: 8.1,
           fontWeight: pw.FontWeight.bold,
           lineSpacing: 1.1,
@@ -122,19 +124,23 @@ extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
     final billTotal = _isScopedSectionExcess(invoice)
         ? InvoiceStatementLine('ADJUSTED IN FINAL BILL', bill.total.value)
         : bill.total;
-    const ink = PosLotusClassicInvoicePdfLayout._tableInk;
+    const ink = PosJewelleryInvoicePdfLayout._tableInk;
     // Keep both totals on the same baseline, even with split GST or several payments.
     return pw.Inseparable(
       child: pw.Table(
         defaultColumnWidth: const pw.FlexColumnWidth(),
-        border: pw.TableBorder.symmetric(
-          outside: const pw.BorderSide(color: ink, width: .8),
-          inside: const pw.BorderSide(color: ink, width: .5),
-        ),
+        border: isEconomy
+            ? EconomyInvoiceStyle.summaryBorder
+            : pw.TableBorder.symmetric(
+                outside: const pw.BorderSide(color: ink, width: .8),
+                inside: const pw.BorderSide(color: ink, width: .5),
+              ),
         children: [
           pw.TableRow(
-            decoration: const pw.BoxDecoration(
-                color: PosLotusClassicInvoicePdfLayout._tableHeader),
+            decoration: isEconomy
+                ? null
+                : const pw.BoxDecoration(
+                    color: PosJewelleryInvoicePdfLayout._tableHeader),
             children: [
               if (showPayment) _statementHeading('PAYMENT DETAILS'),
               _statementHeading('BILL SUMMARY'),
@@ -146,6 +152,9 @@ extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
             _statementBody(bill.lines),
           ]),
           pw.TableRow(
+            decoration: isEconomy
+                ? const pw.BoxDecoration(color: EconomyInvoiceStyle.tint)
+                : null,
             verticalAlignment: pw.TableCellVerticalAlignment.middle,
             children: [
               if (showPayment)
@@ -162,7 +171,7 @@ extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
   List<InvoiceStatementLine> _paymentLines(
       PosInvoiceModel invoice, InvoiceStatementLine? applied) {
     final date = PosInvoiceStatement.collectionDate(
-        invoice, PosLotusClassicInvoicePdfLayout._dateFormat);
+        invoice, PosJewelleryInvoicePdfLayout._dateFormat);
     return [
       ...PosInvoiceStatement.receipts(invoice),
       if (applied != null) applied,
@@ -181,21 +190,25 @@ extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
     ];
   }
 
-  pw.Widget _statementHeading(String label) => pw.Padding(
-        padding: const pw.EdgeInsets.symmetric(vertical: 6),
-        child: pw.Text(
-          label,
-          textAlign: pw.TextAlign.center,
-          tightBounds: true,
-          style: pw.TextStyle(
-            font: LotusPdfTheme.standardShopNameFont,
-            fontWeight: pw.FontWeight.bold,
-            fontSize: 10,
-            letterSpacing: .9,
-            color: PdfColors.black,
+  pw.Widget _statementHeading(String label) => isEconomy
+      ? pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          child: EconomyInvoiceStyle.heading(label))
+      : pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(vertical: 6),
+          child: pw.Text(
+            label,
+            textAlign: pw.TextAlign.center,
+            tightBounds: true,
+            style: pw.TextStyle(
+              font: LotusPdfTheme.standardShopNameFont,
+              fontWeight: pw.FontWeight.bold,
+              fontSize: 10,
+              letterSpacing: .9,
+              color: PdfColors.black,
+            ),
           ),
-        ),
-      );
+        );
 
   pw.Widget _statementBody(List<InvoiceStatementLine> lines) => pw.Padding(
         padding: const pw.EdgeInsets.symmetric(vertical: 4),
@@ -204,7 +217,7 @@ extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
             if (line.dividerBefore)
               pw.Container(
                   height: .5,
-                  color: PosLotusClassicInvoicePdfLayout._line,
+                  color: PosJewelleryInvoicePdfLayout._line,
                   margin: const pw.EdgeInsets.symmetric(
                       horizontal: 9, vertical: 2)),
             _statementLine(line),
@@ -231,7 +244,8 @@ extension _ClassicSummary on PosLotusClassicInvoicePdfLayout {
         children: [
           pw.Expanded(
               flex: 11,
-              child: pw.Text(total ? line.label.toUpperCase() : line.label,
+              child: pw.Text(
+                  total && !isEconomy ? line.label.toUpperCase() : line.label,
                   style: style)),
           pw.SizedBox(width: 5),
           pw.Expanded(
