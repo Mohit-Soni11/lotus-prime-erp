@@ -38,8 +38,10 @@ class CustomerMetalPurchaseReportWorkspace extends StatelessWidget {
         children: [
           CustomerMetalPurchaseReportFilterBar(
             controller: controller,
-            onOpenCheckoutReport: () =>
-                context.push(RoutePaths.customerMetalCheckoutReport),
+            onOpenCheckoutReport: () async {
+              await context.push(RoutePaths.customerMetalCheckoutReport);
+              if (context.mounted) await controller.fetchData();
+            },
           ),
           const SizedBox(height: 16),
           _ReportSectionHeader(

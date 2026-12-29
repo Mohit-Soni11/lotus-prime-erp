@@ -6,9 +6,12 @@ import 'package:lotus_erp/features/purchase/customer_metal_purchase/data/custome
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/domain/entities/customer_metal_purchase_entry.dart';
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/domain/repositories/customer_metal_purchase_ledger_repository.dart';
 
+import '../domain/entities/melting_batch.dart';
+
 class CustomerMetalPurchaseLedgerController extends ChangeNotifier {
   final CustomerMetalPurchaseLedgerRepository _repository;
-  late final DateTime _currentDate;
+  MeltingWorkflow? get workflow =>
+      _repository is MeltingWorkflow ? _repository as MeltingWorkflow : null;
 
   bool isLoading = false;
   List<CustomerMetalPurchaseEntry> entries = [];
@@ -30,7 +33,7 @@ class CustomerMetalPurchaseLedgerController extends ChangeNotifier {
   }) : _repository = repository ??
             DriftCustomerMetalPurchaseLedgerRepository(AppDatabase()) {
     final now = currentDate ?? DateTime.now();
-    _currentDate = now;
+
     startDate = DateTime(now.year, now.month, 1);
     endDate = DateTime(now.year, now.month + 1, 0, 23, 59, 59, 999);
     searchCtrl.addListener(notifyListeners);
@@ -343,10 +346,6 @@ class CustomerMetalPurchaseLedgerController extends ChangeNotifier {
     return '${_longDate(startDate!)} - ${_longDate(endDate!)}';
   }
 
-  String get currentDateLabel {
-    return _longDate(_currentDate);
-  }
-
   String get filteredRecordRangeLabel {
     final lineCount = filteredEntries.length;
     final voucherCount = dashboardSummary.voucherCount;
@@ -407,7 +406,7 @@ class CustomerMetalPurchaseLedgerController extends ChangeNotifier {
       case CustomerMetalPurchaseEntryView.available:
         return entry.isAvailable;
       case CustomerMetalPurchaseEntryView.transferred:
-        return entry.isTransferredToMelting;
+        return entry.isMeltingClosed;
       case CustomerMetalPurchaseEntryView.returned:
         return entry.isReturned;
       case CustomerMetalPurchaseEntryView.all:

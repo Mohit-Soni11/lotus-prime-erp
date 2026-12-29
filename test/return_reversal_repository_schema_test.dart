@@ -1,3 +1,5 @@
+import 'package:lotus_erp/features/settings/metal_cost_analyser/data/metal_valuation_repository.dart';
+import 'package:lotus_erp/features/settings/metal_cost_analyser/data/metal_valuation_grade_repository.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -327,6 +329,81 @@ void main() {
         )
         .getSingle();
     expect(vouchers.read<int>('count'), 0);
+  });
+
+  test(
+      'valuation removes only the posted return line and ignores voided vouchers',
+      () async {
+    final database = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(database.close);
+    final repository = ReturnReversalDriftRepository(database);
+
+    await database.ensureReturnReversalSchema();
+    final customerId = await _insertCustomer(database);
+    final stockItemId = await _insertSoldStockItem(database);
+    final stockUnitId = await _insertSoldStockUnit(database, stockItemId);
+    final invoiceId = await _insertSalesInvoice(
+      database,
+      customerId: customerId,
+      linkedStockItemId: stockItemId,
+      linkedStockUnitId: stockUnitId,
+    );
+    await database
+        .customStatement('UPDATE stock_item_units SET unit_cost=8000');
+    // A second metal remains sold when only the first invoice line returns.
+    await database.customStatement(
+        'UPDATE bills SET total_amount=12500, taxable_amount=12500, final_amount=12500, due_amount=4000 WHERE id=?',
+        [invoiceId]);
+    await database.into(database.billItems).insert(BillItemsCompanion.insert(
+        billId: invoiceId,
+        lineNo: const drift.Value(2),
+        metalType: const drift.Value('SILVER'),
+        itemName: 'Silver chain',
+        grossWeight: const drift.Value(5),
+        netWeight: const drift.Value(5),
+        rate: const drift.Value(400),
+        stockUnitCost: const drift.Value(1200),
+        itemTotal: const drift.Value(2000),
+        taxableAmountSnapshot: const drift.Value(2000),
+        invoiceValueSnapshot: const drift.Value(2000)));
+    final desk = MetalValuationRepository(database: database);
+    final initial = await desk.fetchSnapshot();
+    expect(initial.summary.profit, 3300);
+    final sourceDocument =
+        await repository.findSourceDocumentByNumber('INV-RET-0001');
+
+    final result = await repository.processReturn(
+      ReturnReversalProcessRequest(
+        operationType: ReturnReversalOperationType.salesReturn,
+        sourceDocument: sourceDocument!,
+        lines: const [
+          ReturnReversalProcessLineInput(
+            sourceLineNo: 1,
+            receivedNetWeight: 10,
+            huidMatched: true,
+            unitMatched: true,
+            includeMakingCharge: true,
+            stockDisposition: ReturnReversalStockDisposition.addToStock,
+          ),
+        ],
+      ),
+    );
+
+    expect(result.status, 'POSTED');
+    final remaining = await desk.fetchSnapshot();
+    expect(remaining.soldStock.single.metalType, 'SILVER');
+    expect(remaining.summary.saleValue, 2000);
+    expect(remaining.summary.profit, 800);
+    expect(remaining.availableStock.single.netWeight, 10);
+    expect(remaining.batchSummaries.single.soldUnits, 0);
+    final grade = MetalValuationGradeRepository(database: database);
+    expect((await grade.fetchGradeSnapshot('Gold')).soldUnits, 0);
+    // Simulate a voided voucher and verify the read model respects its status.
+    await database
+        .customStatement("UPDATE return_vouchers SET status='VOIDED'");
+    final afterVoid = await desk.fetchSnapshot();
+    expect(afterVoid.summary.saleValue, 12500);
+    expect(afterVoid.summary.profit, 3300);
   });
 
   test('processReturn posts voucher, restores linked unit, and credits ledger',

@@ -156,7 +156,7 @@ extension _SalesReportQueries on SalesReportRepository {
         COALESCE(i.gross_weight, 0.0) AS gross_weight,
         COALESCE(i.less_weight, 0.0) AS less_weight,
         COALESCE(i.net_weight, 0.0) AS net_weight,
-        COALESCE(i.fine_weight, 0.0) AS fine_weight,
+        ${saleStockFineSql('i', 'stock_unit')} AS fine_weight,
         COALESCE(i.rate, 0.0) AS rate,
         COALESCE(i.making_charge_type, '') AS making_charge_type,
         COALESCE(i.making_charge, 0.0) AS making_charge,
@@ -164,9 +164,11 @@ extension _SalesReportQueries on SalesReportRepository {
         COALESCE(i.gst_rate_snapshot, 0.0) AS gst_rate_snapshot,
         COALESCE(i.linked_stock_sku, '') AS stock_sku,
         COALESCE(i.stock_unit_cost, 0.0) AS stock_cost,
-        COALESCE(i.stock_profit_amount, 0.0) AS stock_profit
+        CASE WHEN i.stock_unit_cost > 0 THEN (${saleNetValueSql('i', 'b')}) - i.stock_unit_cost
+          ELSE COALESCE(i.stock_profit_amount, 0.0) END AS stock_profit
       FROM bill_items i
       INNER JOIN bills b ON b.id = i.bill_id
+      LEFT JOIN stock_item_units stock_unit ON stock_unit.id = ${saleStockUnitSql('i')}
       ${where.sql}
       ORDER BY b.bill_date DESC, b.id DESC, i.line_no ASC
       ''',

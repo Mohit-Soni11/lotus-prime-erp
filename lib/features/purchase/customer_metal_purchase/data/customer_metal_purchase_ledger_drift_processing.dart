@@ -124,19 +124,31 @@ extension _CustomerMetalPurchaseLedgerDriftProcessing
   ) async {
     final transferredRows = await _db.customSelect(
       '''
-      SELECT source, source_entry_id, batch_no, transferred_at
-      FROM customer_metal_melting_batch_lines
+      SELECT l.source, l.source_entry_id, l.batch_no, l.transferred_at,b.status,l.reference_no,
+        CASE WHEN l.source IN ('Exchange Adjustment','Purchase From Customer','Sales Trade-in')
+          AND NOT EXISTS (SELECT 1 FROM bill_old_gold_items i JOIN bills s ON s.id=i.bill_id
+            WHERE i.id=l.source_entry_id AND s.bill_no=l.reference_no)
+          THEN 1 ELSE 0 END AS missing_original
+      FROM customer_metal_melting_batch_lines l LEFT JOIN customer_metal_melting_batches b ON l.batch_id=b.id
       ''',
     ).get();
 
+    // Older releases replaced trade-in IDs on an edit. Never guess which
+    // replacement item originally went to the refiner.
+    final unresolved = <String>{};
     final transferredEntries = <String, _MeltingTransferSnapshot>{};
     for (final row in transferredRows) {
       final source = row.read<String>('source');
       final entryId = row.read<int>('source_entry_id');
+      if (row.read<int>('missing_original') == 1) {
+        unresolved.add(row.read<String>('reference_no'));
+        continue;
+      }
       final batchNo = row.read<String>('batch_no');
       final transferredAt = row.read<int>('transferred_at');
       transferredEntries[_entryKey(source, entryId)] = _MeltingTransferSnapshot(
         batchNo: batchNo,
+        status: row.readNullable<String>('status') ?? 'MELTED_CLOSED',
         transferredAt: DateTime.fromMillisecondsSinceEpoch(transferredAt),
       );
     }
@@ -146,12 +158,18 @@ extension _CustomerMetalPurchaseLedgerDriftProcessing
         if (transferredEntries.containsKey(_entryKey(entry.source, entry.id)))
           entry.copyWith(
             isTransferredToMelting: true,
+            meltingStage:
+                transferredEntries[_entryKey(entry.source, entry.id)]!.status,
             transferredToMeltingAt:
                 transferredEntries[_entryKey(entry.source, entry.id)]!
                     .transferredAt,
             meltingBatchNo:
                 transferredEntries[_entryKey(entry.source, entry.id)]!.batchNo,
           )
+        else if (entry.isSaleMetal &&
+            entry.isAvailable &&
+            unresolved.contains(entry.referenceNo))
+          entry.copyWith(meltingStage: 'REVIEW')
         else
           entry,
     ];

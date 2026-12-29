@@ -336,6 +336,8 @@ class PosCheckoutRepository {
         );
       }
 
+      final preserveMetal =
+          await _preserveProcessedMetal(existingBill, invoice, customerId);
       final receipts =
           await SalesPaymentGuard(_db).laterReceipts(existingBill.billNo);
       if (expectedReceipts != null &&
@@ -449,9 +451,11 @@ class PosCheckoutRepository {
       await (_db.delete(_db.billItems)
             ..where((tbl) => tbl.billId.equals(billId)))
           .go();
-      await (_db.delete(_db.billTradeInItems)
-            ..where((tbl) => tbl.billId.equals(billId)))
-          .go();
+      if (!preserveMetal) {
+        await (_db.delete(_db.billTradeInItems)
+              ..where((tbl) => tbl.billId.equals(billId)))
+            .go();
+      }
 
       await _postInvoice(
         billId: billId,
@@ -459,6 +463,7 @@ class PosCheckoutRepository {
         money: money,
         billNumber: existingBill.billNo,
         customerId: customerId,
+        preserveMetal: preserveMetal,
         laterReceipts: receipts,
       );
     });

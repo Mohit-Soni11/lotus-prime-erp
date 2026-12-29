@@ -121,6 +121,7 @@ class MetalValuationBreakdown {
   final double availableQuantity;
   final double soldQuantity;
   final String quantityUnitLabel;
+  final String? soldUnitLabel;
   final double availableCost;
   final double soldCost;
   final double saleValue;
@@ -140,6 +141,7 @@ class MetalValuationBreakdown {
     double? availableQuantity,
     double? soldQuantity,
     this.quantityUnitLabel = 'pcs',
+    this.soldUnitLabel,
     required this.availableCost,
     required this.soldCost,
     required this.saleValue,
@@ -164,8 +166,8 @@ class MetalValuationBreakdown {
   String get availableQuantityLabel =>
       valuationDisplayQuantityText(availableQuantity, quantityUnitLabel);
 
-  String get soldQuantityLabel =>
-      valuationDisplayQuantityText(soldQuantity, quantityUnitLabel);
+  String get soldQuantityLabel => valuationDisplayQuantityText(
+      soldQuantity, soldUnitLabel ?? quantityUnitLabel);
 
   double get availableValuationPurityPercent {
     if (availablePurityPercentValue > 0 || availableWastagePercent > 0) {

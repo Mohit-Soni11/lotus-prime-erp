@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/application/customer_metal_purchase_ledger_models.dart';
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/presentation/utils/customer_metal_purchase_formatters.dart';
@@ -131,7 +130,8 @@ class _SummaryTile extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: const TextStyle(
+                      fontFamily: 'Segoe UI',
                       fontSize: 14,
                       fontWeight: FontWeight.w900,
                       color: Colors.black,
@@ -142,7 +142,8 @@ class _SummaryTile extends StatelessWidget {
                     value,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.manrope(
+                    style: const TextStyle(
+                      fontFamily: 'Segoe UI',
                       fontSize: 24,
                       fontWeight: FontWeight.w900,
                       color: Colors.black,

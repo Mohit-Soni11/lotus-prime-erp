@@ -240,8 +240,7 @@ class CustomerMetalPurchaseLedgerActions {
   }
 
   static bool _canResolvePurchaseVoucher(CustomerMetalPurchaseEntry entry) {
-    final source = entry.source.trim().toLowerCase();
-    return !source.contains('trade') && !source.contains('exchange');
+    return !entry.isSaleMetal;
   }
 
   static CustomerMetalPurchaseInvoiceData _invoiceDataFromVoucher(

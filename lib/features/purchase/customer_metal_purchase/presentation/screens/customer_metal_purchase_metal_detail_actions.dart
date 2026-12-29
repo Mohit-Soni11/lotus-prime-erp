@@ -1,78 +1,94 @@
 part of 'customer_metal_purchase_metal_detail_screen.dart';
 
-class _LightConfirmationDialog extends StatelessWidget {
-  final String title;
-  final String message;
-  final String confirmLabel;
-  final Color accent;
+class _DispatchDialog extends StatefulWidget {
+  const _DispatchDialog(
+      {required this.metal,
+      required this.count,
+      required this.net,
+      required this.pending,
+      required this.unpaid});
+  final String metal;
+  final int count, unpaid;
+  final double net, pending;
+  @override
+  State<_DispatchDialog> createState() => _DispatchDialogState();
+}
 
-  const _LightConfirmationDialog({
-    required this.title,
-    required this.message,
-    required this.confirmLabel,
-    required this.accent,
-  });
+class _DispatchDialogState extends State<_DispatchDialog> {
+  late DateTime _today;
+  Timer? _rollover;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateDay();
+  }
+
+  void _updateDay() {
+    _today = DateTime.now();
+    final midnight = DateTime(_today.year, _today.month, _today.day + 1);
+    _rollover?.cancel();
+    _rollover = Timer(midnight.difference(_today), () {
+      if (mounted) setState(_updateDay);
+    });
+  }
+
+  @override
+  void dispose() {
+    _rollover?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
-      elevation: 18,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: accent.withValues(alpha: 0.30)),
-      ),
-      titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 10),
-      contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 22),
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+      title: const Text('Checkout to Melting', style: MeltingTheme.heading),
+      content: SizedBox(
+          width: 458,
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Only the selected items will be sent for melting.',
+                    style: MeltingTheme.body),
+                const SizedBox(height: 16),
+                MeltingFacts({
+                  'Dispatch date': MeltingTheme.day.format(_today),
+                  'Metal': widget.metal,
+                  'Selected items': '${widget.count}',
+                  'Net weight': '${widget.net.toStringAsFixed(3)} g'
+                }, highlight: true),
+                if (widget.unpaid > 0) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                      '${MeltingTheme.money.format(widget.pending)} payout pending on ${widget.unpaid} item(s). This payment will remain due.',
+                      style: MeltingTheme.body
+                          .copyWith(color: MeltingTheme.error)),
+                ],
+                const SizedBox(height: 14),
+                const Text(
+                    'Once sent, these items cannot be returned to the seller. Use Receive Metal when the mint returns the metal and test report.',
+                    style: MeltingTheme.caption),
+              ])),
       actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 22),
-      title: Text(
-        title,
-        style: const TextStyle(
-          color: Colors.black,
-          fontSize: 22,
-          fontWeight: FontWeight.w900,
-          letterSpacing: 0,
-        ),
-      ),
-      content: Text(
-        message,
-        style: const TextStyle(
-          color: Colors.black,
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
-          height: 1.45,
-          letterSpacing: 0,
-        ),
-      ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          style: TextButton.styleFrom(
-            foregroundColor: Colors.black,
-            textStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          style: FilledButton.styleFrom(
-            backgroundColor: Colors.black,
-            foregroundColor: Colors.white,
-            minimumSize: const Size(150, 40),
-            textStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-          child: Text(confirmLabel),
-        ),
+        OutlinedButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel')),
+        FilledButton.icon(
+            icon: const Icon(Icons.outbox_outlined, size: 19),
+            onPressed: () {
+              if (!DateUtils.isSameDay(_today, DateTime.now())) {
+                setState(_updateDay);
+                return;
+              }
+              Navigator.pop(context, true);
+            },
+            label: const Text('Confirm Checkout')),
       ],
     );
   }
@@ -106,7 +122,7 @@ class _DetailActionBar extends StatelessWidget {
   final Color accent;
   final CustomerMetalPurchaseEntryView view;
   final String periodLabel;
-  final String currentDateLabel;
+  final String periodTitle;
   final int selectedCount;
   final int availableCount;
   final bool allVisibleSelected;
@@ -119,7 +135,7 @@ class _DetailActionBar extends StatelessWidget {
     required this.accent,
     required this.view,
     required this.periodLabel,
-    required this.currentDateLabel,
+    required this.periodTitle,
     required this.selectedCount,
     required this.availableCount,
     required this.allVisibleSelected,
@@ -151,7 +167,7 @@ class _DetailActionBar extends StatelessWidget {
           _CheckoutPeriodBadge(
             accent: accent,
             periodLabel: periodLabel,
-            currentDateLabel: currentDateLabel,
+            periodTitle: periodTitle,
           ),
           Wrap(
             spacing: 8,
@@ -161,7 +177,6 @@ class _DetailActionBar extends StatelessWidget {
                 _EntryViewButton(
                   label: Text(option.label),
                   selected: view == option,
-                  accent: accent,
                   onPressed: () => onViewChanged(option),
                 ),
             ],
@@ -187,20 +202,7 @@ class _DetailActionBar extends StatelessWidget {
                         ? 'Clear Selection'
                         : 'Select All ($availableCount)',
                   ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.black,
-                    disabledForegroundColor:
-                        Colors.black.withValues(alpha: 0.38),
-                    side: const BorderSide(color: Color(0xFFD8D2C8)),
-                    minimumSize: const Size(150, 42),
-                    textStyle: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
+                  style: MeltingTheme.secondaryButton,
                 ),
                 FilledButton.icon(
                   onPressed: onCreateMeltingBatch,
@@ -213,21 +215,7 @@ class _DetailActionBar extends StatelessWidget {
                         ? 'Checkout to Melting'
                         : 'Checkout to Melting ($selectedCount)',
                   ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.black,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: const Color(0xFFF1F1F1),
-                    disabledForegroundColor:
-                        Colors.black.withValues(alpha: 0.45),
-                    minimumSize: const Size(190, 42),
-                    textStyle: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
+                  style: MeltingTheme.primary,
                 ),
               ],
             ),
@@ -240,18 +228,18 @@ class _DetailActionBar extends StatelessWidget {
 class _CheckoutPeriodBadge extends StatelessWidget {
   final Color accent;
   final String periodLabel;
-  final String currentDateLabel;
+  final String periodTitle;
 
   const _CheckoutPeriodBadge({
     required this.accent,
     required this.periodLabel,
-    required this.currentDateLabel,
+    required this.periodTitle,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minWidth: 270),
+      constraints: const BoxConstraints(minWidth: 180),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: accent.withValues(alpha: 0.08),
@@ -261,18 +249,19 @@ class _CheckoutPeriodBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.date_range_rounded, color: accent, size: 20),
+          const Icon(Icons.date_range_rounded,
+              color: MeltingTheme.ink, size: 20),
           const SizedBox(width: 10),
           Flexible(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'Checkout Period',
+                Text(
+                  periodTitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Colors.black,
                     fontSize: 13,
                     fontWeight: FontWeight.w900,
@@ -280,7 +269,7 @@ class _CheckoutPeriodBadge extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '$periodLabel | Current Date: $currentDateLabel',
+                  periodLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -301,19 +290,18 @@ class _CheckoutPeriodBadge extends StatelessWidget {
 class _EntryViewButton extends StatelessWidget {
   final Widget label;
   final bool selected;
-  final Color accent;
+
   final VoidCallback onPressed;
 
   const _EntryViewButton({
     required this.label,
     required this.selected,
-    required this.accent,
     required this.onPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    final textColor = selected ? Colors.white : Colors.black;
+    final textColor = selected ? MeltingTheme.goldInk : MeltingTheme.ink;
 
     return Material(
       color: Colors.transparent,
@@ -326,10 +314,10 @@ class _EntryViewButton extends StatelessWidget {
           height: 38,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
-            color: selected ? Colors.black : Colors.white,
+            color: selected ? MeltingTheme.selected : Colors.white,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: selected ? accent : const Color(0xFFD8D2C8),
+              color: selected ? MeltingTheme.border : const Color(0xFFD8D2C8),
               width: selected ? 1.4 : 1,
             ),
             boxShadow: selected

@@ -4,7 +4,9 @@ import 'package:lotus_erp/constants/app_routes.dart';
 import 'package:lotus_erp/features/settings/metal_cost_analyser/application/metal_valuation_controller.dart';
 import 'package:lotus_erp/features/settings/metal_cost_analyser/domain/metal_valuation_models.dart';
 
+import '../data/metal_valuation_repository.dart';
 import 'widgets/metal_valuation_app_bar.dart';
+import 'widgets/metal_valuation_invoice_preview.dart';
 import 'widgets/metal_valuation_tables.dart';
 import 'widgets/metal_valuation_tokens.dart';
 
@@ -35,8 +37,10 @@ class _MetalValuationBatchDetailScreenState
   void initState() {
     super.initState();
     _filter = MetalValuationFilter.fromMetalType(widget.metalType);
-    _batchCode = Uri.decodeComponent(widget.batchCode);
-    _controller = MetalValuationController(initialFilter: _filter)
+    _batchCode = widget.batchCode.trim();
+    _controller = MetalValuationController(
+        initialFilter: _filter,
+        repository: MetalValuationRepository(batchCode: _batchCode))
       ..startLiveRefresh()
       ..load();
   }
@@ -75,15 +79,9 @@ class _MetalValuationBatchDetailScreenState
     }
 
     final snapshot = _controller.snapshot;
-    final batch = snapshot.batchSummaries
-        .where((row) => row.batchCode == _batchCode)
-        .cast<BatchValuationRow?>()
-        .firstOrNull;
-    final availableRows = snapshot.availableStock
-        .where((row) => row.batchCode == _batchCode)
-        .toList();
-    final soldRows =
-        snapshot.soldStock.where((row) => row.batchCode == _batchCode).toList();
+    final batch = snapshot.batchSummaries.firstOrNull;
+    final availableRows = snapshot.availableStock;
+    final soldRows = snapshot.soldStock;
 
     return Stack(
       children: [
@@ -92,7 +90,7 @@ class _MetalValuationBatchDetailScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _BatchDetailHeader(
+              MetalValuationBatchHeader(
                 batchCode: _batchCode,
                 metalType: _filter.label,
                 batch: batch,
@@ -126,7 +124,10 @@ class _MetalValuationBatchDetailScreenState
 
   void _openSoldInvoice(SoldValuationRow row) {
     final customerId = row.customerId;
-    if (customerId == null) return;
+    if (customerId == null) {
+      previewWalkInInvoice(context, row);
+      return;
+    }
     context.push(
       Uri(
         path: RoutePaths.customerProfileFor(customerId),
@@ -142,12 +143,13 @@ class _MetalValuationBatchDetailScreenState
   }
 }
 
-class _BatchDetailHeader extends StatelessWidget {
+class MetalValuationBatchHeader extends StatelessWidget {
   final String batchCode;
   final String metalType;
   final BatchValuationRow? batch;
 
-  const _BatchDetailHeader({
+  const MetalValuationBatchHeader({
+    super.key,
     required this.batchCode,
     required this.metalType,
     required this.batch,
@@ -236,14 +238,17 @@ class _BatchDetailHeader extends StatelessWidget {
             title: 'Procurement Valuation',
             children: [
               _HeaderMetric(
-                  label: 'Procured Units', value: '${row?.totalUnits ?? 0}'),
+                  label: 'Procured Units',
+                  value: valuationDisplayQuantityText(
+                      (row?.totalUnits ?? 0).toDouble(),
+                      row?.quantityUnitLabel ?? 'pcs')),
               _HeaderMetric(
                 label: 'Procured Net Weight',
                 value: formatGram(row?.totalNetWeight ?? 0),
                 valueColor: MetalValuationColors.green,
               ),
               _HeaderMetric(
-                label: 'Procurement Fine',
+                label: 'Procured Valuation Fine',
                 value: formatGram(row?.valuationFineWeight ?? 0),
                 valueColor: MetalValuationColors.goldDark,
               ),
@@ -269,14 +274,19 @@ class _BatchDetailHeader extends StatelessWidget {
               title: 'Sales Cost Recovery',
               children: [
                 _HeaderMetric(
-                    label: 'Sold Units', value: '${row?.soldUnits ?? 0}'),
+                    label: 'Sold Units', value: row?.soldQuantityLabel ?? '0'),
                 _HeaderMetric(
                   label: 'Sold Net Weight',
                   value: formatGram(row?.soldNetWeight ?? 0),
                   valueColor: MetalValuationColors.red,
                 ),
                 _HeaderMetric(
-                  label: 'Recovered Fine',
+                  label: 'Sold Fine',
+                  value: formatGram(row?.soldFineWeight ?? 0),
+                  valueColor: MetalValuationColors.goldDark,
+                ),
+                _HeaderMetric(
+                  label: 'Sold Valuation Fine',
                   value: formatGram(row?.soldValuationFineWeight ?? 0),
                   valueColor: MetalValuationColors.goldDark,
                 ),
@@ -285,7 +295,7 @@ class _BatchDetailHeader extends StatelessWidget {
                   value: formatMoney(row?.soldCost ?? 0),
                 ),
                 _HeaderMetric(
-                  label: 'Sales Value',
+                  label: 'Sales after discount',
                   value: formatMoney(row?.saleValue ?? 0),
                   valueColor: MetalValuationColors.goldDark,
                 ),
@@ -305,7 +315,7 @@ class _BatchDetailHeader extends StatelessWidget {
             children: [
               _HeaderMetric(
                 label: 'Balance Units',
-                value: '${row?.availableUnits ?? 0}',
+                value: row?.availableQuantityLabel ?? '0',
               ),
               _HeaderMetric(
                 label: 'Balance Net Weight',
@@ -358,19 +368,20 @@ class _BatchHeaderSection extends StatelessWidget {
           const SizedBox(height: 10),
           LayoutBuilder(
             builder: (context, constraints) {
-              final columns = constraints.maxWidth < 640
-                  ? 2
-                  : constraints.maxWidth < 1040
-                      ? 3
-                      : 6;
-              return GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: columns,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: columns == 2 ? 3.0 : 3.8,
-                children: children,
+              final columns = (constraints.maxWidth / 205)
+                  .floor()
+                  .clamp(1, children.length);
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final metric in children)
+                    SizedBox(
+                      width:
+                          (constraints.maxWidth - 10 * (columns - 1)) / columns,
+                      child: metric,
+                    ),
+                ],
               );
             },
           ),
@@ -408,8 +419,6 @@ class _HeaderMetric extends StatelessWidget {
           const SizedBox(height: 5),
           Text(
             value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: MetalValuationText.value.copyWith(
               fontSize: 19,
               color: valueColor ?? MetalValuationColors.ink,

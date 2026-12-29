@@ -58,6 +58,7 @@ class MetalValuationGradeRow {
   final double availableQuantity;
   final double soldQuantity;
   final String quantityUnitLabel;
+  final String? soldUnitLabel;
   final double availableNetWeight;
   final double soldNetWeight;
   final double availableCost;
@@ -72,6 +73,7 @@ class MetalValuationGradeRow {
     double? availableQuantity,
     double? soldQuantity,
     this.quantityUnitLabel = 'pcs',
+    this.soldUnitLabel,
     required this.availableNetWeight,
     required this.soldNetWeight,
     required this.availableCost,
@@ -94,11 +96,14 @@ class MetalValuationGradeRow {
   String get availableQuantityLabel =>
       valuationDisplayQuantityText(availableQuantity, quantityUnitLabel);
 
-  String get soldQuantityLabel =>
-      valuationDisplayQuantityText(soldQuantity, quantityUnitLabel);
+  String get soldQuantityLabel => valuationDisplayQuantityText(
+      soldQuantity, soldUnitLabel ?? quantityUnitLabel);
 
-  String get totalQuantityLabel =>
-      valuationDisplayQuantityText(totalQuantity, quantityUnitLabel);
+  String get totalQuantityLabel => valuationDisplayQuantityText(
+      totalQuantity,
+      soldUnitLabel != null && soldUnitLabel != quantityUnitLabel
+          ? "mixed"
+          : quantityUnitLabel);
 
   String get statusLabel {
     if (soldUnits > 0 && availableUnits > 0) return 'Movement';

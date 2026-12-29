@@ -48,13 +48,16 @@ extension _MetalValuationStockRows on MetalValuationRepository {
     final rows = await _db.customSelect(
       '''
           SELECT
-            u.metal_type AS metal_type,
-            COALESCE(NULLIF(u.batch_code, ''), 'Not recorded') AS batch_code,
+            upper(trim(u.metal_type)) AS metal_type,
+            COALESCE(NULLIF(trim(u.batch_code), ''), 'Not recorded') AS batch_code,
             COALESCE(NULLIF(u.item_type, ''), 'Not recorded') AS item_type,
             u.item_name AS item_name,
             COALESCE(NULLIF(u.company_name, ''), 'Unbranded') AS company_name,
             COALESCE(NULLIF(u.huid, ''), '') AS huid,
             u.unit_code AS unit_code,
+            ${valuationAvailableDisplayQuantityExpression(unitAlias: 'u', stockAlias: 's')} AS balance_quantity,
+            u.net_weight AS balance_weight,
+            u.unit_cost AS balance_cost,
             CASE
               WHEN (
                 pvi.id IS NOT NULL
@@ -230,10 +233,10 @@ extension _MetalValuationStockRows on MetalValuationRepository {
           LEFT JOIN stock_items s
             ON s.id = u.stock_item_id
           WHERE u.status = 'Available' ${_metalWhereClause(filter, alias: 'u')}
+          ${_batchWhere('u.batch_code')}
           ORDER BY u.created_at DESC, u.id DESC
-          LIMIT 120
           ''',
-      variables: _metalVariables(filter),
+      variables: _detailVariables(filter),
     ).get();
 
     return rows
@@ -247,6 +250,9 @@ extension _MetalValuationStockRows on MetalValuationRepository {
             huid: _readString(row, 'huid'),
             unitCode: _readString(row, 'unit_code'),
             quantity: _readInt(row, 'quantity'),
+            balanceQuantity: _readInt(row, 'balance_quantity'),
+            balanceWeight: _readDouble(row, 'balance_weight'),
+            balanceCost: _readDouble(row, 'balance_cost'),
             quantityMode: _readString(row, 'quantity_mode'),
             grossWeight: _readDouble(row, 'gross_weight'),
             netWeight: _readDouble(row, 'net_weight'),
@@ -275,8 +281,8 @@ extension _MetalValuationStockRows on MetalValuationRepository {
             b.bill_no AS bill_no,
             COALESCE(NULLIF(TRIM(b.customer_name), ''), NULLIF(TRIM(c.name), ''), 'Walk-in Customer') AS customer_name,
             b.bill_date AS bill_date,
-            COALESCE(NULLIF(u.batch_code, ''), 'Not recorded') AS batch_code,
-            i.metal_type AS metal_type,
+            COALESCE(NULLIF(trim(u.batch_code), ''), 'Not recorded') AS batch_code,
+            upper(trim(i.metal_type)) AS metal_type,
             i.item_name AS item_name,
             COALESCE(NULLIF(i.huid, ''), NULLIF(u.huid, ''), '') AS huid,
             COALESCE(NULLIF(u.unit_code, ''), NULLIF(i.linked_stock_sku, ''), '') AS unit_code,
@@ -284,21 +290,20 @@ extension _MetalValuationStockRows on MetalValuationRepository {
             COALESCE(NULLIF(si.quantity_mode, ''), 'PIECES') AS quantity_mode,
             i.net_weight AS net_weight,
             $costBasis AS cost,
-            i.item_total AS sale,
-            i.item_total - $costBasis AS profit
-          FROM bill_items i
+            i.net_sale AS sale,
+            i.net_sale - $costBasis AS profit
+          FROM $valuationSaleLines i
           INNER JOIN bills b ON b.id = i.bill_id
           LEFT JOIN customers c ON c.id = b.customer_id
-          LEFT JOIN stock_item_units u ON u.id = i.linked_stock_unit_id
+          LEFT JOIN stock_item_units u ON u.id = i.resolved_unit_id
           LEFT JOIN stock_items si ON si.id = u.stock_item_id
           LEFT JOIN purchase_voucher_items pvi ON pvi.id = u.purchase_voucher_item_id
           WHERE $costBasis > 0
-            AND UPPER(COALESCE(b.status, 'ACTIVE')) <> 'VOID'
             ${_metalWhereClause(filter, alias: 'i')}
+          ${_batchWhere('u.batch_code')}
           ORDER BY b.bill_date DESC, i.id DESC
-          LIMIT 120
           ''',
-      variables: _metalVariables(filter),
+      variables: _detailVariables(filter),
     ).get();
 
     return rows
@@ -325,10 +330,19 @@ extension _MetalValuationStockRows on MetalValuationRepository {
         .toList();
   }
 
+  String _batchWhere(String column) => batchCode == null
+      ? ''
+      : "AND COALESCE(NULLIF(trim($column), ''), 'Not recorded') = ?";
+
+  List<Variable<String>> _detailVariables(MetalValuationFilter filter) => [
+        ..._metalVariables(filter),
+        if (batchCode != null) Variable.withString(batchCode!),
+      ];
+
   String _metalWhereClause(MetalValuationFilter filter, {String? alias}) {
     if (filter.isAll) return '';
     final prefix = alias == null ? '' : '$alias.';
-    return 'AND ${prefix}metal_type = ?';
+    return 'AND upper(trim(${prefix}metal_type)) = ?';
   }
 
   List<Variable<String>> _metalVariables(MetalValuationFilter filter) {

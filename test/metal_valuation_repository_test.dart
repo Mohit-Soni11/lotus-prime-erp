@@ -5,6 +5,8 @@ import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/settings/metal_cost_analyser/data/metal_valuation_grade_repository.dart';
 import 'package:lotus_erp/features/settings/metal_cost_analyser/data/metal_valuation_repository.dart';
 
+import 'package:lotus_erp/features/settings/metal_cost_analyser/domain/metal_valuation_models.dart';
+
 void main() {
   late AppDatabase database;
   late MetalValuationRepository repository;
@@ -924,6 +926,78 @@ void main() {
     expect(grade.quantityUnitLabel, 'packet');
     expect(grade.availableQuantityLabel, '21 packets');
     expect(grade.soldQuantityLabel, '1 packet');
+  });
+  test(
+      'Mixed spelling, custom purity and unlike units stay consistent across screens',
+      () async {
+    for (final sold in [false, true]) {
+      final id = await _insertStockUnit(database,
+          unitCode: sold ? 'PAIR-A' : 'PIECE-B',
+          quantityMode: sold ? 'PAIR' : 'PIECES',
+          netWeight: 10,
+          actualFineWeight: 9,
+          purityPercent: 90,
+          wastagePercent: 0,
+          valuationFineWeight: 9,
+          status: sold ? 'Sold' : 'Available');
+      await database.customStatement(
+          "UPDATE stock_item_units SET batch_code='MIXED', metal_type=? WHERE id=?",
+          [sold ? 'GOLD' : ' Gold ', id]);
+      if (sold) {
+        final bill = await database
+            .into(database.bills)
+            .insert(BillsCompanion.insert(billNo: 'BILL-A'));
+        await database.into(database.billItems).insert(
+            BillItemsCompanion.insert(
+                billId: bill,
+                metalType: const drift.Value('Gold'),
+                itemName: 'Earring',
+                linkedStockUnitId: drift.Value(id),
+                quantity: const drift.Value(2),
+                itemTotal: const drift.Value(75000)));
+      }
+    }
+    final data =
+        await repository.fetchSnapshot(filter: MetalValuationFilter.gold);
+    expect(data.breakdown.single.availableQuantityLabel, '1 pc');
+    expect(data.breakdown.single.soldQuantityLabel, '2 pairs');
+    expect(data.batchSummaries.single.availableQuantityLabel, '1 pc');
+    expect(data.batchSummaries.single.soldQuantityLabel, '2 pairs');
+    final grades = MetalValuationGradeRepository(database: database);
+    final grade = (await grades.fetchGradeSnapshot('GOLD')).grades.single;
+    expect(grade.gradeLabel, '90%');
+    expect(grade.totalQuantityLabel, '3 units');
+    expect(grade.soldQuantityLabel, '2 pairs');
+    final batch = (await grades.fetchGradeBatchRows('GOLD')).single.batch;
+    expect(batch.soldQuantityLabel, '2 pairs');
+    expect(batch.availableQuantityLabel, '1 pc');
+  });
+
+  test(
+      'Opening an older batch selects its own rows before rendering the ledger',
+      () async {
+    await database.ensureStockInventorySchema();
+    await database.transaction(() async {
+      for (var i = 0; i < 130; i++) {
+        final id = await _insertStockUnit(database,
+            unitCode: 'HISTORY-${10000 + i}',
+            netWeight: 10,
+            actualFineWeight: 9,
+            purityPercent: 90,
+            wastagePercent: 0,
+            valuationFineWeight: 9,
+            status: 'Available');
+        await database.customStatement(
+            "UPDATE stock_item_units SET batch_code=?,created_at=? WHERE id=?",
+            ['B-$i', 1700000000000 + i, id]);
+      }
+    });
+    final oldest =
+        await MetalValuationRepository(database: database, batchCode: 'B-0')
+            .fetchSnapshot(filter: MetalValuationFilter.gold);
+    expect(oldest.availableStock.single.batchCode, 'B-0');
+    expect(oldest.batchSummaries.single.availableUnits, 1);
+    expect((await repository.fetchSnapshot()).batchSummaries, hasLength(130));
   });
 }
 

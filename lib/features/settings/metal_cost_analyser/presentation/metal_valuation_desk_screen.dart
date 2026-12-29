@@ -4,7 +4,9 @@ import 'package:lotus_erp/constants/app_routes.dart';
 import 'package:lotus_erp/features/settings/metal_cost_analyser/application/metal_valuation_controller.dart';
 import 'package:lotus_erp/features/settings/metal_cost_analyser/domain/metal_valuation_models.dart';
 
+import '../data/metal_valuation_repository.dart';
 import 'widgets/metal_valuation_app_bar.dart';
+import 'widgets/metal_valuation_invoice_preview.dart';
 import 'widgets/metal_valuation_breakdown_panel.dart';
 import 'widgets/metal_valuation_summary_panel.dart';
 import 'widgets/metal_valuation_tables.dart';
@@ -26,7 +28,8 @@ class _MetalValuationDeskScreenState extends State<MetalValuationDeskScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = MetalValuationController()
+    _controller = MetalValuationController(
+        repository: MetalValuationRepository(overviewOnly: true))
       ..startLiveRefresh()
       ..load();
   }
@@ -106,7 +109,10 @@ class _MetalValuationDeskScreenState extends State<MetalValuationDeskScreen> {
 
   void _openSoldInvoice(SoldValuationRow row) {
     final customerId = row.customerId;
-    if (customerId == null) return;
+    if (customerId == null) {
+      previewWalkInInvoice(context, row);
+      return;
+    }
     context.push(
       Uri(
         path: RoutePaths.customerProfileFor(customerId),

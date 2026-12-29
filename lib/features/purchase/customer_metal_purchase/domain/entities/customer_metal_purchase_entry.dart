@@ -29,6 +29,15 @@ class CustomerMetalPurchaseEntry {
   final bool isTransferredToMelting;
   final DateTime? transferredToMeltingAt;
   final String? meltingBatchNo;
+  final String? meltingStage;
+  bool get isMeltingClosed =>
+      isTransferredToMelting &&
+      meltingStage != 'SENT' &&
+      meltingStage != 'RECEIVED';
+  bool get isSaleMetal =>
+      source == 'Exchange Adjustment' ||
+      source == 'Purchase From Customer' ||
+      source.toLowerCase().contains('trade');
 
   const CustomerMetalPurchaseEntry({
     required this.id,
@@ -61,12 +70,14 @@ class CustomerMetalPurchaseEntry {
     this.isTransferredToMelting = false,
     this.transferredToMeltingAt,
     this.meltingBatchNo,
+    this.meltingStage,
   });
 
   double get effectiveRate =>
       rate > 0 || fineWeight <= 0 ? rate : amount / fineWeight;
 
-  bool get isAvailable => !isReturned && !isTransferredToMelting;
+  bool get isAvailable =>
+      !isReturned && !isTransferredToMelting && meltingStage != 'REVIEW';
 
   bool get hasSellerPhoto => sellerPhotoPath?.trim().isNotEmpty ?? false;
 
@@ -79,14 +90,19 @@ class CustomerMetalPurchaseEntry {
     if (isTransferredToMelting) {
       return 'MELTING';
     }
+    if (meltingStage == 'REVIEW') return 'REVIEW';
     return 'AVAILABLE';
   }
 
   String get metalFlowStatusLabel {
     switch (metalFlowStatusCode) {
+      case 'REVIEW':
+        return 'Review required';
       case 'RETURNED':
         return 'Returned to Seller';
       case 'MELTING':
+        if (meltingStage == 'SENT') return 'Sent for Melting';
+        if (meltingStage == 'RECEIVED') return 'Melting Received';
         return 'Melted & Closed';
       default:
         return 'Ready to Melt';
@@ -152,6 +168,7 @@ class CustomerMetalPurchaseEntry {
     bool? isTransferredToMelting,
     DateTime? transferredToMeltingAt,
     String? meltingBatchNo,
+    String? meltingStage,
   }) {
     return CustomerMetalPurchaseEntry(
       id: id,
@@ -185,6 +202,7 @@ class CustomerMetalPurchaseEntry {
           isTransferredToMelting ?? this.isTransferredToMelting,
       transferredToMeltingAt:
           transferredToMeltingAt ?? this.transferredToMeltingAt,
+      meltingStage: meltingStage ?? this.meltingStage,
       meltingBatchNo: meltingBatchNo ?? this.meltingBatchNo,
     );
   }

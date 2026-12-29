@@ -9,6 +9,9 @@ class AvailableValuationRow {
   final String huid;
   final String unitCode;
   final int quantity;
+  final int? balanceQuantity;
+  final double? balanceWeight;
+  final double? balanceCost;
   final String quantityMode;
   final double grossWeight;
   final double netWeight;
@@ -30,6 +33,9 @@ class AvailableValuationRow {
     required this.huid,
     required this.unitCode,
     required this.quantity,
+    this.balanceQuantity,
+    this.balanceWeight,
+    this.balanceCost,
     required this.quantityMode,
     required this.grossWeight,
     required this.netWeight,
@@ -46,6 +52,12 @@ class AvailableValuationRow {
   String get identifier => huid.trim().isEmpty ? unitCode : huid;
 
   String get huidLabel => huid.trim().isEmpty ? 'Not linked' : huid;
+
+  String get balanceLabel => _valuationUnitLabel(
+        count: balanceQuantity ?? quantity,
+        quantityMode: quantityMode,
+        itemName: '$itemType $itemName',
+      );
 
   String get unitLabel {
     final count = quantity <= 0 ? 1 : quantity;
@@ -82,6 +94,8 @@ class BatchValuationRow {
   final double availableQuantity;
   final double soldQuantity;
   final String quantityUnitLabel;
+  final String? soldUnitLabel;
+  final String? availableUnitLabel;
   final double totalGrossWeight;
   final double totalNetWeight;
   final double availableNetWeight;
@@ -115,6 +129,8 @@ class BatchValuationRow {
     this.availableQuantity = 0,
     this.soldQuantity = 0,
     this.quantityUnitLabel = 'pcs',
+    this.soldUnitLabel,
+    this.availableUnitLabel,
     required this.totalGrossWeight,
     required this.totalNetWeight,
     required this.availableNetWeight,
@@ -143,11 +159,11 @@ class BatchValuationRow {
     return profit / saleValue * 100;
   }
 
-  String get availableQuantityLabel =>
-      valuationDisplayQuantityText(availableQuantity, quantityUnitLabel);
+  String get availableQuantityLabel => valuationDisplayQuantityText(
+      availableQuantity, availableUnitLabel ?? quantityUnitLabel);
 
-  String get soldQuantityLabel =>
-      valuationDisplayQuantityText(soldQuantity, quantityUnitLabel);
+  String get soldQuantityLabel => valuationDisplayQuantityText(
+      soldQuantity, soldUnitLabel ?? quantityUnitLabel);
 
   double get valuationPurityPercent {
     if (purityPercentValue > 0 || wastagePercent > 0) {

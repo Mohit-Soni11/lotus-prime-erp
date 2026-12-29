@@ -10,27 +10,26 @@ class MetalValuationChangeWatcher implements MetalValuationChangeStream {
   MetalValuationChangeWatcher({AppDatabase? database})
       : _db = database ?? AppDatabase();
 
+  // Drift does not send table notifications for raw SQL writes to the
+  // inventory and return tables. SQLite's two counters cover this connection
+  // and commits by other connections without repeatedly scanning the stock.
   @override
   Stream<void> watch() {
-    return _db
-        .customSelect(
-          '''
-          SELECT
-            (SELECT COUNT(*) FROM stock_items) AS stock_count,
-            (SELECT COUNT(*) FROM stock_movements) AS movement_count,
-            (SELECT COUNT(*) FROM bills) AS bill_count,
-            (SELECT COUNT(*) FROM bill_items) AS bill_item_count,
-            (SELECT COUNT(*) FROM customers) AS customer_count
-          ''',
-          readsFrom: {
-            _db.stockItems,
-            _db.stockMovements,
-            _db.bills,
-            _db.billItems,
-            _db.customers,
-          },
-        )
-        .watch()
-        .map((_) {});
+    Future<(int, int)> version() async {
+      final row = await _db
+          .customSelect(
+            'SELECT total_changes() AS local_version, data_version FROM pragma_data_version',
+          )
+          .getSingle();
+      return (row.read<int>('local_version'), row.read<int>('data_version'));
+    }
+
+    Stream<(int, int)> versions() async* {
+      yield await version();
+      yield* Stream.periodic(const Duration(milliseconds: 200), (i) => i)
+          .asyncMap((_) => version());
+    }
+
+    return versions().distinct().map((_) {});
   }
 }

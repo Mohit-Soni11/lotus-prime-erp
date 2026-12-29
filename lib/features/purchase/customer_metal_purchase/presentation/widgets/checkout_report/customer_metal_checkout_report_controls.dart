@@ -144,10 +144,10 @@ class _ControlActionButton extends StatelessWidget {
         label: Text(label),
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 42),
-          backgroundColor: PurchaseEntryColors.purchaseAccent,
-          foregroundColor: Colors.white,
+          backgroundColor: const Color(0xfff1c264),
+          foregroundColor: const Color(0xff132b43),
           disabledBackgroundColor: const Color(0xFFE5E0D8),
-          disabledForegroundColor: Colors.black54,
+          disabledForegroundColor: const Color(0xff41556b),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           textStyle: GoogleFonts.inter(
             fontSize: 12,

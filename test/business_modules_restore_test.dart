@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:lotus_erp/features/purchase/customer_metal_purchase/data/customer_metal_purchase_ledger_drift_repository.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 import 'package:lotus_erp/core/documents/issued_invoice_archive.dart';
 import 'package:drift/native.dart';
@@ -297,6 +298,61 @@ void main() {
           7);
     });
   });
+  test(
+      'melting dispatch, receipt and raw lot survive backup and repeated restore',
+      () async {
+    AppDatabase open(BackupTestPc pc) =>
+        AppDatabase.forTesting(NativeDatabase(File(pc.path('business'))));
+    Future<bool> current(BackupRecord record) =>
+        CheckLogoutBackupJob(source.locations, record, settings,
+                key: key, trustDrive: false)
+            .call();
+    final db = open(source);
+    try {
+      await db.customStatement(
+          "UPDATE bill_old_gold_items SET gross_weight=2,net_weight=2,purity=90,fine_weight=1.8 WHERE bill_id=1");
+      final repo = DriftCustomerMetalPurchaseLedgerRepository(db);
+      final batch = await repo.createMeltingBatch(
+          metalType: 'GOLD', entries: await repo.fetchLedger());
+      final sent = await archives.create(source.locations.local.path, settings,
+          previous: latest);
+      expect(await current(sent), isTrue);
+      await repo.recordReceipt(batch,
+          receivedMg: 1850, purityMilliPercent: 96000, note: 'Assay');
+      expect(await current(sent), isFalse);
+      final received = await archives
+          .create(source.locations.local.path, settings, previous: sent);
+      await repo.verifyAndPost((await repo.meltingBatches()).single,
+          note: 'Checked');
+      expect(await current(received), isFalse);
+    } finally {
+      await db.close();
+    }
+    final closed = await archives.create(source.locations.local.path, settings);
+    final file = File(closed.localPath!);
+    for (var copy = 0; copy < 2; copy++) {
+      if (copy == 0) {
+        final preview = await CompanyRecovery(target.locations)
+            .preview(file, key, ownerId: 'owner');
+        await apply(file, preview.review, fresh: true);
+      } else {
+        await apply(file, await review(file));
+      }
+      final restored = open(target);
+      try {
+        final ledger = DriftCustomerMetalPurchaseLedgerRepository(restored);
+        final batch = (await ledger.meltingBatches()).single;
+        expect(batch.recoveredFineMg, 1776);
+        expect(batch.fineLossMg, 24);
+        expect(batch.lotNumber, 'RAW-${batch.number}');
+        expect((await ledger.fetchLedger()).single.isMeltingClosed, isTrue);
+        await expectLater(
+            ledger.verifyAndPost(batch, note: 'Retry'), throwsStateError);
+      } finally {
+        await restored.close();
+      }
+    }
+  }, timeout: const Timeout(Duration(minutes: 3)));
   test('last committed WAL sale restores zero stock, even with the source open',
       () async {
     final file = File(latest.localPath!);

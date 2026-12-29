@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'metal_valuation_sale_sql.dart';
 import 'package:lotus_erp/database/db/app_database.dart';
 import 'package:lotus_erp/features/settings/metal_cost_analyser/data/metal_valuation_cost_basis_sql.dart';
 import 'package:lotus_erp/features/settings/metal_cost_analyser/data/metal_valuation_quantity_sql.dart';
@@ -65,13 +66,13 @@ class MetalValuationGradeRepository implements MetalValuationGradeReader {
             WHEN INSTR(GROUP_CONCAT(DISTINCT $availableUnitLabelExpression), ',') > 0 THEN 'mixed'
             ELSE COALESCE(NULLIF(GROUP_CONCAT(DISTINCT $availableUnitLabelExpression), ''), 'pcs')
           END AS quantity_unit_label,
-          COUNT(*) AS available_units,
+          CAST(SUM($availableDisplayQuantityExpression) AS INTEGER) AS available_units,
           CAST(COALESCE(SUM($availableDisplayQuantityExpression), 0.0) AS REAL) AS available_quantity,
           CAST(COALESCE(SUM(u.net_weight), 0.0) AS REAL) AS available_net_weight,
           CAST(COALESCE(SUM(u.unit_cost), 0.0) AS REAL) AS available_cost
         FROM stock_item_units u
         LEFT JOIN stock_items si ON si.id = u.stock_item_id
-        WHERE lower(u.metal_type) = lower(?)
+        WHERE lower(trim(u.metal_type)) = lower(?)
           AND lower(u.status) = 'available'
           $batchWhere
         GROUP BY grade_label
@@ -87,15 +88,13 @@ class MetalValuationGradeRepository implements MetalValuationGradeReader {
           CAST(COALESCE(SUM($soldDisplayQuantityExpression), 0.0) AS REAL) AS sold_quantity,
           CAST(COALESCE(SUM(i.net_weight), 0.0) AS REAL) AS sold_net_weight,
           CAST(COALESCE(SUM($costBasis), 0.0) AS REAL) AS sold_cost,
-          CAST(COALESCE(SUM(i.item_total), 0.0) AS REAL) AS sale_value,
-          CAST(COALESCE(SUM(i.item_total - $costBasis), 0.0) AS REAL) AS profit
-        FROM bill_items i
-        INNER JOIN bills b ON b.id = i.bill_id
-        LEFT JOIN stock_item_units u ON u.id = i.linked_stock_unit_id
+          CAST(COALESCE(SUM(i.net_sale), 0.0) AS REAL) AS sale_value,
+          CAST(COALESCE(SUM(i.net_sale - $costBasis), 0.0) AS REAL) AS profit
+        FROM $valuationSaleLines i
+        LEFT JOIN stock_item_units u ON u.id = i.resolved_unit_id
         LEFT JOIN stock_items si ON si.id = u.stock_item_id
         LEFT JOIN purchase_voucher_items pvi ON pvi.id = u.purchase_voucher_item_id
-        WHERE lower(i.metal_type) = lower(?)
-          AND UPPER(COALESCE(b.status, 'ACTIVE')) <> 'VOID'
+        WHERE lower(trim(i.metal_type)) = lower(?)
           AND $costBasis > 0
           $batchWhere
         GROUP BY grade_label
@@ -103,6 +102,7 @@ class MetalValuationGradeRepository implements MetalValuationGradeReader {
       SELECT
         COALESCE(available.grade_label, sold.grade_label) AS grade_label,
         COALESCE(available.quantity_unit_label, sold.quantity_unit_label, 'pcs') AS quantity_unit_label,
+        COALESCE(sold.quantity_unit_label, available.quantity_unit_label, 'pcs') AS sold_unit_label,
         COALESCE(available.available_units, 0) AS available_units,
         COALESCE(sold.sold_units, 0) AS sold_units,
         CAST(COALESCE(available.available_quantity, 0.0) AS REAL) AS available_quantity,
@@ -119,6 +119,7 @@ class MetalValuationGradeRepository implements MetalValuationGradeReader {
       SELECT
         COALESCE(available.grade_label, sold.grade_label) AS grade_label,
         COALESCE(available.quantity_unit_label, sold.quantity_unit_label, 'pcs') AS quantity_unit_label,
+        COALESCE(sold.quantity_unit_label, available.quantity_unit_label, 'pcs') AS sold_unit_label,
         COALESCE(available.available_units, 0) AS available_units,
         COALESCE(sold.sold_units, 0) AS sold_units,
         CAST(COALESCE(available.available_quantity, 0.0) AS REAL) AS available_quantity,
@@ -151,6 +152,7 @@ class MetalValuationGradeRepository implements MetalValuationGradeReader {
             availableQuantity: _readDouble(row, 'available_quantity'),
             soldQuantity: _readDouble(row, 'sold_quantity'),
             quantityUnitLabel: _readString(row, 'quantity_unit_label', 'pcs'),
+            soldUnitLabel: row.read<String>('sold_unit_label'),
             availableNetWeight: _readDouble(row, 'available_net_weight'),
             soldNetWeight: _readDouble(row, 'sold_net_weight'),
             availableCost: _readDouble(row, 'available_cost'),
@@ -187,37 +189,36 @@ class MetalValuationGradeRepository implements MetalValuationGradeReader {
       '''
       WITH unit_sales AS (
         SELECT
-          linked_stock_unit_id AS unit_id,
+          resolved_unit_id AS unit_id,
           CAST(COALESCE(SUM(COALESCE(NULLIF(i.quantity, 0), 1)), 0) AS INTEGER) AS sold_units,
           CAST(COALESCE(SUM(COALESCE(NULLIF(i.quantity, 0), 1)), 0.0) AS REAL) AS sold_quantity,
           CAST(COALESCE(SUM(i.net_weight), 0.0) AS REAL) AS sold_net_weight,
-          CAST(COALESCE(SUM(i.fine_weight), 0.0) AS REAL) AS sold_fine_weight,
+          CAST(COALESCE(SUM($valuationSoldFine), 0.0) AS REAL) AS sold_fine_weight,
           CAST(COALESCE(SUM($costBasis), 0.0) AS REAL) AS sold_cost,
-          CAST(COALESCE(SUM(i.item_total), 0.0) AS REAL) AS sale_value,
-          CAST(COALESCE(SUM(i.item_total - $costBasis), 0.0) AS REAL) AS profit
-        FROM bill_items i
-        INNER JOIN bills b ON b.id = i.bill_id
-        LEFT JOIN stock_item_units u ON u.id = i.linked_stock_unit_id
+          CAST(COALESCE(SUM(i.net_sale), 0.0) AS REAL) AS sale_value,
+          CAST(COALESCE(SUM(i.net_sale - $costBasis), 0.0) AS REAL) AS profit
+        FROM $valuationSaleLines i
+        LEFT JOIN stock_item_units u ON u.id = i.resolved_unit_id
         LEFT JOIN stock_items si ON si.id = u.stock_item_id
         LEFT JOIN purchase_voucher_items pvi ON pvi.id = u.purchase_voucher_item_id
         WHERE $costBasis > 0
-          AND i.linked_stock_unit_id IS NOT NULL
-          AND UPPER(COALESCE(b.status, 'ACTIVE')) <> 'VOID'
-        GROUP BY linked_stock_unit_id
+          AND i.resolved_unit_id IS NOT NULL
+        GROUP BY resolved_unit_id
       ),
       stock_balance AS (
         SELECT
           $gradeExpression AS grade_label,
           COALESCE(NULLIF(TRIM(u.batch_code), ''), 'Not recorded') AS batch_code,
-          u.metal_type AS metal_type,
+          upper(trim(u.metal_type)) AS metal_type,
           COALESCE(NULLIF(MAX(u.supplier_name), ''), 'Not recorded') AS supplier_name,
           MIN(u.created_at) AS created_at,
           CASE
             WHEN INSTR(GROUP_CONCAT(DISTINCT $batchUnitLabelExpression), ',') > 0 THEN 'mixed'
             ELSE COALESCE(NULLIF(GROUP_CONCAT(DISTINCT $batchUnitLabelExpression), ''), 'pcs')
           END AS quantity_unit_label,
-          COUNT(u.id) AS stock_units,
-          SUM(CASE WHEN lower(u.status) = 'available' THEN 1 ELSE 0 END) AS available_units,
+              ${batchMeasureSql(batchUnitLabelExpression, "lower(u.status) = 'available'")} AS in_label,
+              ${batchMeasureSql(batchUnitLabelExpression, "unit_sales.sold_units > 0")} AS out_label,
+              CAST(SUM(CASE WHEN lower(u.status) = 'available' THEN $batchAvailableDisplayQuantityExpression ELSE 0 END) AS INTEGER) AS available_units,
           COALESCE(SUM(unit_sales.sold_units), 0) AS sold_units,
           CAST(COALESCE(SUM(CASE WHEN lower(u.status) = 'available' THEN $batchAvailableDisplayQuantityExpression ELSE 0 END), 0.0) AS REAL) AS available_quantity,
           CAST(COALESCE(SUM(unit_sales.sold_quantity), 0.0) AS REAL) AS sold_quantity,
@@ -288,8 +289,8 @@ class MetalValuationGradeRepository implements MetalValuationGradeReader {
         LEFT JOIN stock_items si ON si.id = u.stock_item_id
         LEFT JOIN purchase_voucher_items pvi ON pvi.id = u.purchase_voucher_item_id
         LEFT JOIN unit_sales ON unit_sales.unit_id = u.id
-        WHERE lower(u.metal_type) = lower(?)
-        GROUP BY grade_label, batch_code, u.metal_type
+        WHERE lower(trim(u.metal_type)) = lower(?)
+        GROUP BY grade_label, batch_code, upper(trim(u.metal_type))
       )
       SELECT
         grade_label,
@@ -297,8 +298,8 @@ class MetalValuationGradeRepository implements MetalValuationGradeReader {
         metal_type,
         supplier_name,
         created_at,
-        quantity_unit_label,
-        stock_units AS total_units,
+        quantity_unit_label, in_label, out_label,
+        available_units + sold_units AS total_units,
         available_units,
         sold_units,
         available_quantity,
@@ -353,6 +354,8 @@ class MetalValuationGradeRepository implements MetalValuationGradeReader {
               metalType: _readString(row, 'metal_type', metal),
               supplierName: _readString(row, 'supplier_name', 'Not recorded'),
               createdAt: _readDateTime(row, 'created_at'),
+              availableUnitLabel: row.readNullable<String>('in_label'),
+              soldUnitLabel: row.readNullable<String>('out_label'),
               totalUnits: _readInt(row, 'total_units'),
               availableUnits: _readInt(row, 'available_units'),
               soldUnits: _readInt(row, 'sold_units'),
@@ -401,13 +404,13 @@ class MetalValuationGradeRepository implements MetalValuationGradeReader {
       return '''
         CASE
           WHEN COALESCE(u.purity_percent, 0.0) > 0 THEN
-            CASE CAST(ROUND(u.purity_percent * 24.0 / 100.0) AS INTEGER)
-              WHEN 24 THEN '24KT (99.9%)'
-              WHEN 22 THEN '22KT (91.6%)'
-              WHEN 18 THEN '18KT (75%)'
-              WHEN 14 THEN '14KT (58.5%)'
-              WHEN 9 THEN '9KT (37.5%)'
-              ELSE CAST(CAST(ROUND(u.purity_percent * 24.0 / 100.0) AS INTEGER) AS TEXT) || 'KT (' || printf('%.1f', u.purity_percent) || '%)'
+            CASE u.purity_percent
+              WHEN 99.9 THEN '24KT (99.9%)'
+              WHEN 91.6 THEN '22KT (91.6%)'
+              WHEN 75 THEN '18KT (75%)'
+              WHEN 58.5 THEN '14KT (58.5%)'
+              WHEN 37.5 THEN '9KT (37.5%)'
+              ELSE rtrim(rtrim(printf('%.4f', u.purity_percent), '0'), '.') || '%'
             END
           WHEN NULLIF(TRIM(COALESCE(si.purity, '')), '') IS NOT NULL THEN si.purity
           $billPurityFallback

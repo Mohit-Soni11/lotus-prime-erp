@@ -15,6 +15,9 @@ extension _CustomerMetalPurchaseLedgerDriftLedgerEntries
       ),
     ]);
 
+    query.where(_db.bills.status
+        .upper()
+        .isNotIn(const ['VOID', 'VOIDED', 'CANCELLED', 'CANCELED', 'DRAFT']));
     if (startDate != null && endDate != null) {
       query.where(_db.bills.billDate.isBetweenValues(startDate, endDate));
     }

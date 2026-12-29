@@ -1,3 +1,5 @@
+import 'dart:convert';
+import '../domain/entities/metal_dispatch.dart';
 import 'package:drift/drift.dart';
 
 import 'package:lotus_erp/database/db/app_database.dart';
@@ -5,17 +7,27 @@ import 'package:lotus_erp/features/purchase/customer_metal_purchase/domain/entit
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/domain/entities/customer_metal_purchase_voucher_detail.dart';
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/domain/repositories/customer_metal_purchase_ledger_repository.dart';
 import 'package:lotus_erp/models/sales_orders/sales_pos_enums/sales_pos_enums.dart';
+import '../domain/entities/melting_batch.dart';
 import 'customer_metal_stock_disposition.dart';
+part 'melting_workflow.dart';
+part 'metal_dispatch_store.dart';
 part 'customer_metal_purchase_ledger_drift_ledger_entries.dart';
 part 'customer_metal_purchase_ledger_drift_processing.dart';
 part 'customer_metal_recovery.dart';
 
 class DriftCustomerMetalPurchaseLedgerRepository
+    with _MeltingWorkflow, _DispatchArchive
     implements CustomerMetalPurchaseLedgerRepository {
   factory DriftCustomerMetalPurchaseLedgerRepository.standard() =>
       DriftCustomerMetalPurchaseLedgerRepository(AppDatabase());
 
+  @override
   final AppDatabase _db;
+  @override
+  Future<void> _prepareMelting() async {
+    await _ensureMeltingTables();
+    await _ensureReceipts();
+  }
 
   DriftCustomerMetalPurchaseLedgerRepository(this._db);
 
@@ -186,6 +198,13 @@ class DriftCustomerMetalPurchaseLedgerRepository
           row.referenceNo != entry.referenceNo ||
           row.metalType != entry.metalType ||
           row.grossWeight != entry.grossWeight ||
+          row.date != entry.date ||
+          row.netWeight != entry.netWeight ||
+          row.purity != entry.purity ||
+          row.pendingAmount != entry.pendingAmount ||
+          row.paidAmount != entry.paidAmount ||
+          row.itemDescription != entry.itemDescription ||
+          row.customerId != entry.customerId ||
           row.fineWeight != entry.fineWeight ||
           row.amount != entry.amount ||
           (metal != null &&
@@ -247,7 +266,12 @@ class DriftCustomerMetalPurchaseLedgerRepository
     required String metalType,
     required List<CustomerMetalPurchaseEntry> entries,
   }) async {
-    await _ensureMeltingTables();
+    await _prepareMelting();
+    final metal = metalType.trim().toUpperCase();
+    if (!const ['GOLD', 'SILVER', 'PLATINUM'].contains(metal)) {
+      throw StateError(
+          'Only gold, silver and platinum can be sent for melting.');
+    }
     final availableEntries = List<CustomerMetalPurchaseEntry>.of(entries);
     if (availableEntries.isEmpty) {
       throw ArgumentError('Select at least one available item.');
@@ -255,7 +279,24 @@ class DriftCustomerMetalPurchaseLedgerRepository
 
     final now = DateTime.now();
     final nowMs = now.millisecondsSinceEpoch;
-    final batchNo = await _buildMeltingBatchNo(now);
+    late final String batchNo;
+    int mg(double g) => (g * 1000).round();
+    if (availableEntries.any((e) =>
+        !e.netWeight.isFinite ||
+        e.netWeight <= 0 ||
+        mg(e.netWeight) <= 0 ||
+        mg(e.netWeight) > mg(e.grossWeight) ||
+        e.fineWeight < 0 ||
+        mg(e.fineWeight) > mg(e.netWeight))) {
+      throw StateError(
+          'Check the net and fine weights before sending this batch.');
+    }
+    final inputMg =
+        availableEntries.fold<int>(0, (sum, e) => sum + mg(e.netWeight));
+    final expectedFineMg =
+        availableEntries.any((e) => e.fineWeight <= 0 || e.purity <= 0)
+            ? null
+            : availableEntries.fold<int>(0, (sum, e) => sum + mg(e.fineWeight));
     final grossWeight = availableEntries.fold<double>(
       0,
       (sum, entry) => sum + entry.grossWeight,
@@ -270,7 +311,8 @@ class DriftCustomerMetalPurchaseLedgerRepository
     );
 
     await _db.transaction(() async {
-      await _requireAvailable(availableEntries, metal: metalType);
+      await _requireAvailable(availableEntries, metal: metal);
+      batchNo = await _buildMeltingBatchNo(now);
       await _db.customStatement(
         '''
         INSERT INTO customer_metal_melting_batches (
@@ -286,12 +328,12 @@ class DriftCustomerMetalPurchaseLedgerRepository
         ''',
         [
           batchNo,
-          metalType,
+          metal,
           availableEntries.length,
           grossWeight,
           fineWeight,
           amount,
-          'MELTED_CLOSED',
+          MeltingStage.sent.code,
           nowMs,
         ],
       );
@@ -301,6 +343,9 @@ class DriftCustomerMetalPurchaseLedgerRepository
           .getSingle();
       final batchId = batchRow.read<int>('id');
 
+      await _db.customStatement('''
+        INSERT INTO customer_metal_melting_receipts (batch_no,input_mg,expected_fine_mg) VALUES (?,?,?)
+      ''', [batchNo, inputMg, expectedFineMg]);
       for (final entry in availableEntries) {
         await _db.customStatement(
           '''
@@ -334,7 +379,7 @@ class DriftCustomerMetalPurchaseLedgerRepository
             nowMs,
           ],
         );
-        await CustomerMetalStockDisposition(_db).markMelted(entry, batchNo);
+        await CustomerMetalStockDisposition(_db).sendForMelting(entry, batchNo);
       }
     });
 
@@ -345,9 +390,11 @@ class DriftCustomerMetalPurchaseLedgerRepository
 class _MeltingTransferSnapshot {
   final String batchNo;
   final DateTime transferredAt;
+  final String status;
 
   const _MeltingTransferSnapshot({
     required this.batchNo,
     required this.transferredAt,
+    required this.status,
   });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/application/customer_metal_purchase_ledger_controller.dart';
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/application/customer_metal_purchase_ledger_models.dart';
@@ -10,7 +11,7 @@ import 'package:lotus_erp/features/purchase/customer_metal_purchase/presentation
 
 void main() {
   testWidgets(
-      'melting checkout shows all-time available metal, not monthly report only',
+      'melting checkout limits selection to period until All dates is enabled',
       (tester) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1;
@@ -36,14 +37,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 300));
 
+    expect(find.text('AJ-PUR-OLD-2026-0001'), findsNothing);
+    expect(find.text('Select All (1)'), findsOneWidget);
+    await tester.tap(find.text('All dates'));
+    await tester.pumpAndSettle();
     expect(find.text('AJ-PUR-OLD-2026-0001'), findsOneWidget);
     expect(find.text('AJ-PUR-SEP-2026-0002'), findsOneWidget);
     expect(find.text('OLD MONTH SELLER'), findsOneWidget);
     expect(find.text('CURRENT MONTH SELLER'), findsOneWidget);
     expect(find.text('Select All (2)'), findsOneWidget);
-    expect(find.text('Checkout Period'), findsOneWidget);
+    expect(find.text('Purchase period'), findsOneWidget);
     expect(
-      find.text('September 2026 | Current Date: 12 September 2026'),
+      find.text('All dates'),
       findsOneWidget,
     );
 
@@ -77,9 +82,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 300));
 
+    await tester.tap(find.text('All dates'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Select All (2)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All dates'));
+    await tester.pumpAndSettle();
+    expect(find.text('Checkout to Melting (2)'), findsNothing);
+    await tester.tap(find.text('Select All (1)'));
     await tester.pump(const Duration(milliseconds: 180));
-    await tester.tap(find.text('Checkout to Melting (2)'));
+    await tester.tap(find.text('Checkout to Melting (1)'));
     await tester.pump(const Duration(milliseconds: 300));
 
     final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
@@ -87,10 +99,23 @@ void main() {
     expect(dialog.surfaceTintColor, Colors.transparent);
     expect(find.text('Checkout to Melting'), findsOneWidget);
     expect(find.text('Confirm Checkout'), findsOneWidget);
+    expect(find.textContaining('₹500.00 payout pending'), findsOneWidget);
 
     final title = tester.widget<Text>(find.text('Checkout to Melting'));
-    expect(title.style?.color, Colors.black);
+    expect(title.style?.color, const Color(0xff132b43));
     expect(title.style?.fontWeight, FontWeight.w900);
+    expect(find.text('Dispatch date'), findsOneWidget);
+    expect(
+        find.text(DateFormat('dd MMMM yyyy', 'en_US').format(DateTime.now())),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('September 2026')),
+        findsNothing);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Checkout to Melting (1)'), findsOneWidget);
   });
 
   testWidgets('monthly checkout tab shows only current month melted records',
@@ -118,6 +143,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 300));
 
+    await tester.tap(find.text('Melted & Closed'));
+    await tester.pumpAndSettle();
+    expect(find.text('AJ-PUR-MELTED-SEP-2026-0004'), findsNothing);
     await tester.tap(find.text('Monthly Checkout'));
     await tester.pump(const Duration(milliseconds: 180));
 
@@ -252,8 +280,8 @@ CustomerMetalPurchaseEntry _entry({
     fineWeight: 8.702,
     rate: 7400,
     amount: 72500,
-    paidAmount: 72500,
-    pendingAmount: 0,
+    paidAmount: id == 2 ? 72000 : 72500,
+    pendingAmount: id == 2 ? 500 : 0,
     mobile: '9304479436',
     isTransferredToMelting: isTransferredToMelting,
     transferredToMeltingAt: transferredToMeltingAt,

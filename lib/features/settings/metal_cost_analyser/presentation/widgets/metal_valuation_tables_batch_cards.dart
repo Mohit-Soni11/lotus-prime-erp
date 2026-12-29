@@ -186,14 +186,15 @@ class _CardFact extends StatelessWidget {
   }
 }
 
-class _TablePanel extends StatelessWidget {
+class _TablePanel extends StatefulWidget {
   final String title;
   final String subtitle;
   final IconData icon;
   final String emptyMessage;
   final List<String> columns;
-  final List<List<String>> rows;
-  final Set<int> linkedColumns;
+  final int rowCount;
+  final List<String> Function(int index) rowBuilder;
+  final bool Function(int row, int column)? isLinked;
   final void Function(int rowIndex, int columnIndex)? onCellTap;
 
   const _TablePanel({
@@ -202,13 +203,32 @@ class _TablePanel extends StatelessWidget {
     required this.icon,
     required this.emptyMessage,
     required this.columns,
-    required this.rows,
-    this.linkedColumns = const {},
+    required this.rowCount,
+    required this.rowBuilder,
+    this.isLinked,
     this.onCellTap,
   });
 
   @override
+  State<_TablePanel> createState() => _TablePanelState();
+}
+
+class _TablePanelState extends State<_TablePanel> {
+  static const pageSize = 40;
+  int page = 0;
+
+  @override
+  void didUpdateWidget(_TablePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (page * pageSize >= widget.rowCount) page = 0;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final start = page * pageSize;
+    final end = (start + pageSize).clamp(0, widget.rowCount);
+    final rows = [for (var i = start; i < end; i++) widget.rowBuilder(i)];
+
     return Container(
       decoration: valuationPanelDecoration(color: Colors.white),
       clipBehavior: Clip.antiAlias,
@@ -218,17 +238,17 @@ class _TablePanel extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(16),
             child: _PanelHeading(
-              title: title,
-              subtitle: subtitle,
-              icon: icon,
-              countLabel: '${rows.length} rows',
+              title: widget.title,
+              subtitle: widget.subtitle,
+              icon: widget.icon,
+              countLabel: '${widget.rowCount} rows',
             ),
           ),
           const Divider(height: 1, color: MetalValuationColors.line),
           if (rows.isEmpty)
             Padding(
               padding: const EdgeInsets.all(30),
-              child: _PanelEmptyState(message: emptyMessage),
+              child: _PanelEmptyState(message: widget.emptyMessage),
             )
           else
             LayoutBuilder(
@@ -251,7 +271,7 @@ class _TablePanel extends StatelessWidget {
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                       ),
-                      columns: columns
+                      columns: widget.columns
                           .map((column) => DataColumn(label: Text(column)))
                           .toList(),
                       rows: [
@@ -264,11 +284,15 @@ class _TablePanel extends StatelessWidget {
                                 DataCell(
                                   _TableCellText(
                                     value: rows[index][columnIndex],
-                                    isLink: linkedColumns.contains(columnIndex),
+                                    isLink: widget.isLinked?.call(
+                                            start + index, columnIndex) ==
+                                        true,
                                   ),
-                                  onTap: linkedColumns.contains(columnIndex)
-                                      ? () => onCellTap?.call(
-                                            index,
+                                  onTap: widget.isLinked?.call(
+                                              start + index, columnIndex) ==
+                                          true
+                                      ? () => widget.onCellTap?.call(
+                                            start + index,
                                             columnIndex,
                                           )
                                       : null,
@@ -281,6 +305,21 @@ class _TablePanel extends StatelessWidget {
                 );
               },
             ),
+          if (widget.rowCount > pageSize)
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              Text('${start + 1}–$end of ${widget.rowCount}',
+                  style: MetalValuationText.body),
+              IconButton(
+                  tooltip: 'Previous page',
+                  onPressed: page == 0 ? null : () => setState(() => page--),
+                  icon: const Icon(Icons.chevron_left)),
+              IconButton(
+                  tooltip: 'Next page',
+                  onPressed: end == widget.rowCount
+                      ? null
+                      : () => setState(() => page++),
+                  icon: const Icon(Icons.chevron_right)),
+            ]),
         ],
       ),
     );

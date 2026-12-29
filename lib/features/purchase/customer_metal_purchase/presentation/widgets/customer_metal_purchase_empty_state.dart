@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class CustomerMetalPurchaseEmptyState extends StatelessWidget {
   final String message;
@@ -22,7 +21,8 @@ class CustomerMetalPurchaseEmptyState extends StatelessWidget {
       child: Text(
         message,
         textAlign: TextAlign.center,
-        style: GoogleFonts.inter(
+        style: const TextStyle(
+          fontFamily: 'Segoe UI',
           fontSize: 16,
           fontWeight: FontWeight.w700,
           color: Colors.black,

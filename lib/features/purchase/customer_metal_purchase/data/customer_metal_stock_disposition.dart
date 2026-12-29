@@ -13,8 +13,9 @@ class CustomerMetalStockDisposition {
   Future<void> markReturned(CustomerMetalPurchaseEntry entry) =>
       _transition(entry, StockStatus.returned.label, entry.referenceNo);
 
-  Future<void> markMelted(CustomerMetalPurchaseEntry entry, String batchNo) =>
-      _transition(entry, StockStatus.melted.label, batchNo);
+  Future<void> sendForMelting(
+          CustomerMetalPurchaseEntry entry, String batchNo) =>
+      _transition(entry, StockStatus.sentForMelting.label, batchNo);
 
   Future<void> _transition(
     CustomerMetalPurchaseEntry entry,
@@ -39,6 +40,42 @@ class CustomerMetalStockDisposition {
       Variable.withInt(entry.sourceDocumentId),
       Variable.withString(StockStatus.processing.label),
     ]).get();
+
+    final other = await _db.customSelect(
+        'SELECT 1 FROM stock_item_units WHERE purchase_voucher_item_id=? AND purchase_voucher_id=? AND status<>? LIMIT 1',
+        variables: [
+          Variable.withInt(entry.id),
+          Variable.withInt(entry.sourceDocumentId),
+          Variable.withString(StockStatus.processing.label)
+        ]).getSingleOrNull();
+    if (other != null) {
+      throw StateError('Linked metal is no longer in processing.');
+    }
+    await _record(
+        units, StockStatus.processing.label, nextStatus, sourceNumber);
+  }
+
+  Future<void> closeBatch(String number) async {
+    await StockLifecycleSchema.ensure(_db);
+    final units = await _db.customSelect("""
+      SELECT u.id,u.stock_item_id,u.unit_code,u.huid,u.batch_code,u.status
+      FROM stock_item_units u JOIN stock_unit_status_events e ON u.id=e.stock_unit_id
+      WHERE e.source_type='CUSTOMER_METAL_MELTING' AND e.source_number=? AND e.new_status=?
+    """, variables: [
+      Variable.withString(number),
+      Variable.withString(StockStatus.sentForMelting.label)
+    ]).get();
+    if (units.any(
+        (u) => u.read<String>('status') != StockStatus.sentForMelting.label)) {
+      throw StateError(
+          'Linked metal status changed. Check the batch before posting.');
+    }
+    await _record(units, StockStatus.sentForMelting.label,
+        StockStatus.melted.label, number);
+  }
+
+  Future<void> _record(List<QueryRow> units, String previous, String nextStatus,
+      String sourceNumber) async {
     if (units.isEmpty) return;
 
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -53,7 +90,7 @@ class CustomerMetalStockDisposition {
         nextStatus,
         now,
         unitId,
-        StockStatus.processing.label,
+        previous,
       ]);
       await _db.customStatement('''
         INSERT INTO stock_unit_status_events (
@@ -67,12 +104,14 @@ class CustomerMetalStockDisposition {
         unit.read<String>('unit_code'),
         unit.readNullable<String>('huid'),
         unit.readNullable<String>('batch_code'),
-        StockStatus.processing.label,
+        previous,
         nextStatus,
         nextStatus == StockStatus.melted.label
-            ? 'Transferred to melting batch'
-            : 'Returned to customer',
-        nextStatus == StockStatus.melted.label
+            ? 'Verified and posted raw metal'
+            : nextStatus == StockStatus.sentForMelting.label
+                ? 'Sent for melting'
+                : 'Returned to customer',
+        nextStatus != StockStatus.returned.label
             ? 'CUSTOMER_METAL_MELTING'
             : 'CUSTOMER_METAL_RETURN',
         sourceNumber,
@@ -90,9 +129,9 @@ class CustomerMetalStockDisposition {
         nextStatus,
         now,
         stockItemId,
-        StockStatus.processing.label,
+        previous,
         stockItemId,
-        StockStatus.processing.label,
+        previous,
       ]);
     }
   }

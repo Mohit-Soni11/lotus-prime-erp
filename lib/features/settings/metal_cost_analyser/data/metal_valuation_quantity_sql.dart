@@ -4,7 +4,8 @@ String valuationQuantityUnitLabelExpression({
 }) {
   final itemText =
       "lower(COALESCE($unitAlias.item_type, '') || ' ' || COALESCE($unitAlias.item_name, '') || ' ' || COALESCE($stockAlias.sub_category, '') || ' ' || COALESCE($stockAlias.item_name, ''))";
-  final mode = "lower(COALESCE(NULLIF(TRIM($stockAlias.quantity_mode), ''), ''))";
+  final mode =
+      "lower(COALESCE(NULLIF(TRIM($stockAlias.quantity_mode), ''), ''))";
   return '''
     CASE
       WHEN $mode IN ('packet', 'pack') THEN 'packet'
@@ -57,3 +58,10 @@ String valuationAvailableDisplayQuantityExpression({
 String valuationSoldDisplayQuantityExpression({required String billAlias}) {
   return "COALESCE(NULLIF($billAlias.quantity, 0), 1)";
 }
+
+/// A batch can contain different units of measure. Aggregate each side
+/// independently so a sold pair is never relabelled as an available piece.
+String batchMeasureSql(String label, String predicate) => '''
+ CASE WHEN COUNT(DISTINCT CASE WHEN $predicate THEN $label END) > 1 THEN 'mixed'
+ ELSE MIN(CASE WHEN $predicate THEN $label END) END
+''';

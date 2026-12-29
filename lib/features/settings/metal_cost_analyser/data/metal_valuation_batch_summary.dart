@@ -5,12 +5,16 @@ extension _MetalValuationBatchSummary on MetalValuationRepository {
     MetalValuationFilter filter,
   ) async {
     final costBasis = soldCostBasisExpression();
+    final availableQty = valuationAvailableDisplayQuantityExpression(
+        unitAlias: 'u', stockAlias: 'si');
+    final unitLabel =
+        valuationQuantityUnitLabelExpression(unitAlias: 'u', stockAlias: 'si');
     final rows = await _db.customSelect(
       '''
           WITH purchase_lines AS (
             SELECT
-              COALESCE(NULLIF(pv.voucher_no, ''), 'Not recorded') AS batch_code,
-              pvi.metal_type AS metal_type,
+              COALESCE(NULLIF(trim(pv.voucher_no), ''), 'Not recorded') AS batch_code,
+              upper(trim(pvi.metal_type)) AS metal_type,
               COALESCE(NULLIF(MAX(pv.party_name), ''), 'Not recorded') AS supplier_name,
               MIN(pvi.created_at) AS created_at,
               COALESCE(SUM(CASE WHEN pvi.quantity > 0 THEN pvi.quantity ELSE 1 END), 0) AS total_units,
@@ -40,36 +44,37 @@ extension _MetalValuationBatchSummary on MetalValuationRepository {
               CAST(COALESCE(SUM(pvi.line_amount), 0.0) AS REAL) AS total_cost
             FROM purchase_voucher_items pvi
             INNER JOIN purchase_vouchers pv ON pv.id = pvi.purchase_voucher_id
-            WHERE 1 = 1 ${_metalWhereClause(filter, alias: 'pvi')}
-            GROUP BY COALESCE(NULLIF(pv.voucher_no, ''), 'Not recorded'), pvi.metal_type
+            WHERE 1 = 1 ${_metalWhereClause(filter, alias: 'pvi')} ${_batchWhere('pv.voucher_no')}
+            GROUP BY COALESCE(NULLIF(trim(pv.voucher_no), ''), 'Not recorded'), upper(trim(pvi.metal_type))
           ),
           unit_sales AS (
             SELECT
-              linked_stock_unit_id AS unit_id,
-              COUNT(*) AS sold_units,
+              resolved_unit_id AS unit_id,
+              SUM(COALESCE(NULLIF(i.quantity,0),1)) AS sold_units,
               CAST(COALESCE(SUM(i.net_weight), 0.0) AS REAL) AS sold_net_weight,
-              CAST(COALESCE(SUM(i.fine_weight), 0.0) AS REAL) AS sold_fine_weight,
+              CAST(COALESCE(SUM($valuationSoldFine), 0.0) AS REAL) AS sold_fine_weight,
               CAST(COALESCE(SUM($costBasis), 0.0) AS REAL) AS sold_cost,
-              CAST(COALESCE(SUM(i.item_total), 0.0) AS REAL) AS sale_value,
-              CAST(COALESCE(SUM(i.item_total - $costBasis), 0.0) AS REAL) AS profit
-            FROM bill_items i
-            INNER JOIN bills b ON b.id = i.bill_id
-            LEFT JOIN stock_item_units u ON u.id = i.linked_stock_unit_id
+              CAST(COALESCE(SUM(i.net_sale), 0.0) AS REAL) AS sale_value,
+              CAST(COALESCE(SUM(i.net_sale - $costBasis), 0.0) AS REAL) AS profit
+            FROM $valuationSaleLines i
+            LEFT JOIN stock_item_units u ON u.id = i.resolved_unit_id
             LEFT JOIN stock_items si ON si.id = u.stock_item_id
             LEFT JOIN purchase_voucher_items pvi ON pvi.id = u.purchase_voucher_item_id
             WHERE $costBasis > 0
-              AND i.linked_stock_unit_id IS NOT NULL
-              AND UPPER(COALESCE(b.status, 'ACTIVE')) <> 'VOID'
-            GROUP BY linked_stock_unit_id
+              AND i.resolved_unit_id IS NOT NULL
+            GROUP BY resolved_unit_id
           ),
           stock_balance AS (
             SELECT
-              COALESCE(NULLIF(u.batch_code, ''), 'Not recorded') AS batch_code,
-              u.metal_type AS metal_type,
+              COALESCE(NULLIF(trim(u.batch_code), ''), 'Not recorded') AS batch_code,
+              upper(trim(u.metal_type)) AS metal_type,
               COALESCE(NULLIF(MAX(u.supplier_name), ''), 'Not recorded') AS supplier_name,
               MIN(u.created_at) AS created_at,
               COUNT(u.id) AS stock_units,
-              SUM(CASE WHEN u.status = 'Available' THEN 1 ELSE 0 END) AS available_units,
+              CASE WHEN COUNT(DISTINCT $unitLabel) = 1 THEN MIN($unitLabel) ELSE 'mixed' END AS quantity_unit_label,
+              ${batchMeasureSql(unitLabel, "lower(u.status) = 'available'")} AS in_label,
+              ${batchMeasureSql(unitLabel, "unit_sales.sold_units > 0")} AS out_label,
+              CAST(SUM(CASE WHEN u.status = 'Available' THEN $availableQty ELSE 0 END) AS INTEGER) AS available_units,
               COALESCE(SUM(unit_sales.sold_units), 0) AS sold_units,
               CAST(COALESCE(SUM(u.gross_weight), 0.0) AS REAL) AS current_gross_weight,
               CAST(COALESCE(SUM(CASE WHEN u.status = 'Available' THEN u.net_weight ELSE 0 END), 0.0) AS REAL) AS available_net_weight,
@@ -138,18 +143,16 @@ extension _MetalValuationBatchSummary on MetalValuationRepository {
             LEFT JOIN unit_sales ON unit_sales.unit_id = u.id
             LEFT JOIN purchase_voucher_items pvi ON pvi.id = u.purchase_voucher_item_id
             LEFT JOIN stock_items si ON si.id = u.stock_item_id
-            WHERE 1 = 1 ${_metalWhereClause(filter, alias: 'u')}
-            GROUP BY COALESCE(NULLIF(u.batch_code, ''), 'Not recorded'), u.metal_type
+            WHERE 1 = 1 ${_metalWhereClause(filter, alias: 'u')} ${_batchWhere('u.batch_code')}
+            GROUP BY COALESCE(NULLIF(trim(u.batch_code), ''), 'Not recorded'), upper(trim(u.metal_type))
           )
           SELECT
             purchase_lines.batch_code AS batch_code,
             purchase_lines.metal_type AS metal_type,
             COALESCE(NULLIF(stock_balance.supplier_name, 'Not recorded'), purchase_lines.supplier_name) AS supplier_name,
             COALESCE(stock_balance.created_at, purchase_lines.created_at) AS created_at,
-            CASE
-              WHEN COALESCE(stock_balance.stock_units, 0) > 0 THEN stock_balance.stock_units
-              ELSE purchase_lines.total_units
-            END AS total_units,
+            purchase_lines.total_units AS total_units,
+            COALESCE(stock_balance.quantity_unit_label,'pcs') AS quantity_unit_label, stock_balance.in_label, stock_balance.out_label,
             COALESCE(stock_balance.available_units, 0) AS available_units,
             COALESCE(stock_balance.sold_units, 0) AS sold_units,
             CASE
@@ -234,7 +237,8 @@ extension _MetalValuationBatchSummary on MetalValuationRepository {
             stock_balance.metal_type AS metal_type,
             stock_balance.supplier_name AS supplier_name,
             stock_balance.created_at AS created_at,
-            stock_balance.stock_units AS total_units,
+            stock_balance.available_units + stock_balance.sold_units AS total_units,
+            stock_balance.quantity_unit_label AS quantity_unit_label, stock_balance.in_label, stock_balance.out_label,
             stock_balance.available_units AS available_units,
             stock_balance.sold_units AS sold_units,
             stock_balance.current_gross_weight AS total_gross_weight,
@@ -281,11 +285,10 @@ extension _MetalValuationBatchSummary on MetalValuationRepository {
               AND purchase_lines.metal_type = stock_balance.metal_type
           )
           ORDER BY 4 DESC, 1
-          LIMIT 80
           ''',
       variables: [
-        ..._metalVariables(filter),
-        ..._metalVariables(filter),
+        ..._detailVariables(filter),
+        ..._detailVariables(filter),
       ],
     ).get();
 
@@ -296,9 +299,14 @@ extension _MetalValuationBatchSummary on MetalValuationRepository {
             metalType: _readString(row, 'metal_type'),
             supplierName: _readString(row, 'supplier_name'),
             createdAt: _readDateTime(row, 'created_at'),
+            availableUnitLabel: row.readNullable<String>('in_label'),
+            soldUnitLabel: row.readNullable<String>('out_label'),
             totalUnits: _readInt(row, 'total_units'),
             availableUnits: _readInt(row, 'available_units'),
             soldUnits: _readInt(row, 'sold_units'),
+            availableQuantity: _readDouble(row, 'available_units'),
+            soldQuantity: _readDouble(row, 'sold_units'),
+            quantityUnitLabel: _readString(row, 'quantity_unit_label'),
             totalGrossWeight: _readDouble(row, 'total_gross_weight'),
             totalNetWeight: _readDouble(row, 'total_net_weight'),
             availableNetWeight: _readDouble(row, 'available_net_weight'),

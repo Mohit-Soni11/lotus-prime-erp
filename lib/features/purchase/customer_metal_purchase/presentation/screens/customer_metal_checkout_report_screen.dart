@@ -19,6 +19,8 @@ import 'package:lotus_erp/features/purchase/customer_metal_purchase/presentation
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/presentation/widgets/report_metal_cards/customer_metal_purchase_metal_visuals.dart';
 import 'package:lotus_erp/theme/purchase/purchase_entry/purchase_entry_theme.dart';
 
+import '../../domain/entities/melting_batch.dart';
+import '../widgets/melting_checkout/melting_batches_panel.dart';
 part '../widgets/checkout_report/customer_metal_checkout_report_controls.dart';
 part '../widgets/checkout_report/customer_metal_checkout_period_picker.dart';
 part '../widgets/checkout_report/customer_metal_checkout_report_models.dart';
@@ -40,6 +42,7 @@ class CustomerMetalCheckoutReportScreen extends StatefulWidget {
 class _CustomerMetalCheckoutReportScreenState
     extends State<CustomerMetalCheckoutReportScreen> {
   late final CustomerMetalPurchaseLedgerRepository _repository;
+  List<MeltingBatch> _batches = [];
   var _isLoading = true;
   String? _error;
   List<CustomerMetalPurchaseEntry> _checkoutEntries = const [];
@@ -111,6 +114,16 @@ class _CustomerMetalCheckoutReportScreenState
           const SizedBox(height: 14),
           _SelectedMonthSummaryBand(summary: _selectedMonthSummary),
           const SizedBox(height: 18),
+          MeltingBatchesPanel(
+              workflow: _repository is MeltingWorkflow
+                  ? _repository as MeltingWorkflow
+                  : null,
+              onSaved: () => _loadReport(keepPeriod: true),
+              batches: _batches
+                  .where((b) =>
+                      b.dispatched.year == _selectedYear &&
+                      b.dispatched.month == _selectedMonth)
+                  .toList()),
           _MonthLedgerSection(
             title:
                 '${_monthName(_selectedMonth)} $_selectedYear Checkout Ledger',
@@ -121,7 +134,7 @@ class _CustomerMetalCheckoutReportScreenState
     );
   }
 
-  Future<void> _loadReport() async {
+  Future<void> _loadReport({bool keepPeriod = false}) async {
     setState(() {
       _isLoading = true;
       _error = null;
@@ -129,6 +142,10 @@ class _CustomerMetalCheckoutReportScreenState
 
     try {
       final entries = await _repository.fetchLedger();
+      final store = _repository;
+      final batches = store is MeltingWorkflow
+          ? await (store as MeltingWorkflow).meltingBatches()
+          : <MeltingBatch>[];
       final checkoutEntries = entries
           .where((entry) => entry.isTransferredToMelting)
           .where((entry) => entry.transferredToMeltingAt != null)
@@ -146,9 +163,12 @@ class _CustomerMetalCheckoutReportScreenState
         return;
       }
       setState(() {
+        _batches = batches;
         _checkoutEntries = checkoutEntries;
-        _selectedYear = _resolveInitialYear();
-        _selectedMonth = _resolveInitialMonth(checkoutEntries, _selectedYear);
+        if (!keepPeriod) {
+          _selectedYear = _resolveInitialYear();
+          _selectedMonth = _resolveInitialMonth(checkoutEntries, _selectedYear);
+        }
         _isLoading = false;
       });
     } catch (exception) {
@@ -195,6 +215,11 @@ class _CustomerMetalCheckoutReportScreenState
       dashboard: _buildDashboardSummary(entries),
       metalSummaries: _buildMetalSummaries(entries),
       entries: entries,
+      batches: _batches
+          .where((b) =>
+              b.dispatched.year == _selectedYear &&
+              b.dispatched.month == _selectedMonth)
+          .toList(),
       ledgerDateLabel: 'Checkout Date',
       ledgerDateSelector: _checkoutDate,
       fileName: _selectedReportFileName(),

@@ -1,3 +1,9 @@
+import 'package:lotus_erp/features/purchase/customer_metal_purchase/data/customer_metal_purchase_ledger_drift_repository.dart';
+import 'package:lotus_erp/features/settings/metal_cost_analyser/data/metal_valuation_repository.dart';
+import 'package:lotus_erp/features/settings/metal_cost_analyser/data/metal_valuation_grade_repository.dart';
+import 'package:lotus_erp/features/settings/metal_cost_analyser/domain/metal_valuation_models.dart';
+import 'package:lotus_erp/repositories/reports/sales_report_repository.dart';
+import 'package:lotus_erp/models/reports/sales_report/sales_report_models.dart';
 import 'package:lotus_erp/models/sales_orders/sales_pos_models/pos_hold_bill_model.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
@@ -219,6 +225,52 @@ void main() {
     expect(item.totalValue, 925);
 
     item.dispose();
+  });
+
+  test(
+      'sale edit preserves dispatched trade-in identity and rejects a metal change',
+      () async {
+    final customer = await _insertCustomer(db);
+    final id = await _insertStockItem(db, sku: 'GOLD-EDIT');
+    final item = _saleItem(
+        stockItemId: id, sku: 'GOLD-EDIT', grossWeight: 10, rate: 100);
+    final old = _tradeInItem(grossWeight: 2, purity: 90, rate: 50);
+    addTearDown(() => _disposeItems(saleItems: [item], tradeInItems: [old]));
+    final invoice = _invoice(
+        invoiceNumber: 'EDIT-001',
+        saleItems: [item],
+        tradeInItems: [old],
+        cashPaid: 910);
+    final result =
+        await repository.finalizeSale(invoice: invoice, customerId: customer);
+    final ledger = DriftCustomerMetalPurchaseLedgerRepository(db);
+    final before = await ledger.fetchLedger();
+    final number =
+        await ledger.createMeltingBatch(metalType: 'GOLD', entries: before);
+    Future<void> save() => repository.updateSale(
+        billId: result.billId, invoice: invoice, customerId: customer);
+    await save();
+    final next = await ledger.fetchLedger();
+    expect(next.single.id, before.single.id);
+    expect(next.single.meltingBatchNo, number);
+    expect(next.single.isAvailable, isFalse);
+    await expectLater(
+        ledger.createMeltingBatch(metalType: 'GOLD', entries: before),
+        throwsStateError);
+    await ledger.recordReceipt(number,
+        receivedMg: 1900, purityMilliPercent: 94000, note: '');
+    await ledger.verifyAndPost((await ledger.meltingBatches()).single,
+        note: '');
+    await save();
+    old.grossCtrl.text = '3';
+    await expectLater(save(), throwsStateError);
+    expect((await ledger.fetchLedger()).single.isMeltingClosed, isTrue);
+    expect((await _stockById(db, id)).quantity, 0);
+    final moves = await db.select(db.stockMovements).get();
+    expect(moves.fold<int>(0, (s, m) => s + m.quantityDelta), -1);
+    final cash =
+        (await db.select(db.cashTransactions).get()).where((r) => !r.isVoided);
+    expect(cash.single.amount, 910);
   });
 
   test(
@@ -1345,6 +1397,72 @@ void main() {
   );
 
   test(
+      'Discounted silver lot keeps batch, cost and stock fine without retail purity',
+      () async {
+    final stockId = await _insertValuedSilverLotStock(db);
+    await db.customStatement(
+        "UPDATE stock_items SET quantity_mode='PAIR' WHERE id=?", [stockId]);
+    final sale = SaleItemModel(metal: pos.MetalType.silver);
+    addTearDown(sale.dispose);
+    sale.descCtrl.text = 'Silver Lot Actual Weight';
+    sale.pcsCtrl.text = '1';
+    sale.purityCtrl.clear();
+    sale.grossCtrl.text = '20';
+    sale.lessCtrl.text = '0';
+    sale.rateCtrl.text = '400';
+    sale.makingCtrl.text = '2.5';
+    sale.attachStockReference(stockItemId: stockId, sku: 'SIL-VALUED-LOT-U001');
+    final invoice = _invoice(
+        invoiceNumber: 'INV-LJ-2026-0001',
+        saleItems: [sale],
+        cashPaid: sale.totalValue - 1.47,
+        discount: 1.47);
+    final result =
+        await repository.finalizeSale(invoice: invoice, customerId: null);
+    final saved = await _singleBillItem(db, result.billId);
+    expect(saved.fineWeight, closeTo(12, 0.001));
+    expect(saved.linkedStockUnitId, isNotNull);
+    expect(saved.stockProfitAmount, closeTo(6748.53, 0.001));
+    final batchRepo = MetalValuationRepository(
+        database: db, batchCode: 'PV-POS-VALUED-LOT-001');
+    Future<void> verify() async {
+      final snapshot =
+          await batchRepo.fetchSnapshot(filter: MetalValuationFilter.silver);
+      final batch = snapshot.batchSummaries.single;
+      expect(batch.totalUnits, 10);
+      expect(batch.availableQuantityLabel, '9 pairs');
+      expect(batch.soldQuantityLabel, '1 pair');
+      expect(batch.soldFineWeight, closeTo(12, 0.001));
+      expect(batch.soldNetWeight, 20);
+      expect(batch.saleValue, closeTo(8048.53, 0.001));
+      expect(batch.profit, closeTo(6748.53, 0.001));
+      expect(snapshot.soldStock.single.batchCode, batch.batchCode);
+      expect(snapshot.soldStock.single.profit, closeTo(6748.53, 0.001));
+      final grade = MetalValuationGradeRepository(database: db);
+      final group = (await grade.fetchGradeSnapshot('Silver')).grades.single;
+      expect(group.soldQuantityLabel, '1 pair');
+      expect(group.availableQuantityLabel, '9 pairs');
+      expect(group.profit, closeTo(6748.53, 0.001));
+      final gradeBatch =
+          (await grade.fetchGradeBatchRows('Silver')).single.batch;
+      expect(gradeBatch.soldNetWeight, 20);
+      expect(gradeBatch.totalUnits, 10);
+    }
+
+    await verify();
+    // Earlier clients saved the SKU and item id but omitted the lot id and fine.
+    await db.customStatement(
+        'UPDATE bill_items SET linked_stock_unit_id=NULL, fine_weight=0, stock_profit_amount=6750 WHERE bill_id=?',
+        [result.billId]);
+    await verify();
+    final report = await SalesReportRepository(db: db).fetchReport(
+        SalesReportFilter(
+            startDate: DateTime(2026, 6, 25),
+            endDate: DateTime(2026, 6, 25, 23, 59, 59)));
+    expect(report.summary.profitAmount, closeTo(6748.53, 0.001));
+  });
+
+  test(
     'updateSale restores partial lot cost, wastage and making before re-deducting updated stock',
     () async {
       final lotStockId = await _insertValuedSilverLotStock(db);
@@ -2014,6 +2132,7 @@ PosInvoiceModel _invoice({
   String customerName = 'Walk-in Customer',
   String customerMobile = '',
   double cashPaid = 0,
+  double discount = 0,
   double upiPaid = 0,
   double cardPaid = 0,
   int? upiBankAccountId,
@@ -2029,7 +2148,7 @@ PosInvoiceModel _invoice({
       saleItems.fold<double>(0, (sum, item) => sum + item.totalValue);
   final tradeInDeduction =
       tradeInItems.fold<double>(0, (sum, item) => sum + item.totalValue);
-  final netPayable = grossAmount - tradeInDeduction;
+  final netPayable = grossAmount - discount - tradeInDeduction;
   final totalPaid = cashPaid + upiPaid + cardPaid + advancePaid;
   return PosInvoiceModel(
     invoiceNumber: invoiceNumber,
@@ -2049,13 +2168,13 @@ PosInvoiceModel _invoice({
     saleItems: saleItems,
     tradeInItems: tradeInItems,
     grossAmount: grossAmount,
-    discountAmount: 0,
-    taxableAmount: grossAmount,
+    discountAmount: discount,
+    taxableAmount: grossAmount - discount,
     cgst: 0,
     sgst: 0,
     totalGst: 0,
     totalTradeInDeduction: tradeInDeduction,
-    grandTotal: grossAmount,
+    grandTotal: grossAmount - discount,
     cashPaid: cashPaid,
     upiPaid: upiPaid,
     cardPaid: cardPaid,

@@ -1,3 +1,4 @@
+import '../../domain/entities/melting_batch.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -19,6 +20,7 @@ class CustomerMetalPurchaseReportPrintService {
     required Map<CustomerMetalPurchaseMetal, CustomerMetalPurchaseMetalSummary>
         metalSummaries,
     required List<CustomerMetalPurchaseEntry> entries,
+    List<MeltingBatch> batches = const [],
     String ledgerDateLabel = 'Date',
     DateTime Function(CustomerMetalPurchaseEntry entry)? ledgerDateSelector,
     String? fileName,
@@ -32,6 +34,7 @@ class CustomerMetalPurchaseReportPrintService {
         dashboard: dashboard,
         metalSummaries: metalSummaries,
         entries: entries,
+        batches: batches,
         ledgerDateLabel: ledgerDateLabel,
         ledgerDateSelector: ledgerDateSelector,
       ),
@@ -44,6 +47,7 @@ class CustomerMetalPurchaseReportPrintService {
     required Map<CustomerMetalPurchaseMetal, CustomerMetalPurchaseMetalSummary>
         metalSummaries,
     required List<CustomerMetalPurchaseEntry> entries,
+    List<MeltingBatch> batches = const [],
     String ledgerDateLabel = 'Date',
     DateTime Function(CustomerMetalPurchaseEntry entry)? ledgerDateSelector,
     String? fileName,
@@ -58,6 +62,7 @@ class CustomerMetalPurchaseReportPrintService {
       dashboard: dashboard,
       metalSummaries: metalSummaries,
       entries: entries,
+      batches: batches,
       ledgerDateLabel: ledgerDateLabel,
       ledgerDateSelector: ledgerDateSelector,
     );
@@ -91,6 +96,7 @@ class CustomerMetalPurchaseReportPrintService {
     required Map<CustomerMetalPurchaseMetal, CustomerMetalPurchaseMetalSummary>
         metalSummaries,
     required List<CustomerMetalPurchaseEntry> entries,
+    List<MeltingBatch> batches = const [],
     String ledgerDateLabel = 'Date',
     DateTime Function(CustomerMetalPurchaseEntry entry)? ledgerDateSelector,
   }) async {
@@ -110,6 +116,11 @@ class CustomerMetalPurchaseReportPrintService {
           pw.SizedBox(height: 12),
           _metalSummary(metalSummaries),
           pw.SizedBox(height: 14),
+          if (batches.isNotEmpty) ...[
+            _sectionTitle('Melting batches and recovered stock (grams)'),
+            _meltingTable(batches),
+            pw.SizedBox(height: 14),
+          ],
           _ledger(
             entries,
             dateLabel: ledgerDateLabel,
@@ -251,6 +262,51 @@ class CustomerMetalPurchaseReportPrintService {
     );
   }
 
+  static pw.Widget _meltingTable(List<MeltingBatch> batches) {
+    String grams(int? mg) => mg == null ? '-' : (mg / 1000).toStringAsFixed(3);
+    return pw.TableHelper.fromTextArray(
+        border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.45),
+        headerDecoration: const pw.BoxDecoration(color: PdfColors.grey100),
+        headerStyle: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
+        cellStyle: const pw.TextStyle(fontSize: 8),
+        cellPadding: const pw.EdgeInsets.all(4),
+        headers: [
+          'Batch',
+          'Metal',
+          'Status',
+          'Sent net',
+          'Expected fine',
+          'Received',
+          'Purity %',
+          'Fine out',
+          'Wt. loss',
+          'Fine loss / gain',
+          'Raw lot'
+        ],
+        data: [
+          for (final b in batches)
+            [
+              b.number,
+              b.metal,
+              b.stage.label,
+              grams(b.inputMg),
+              b.expectedFineMg == null ? 'Unknown' : grams(b.expectedFineMg),
+              grams(b.receivedMg),
+              b.purityMilliPercent == null ? '-' : grams(b.purityMilliPercent),
+              grams(b.recoveredFineMg),
+              grams(b.weightLossMg),
+              b.receivedMg == null
+                  ? '-'
+                  : b.fineLossMg == null
+                      ? 'Unknown'
+                      : b.fineLossMg! < 0
+                          ? 'Gain ${grams(-b.fineLossMg!)}'
+                          : 'Loss ${grams(b.fineLossMg)}',
+              b.lotNumber ?? '-'
+            ]
+        ]);
+  }
+
   static pw.Widget _ledger(
     List<CustomerMetalPurchaseEntry> entries, {
     required String dateLabel,
@@ -259,7 +315,9 @@ class CustomerMetalPurchaseReportPrintService {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
-        _sectionTitle('Purchase Ledger'),
+        _sectionTitle(dateLabel == 'Checkout Date'
+            ? 'Checkout Ledger'
+            : 'Purchase Ledger'),
         pw.TableHelper.fromTextArray(
           border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.45),
           headerDecoration: const pw.BoxDecoration(color: PdfColors.grey100),
@@ -304,7 +362,11 @@ class CustomerMetalPurchaseReportPrintService {
                 _amount(entries[index].amount),
                 _amount(entries[index].paidAmount),
                 _amount(entries[index].pendingAmount),
-                entries[index].metalFlowStatusLabel,
+                [
+                  entries[index].metalFlowStatusLabel,
+                  if (entries[index].meltingBatchNo != null)
+                    entries[index].meltingBatchNo!
+                ].join('\n'),
                 entries[index].payoutStatusLabel,
                 entries[index].hasSellerPhoto ? 'Yes' : 'No',
               ],

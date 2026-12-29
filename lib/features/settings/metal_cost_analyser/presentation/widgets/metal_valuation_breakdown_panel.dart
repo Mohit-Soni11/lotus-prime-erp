@@ -32,7 +32,11 @@ class MetalValuationBreakdownPanel extends StatelessWidget {
           else
             LayoutBuilder(
               builder: (context, constraints) {
-                final columns = constraints.maxWidth < 920 ? 1 : 3;
+                final columns = constraints.maxWidth < 740
+                    ? 1
+                    : constraints.maxWidth < 1220
+                        ? 2
+                        : 3;
                 return GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -41,7 +45,7 @@ class MetalValuationBreakdownPanel extends StatelessWidget {
                     crossAxisCount: columns,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    mainAxisExtent: constraints.maxWidth < 560 ? 418 : 386,
+                    mainAxisExtent: constraints.maxWidth < 560 ? 428 : 406,
                   ),
                   itemBuilder: (context, index) {
                     final row = rows[index];

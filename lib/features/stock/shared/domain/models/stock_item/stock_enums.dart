@@ -135,6 +135,7 @@ enum StoneType {
 enum StockStatus {
   available('Available'),
   processing('Processing'),
+  sentForMelting('Sent for Melting'),
   melted('Melted'),
   sold('Sold'),
   reserved('Reserved'),

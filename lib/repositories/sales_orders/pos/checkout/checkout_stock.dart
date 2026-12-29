@@ -99,20 +99,40 @@ class _CheckoutStock {
     }
   }
 
-  Future<double> _stockUnitCostForSaleItem(SaleItemModel item) async {
-    final stockItemId = item.linkedStockItemId;
-    if (stockItemId == null) {
-      return 0.0;
-    }
-    if (!await _isLotStockItem(stockItemId)) {
-      return item.linkedStockUnitCost;
-    }
+  /// Save the same lot used by stock deduction. A retail silver line may
+  /// omit purity, but its linked stock still has a measurable fine weight.
+  Future<({int? unitId, double cost, double fine})> _saleValuation(
+      SaleItemModel item) async {
+    final stockId = item.linkedStockItemId;
+    final original = (
+      unitId: item.linkedStockUnitId,
+      cost: stockId == null ? 0.0 : item.linkedStockUnitCost,
+      fine: item.fineWt
+    );
+    if (stockId == null) return original;
+    final lot = await _isLotStockItem(stockId);
+    final unitId = item.linkedStockUnitId;
+    final unit = lot
+        ? await _lotStockUnit(stockId)
+        : unitId == null
+            ? null
+            : await _db.customSelect(
+                'SELECT $_stockUnitSaleColumns FROM stock_item_units WHERE stock_item_id=? AND id=?',
+                variables: [
+                    Variable.withInt(stockId),
+                    Variable.withInt(unitId)
+                  ]).getSingleOrNull();
+    if (unit == null) return original;
+    final net = unit.read<double>('net_weight');
+    final stockFine = unit.read<double>('actual_fine_weight');
+    final fine = original.fine > 0 || net <= 0 || stockFine <= 0
+        ? original.fine
+        : item.netWt * stockFine / net;
+    final cost = lot ? await _lotSaleCost(item, unit) : original.cost;
+    return (unitId: unit.read<int>('id'), cost: cost, fine: fine);
+  }
 
-    final lotUnit = await _lotStockUnit(stockItemId);
-    if (lotUnit == null) {
-      return item.linkedStockUnitCost;
-    }
-
+  Future<double> _lotSaleCost(SaleItemModel item, QueryRow lotUnit) async {
     final allocatedOriginalCost = await _originalLotCostForSaleItem(
       item: item,
       lotUnit: lotUnit,

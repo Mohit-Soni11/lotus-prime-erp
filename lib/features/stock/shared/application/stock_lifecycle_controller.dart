@@ -31,9 +31,11 @@ class StockLifecycleController {
 
   StockLifecycleController(this._db);
 
+  static const _metalStatuses = {'processing', 'sent for melting', 'melted'};
+
   List<StockLifecycleAction> actionsFor(StockSearchResult item) {
     final status = item.status.trim().toLowerCase();
-    if (status == 'sold' || status == 'processing') return const [];
+    if (status == 'sold' || _metalStatuses.contains(status)) return const [];
     if (status == 'reserved') {
       return const [
         StockLifecycleAction(
@@ -137,24 +139,29 @@ class StockLifecycleController {
     if (item.isSold) {
       throw StateError('Sold stock can only be changed through sale return.');
     }
-    if (item.status.trim().toLowerCase() == 'processing') {
+    if (_metalStatuses.contains(item.status.trim().toLowerCase()) ||
+        _metalStatuses.contains(action.targetStatus.trim().toLowerCase())) {
       throw StateError('Customer metal requires a processing workflow.');
     }
     await StockLifecycleSchema.ensure(_db);
     final now = DateTime.now();
     await _db.transaction(() async {
-      await _db.customStatement(
+      final changed = await _db.customUpdate(
         '''
         UPDATE stock_item_units
         SET status = ?, updated_at = ?
-        WHERE id = ?
+        WHERE id = ? AND status = ?
         ''',
-        [
+        variables: [
           drift.Variable.withString(action.targetStatus),
           drift.Variable.withDateTime(now),
           drift.Variable.withInt(item.id),
+          drift.Variable.withString(item.status),
         ],
       );
+      if (changed != 1) {
+        throw StateError('Stock status changed. Refresh and try again.');
+      }
 
       if (item.stockItemId != null &&
           await _hasSingleUnitForStockItem(item.stockItemId!)) {

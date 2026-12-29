@@ -1,7 +1,7 @@
+import 'melting_theme.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/domain/entities/customer_metal_purchase_entry.dart';
 import 'package:lotus_erp/features/purchase/customer_metal_purchase/presentation/utils/customer_metal_purchase_formatters.dart';
@@ -32,7 +32,7 @@ class CustomerMetalMeltingCheckoutTable extends StatelessWidget {
     _CheckoutColumn('Voucher No', 166, flexGrow: 0.16),
     _CheckoutColumn('Purchase Date', 128),
     _CheckoutColumn('Seller', 200, flexGrow: 0.20),
-    _CheckoutColumn('Source', 150, flexGrow: 0.10),
+    _CheckoutColumn('Source', 182, flexGrow: 0.10),
     _CheckoutColumn('Item', 190, flexGrow: 0.20),
     _CheckoutColumn('Net Wt', 112),
     _CheckoutColumn('Fine Wt', 112),
@@ -206,9 +206,7 @@ class _CheckoutRowState extends State<_CheckoutRow> {
         width: widget.tableWidth,
         height: 64,
         decoration: BoxDecoration(
-          color: widget.selected
-              ? widget.accent.withValues(alpha: 0.08)
-              : background,
+          color: widget.selected ? MeltingTheme.selected : background,
           border: Border(
             bottom: BorderSide(
               color: _hovered
@@ -226,15 +224,18 @@ class _CheckoutRowState extends State<_CheckoutRow> {
                   ? Checkbox(
                       value: widget.selected,
                       onChanged: (_) => widget.onSelectionToggled(),
-                      activeColor: widget.accent,
-                      side: BorderSide(
-                        color: widget.accent.withValues(alpha: 0.65),
+                      activeColor: MeltingTheme.green,
+                      checkColor: Colors.white,
+                      side: const BorderSide(
+                        color: MeltingTheme.secondary,
+                        width: 1.6,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(4),
                       ),
                     )
-                  : const Icon(Icons.lock_rounded, size: 17),
+                  : const Icon(Icons.lock_rounded,
+                      size: 17, color: MeltingTheme.secondary),
             ),
             _CheckoutCell(
               width: _columnWidth(widget.columns[1]),
@@ -245,7 +246,7 @@ class _CheckoutRowState extends State<_CheckoutRow> {
               width: _columnWidth(widget.columns[2]),
               child: _LinkText(
                 label: widget.entry.referenceNo,
-                accent: widget.accent,
+                accent: MeltingTheme.goldInk,
                 onPressed: widget.onReferencePressed,
               ),
             ),
@@ -296,14 +297,17 @@ class _CheckoutRowState extends State<_CheckoutRow> {
             _CheckoutCell(
               width: _columnWidth(widget.columns[8]),
               child: Text(
-                CustomerMetalPurchaseFormatters.weight(widget.entry.fineWeight),
+                widget.entry.fineWeight <= 0
+                    ? 'Unknown'
+                    : CustomerMetalPurchaseFormatters.weight(
+                        widget.entry.fineWeight),
                 style: _tableBodyStyle,
               ),
             ),
             _CheckoutCell(
               width: _columnWidth(widget.columns[9]),
               child: Text(
-                CustomerMetalPurchaseFormatters.amount(widget.entry.amount),
+                MeltingTheme.money.format(widget.entry.amount),
                 style: _tableBodyStyle,
               ),
             ),
@@ -471,7 +475,8 @@ class _StatusPill extends StatelessWidget {
         child: Text(
           entry.metalFlowStatusLabel,
           maxLines: 1,
-          style: GoogleFonts.inter(
+          style: TextStyle(
+            fontFamily: 'Segoe UI',
             fontSize: 11.5,
             fontWeight: FontWeight.w900,
             letterSpacing: 0,
@@ -483,14 +488,16 @@ class _StatusPill extends StatelessWidget {
   }
 }
 
-final TextStyle _tableHeadingStyle = GoogleFonts.inter(
+const TextStyle _tableHeadingStyle = TextStyle(
+  fontFamily: 'Segoe UI',
   fontSize: 13,
   fontWeight: FontWeight.w900,
   letterSpacing: 0,
   color: Colors.black,
 );
 
-final TextStyle _tableBodyStyle = GoogleFonts.inter(
+const TextStyle _tableBodyStyle = TextStyle(
+  fontFamily: 'Segoe UI',
   fontSize: 13,
   fontWeight: FontWeight.w900,
   letterSpacing: 0,

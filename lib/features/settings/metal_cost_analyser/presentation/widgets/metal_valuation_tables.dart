@@ -21,7 +21,7 @@ class SoldStockValuationTable extends StatelessWidget {
     return _TablePanel(
       title: 'Sold Stock Cost Audit',
       subtitle:
-          'Every sold line below is linked with stock cost, sale value and margin.',
+          'Sales after discount, excluding GST and returned lines. Only items with a known cost are included.',
       icon: Icons.fact_check_rounded,
       emptyMessage: 'No sold stock cost records found.',
       columns: const [
@@ -40,29 +40,28 @@ class SoldStockValuationTable extends StatelessWidget {
         'Profit',
         'Margin %',
       ],
-      rows: [
-        for (var index = 0; index < rows.length; index++)
-          [
-            '${index + 1}',
-            rows[index].billNo,
-            formatDate(rows[index].billDate),
-            rows[index].customerLabel,
-            rows[index].batchCode,
-            titleCase(rows[index].metalType),
-            rows[index].itemName,
-            rows[index].huidLabel,
-            rows[index].unitLabel,
-            formatGram(rows[index].netWeight),
-            formatMoney(rows[index].costBasis),
-            formatMoney(rows[index].saleValue),
-            formatMoney(rows[index].profit),
-            formatPercent(rows[index].marginPercent),
-          ],
+      rowCount: rows.length,
+      rowBuilder: (index) => [
+        '${index + 1}',
+        rows[index].billNo,
+        formatDate(rows[index].billDate),
+        rows[index].customerLabel,
+        rows[index].batchCode,
+        titleCase(rows[index].metalType),
+        rows[index].itemName,
+        rows[index].huidLabel,
+        rows[index].unitLabel,
+        formatGram(rows[index].netWeight),
+        formatMoney(rows[index].costBasis),
+        formatMoney(rows[index].saleValue),
+        formatMoney(rows[index].profit),
+        formatPercent(rows[index].marginPercent),
       ],
-      linkedColumns: {
-        if (onInvoiceSelected != null) 1,
-        if (onCustomerSelected != null) 3,
-      },
+      isLinked: (index, column) =>
+          (column == 1 && onInvoiceSelected != null) ||
+          (column == 3 &&
+              onCustomerSelected != null &&
+              rows[index].customerId != null),
       onCellTap: (rowIndex, columnIndex) {
         if (columnIndex == 1) {
           onInvoiceSelected?.call(rows[rowIndex]);
@@ -111,7 +110,7 @@ class ItemValuationLedgerTable extends StatelessWidget {
   Widget build(BuildContext context) {
     return _TablePanel(
       title: 'Item Valuation Ledger',
-      subtitle: 'Unit-level valuation for exact HUID, item and stock audit.',
+      subtitle: 'Current stock is shown alongside the original lot valuation.',
       icon: Icons.inventory_rounded,
       emptyMessage: 'No item valuation records found.',
       columns: const [
@@ -119,7 +118,10 @@ class ItemValuationLedgerTable extends StatelessWidget {
         'Item Type',
         'Item',
         'HUID',
-        'Unit',
+        'Balance',
+        'Balance Wt',
+        'Balance Cost',
+        'Original Unit',
         'Gross Weight',
         'Net Weight',
         'Purity',
@@ -131,25 +133,26 @@ class ItemValuationLedgerTable extends StatelessWidget {
         'Making Type',
         'Valuation Cost',
       ],
-      rows: [
-        for (var index = 0; index < rows.length; index++)
-          [
-            '${index + 1}',
-            rows[index].itemType,
-            rows[index].itemName,
-            rows[index].huidLabel,
-            rows[index].unitLabel,
-            formatGram(rows[index].grossWeight),
-            formatGram(rows[index].netWeight),
-            formatPercent(rows[index].purityPercent),
-            formatPercent(rows[index].wastagePercent),
-            formatPercent(rows[index].valuationPurityPercent),
-            formatGram(rows[index].valuationFine),
-            '${formatMoney(rows[index].ratePerGram)}/g',
-            formatMoney(rows[index].makingAmount),
-            rows[index].makingChargeType,
-            formatMoney(rows[index].unitCost),
-          ],
+      rowCount: rows.length,
+      rowBuilder: (index) => [
+        '${index + 1}',
+        rows[index].itemType,
+        rows[index].itemName,
+        rows[index].huidLabel,
+        rows[index].balanceLabel,
+        formatGram(rows[index].balanceWeight ?? rows[index].netWeight),
+        formatMoney(rows[index].balanceCost ?? rows[index].unitCost),
+        rows[index].unitLabel,
+        formatGram(rows[index].grossWeight),
+        formatGram(rows[index].netWeight),
+        formatPercent(rows[index].purityPercent),
+        formatPercent(rows[index].wastagePercent),
+        formatPercent(rows[index].valuationPurityPercent),
+        formatGram(rows[index].valuationFine),
+        '${formatMoney(rows[index].ratePerGram)}/g',
+        formatMoney(rows[index].makingAmount),
+        rows[index].makingChargeType,
+        formatMoney(rows[index].unitCost),
       ],
     );
   }
